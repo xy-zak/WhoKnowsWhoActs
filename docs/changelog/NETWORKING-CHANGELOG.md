@@ -2,9 +2,7 @@
 
 History of [NETWORKING.md](../NETWORKING.md). Newest first. How entries are written: [README.md](README.md).
 
-## Unreleased
-
-### Not yet committed · documents `bc7700e`, `9db0947`, `723ae8c`, `db88031`
+### 2026-11-29 · `9557147` · Docs for the water game: architecture, runbook, aesthetics, data, networking, transcription and README; change logs
 
 - **Type:** Feature
 - **Change:** § 9 gains "A round on the wire", a sequence diagram of planning, proposing, locking in and resolving, with notes on the manual round rule, the time limit, withdrawing a proposal, unlocking a seat and what the round summary hides. The REST table adds `GET /api/skins` and explains the scenario routes and their hash check; §§ 1, 3, 5 and 11 use the new terms, and in the generated catalogue an intent's `use` shows as the type `Use` and the facilitator's `scenario` message no longer claims to carry every player's view.

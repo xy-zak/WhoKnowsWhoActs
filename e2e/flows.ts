@@ -361,24 +361,37 @@ export interface UseOpts {
   second?: string;
 }
 
-async function draft(page: Page, tool: RegExp, at: string, o: UseOpts) {
-  const button = page.getByRole("button", { name: tool });
-  if (!(await button.getAttribute("class"))?.includes("active")) await button.click();
+/** The popup that opens a new part of the game (a new map, the layer now held): "Got it". */
+export async function dismissStageIntro(page: Page) {
+  const notice = page.getByTestId("stage-notice");
+  if (await notice.count())
+    await popupFoot(page)
+      .getByRole("button", { name: /Got it/ })
+      .click();
+  await expect(notice).toHaveCount(0);
+}
+
+/** Click a cell, choose plan / propose in its card, set the options, confirm with Enter. */
+async function draft(page: Page, action: RegExp, at: string, o: UseOpts) {
+  await dismissStageIntro(page);
+  const card = page.getByTestId("cell-card");
+  if (await card.count()) await page.keyboard.press("Escape");
   await cell(page, at).click();
+  await card.getByRole("button", { name: action }).click();
   if (o.second) await cell(page, o.second).click();
-  const side = page.locator("aside");
-  if (o.rule) await side.getByRole("button", { name: new RegExp(`${o.rule}$`) }).click();
-  if (o.line) await side.getByRole("button", { name: o.line }).click();
-  if (o.advice) await side.getByRole("button", { name: o.advice, exact: true }).click();
+  const option = (text: string | RegExp) => card.locator(".tt-seg-btn", { hasText: text }).first().click();
+  if (o.rule) await option(new RegExp(`. ${o.rule}\\b`));
+  if (o.line) await option(o.line);
+  if (o.advice) await option(new RegExp(`. ${o.advice}$`));
   await page.keyboard.press("Enter");
-  await expect(side.getByRole("button", { name: /^(Propose|Plan as use)/ })).toHaveCount(0);
+  await expect(card).toHaveCount(0);
 }
 
 /** Plan the next empty use of the player's own power at cell `at` (with the power's options). */
-export const planUse = (page: Page, at: string, o: UseOpts = {}) => draft(page, /^Plan use/, at, o);
+export const planUse = (page: Page, at: string, o: UseOpts = {}) => draft(page, /^Plan here/, at, o);
 
 /** Propose a use of the power the player's layer fits, at cell `at`. */
-export const proposeUse = (page: Page, at: string, o: UseOpts = {}) => draft(page, /^Propose/, at, o);
+export const proposeUse = (page: Page, at: string, o: UseOpts = {}) => draft(page, /^Propose for/, at, o);
 
 /** Lock in (and confirm): the player's uses are final for the round. */
 export async function lockIn(page: Page) {

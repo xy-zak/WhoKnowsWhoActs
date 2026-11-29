@@ -529,6 +529,7 @@ A new session was created with a scenario and configuration.
       "id": "example",
       "name": "Example",
       "description": "",
+      "mapIcons": "themed",
       "powers": {
         "Pa": {
           "name": "Water board",
@@ -3036,9 +3037,9 @@ Telemetry is fine-grained interface behaviour. It **never changes game state** a
 | --- | --- | --- | --- | --- | --- |
 | [`screen_view`](#screen_view) | The player's client showed a new screen. | player | no | pseudonymous | ~10 per seat |
 | [`region_hover`](#region_hover) | The pointer rested on a cell of the map (recorded when it leaves). | player | no | pseudonymous | tens to hundreds per seat per round |
-| [`region_inspect`](#region_inspect) | The player opened or closed the info panel of a cell. | player | no | pseudonymous | tens per seat per round |
+| [`region_inspect`](#region_inspect) | The player opened or closed the card of a cell (on the board). | player | no | pseudonymous | tens per seat per round |
 | [`map_view_change`](#map_view_change) | The player panned or zoomed the map. | player | no | pseudonymous | 0–tens per seat per round |
-| [`tool_select`](#tool_select) | The player selected the propose tool or their power's tool (decide = plan a use), or deselected. | player | no | pseudonymous | tens per seat per round |
+| [`tool_select`](#tool_select) | The player chose to propose or to plan a use of their power (decide) in a cell's card, or went back (null). | player | no | pseudonymous | tens per seat per round |
 | [`action_draft`](#action_draft) | Confirmation step of a proposal or a planned use: opened, cancelled or confirmed. | player | no | pseudonymous | ≥ number of actions |
 | [`focus_change`](#focus_change) | The game window gained or lost keyboard focus. | player | no | pseudonymous | 0–n |
 | [`visibility_change`](#visibility_change) | The game tab became hidden or visible (tab switch, minimise). | player | no | pseudonymous | 0–n |
@@ -3138,11 +3139,11 @@ The pointer rested on a cell of the map (recorded when it leaves).
 
 ### `region_inspect`
 
-The player opened or closed the info panel of a cell.
+The player opened or closed the card of a cell (on the board).
 
 |  |  |
 | --- | --- |
-| **Trigger** | Player clicks a cell (open) or closes/replaces the panel (close). |
+| **Trigger** | Player clicks a cell (open), or closes the card, clicks another cell or confirms a use from it (close). |
 | **Caused by** | player |
 | **Changes game state** | no |
 | **Visible to** | Facilitator |
@@ -3153,9 +3154,9 @@ The player opened or closed the info panel of a cell.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `regionId` | `string` | Inspected cell, e.g. 'C3' (the panel shows its state and what the player's layer says about it) |
-| `action` | `"open" \| "close"` | Panel opened or closed |
-| `durationMs` | `number ≥ 0 \| null` | How long the panel was open (close only) (milliseconds) |
+| `regionId` | `string` | Inspected cell, e.g. 'C3' (the card shows its state, the next-round sum and what the player's layer says about it) |
+| `action` | `"open" \| "close"` | Card opened or closed |
+| `durationMs` | `number ≥ 0 \| null` | How long the card was open (close only) (milliseconds) |
 
 <details><summary>Example row</summary>
 
@@ -3232,11 +3233,11 @@ The player panned or zoomed the map.
 
 ### `tool_select`
 
-The player selected the propose tool or their power's tool (decide = plan a use), or deselected.
+The player chose to propose or to plan a use of their power (decide) in a cell's card, or went back (null).
 
 |  |  |
 | --- | --- |
-| **Trigger** | Player clicks a tool button or presses its keyboard shortcut. |
+| **Trigger** | Player presses 'Plan here' / 'Propose for …' in a cell's card (or D / P), 'Change' on a planned use or 'Plan this' on a proposal (decide); 'Back' or Esc while drafting (null). |
 | **Caused by** | player |
 | **Changes game state** | no |
 | **Visible to** | Facilitator |
@@ -3247,7 +3248,7 @@ The player selected the propose tool or their power's tool (decide = plan a use)
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `tool` | `"propose" \| "decide" \| null` | Selected tool (null = none) |
+| `tool` | `"propose" \| "decide" \| null` | Chosen action (null = none) |
 
 <details><summary>Example row</summary>
 
@@ -3277,7 +3278,7 @@ Confirmation step of a proposal or a planned use: opened, cancelled or confirmed
 
 |  |  |
 | --- | --- |
-| **Trigger** | Player picks a target on the map with a tool selected (opened), then confirms or cancels. A confirmed decide only plans the use; locking in is separate. |
+| **Trigger** | The use drafted in a cell's card is complete (opened), then the player confirms or goes back (cancelled). 'Plan this' on a proposal logs opened and confirmed at once. A confirmed decide only plans the use; locking in is separate. |
 | **Caused by** | player |
 | **Changes game state** | no |
 | **Visible to** | Facilitator |

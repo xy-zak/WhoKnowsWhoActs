@@ -2,9 +2,7 @@
 
 History of [ARCHITECTURE.md](../ARCHITECTURE.md). Newest first. How entries are written: [README.md](README.md).
 
-## Unreleased
-
-### Not yet committed · documents `bc7700e`, `9db0947`, `723ae8c`, `db88031`
+### 2026-11-29 · `9557147` · Docs for the water game: architecture, runbook, aesthetics, data, networking, transcription and README; change logs
 
 - **Type:** Feature
 - **Change:** The hand-written text now describes the water game: the purpose table (what the harness provides, what the game adds, what is still open), the glossary (power, knowledge layer, stage, condition, board, cell, use, plan and lock in, resolution, system health, skin), the code layout with the new `game/` module, `stages.ts` and `scripts/boards.ts`, and the event-sourcing, lifecycle and projection diagrams and tables. New: a sub-section "Stages within the game" with its own diagram, a diagram of how a round ends, a validator table with the `locked` reason, and an extension guide for rules, board files, stages and skins.

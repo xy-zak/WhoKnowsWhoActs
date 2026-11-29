@@ -76,6 +76,7 @@ export const GROUPS = [
     sources: [
       `${C}/map/**`,
       `${C}/player/Game.tsx`,
+      `${C}/player/game/**`,
       "packages/shared/src/game/**",
       "packages/shared/src/board.ts",
       "packages/shared/src/projections.ts",
@@ -87,7 +88,7 @@ export const GROUPS = [
     title: "Proposing and deciding",
     intro:
       "A player acts on the sub-square of their power type (here Pd → Kd) in the square they pick. Every action is confirmed first.",
-    sources: [`${C}/map/**`, `${C}/player/Game.tsx`, "packages/shared/src/game/**"],
+    sources: [`${C}/map/**`, `${C}/player/Game.tsx`, `${C}/player/game/**`, "packages/shared/src/game/**"],
   },
   {
     id: "following",
@@ -111,7 +112,12 @@ export const GROUPS = [
     id: "steering",
     title: "Steering the session",
     intro: "The facilitator's tools, and what the players see when they are used.",
-    sources: [`${C}/facilitator/live/**`, `${C}/facilitator/seats.tsx`, `${C}/player/Game.tsx`],
+    sources: [
+      `${C}/facilitator/live/**`,
+      `${C}/facilitator/seats.tsx`,
+      `${C}/player/Game.tsx`,
+      `${C}/player/game/**`,
+    ],
   },
   {
     id: "wrap-up",
@@ -217,10 +223,10 @@ export const SHOTS = [
 
   // 4. map
   { id: "client/07-game-round-start", group: "map", title: "Start of round 1", size: "half" },
-  { id: "client/08-game-square-selected", group: "map", title: "Square selected", size: "half" },
-  { id: "client/part-status-line", group: "map", title: "Status line", size: "full" },
+  { id: "client/08-game-square-selected", group: "map", title: "Cell card", size: "half" },
+  { id: "client/part-status-line", group: "map", title: "Round track", size: "full" },
   { id: "client/part-map-detail", group: "map", title: "Map close-up", size: "small" },
-  { id: "client/part-square-panel", group: "map", title: "Square panel", size: "small" },
+  { id: "client/part-square-panel", group: "map", title: "Cell card: the next-round sum", size: "small" },
   {
     id: "client/part-map-tooltip",
     group: "map",
@@ -230,11 +236,11 @@ export const SHOTS = [
   },
 
   // 5. actions
-  { id: "client/part-tool-bar", group: "actions", title: "Tools", size: "full" },
-  { id: "client/10-game-propose-tool", group: "actions", title: "Propose tool", size: "half" },
-  { id: "client/09-game-confirm", group: "actions", title: "Confirmation", size: "half" },
-  { id: "client/part-confirm-prompt", group: "actions", title: "Confirm or cancel", size: "small" },
-  { id: "client/11-game-marks", group: "actions", title: "Marks on the map", size: "half" },
+  { id: "client/part-tool-bar", group: "actions", title: "Shared health", size: "small" },
+  { id: "client/10-game-propose-tool", group: "actions", title: "Proposing from a cell", size: "half" },
+  { id: "client/09-game-confirm", group: "actions", title: "Planning a use", size: "half" },
+  { id: "client/part-confirm-prompt", group: "actions", title: "A use's options", size: "small" },
+  { id: "client/11-game-marks", group: "actions", title: "Pieces on the board", size: "half" },
 
   // 6. following
   { id: "server/live-02-round", group: "following", title: "LIVE during round 1", size: "full" },
@@ -281,7 +287,7 @@ export const SHOTS = [
     id: "client/part-other-players-and-messages",
     group: "steering",
     subgroup: "Messages and notes",
-    title: "Messages",
+    title: "Around the table and messages",
     size: "small",
   },
   { id: "server/live-03-paused", group: "steering", subgroup: "Pausing", title: "Paused", size: "half" },
@@ -610,7 +616,7 @@ export const SHOTS = [
     title: "Game on the small grid",
     size: "half",
     scenario: "small-grid",
-    sources: [`${C}/player/Game.tsx`],
+    sources: [`${C}/player/Game.tsx`, `${C}/player/game/**`],
   },
 
   // 13. display
@@ -623,7 +629,7 @@ export const SHOTS = [
     group: "display",
     title: "OpenDyslexic, large text",
     size: "half",
-    sources: [`${C}/player/Game.tsx`],
+    sources: [`${C}/player/Game.tsx`, `${C}/player/game/**`],
   },
   {
     id: "server/popup-display-settings",

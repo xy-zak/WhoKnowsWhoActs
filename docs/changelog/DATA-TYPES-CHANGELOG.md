@@ -2,9 +2,7 @@
 
 History of [DATA-TYPES.md](../DATA-TYPES.md). Newest first. How entries are written: [README.md](README.md).
 
-## Unreleased
-
-### Not yet committed · documents `bc7700e`, `9db0947`, `723ae8c`, `db88031`
+### 2026-11-29 · `9557147` · Docs for the water game: architecture, runbook, aesthetics, data, networking, transcription and README; change logs
 
 - **Type:** Feature
 - **Change:** The overview names the new action and session-flow events with their volume per session (about 170–280 and 30–40), "One action, all its traces" is rewritten around a water-game proposal (Drain North-west) with its diagram and `actions.csv` columns, and the label-pairing text explains powers fixed per session and layers given per stage. In the generated tables, a use and a cell change now appear as the named types `Use` and `CellChange` instead of `any` or a list of unnamed objects.

@@ -197,24 +197,26 @@ scenario(
     await p1.waitForTimeout(2000);
     await planUse(p1, "D4", { rule: "Let in" });
 
-    // player: a cell's panel, then a use being drafted
+    // player: a cell's card, then a use being drafted in it
     await cell(p1, "D4").click();
+    const card = p1.getByTestId("cell-card");
     await shot(p1, "client/08-game-square-selected");
-    await crop(p1, "client/part-square-panel", panel(p1, "Cell D4"));
-    await p1.getByRole("button", { name: /^Plan use/ }).click();
+    await crop(p1, "client/part-square-panel", card);
     await cell(p1, "B2").click();
+    await card.getByRole("button", { name: /^Plan here/ }).click();
     await shot(p1, "client/09-game-confirm");
-    await crop(p1, "client/part-confirm-prompt", panel(p1, "Use 2"));
+    await crop(p1, "client/part-confirm-prompt", p1.getByTestId("draft"));
     await p1.keyboard.press("Enter");
-    await expect(p1.locator("aside").getByRole("button", { name: /^Plan as use/ })).toHaveCount(0);
+    await expect(card).toHaveCount(0);
 
-    // player: the Propose tool, hovering a cell previews the cells the use would change
+    // player: proposing from a cell's card (the forecast and the pieces stay on the board)
+    await cell(p1, "E2").click();
     await p1.keyboard.press("p");
-    await cell(p1, "E2").hover({ force: true });
-    await shot(p1, "client/10-game-propose-tool", { keepMouse: true });
-    await crop(p1, "client/part-tool-bar", p1.locator("div.row.panel").nth(1), { keepMouse: true });
+    await shot(p1, "client/10-game-propose-tool");
+    await crop(p1, "client/part-tool-bar", p1.getByTestId("health"));
     await p1.keyboard.press("Escape");
-    await crop(p1, "client/part-status-line", p1.locator("div.row.panel").first());
+    await p1.keyboard.press("Escape");
+    await crop(p1, "client/part-status-line", p1.getByTestId("round-track"));
     await crop(
       p1,
       "client/part-map-detail",
@@ -253,10 +255,7 @@ scenario(
     await tools.getByRole("button", { name: /Broadcast/ }).click();
     await tools.getByRole("button", { name: /Add note/ }).click();
     await expect(p1.getByText("Two minutes left: lock in soon.")).toBeVisible();
-    await crop(p1, "client/part-other-players-and-messages", [
-      panel(p1, "Other players"),
-      panel(p1, "Messages"),
-    ]);
+    await crop(p1, "client/part-other-players-and-messages", p1.locator("aside.tt-left"));
     await shot(p1, "client/11-game-marks");
 
     // facilitator: withdrawing a proposal asks first (cancelled here)

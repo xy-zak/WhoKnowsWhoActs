@@ -2,9 +2,7 @@
 
 History of [DATA-MANAGEMENT.md](../DATA-MANAGEMENT.md). Newest first. How entries are written: [README.md](README.md).
 
-## Unreleased
-
-### Not yet committed · documents `bc7700e`, `9db0947`, `723ae8c`, `db88031`
+### 2026-11-29 · `9557147` · Docs for the water game: architecture, runbook, aesthetics, data, networking, transcription and README; change logs
 
 - **Type:** Risk mitigation
 - **Change:** The data inventory (§ 3) and the data-flow diagram (§ 4) list the game's records: powers and layers per stage, proposals, plans and lock-ins, round and stage results, board files and the skin. § 11 lists the new export files (`stages.csv`, `rounds.csv`, `scores.csv`, `cells.csv`, `boards.json`) and which of them are non-personal or pseudonymous (linked to a person only through the participant code); § 10 states that an erasure leaves the round and stage results, so the erased seat's points and the map changes its uses caused remain, keyed by seat number only.

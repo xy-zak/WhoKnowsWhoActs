@@ -2,6 +2,7 @@
   "id": "abstract",
   "name": "Abstract (reference)",
   "description": "The same game without a theme: powers and layers are named by what they do (requirement T2).",
+  "mapIcons": "plain",
   "powers": {
     "Pa": {
       "name": "Player A",

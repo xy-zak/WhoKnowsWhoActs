@@ -2,9 +2,7 @@
 
 History of [SESSION-RUNBOOK.md](../SESSION-RUNBOOK.md). Newest first. How entries are written: [README.md](README.md).
 
-## Unreleased
-
-### Not yet committed · documents `bc7700e`, `9db0947`, `723ae8c`, `db88031`
+### 2026-11-29 · `9557147` · Docs for the water game: architecture, runbook, aesthetics, data, networking, transcription and README; change logs
 
 - **Type:** Feature
 - **Change:** The procedures follow the new session: practice, Setup 1 and Setup 2 in the overview diagram; preparing boards and skins and balancing the setup order across groups (§ 2); setup step 01 for boards, skin and setup order, step 02 for uses per round and the time limit, and step 09 for powers only. LIVE (§ 4.4) explains the stage stepper, what players see during and between rounds, **Withdraw** for a proposal and **Unlock** for a seat (replacing Revoke); the troubleshooting table (§ 6) adds a mistaken lock-in, uses locked in by the time limit, and a broken scenario, skin or briefing.

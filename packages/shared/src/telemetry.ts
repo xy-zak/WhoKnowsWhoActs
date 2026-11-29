@@ -59,8 +59,9 @@ export const TELEMETRY_DEFS = {
   }),
 
   region_inspect: defineRecord({
-    summary: "The player opened or closed the info panel of a cell.",
-    trigger: "Player clicks a cell (open) or closes/replaces the panel (close).",
+    summary: "The player opened or closed the card of a cell (on the board).",
+    trigger:
+      "Player clicks a cell (open), or closes the card, clicks another cell or confirms a use from it (close).",
     actors: ["player"],
     changesState: false,
     visibleTo: "Facilitator",
@@ -70,10 +71,10 @@ export const TELEMETRY_DEFS = {
       regionId: z
         .string()
         .describe(
-          "Inspected cell, e.g. 'C3' (the panel shows its state and what the player's layer says about it)",
+          "Inspected cell, e.g. 'C3' (the card shows its state, the next-round sum and what the player's layer says about it)",
         ),
-      action: z.enum(["open", "close"]).describe("Panel opened or closed"),
-      durationMs: Ms("How long the panel was open (close only)").nullable(),
+      action: z.enum(["open", "close"]).describe("Card opened or closed"),
+      durationMs: Ms("How long the card was open (close only)").nullable(),
     }),
     example: { regionId: "C3", action: "close", durationMs: 5320 },
   }),
@@ -98,21 +99,22 @@ export const TELEMETRY_DEFS = {
 
   tool_select: defineRecord({
     summary:
-      "The player selected the propose tool or their power's tool (decide = plan a use), or deselected.",
-    trigger: "Player clicks a tool button or presses its keyboard shortcut.",
+      "The player chose to propose or to plan a use of their power (decide) in a cell's card, or went back (null).",
+    trigger:
+      "Player presses 'Plan here' / 'Propose for …' in a cell's card (or D / P), 'Change' on a planned use or 'Plan this' on a proposal (decide); 'Back' or Esc while drafting (null).",
     actors: ["player"],
     changesState: false,
     visibleTo: "Facilitator",
     dataClass: "pseudonymous",
     frequency: "tens per seat per round",
-    payload: z.object({ tool: ActionKindSchema.nullable().describe("Selected tool (null = none)") }),
+    payload: z.object({ tool: ActionKindSchema.nullable().describe("Chosen action (null = none)") }),
     example: { tool: "propose" },
   }),
 
   action_draft: defineRecord({
     summary: "Confirmation step of a proposal or a planned use: opened, cancelled or confirmed.",
     trigger:
-      "Player picks a target on the map with a tool selected (opened), then confirms or cancels. A confirmed decide only plans the use; locking in is separate.",
+      "The use drafted in a cell's card is complete (opened), then the player confirms or goes back (cancelled). 'Plan this' on a proposal logs opened and confirmed at once. A confirmed decide only plans the use; locking in is separate.",
     actors: ["player"],
     changesState: false,
     visibleTo: "Facilitator",

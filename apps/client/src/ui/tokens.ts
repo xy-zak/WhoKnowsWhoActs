@@ -221,21 +221,27 @@ const DEFS: Array<{
   },
   {
     token: "land-farm",
-    role: "Map: background of a farm cell (always with its letter F; only on the map, its legend and the Cell panel)",
-    value: (t) => mix(cat(t, "base"), cat(t, "yellow"), t === "latte" ? 0.22 : 0.12),
-    source: (t) => `base + ${t === "latte" ? 22 : 12}% yellow`,
+    role: "Map: background of a farm cell (always with its farm icon or letter F; only on the map, its legend and the cell card)",
+    value: (t) => mix(cat(t, "base"), cat(t, "yellow"), t === "latte" ? 0.22 : 0.17),
+    source: (t) => `base + ${t === "latte" ? 22 : 17}% yellow`,
   },
   {
     token: "land-nature",
-    role: "Map: background of a nature cell (always with its letter N; only on the map, its legend and the Cell panel)",
-    value: (t) => mix(cat(t, "base"), cat(t, "teal"), t === "latte" ? 0.18 : 0.12),
-    source: (t) => `base + ${t === "latte" ? 18 : 12}% teal`,
+    role: "Map: background of a nature cell (always with its tree icon or letter N; only on the map, its legend and the cell card)",
+    value: (t) => mix(cat(t, "base"), cat(t, "green"), t === "latte" ? 0.18 : 0.17),
+    source: (t) => `base + ${t === "latte" ? 18 : 17}% green`,
   },
   {
     token: "water",
-    role: "Map: the water in a cell, filled from the bottom up to its level (the level is always written as a number too)",
+    role: "Map: background of water swatches (legend, the facilitator's small maps)",
     value: (t) => mix(cat(t, "base"), cat(t, "sky"), t === "latte" ? 0.45 : 0.3),
     source: (t) => `base + ${t === "latte" ? 45 : 30}% sky`,
+  },
+  {
+    token: "water-drop",
+    role: "Map: a filled water droplet, one per level (the level is always written as a small number too)",
+    value: (t) => (t === "latte" ? mix(cat(t, "sky"), "#000000", 0.3) : cat(t, "sky")),
+    source: (t) => (t === "latte" ? "sky −30%" : "sky"),
   },
   ...KNOWLEDGE_DEFS(),
 ];
@@ -293,6 +299,7 @@ const HIGH_CONTRAST: Record<string, string> = {
   "land-farm": "#2a2410",
   "land-nature": "#0e2622",
   water: "#0b2c45",
+  "water-drop": "#5cc8ff",
   ...Object.fromEntries(
     KNOWLEDGE_LETTERS.flatMap((l) => [
       [`k-${l}`, KNOWLEDGE_COLOURS[l].contrast],
@@ -402,6 +409,9 @@ export const CONTRAST_PAIRS: Array<[string, string, number]> = [
   ["text", "water", 4.5],
   ["muted", "land-farm", 4.5],
   ["muted", "land-nature", 4.5],
+  // droplets (filled: water-drop; empty: an outline in muted) on both land tints, as graphics (≥ 3:1)
+  ["water-drop", "land-farm", 3],
+  ["water-drop", "land-nature", 3],
   ...KNOWLEDGE_LETTERS.flatMap(
     (l): Array<[string, string, number]> => [
       [`k-${l}`, "panel", 3],

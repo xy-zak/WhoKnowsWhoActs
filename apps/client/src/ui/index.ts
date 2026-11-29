@@ -10,7 +10,7 @@ export { LevelMeter, RecordingBanner, RecTag } from "./audio";
 export { useBusy } from "./busy";
 export * from "./components";
 export { DisplaySettings } from "./DisplaySettings";
-export { Icon } from "./Icon";
+export { Icon, SvgIcon } from "./Icon";
 export type { IconName } from "./icons";
 export { useNow } from "./now";
 export { ConfirmProvider, Popup, useConfirm, usePromptReason } from "./Popup";

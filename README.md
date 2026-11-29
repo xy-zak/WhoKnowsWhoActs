@@ -6,7 +6,7 @@ A **research game harness** for a four-player, map-based serious game played on 
 | --- | --- |
 | ![Facilitator LIVE tab in Mocha: lifecycle stepper, NEXT and TOOLS panels, the seats table, the composite map and live mirrors of every player's screen](docs/img/server/theme-mocha.png) | ![Setup at step 01: scenario, game rules and a preview of the board](docs/img/server/setup-scenario.png) |
 | **Player · game (Latte)** | **Player · game (Mocha)** |
-| ![Player game screen in Latte: status line, tools, the map with this player's own knowledge and the proposals, the side panel and a message from the facilitator](docs/img/client/11-game-marks.png) | ![The same player screen in Mocha](docs/img/client/theme-mocha.png) |
+| ![Player game screen in Latte (before the game-table redesign: see the screenshot gallery for the current one)](docs/img/client/11-game-marks.png) | ![The same player screen in Mocha](docs/img/client/theme-mocha.png) |
 
 *Screenshots use scripted players, at full-screen size (1920 × 1080). **[All screenshots](docs/img/SCREENSHOTS.md)**, grouped by functionality: every setup step, the live panels, popups, wrap-up, database and replay (`docs/img/server/`), and every player screen (`docs/img/client/`).*
 

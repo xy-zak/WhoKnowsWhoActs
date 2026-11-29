@@ -2,9 +2,7 @@
 
 History of [AESTHETIC-RULES.md](../AESTHETIC-RULES.md). Newest first. How entries are written: [README.md](README.md).
 
-## Unreleased
-
-### Not yet committed · documents `bc7700e`, `9db0947`, `723ae8c`, `db88031`
+### 2026-11-29 · `9557147` · Docs for the water game: architecture, runbook, aesthetics, data, networking, transcription and README; change logs
 
 - **Type:** Feature
 - **Change:** § 2.2's reserved meanings now cover the map: one colour per power and its matching layer (`--k-a…d`), the land and water tokens, and the marks for a proposal (hatched), a planned use (dashed) and a locked-in use (solid); a new table shows that every map signal also has a letter, number, glyph or pattern. Text on a filled power colour uses `--k-x-on` (the slot tags on the map were changed to follow it), the commit steps read 07/11 instead of 06/10, and §§ 3 and 7–11 cover the player side panel, cell hover text, the lock-in, unlock and withdraw confirmations and the **Plan use** key.

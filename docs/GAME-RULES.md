@@ -146,6 +146,8 @@ All locked-in uses take effect at once, in a fixed order, so it never matters wh
 | What a use did (e.g. "delivered 12 (well site)") | only for their own uses | ✓ |
 | Private scores | their own live; all at the end of a stage | ✓ live |
 
+**The forecast** *(implementation choice, the game UI)*. The player's board shows, for every cell, where its level is heading by the end of the round from what that player can know: **level now + this round's weather + the province's standing rule (or the player's own new rule) + the player's own planned uses**, and marks the other three roles as unknown (`?`). It runs the real resolution (§ 6) on the public map with only the player's own uses (`forecastRound`, `packages/shared/src/game/forecast.ts`), so clamping and the order of the steps match the server. It reads nothing beyond the player's view: a campaign's effect is exact only for the player who holds the trust layer, otherwise it is shown as "if the farm follows". It is computed in the browser and never recorded; the same help is there in both conditions. How the board and the cell card show it: AESTHETIC-RULES § 2.2 and § 12.
+
 The server builds each player's view (`playerView`, `packages/shared/src/projections.ts`) and never sends what a player may not see. The round summary shows other seats' uses and the net change of each cell, but not the effect of another seat's use, because "delivered 12 (well site)" would give the water company's layer and score away (requirement K7).
 
 ## 9. Rule sets and versions
@@ -219,12 +221,12 @@ A **board file** (`BoardFile`, `packages/shared/src/game/boardFile.ts`) holds th
 
 ## 11. Skins
 
-A **skin** (`config/skins/<id>.json`, schema `SkinSchema` in `packages/shared/src/game/skin.ts`) holds every name a player sees and nothing else: the powers (name, what one use is called, one or two sentences), the layers, land uses, levels, provinces, rules, advice, ground types, trust levels, bars, stage names and a few words. No numbers, no rules (requirements T1–T5).
+A **skin** (`config/skins/<id>.json`, schema `SkinSchema` in `packages/shared/src/game/skin.ts`) holds every name a player sees and nothing else: the powers (name, what one use is called, one or two sentences), the layers, land uses, levels, provinces, rules, advice, ground types, trust levels, bars, stage names and a few words. No numbers, no rules (requirements T1–T5). Its one non-name field, `mapIcons`, says whether the game screen draws pictures (`themed`: farm, tree, droplets, rain, sun and an icon per role) or only letters and shapes (`plain`).
 
 | Skin | Use |
 | --- | --- |
-| `water` | the themed version: water board, water company, nature fund, farm advisory; farms and nature |
-| `abstract` | the reference version: Player A–D, zone rules, pumps, claims, line signals; F and N cells |
+| `water` | the themed version: water board, water company, nature fund, farm advisory; farms and nature (`mapIcons: themed`) |
+| `abstract` | the reference version: Player A–D, zone rules, pumps, claims, line signals; F and N cells (`mapIcons: plain`, so the pictures carry no theme either) |
 
 The facilitator picks the skin in setup step 01; the whole skin is recorded in `SessionCreated.skin`. Cell, province and line ids and every number are the same in every skin. The **briefing** (`config/briefing.md`) is written with placeholders that the skin, the rules and the session's settings fill in when a session is created, e.g. `{{skin.powers.Pa.name}}`, `{{numbers.collapseLine}}` or `{{config.game.roundsPerCondition}}`; a placeholder that names nothing stops the session from being created; the hash recorded with `BriefingAcknowledged` is that of the composed text.
 

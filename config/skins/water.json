@@ -2,6 +2,7 @@
   "id": "water",
   "name": "Water (themed)",
   "description": "Water management in a fictional place: four organisations share one map of farms and nature.",
+  "mapIcons": "themed",
   "powers": {
     "Pa": {
       "name": "Water board",

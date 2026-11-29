@@ -2,9 +2,7 @@
 
 History of [GAME-RULES.md](../GAME-RULES.md). Newest first. How entries are written: [README.md](README.md).
 
-## Unreleased
-
-### Not yet committed · documents `db88031`
+### 2026-11-29 · `9557147` · Docs for the water game: architecture, runbook, aesthetics, data, networking, transcription and README; change logs
 
 - **Type:** Bug fix
 - **Change:** § 11 now names the third kind of briefing placeholder, the session's settings (`{{config.game.roundsPerCondition}}`), and says that a placeholder naming nothing stops the session from being created.

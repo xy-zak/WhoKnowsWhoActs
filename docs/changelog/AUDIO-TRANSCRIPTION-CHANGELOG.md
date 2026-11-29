@@ -2,9 +2,7 @@
 
 History of [AUDIO-TRANSCRIPTION.md](../AUDIO-TRANSCRIPTION.md). Newest first. How entries are written: [README.md](README.md).
 
-## Unreleased
-
-### Not yet committed · documents `bc7700e`, `9db0947`, `723ae8c`, `db88031`
+### 2026-11-29 · `9557147` · Docs for the water game: architecture, runbook, aesthetics, data, networking, transcription and README; change logs
 
 - **Type:** Risk mitigation
 - **Change:** Game terms follow the water game: cells such as `C3` on a 6 × 6 map instead of squares, locked-in uses instead of decisions, and the proposed column `square_id` renamed `cell_id`; the proposed `transcripts.csv` adds `stage` and `condition`. § 7's marker table and its mock-ups are rebuilt as water-game sessions, and open question 12 is marked settled.

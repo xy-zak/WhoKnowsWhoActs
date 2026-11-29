@@ -27,6 +27,12 @@ export const SkinSchema = z
       .describe("Skin id, e.g. 'water' or 'abstract'"),
     name: Name.describe("Name of the skin (facilitator only)"),
     description: Text.default(""),
+    mapIcons: z
+      .enum(["themed", "plain"])
+      .default("themed")
+      .describe(
+        "Pictures on the game screen: 'themed' (farm, tree, droplets, rain, sun and an icon per power) or 'plain' (letters and shapes only, for a skin without a theme)",
+      ),
     powers: z
       .object(
         Object.fromEntries(
@@ -140,6 +146,7 @@ export const EXAMPLE_SKIN: Skin = {
   id: "example",
   name: "Example",
   description: "",
+  mapIcons: "themed",
   powers: {
     Pa: { name: "Water board", action: "Set a province rule", description: "…" },
     Pb: { name: "Water company", action: "Drill a well", description: "…" },
