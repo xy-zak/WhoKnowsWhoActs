@@ -37,14 +37,14 @@ Related documents: [DATA-MANAGEMENT.md](DATA-MANAGEMENT.md) (why the data is col
 
 | Record kind | Stored in | Triggered by | Typical volume per session | Data class |
 | --- | --- | --- | --- | --- |
-| Game events: actions (`ProposalMade`, `DecisionMade`, `IntentRejected`) | `events` | Player confirms a propose or decide | ≈ 120 (4 players × 10 × 3 rounds) + rejections | pseudonymous |
-| Game events: session flow (`SessionCreated`, `RoundStarted`, `RoundCompleted`, `GameCompleted`, …) | `events` | Facilitator or system | ≈ 10–20 | non-personal |
-| Seat and label records (`SeatBound`, `SeatUnbound`, `LabelsAssigned`) | `events` | Facilitator in the lobby | ≈ 5–10 | pseudonymous |
+| Game events: actions (`UsePlanned`, `ProposalMade`, `DecisionMade`, `SeatLockedIn`, `IntentRejected`) | `events` | Player plans a use, proposes or locks in; the time limit or the facilitator locks in a seat that has not | ≈ 170–280 (4 seats × 7 rounds × a few plans, 2 locked-in uses and 1 lock-in, plus proposals) + rejections | pseudonymous |
+| Game events: session flow (`SessionCreated`, `StageStarted`, `RoundStarted`, `RoundResolved`, `RoundCompleted`, `StageCompleted`, `GameCompleted`, …) | `events` | Facilitator or system | ≈ 30–40 (3 stages, 7 rounds); `RoundResolved` is the largest payload: the whole map after the round and every change to it | non-personal |
+| Seat and label records (`SeatBound`, `SeatUnbound`, `LabelsAssigned`) | `events` | Facilitator in the lobby; the server again at the start of every stage (`LabelsAssigned`) | ≈ 8–12 | pseudonymous |
 | Consent records (`ConsentRecorded`) | `events` | Player submits the consent screen | 4 | pseudonymous · sensitive |
 | Demographics records (`DemographicsSubmitted`) | `events` (payload redacted in `events.csv` and the live log) | Player submits the questionnaire | 4 | pseudonymous · sensitive |
 | Briefing acknowledgements | `events` | Player confirms the briefing | 4 | pseudonymous |
 | Connection events (`PlayerConnected`, `PlayerDisconnected`) | `events` | Browser connects/disconnects | ≈ 4 + reconnects | pseudonymous |
-| Facilitator / audit events (`SessionNote`, `FacilitatorBroadcast`, `ActionRevoked`, `GamePaused`, `GameResumed`, `ParticipantWithdrawn`, `SessionClosed`, `SessionAborted`) | `events` | Facilitator (or system on disconnect/erasure) | 0–20 | mostly non-personal |
+| Facilitator / audit events (`SessionNote`, `FacilitatorBroadcast`, `ActionRevoked`, `SeatUnlocked`, `GamePaused`, `GameResumed`, `ParticipantWithdrawn`, `SessionClosed`, `SessionAborted`) | `events` | Facilitator (or system on disconnect/erasure) | 0–20 | mostly non-personal |
 | UI telemetry (hover, inspect, pan/zoom, tool, confirm, focus, visibility, idle, screen) | `telemetry` | Player's interface use, **after consent only** | hundreds to a few thousand | pseudonymous |
 | Delivery acks and clock sync (`state_received`, `clock_sync`) | `telemetry` | Every state push / every 60 s | hundreds | pseudonymous / non-personal |
 | Microphone audio (sessions that record it): raw 16 kHz mono PCM, 5 s chunks | Encrypted `.wka` files in `data/audio/<sessionId>/`; track and chunk rows in `audio_tracks`, `audio_chunks` | Player's browser while the seat should record | about 115 MB per seat per hour | **voice** (identifying) |
@@ -1904,7 +1904,7 @@ A player planned (or cleared) one of their uses this round. Plans can change fre
 | Field | Type | Description |
 | --- | --- | --- |
 | `slot` | `integer 1–5` | Which of the seat's uses this round (1, 2, …) |
-| `use` | `any \| null` | The planned use (null = the slot was cleared) |
+| `use` | `Use \| null` | The planned use (null = the slot was cleared) |
 | `regionId` | `string \| null` | Target of the planned use (null when cleared) |
 | `msSinceRoundStart` | `number ≥ 0` | Active (un-paused) server time since the round started (milliseconds) |
 
@@ -1956,7 +1956,7 @@ A player proposed a use of the power their knowledge layer fits (their own power
 | Field | Type | Description |
 | --- | --- | --- |
 | `regionId` | `string` | Target of the use, the same in every skin: a province ('NW'), a cell ('C3'), a parcel ('C3+C4') or a line ('row 3', 'col C') |
-| `use` | `any` | One use of a power: rule (water board), well (water company), parcel (nature fund) or campaign (farm advisory) |
+| `use` | `Use` | One use of a power: rule (water board), well (water company), parcel (nature fund) or campaign (farm advisory) |
 | `power` | `"Pa" \| "Pb" \| "Pc" \| "Pd"` | The power proposed: the one the proposer's layer fits |
 | `forSeat` | `integer 1–4 \| null` | The seat holding that power, to whom the proposal is aimed (null if nobody holds it) |
 | `quotaUsed` | `integer ≥ 1` | Proposals this seat has made this round, including this one |
@@ -2018,7 +2018,7 @@ One use of a player's own power, locked in. It takes effect when the round resol
 | Field | Type | Description |
 | --- | --- | --- |
 | `regionId` | `string` | Target of the use, the same in every skin: a province ('NW'), a cell ('C3'), a parcel ('C3+C4') or a line ('row 3', 'col C') |
-| `use` | `any` | One use of a power: rule (water board), well (water company), parcel (nature fund) or campaign (farm advisory) |
+| `use` | `Use` | One use of a power: rule (water board), well (water company), parcel (nature fund) or campaign (farm advisory) |
 | `slot` | `integer 1–5` | Which of the seat's uses this round (1, 2, …) |
 | `quotaUsed` | `integer ≥ 1` | Uses this seat has locked in this round, including this one |
 | `quotaLimit` | `integer \| null` | Uses per seat this round |
@@ -2274,7 +2274,7 @@ Every locked-in use of the round took effect at once, in the fixed order (parcel
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `changes` | `array<any>` | Every change to a cell, in the order of the steps |
+| `changes` | `array<CellChange>` | Every change to a cell, in the order of the steps |
 | `ruleChanges` | `array<object>` | Province rules set this round (from → to) |
 | `ruleChanges[].seat` | `integer 1–4` | Seat number (1–4) within the session |
 | `ruleChanges[].seq` | `integer` | — |
@@ -3574,7 +3574,7 @@ The browser's answer when the game asked for the microphone, or a later change o
 
 ## One action, all its traces
 
-What is stored when seat 2 (power type `Pb`) looks at square **C7**, opens its info panel, selects the *Propose* tool and proposes it. The proposal lands on sub-square **C7-Kb**, the sub-square of the seat's power type ([GAME-RULES.md § 3](GAME-RULES.md#3-what-a-player-can-act-on)). Telemetry rows reach the `telemetry` table through the server in batches; the diagram shows the logical order.
+What is stored when seat 2 proposes a use to another seat. Seat 2 holds the water company (`Pb`). In Setup 1, played separated with pairing D1, it holds the ground-types layer (`Ka`), which fits the water board's power (`Pa`, seat 1), so seat 2 proposes water-board rules ([GAME-RULES.md § 4](GAME-RULES.md#4-powers-and-knowledge-layers)). It looks at cell **B2**, opens its info panel (B2's state, and its ground type from the seat's layer), selects the *Propose* tool, clicks B2 again and confirms **Drain North-west**: B2 lies in province `NW`, and a rule is set for a whole province. Telemetry rows reach the `telemetry` table through the server in batches; the diagram shows the logical order.
 
 ```mermaid
 sequenceDiagram
@@ -3587,44 +3587,46 @@ sequenceDiagram
   participant O as Other player clients
   S->>C: state (seq 57)
   C->>T: state_received seq 57
-  U->>C: pointer enters sub-square C7-Kb
-  C-->>S: presence C7-Kb (live mirror only, not stored)
-  U->>C: click square C7
-  C->>T: region_inspect open C7
+  U->>C: pointer enters cell B2
+  C-->>S: presence B2 (live mirror only, not stored)
+  U->>C: click cell B2
+  C->>T: region_inspect open B2
   U->>C: move to toolbar, choose Propose
-  C->>T: region_hover C7-Kb, 2310 ms
+  C->>T: region_hover B2, 2310 ms
   C->>T: tool_select propose
-  U->>C: click square C7 with the Propose tool
-  C->>T: action_draft opened
-  U->>C: confirm
-  C->>T: action_draft confirmed
-  C->>S: intent (clientSeq 7, propose, C7-Kb)
-  S->>E: ProposalMade seq 58 (no score changes)
+  U->>C: click cell B2 with the Propose tool
+  C->>T: action_draft opened NW
+  U->>C: confirm Drain North-west (Enter)
+  C->>T: action_draft confirmed NW
+  C->>S: intent (clientSeq 7, propose, Drain NW)
+  S->>E: ProposalMade seq 58 (power Pa, forSeat 1)
   S-->>C: ack ok, seq 58
-  S->>O: state (seq 58), C7-Kb hatched for everyone
+  S->>O: state (seq 58), Drain NW hatched for everyone
   S->>C: state (seq 58)
   C->>T: state_received seq 58
   U->>C: close the info panel
-  C->>T: region_hover C7-Kb, 2700 ms
+  C->>T: region_hover B2, 2700 ms
   C->>T: region_inspect close, 6120 ms
 ```
 
-The resulting rows, ordered by client time (t = 0 at the first `state_received`). Envelope columns repeated on every row (`session_id`, `seat` = 2, `participant_code`, `round` = 1) are omitted:
+The resulting rows, ordered by client time (t = 0 at the first `state_received`). Envelope columns repeated on every row (`session_id`, `seat` = 2, `participant_code`, `round` = 2, the first round of Setup 1 after the practice) are omitted:
 
 | t (ms) | Table | seq / id | Type | Payload | Notes |
 | ---: | --- | --- | --- | --- | --- |
 | 0 | telemetry | id 1201 | `state_received` | `{"seq":57}` | Player's screen now shows state 57 |
-| 2100 | telemetry | id 1202 | `region_inspect` | `{"regionId":"C7","action":"open","durationMs":null}` | Info panel of square C7 opened (shows the seat's own Kb score) |
-| 3810 | telemetry | id 1203 | `region_hover` | `{"regionId":"C7-Kb","durationMs":2310}` | Pointer had rested on C7-Kb since t = 1500 |
+| 2100 | telemetry | id 1202 | `region_inspect` | `{"regionId":"B2","action":"open","durationMs":null}` | Info panel of cell B2 opened (its land and water level, and its ground type from the seat's layer) |
+| 3810 | telemetry | id 1203 | `region_hover` | `{"regionId":"B2","durationMs":2310}` | Pointer had rested on B2 since t = 1500 |
 | 4050 | telemetry | id 1204 | `tool_select` | `{"tool":"propose"}` | |
-| 5600 | telemetry | id 1205 | `action_draft` | `{"kind":"propose","regionId":"C7-Kb","outcome":"opened"}` | Confirmation prompt shown |
-| 6900 | telemetry | id 1206 | `action_draft` | `{"kind":"propose","regionId":"C7-Kb","outcome":"confirmed"}` | |
-| 6903 | **events** | **seq 58** | **`ProposalMade`** | `{"regionId":"C7-Kb","quotaUsed":2,"quotaLimit":5,"priorProposals":[3],"priorDecisions":[],"msSinceRoundStart":51234,"scoreChanges":[]}` | `client_ts` = t 6900, `client_seq` = 7, `actor_kind` = player |
+| 5600 | telemetry | id 1205 | `action_draft` | `{"kind":"propose","regionId":"NW","outcome":"opened"}` | The draft is a rule for B2's province (Drain is the default unless `NW` drains already) |
+| 6900 | telemetry | id 1206 | `action_draft` | `{"kind":"propose","regionId":"NW","outcome":"confirmed"}` | |
+| 6903 | **events** | **seq 58** | **`ProposalMade`** | `{"regionId":"NW","use":{"power":"rule","province":"NW","rule":"drain"},"power":"Pa","forSeat":1,"quotaUsed":1,"quotaLimit":null,"priorProposals":[],"msSinceRoundStart":51234}` | `client_ts` = t 6900, `client_seq` = 7, `actor_kind` = player |
 | 6910 | telemetry | id 1207 | `state_received` | `{"seq":58}` | The other three clients send their own `state_received` 58 rows |
-| 7900 | telemetry | id 1208 | `region_hover` | `{"regionId":"C7-Kb","durationMs":2700}` | Second hover, from t = 5200 |
-| 8220 | telemetry | id 1209 | `region_inspect` | `{"regionId":"C7","action":"close","durationMs":6120}` | |
+| 7900 | telemetry | id 1208 | `region_hover` | `{"regionId":"B2","durationMs":2700}` | Second hover, from t = 5200 |
+| 8220 | telemetry | id 1209 | `region_inspect` | `{"regionId":"B2","action":"close","durationMs":6120}` | |
 
-In `actions.csv` this becomes one row with `reaction_ms` = 6903 (from seeing state 57 to the accepted proposal), `ms_since_prev_own_action` measured from this seat's previous action in the round, `prior_proposals` = `3`, `square_id` = `C7`, `target_k` = `Kb`, an empty `score_changes` (a proposal changes no scores) and `map_score_after` equal to the map score before. A decision would fill the sub-square instead and record its score changes, e.g. `C7-Kb 6>10; C7-Ka 4>3; C7-Kc 5>4; C7-Kd 2>1`.
+In `actions.csv` this becomes one row with `stage` = `setup1`, `condition` = `separated`, `stage_round` = 1, `kind` = `propose`, `k_label` = `Ka`, `p_label` = `Pb`, `power` = `Pa`, `for_seat` = 1, `region_id` = `NW`, `option` = `drain`, `region_name` = `Drain North-west` (in the water skin), `reaction_ms` = 6903 (from seeing state 57 to the accepted proposal) and `ms_since_prev_own_action` measured from this seat's previous proposal or lock-in in the round. `slot`, `locked_by` and `effect` stay empty, because a proposal changes nothing; `health_after` is system health once round 2 has resolved. `events.csv`, `telemetry.csv` and `speech_segments.csv` carry the same `stage` and `condition` columns.
+
+If seat 1 (the water board) then plans Drain North-west and locks in, the plan is a `UsePlanned` event (in `events.csv` only), and **Lock in** is one intent that logs a `DecisionMade` for each planned use and then `SeatLockedIn`, all with the same `client_ts` and `client_seq`. The `DecisionMade` row in `actions.csv` has `kind` = `decide`, `power` = `Pa`, `for_seat` = 1, `slot` = 1, `locked_by` = `player` and `prior_proposals` = `2` (seat 2 proposed this use first). When the round resolves, `RoundResolved` records what every use did: `effect` fills in (e.g. `NW hold→drain; 9 cells changed`), and `rounds.csv`, `scores.csv` and `cells.csv` get the bars and health, every seat's points and the map after the round.
 
 ## Session configuration
 
@@ -3681,14 +3683,14 @@ Stored verbatim in `SessionCreated.config` and in `sessions.config_json`. Defaul
 
 ## Label pairings
 
-Every seat holds one knowledge type (K) and one power type (P). The facilitator does not choose K per seat: each seat keeps the K it holds, by default in seat order (seat 1 Ka, seat 2 Kb, seat 3 Kc, seat 4 Kd). **P is never chosen freely** either. It follows from one of two kinds of **pairing**, which the facilitator picks in setup step 09 (**Labels**); the choice is saved at once as a `LabelsAssigned` event (method `manual`, or `random` when a dissociated pairing is drawn at random):
+Every seat holds one power (P) for the whole session and, in each stage, one knowledge layer (K). The facilitator gives every seat its power in setup step 09 (**Labels**): seat 1 the first power, seat 2 the second, and so on, or shuffled. This is saved at once as a `LabelsAssigned` event (method `manual`, or `random` with its seed), with the layers of the first stage. **K is never chosen freely.** At the start of every stage the server logs `StageStarted` and then `LabelsAssigned` (method `condition`, with `stage`): each seat gets the layer that the stage's pairing pairs with its power, K = pairedK(P, pairing). The power stays; the layer may change from stage to stage ([GAME-RULES.md § 2](GAME-RULES.md#2-a-session-practice-setup-1-setup-2)). There are two kinds of **pairing**:
 
-- **Aligned**: each seat holds the same letter for K and P (Ka–Pa, Kb–Pb, Kc–Pc, Kd–Pd).
-- **Fully dissociated**: no seat holds the same letter for K and P, **and** no two seats mirror each other. A "player pair" such as Ka–Pd plus Kd–Pa is excluded. Following the links K → P → (same letter as K) visits all four letters in one loop. There are exactly **3! = 6** such pairings, numbered **D1–D6** in the order below.
+- **Aligned**: each seat holds the same letter for K and P (Ka–Pa, Kb–Pb, Kc–Pc, Kd–Pd). Used for the practice and for the aligned setup.
+- **Fully dissociated**: used for the separated setup. Which one (D1–D6) is set in setup step 01 (`game.separatedPairing`), the same for every group. No seat holds the same letter for K and P, **and** no two seats mirror each other. A "player pair" such as Ka–Pd plus Kd–Pa is excluded. Following the links K → P → (same letter as K) visits all four letters in one loop. There are exactly **3! = 6** such pairings, numbered **D1–D6** in the order below.
 
   Of the 9 pairings without a same-letter seat, the other 3 (Ka–Pb + Kb–Pa with Kc–Pd + Kd–Pc, and so on) consist of two player pairs and are not allowed.
 
-The pairing is stored with every `LabelsAssigned` event as `pairing: { mode, id }`. `id` is the number in this table; it is `null` for aligned. Exports carry it as `players.csv.pairing` (`aligned` / `D1`…`D6`) and `session.json.labelPairing`. With fewer than four seats, the seats hold the pairs of their K labels only.
+The pairing is stored with every `LabelsAssigned` and `StageStarted` event as `pairing: { mode, id }`. `id` is the number in this table; it is `null` for aligned. Exports carry it per stage as `stages.csv.pairing` (`aligned` / `D1`…`D6`) and in `session.json.stages`; `players.csv.pairing` and `session.json.labelPairing` hold the last stage's, and `players.csv` has each seat's layer per stage (`k_practice`, `k_setup1`, `k_setup2`). With fewer than four seats, the layers paired with the missing powers are held by nobody, and a proposal of a power nobody holds has `forSeat` null.
 
 <!-- BEGIN GENERATED: label-pairings -->
 <!-- Generated by `npm run docs:generate` from packages/shared — do not edit by hand. -->
@@ -3819,7 +3821,7 @@ The cipher is AES-256-GCM with a random 32-byte key per file. The authenticated 
 | `meta` | `key`, `value` | TEXT | `schema_version` (DB migrations), `server_secret` (random, used to derive seat reconnect tokens), `created_wall` |
 | `sessions` | `id` | TEXT | Session id `S-YYYYMMDD-XXXX` |
 | | `created_wall`, `updated_wall` | TEXT | ISO-8601 UTC |
-| | `scenario_id`, `scenario_version`, `scenario_hash` | TEXT | Scenario used (hash = SHA-256 of the loaded map and views) |
+| | `scenario_id`, `scenario_version`, `scenario_hash` | TEXT | Scenario used (hash = SHA-256 of the loaded scenario: its id, title, version, description and three board files) |
 | | `status` | TEXT | Current phase (`lobby` … `closed` / `aborted`), a cache of the reduced state |
 | | `tags_json` | TEXT | Session tags as a JSON list, e.g. `["pilot","A"]` (schema v3; entered comma-separated in setup) |
 | | `condition` | TEXT | Before schema v3: a single free-text condition label. Since v3 it holds a readable copy of the tags; migration 3 converted old values to tags |

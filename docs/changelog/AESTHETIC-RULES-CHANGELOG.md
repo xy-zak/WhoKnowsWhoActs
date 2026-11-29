@@ -2,6 +2,20 @@
 
 History of [AESTHETIC-RULES.md](../AESTHETIC-RULES.md). Newest first. How entries are written: [README.md](README.md).
 
+## Unreleased
+
+### Not yet committed · documents `bc7700e`, `9db0947`, `723ae8c`, `db88031`
+
+- **Type:** Feature
+- **Change:** § 2.2's reserved meanings now cover the map: one colour per power and its matching layer (`--k-a…d`), the land and water tokens, and the marks for a proposal (hatched), a planned use (dashed) and a locked-in use (solid); a new table shows that every map signal also has a letter, number, glyph or pattern. Text on a filled power colour uses `--k-x-on` (the slot tags on the map were changed to follow it), the commit steps read 07/11 instead of 06/10, and §§ 3 and 7–11 cover the player side panel, cell hover text, the lock-in, unlock and withdraw confirmations and the **Plan use** key.
+- **Reason:** The map is the new game's main screen, and colour may never be its only cue (accessibility); the slot tags on amber and teal reached only 3.1–3.5:1 contrast before.
+
+### 2026-11-29 · `db88031` · Docs and briefing for the water game: GAME-RULES rewritten, briefing composed per skin, generated docs
+
+- **Type:** Feature
+- **Change:** The generated colour-token table adds three map tokens, `--land-farm`, `--land-nature` (cell backgrounds, always with their letter F / N) and `--water` (the water filled up to a cell's level, always with the number), with their contrast checks; `--map-stroke` now outlines cells and provinces.
+- **Reason:** The new map shows land use and water level in every cell; the tokens are contrast-tested so that colour is never the only cue (accessibility).
+
 ### 2026-11-20 · `2a6c8a1` · Docs: audit fixes (log redaction, failed-export clean-up, admin token storage, offline facilitator commands, action resend, REST errors, verify warning, reason catalogue, layout classes); change logs
 
 - **Type:** Feature

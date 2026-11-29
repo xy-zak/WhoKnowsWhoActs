@@ -78,10 +78,11 @@ Field-level detail of every logged record is in [DATA-TYPES.md](DATA-TYPES.md).
 | --- | --- | --- | --- | --- | --- |
 | Participant code `WK-XXXX-XXXX-C` | Server, generated when the seat is bound | Link records of one person; enable takedown | Pseudonymous identifier | `events.participant_code`, `telemetry.participant_code`, `audio_tracks.participant_code`, `audio_derivatives.participant_code` (**never in audio file names**); takedown card; key sheet | Until anonymisation |
 | Seat, client number (`terminal`) | Facilitator binding | Session logistics | Pseudonymous (in combination) | `events` | Research period |
-| K/P labels, assigned view | Facilitator | Experimental manipulation | Pseudonymous (via seat) | `events` (`LabelsAssigned`) | Research period |
+| Labels: each seat's power (P, for the whole session) and its knowledge layer (K) in each stage, with the stage's condition, board and pairing | Facilitator (powers); server at the start of each stage (layers) | Experimental manipulation | Pseudonymous (via seat) | `events` (`LabelsAssigned`, `StageStarted`) | Research period |
 | Consent answers (including the audio item), form version, text hash, time on screen | Player | Proof of informed consent | Pseudonymous · sensitive | `events` (`ConsentRecorded`) | As long as the data it covers exist |
 | Demographics (bracketed options) | Player | Describe the sample; covariates | Pseudonymous · sensitive | `events` (`DemographicsSubmitted`); hidden from the live dashboard | Research period |
-| Proposals and decisions: target sub-square, quota position, prior actors, score changes | Player | **Primary research data** | Pseudonymous | `events` | Research period |
+| Game actions: proposals (the use, its target cell, province or line, the power proposed and the seat it is aimed at), planned uses, locked-in uses (slot, who locked the seat in), lock-ins, quota position, earlier proposers | Player (or the time limit or facilitator locking a seat in) | **Primary research data** | Pseudonymous | `events` (`ProposalMade`, `UsePlanned`, `DecisionMade`, `SeatLockedIn`) | Research period |
+| Round and stage results: the weather, every change to every cell and the locked-in uses that caused it, the map after the round, the three bars, system health, each seat's private points; at the end of a stage the collapse check and every private score | Server (the game rules) | **Primary research data** | Non-personal as logged (session-level events; points are keyed by seat, never by code); pseudonymous in `scores.csv`, which adds the participant code like `actions.csv` | `events` (`RoundResolved`, `StageCompleted`) | Research period |
 | Timings: server/client timestamps, durations, reaction times | Server/client | **Primary research data** | Pseudonymous | `events`, `telemetry` | Research period |
 | UI telemetry: screen views, hover, inspect, pan/zoom, tool selection, confirm/cancel, focus/visibility, idle (**only after consent, never after a withdrawal**) | Player client | Behavioural research data | Pseudonymous | `telemetry` | Research period |
 | **Raw audio**: 16 kHz mono PCM from each participant's own microphone, from their mic check (the last onboarding step, after consent, background questions and briefing) until the game is complete, including the calibration, rounds, breaks and game pauses; nothing while the facilitator has paused recording, and nothing of the consent form, questionnaire or briefing | Player's browser (sessions with audio on) | **Primary research data**: what is said during play, and who talks when | **Voice**: personal data that identifies a person even under a code | Encrypted files `data/audio/<sessionId>/<random id>.wka` (AES-256-GCM); key and metadata in `audio_tracks` | `[placeholder: raw-audio retention]`; can be deleted per session while derived data are kept (§ 12) |
@@ -94,7 +95,7 @@ Field-level detail of every logged record is in [DATA-TYPES.md](DATA-TYPES.md).
 | Transcripts (**planned, not built**): what each participant said, with timestamps | Local transcription of the cleaned tracks ([AUDIO-TRANSCRIPTION.md](AUDIO-TRANSCRIPTION.md)) | Content analysis | Pseudonymous · may contain names and special-category content said aloud | `[placeholder: not built]` | `[placeholder: transcript retention]` |
 | Connection events, clock sync | Server/client | Data-quality checks | Pseudonymous / non-personal | `events`, `telemetry` | Research period |
 | Facilitator actions and notes, broadcasts, recording pauses | Facilitator | Audit trail, context | Non-personal (**must not contain names**) | `events` (incl. `RecordingPaused`, `RecordingResumed`) | Research period |
-| Session config (incl. tags), scenario hash, software version | Facilitator/server | Reproducibility; tags describe the experimental condition | Non-personal (**tags must not contain names**) | `sessions`, `events` | Indefinitely (with the anonymised data) |
+| Session config (incl. tags and the game layout: practice, order of the conditions, pairing, board order), scenario hash and its three board files, the skin (names only) and the rules' id and version, software version | Facilitator/server | Reproducibility; tags describe the experimental condition | Non-personal (**tags must not contain names**) | `sessions`, `events` (`SessionCreated`) | Indefinitely (with the anonymised data) |
 | Erasure register | Researcher | Accountability; re-apply erasure after restoring a backup | Pseudonymous (SHA-256 of the code) | `erasures` | As long as any copy/backup of the DB exists |
 | Session-deletion register | Researcher | Re-apply a session deletion after restoring a backup | Pseudonymous (SHA-256 of the codes) | `session_deletions` | As long as any copy/backup of the DB exists |
 | Audio-deletion register: session, scope (raw or all), date, counts | Researcher | Accountability; re-apply an audio deletion after restoring a backup | Pseudonymous (via the session id) | `audio_deletions` | As long as any copy/backup of the DB exists |
@@ -111,7 +112,7 @@ Field-level detail of every logged record is in [DATA-TYPES.md](DATA-TYPES.md).
 ```mermaid
 flowchart LR
   subgraph Z1["Zone 1: player laptop, browser<br/>usually the participant's own"]
-    UI["Game UI<br/>consent, demographics,<br/>actions, telemetry"]
+    UI["Game UI<br/>consent, demographics,<br/>proposals, plans, lock-ins,<br/>telemetry"]
     MIC["Microphone capture<br/>16 kHz mono, after audio consent"]
     BS["Browser storage<br/>terminalKey, seat token,<br/>offline telemetry buffer"]
     AQ["Browser memory only<br/>unsent audio chunks"]
@@ -120,6 +121,7 @@ flowchart LR
     WS["HTTPS and WebSocket over TLS<br/>self-signed certificate"]
   end
   subgraph Z3["Zone 3: facilitator laptop<br/>full-disk encryption recommended"]
+    CFG["config/ and scenarios/<br/>board files, skins, briefing<br/>no personal data"]
     MEM["Server memory<br/>live game state,<br/>live mic levels, not stored"]
     DB[("data/wkwa.db<br/>participants, audio keys<br/>SQLCipher AES-256")]
     AUD[("data/audio/, per session<br/>AES-256-GCM files<br/>random names, no codes")]
@@ -138,6 +140,7 @@ flowchart LR
   UI --> WS
   MIC --> AQ --> WS
   WS --> MEM --> DB
+  CFG -->|"board files and skin<br/>recorded in SessionCreated"| MEM
   MEM -->|"audio chunks, encrypted"| AUD
   DB -.->|"one random key per file"| AUD
   AUD --> ATT
@@ -146,7 +149,7 @@ flowchart LR
   MEM -->|"simulated sessions only"| SDB
   SDB --> SEXP
   MEM --> LOG
-  DB -->|"standard export<br/>incl. audio index, speech segments"| EXP
+  DB -->|"standard export<br/>game tables, audio index,<br/>speech segments"| EXP
   AUD -->|"Export audio<br/>explicit action"| AEXP
   EXP -->|"manual copy, then delete local copy"| RDS
   AEXP -->|"manual copy, then delete local copy"| RDS
@@ -288,7 +291,7 @@ stateDiagram-v2
 | Names, e-mail, student numbers | Not needed for analysis. Identity is only needed for takedown, which the code and key sheet cover. |
 | IP addresses | Identify the PC, not useful for research. The server uses the remote address only for the localhost check of the facilitator page and never logs it (log serializers remove it). |
 | User agent, OS, screen size, device ids | Optional "technical metadata" was declined in the design phase. Participants may bring their own laptops; their device details are still not recorded. |
-| Pointer movement traces | Heavy, biometric-adjacent, and not needed: hover and inspect events capture attention at sub-square and square level. |
+| Pointer movement traces | Heavy, biometric-adjacent, and not needed: hover and inspect events capture attention at cell level (`C3`), and proposals and plans record the target chosen. |
 | Free-text input | Hard to anonymise. The player UI has no free-text fields. Speech is the exception: in a session with audio, what is said is recorded (§ 3). |
 | Exact age / date of birth | Brackets (e.g. 25–34) are enough to describe the sample. |
 | Video | Outside the harness. If you film separately, it needs its own consent and DMP entry. |
@@ -366,6 +369,7 @@ sequenceDiagram
 3. **Look up** what exists: `lookup` lists the sessions, the number of event and telemetry rows, and the audio tracks.
 4. **Erase:** `npm run cli -- erase --code WK-… ` (asks for confirmation; `--yes` skips it), or use *DATABASE → 3 · Takedown / erasure* in the facilitator manager: look up the code, then confirm in a popup by typing the code again (refused while that participant's session is still running: end the session first; in the manager also while a speaker attribution or an audio export of one of their sessions is in progress, so no job reads audio that is being erased).
    - All `events` and `telemetry` rows with that code are deleted: actions, consent, demographics, connections, telemetry.
+   - The session's round and stage results stay (`RoundResolved`, `StageCompleted`): they are session-level events without a code. The erased seat's private points and the map changes its uses caused remain there, keyed by seat number only; the uses themselves are gone. A later export lists that seat's points in `scores.csv` without a participant code.
    - All audio of that code is deleted: first the rows in the audio tables, with the per-file keys, then the files in `data/audio/` (crypto-shredding, § 9). This covers the raw tracks and the speech segments of that seat, and **every result that was computed from their tracks**: the session's talk-time summary, quality report and leakage matrix, and **every seat's cleaned track** (a cleaned track is built from all four mics, so it still contains the erased voice). The other seats' raw tracks and their speech segments stay, but the erased seat is removed from their stored overlap partners (`overlapWith`; a segment with no partner left is no longer marked as overlap). The session's job summaries, which list talk time and warnings per seat, are cleared. Re-run the attribution afterwards if you still need it; the erased seat then no longer exists in it.
    - Each affected session gets a `ParticipantWithdrawn` event (`by: "erasure"`) **without** the code, so replays and exports show a withdrawn seat instead of silently missing data. A session whose seat was rebound to someone else since (a replaced player) gets none: the person in that seat now is not withdrawn.
    - An entry is added to the `erasures` register: SHA-256 of the code, date, sessions, row counts.
@@ -424,7 +428,14 @@ Register entries hold only hashes, so keep the takedown correspondence (or a lis
 | Simulation | `npm run cli -- export --sim --session SIM-…` or *Export* (DATABASE → Simulations) | `exports/simulations/<sessionId>/<exportId>/` | none (agents have no code; `players.csv` names the agent policy) | Testing rules and analysis scripts |
 | Audio | *Export audio* in DATABASE (the **WAV** button of a seat, or the form for raw, clean or both): a separate, explicit action, listed in the export register | `exports/<sessionId>/audio-AU-…/`: one 16 kHz mono WAV per seat and kind, named `<sessionId>_seat<N>_<raw or clean>.wav`, and `manifest.json` (no participant codes in names or manifest) | participant codes in the register only (as hashes); the voice identifies the person anyway | Listening, manual coding and transcription by the research team |
 
-Each export folder contains `session.json`, `players.csv`, `actions.csv`, `events.csv`, `telemetry.csv`, `consent.csv`, `demographics.csv`, `manifest.json` and a generated **`codebook.md`** that describes every file and column (see [DATA-TYPES.md § Export files](DATA-TYPES.md#export-files)). An export that fails part-way removes its folder, so no unregistered copy with participant codes is left behind. `events.csv` never contains demographic answers; those are only in `demographics.csv`, so the event log can be shared without them.
+Each export folder contains `session.json`, `players.csv`, `actions.csv`, `stages.csv`, `rounds.csv`, `scores.csv`, `cells.csv`, `boards.json`, `events.csv`, `telemetry.csv`, `consent.csv`, `demographics.csv`, `manifest.json` and a generated **`codebook.md`** that describes every file and column (see [DATA-TYPES.md § Export files](DATA-TYPES.md#export-files)). An export that fails part-way removes its folder, so no unregistered copy with participant codes is left behind. `events.csv` never contains demographic answers; those are only in `demographics.csv`, so the event log can be shared without them.
+
+**Game tables in exports:**
+
+- `stages.csv` (each stage's condition, board, pairing and result), `rounds.csv` (weather, bars and system health per round), `cells.csv` (the map cell by cell, with the four knowledge layers of the board) and `boards.json` (the board files) are **non-personal**: they hold no seat and no code.
+- `scores.csv` holds every seat's private points per round. It is **pseudonymous**: like `actions.csv` it carries the participant code, which the anonymised export replaces by the same random id as in the other files.
+- `actions.csv`, `events.csv`, `telemetry.csv` and `speech_segments.csv` say per row which stage it belongs to and its condition (`stage`, `condition`). Players never saw the condition; it is a property of the session, not of the person.
+- No new personal data came with the water game: game data is tied to a seat, and through the seat to a code, exactly as before.
 
 **Audio in exports:**
 
@@ -442,7 +453,7 @@ Each export folder contains `session.json`, `players.csv`, `actions.csv`, `event
 1. Wait until the identifiable period ends (e.g. after the thesis is graded and the withdrawal deadline has passed).
 2. Destroy the key sheets (shred them), and record the date.
 3. Run `anonymise` for each session. Codes are replaced by fresh random ids, consistent within one export; the mapping is never written anywhere. The anonymised manifest lists no code hashes.
-4. Review the result for indirect identifiers. Small samples plus demographic brackets plus exact session dates can single people out. Consider leaving out `demographics.csv`, coarsening the brackets, or shifting dates before publishing. Talk time and turn timing in `speech_segments.csv` can single people out in combination too.
+4. Review the result for indirect identifiers. Small samples plus demographic brackets plus exact session dates can single people out. Consider leaving out `demographics.csv`, coarsening the brackets, or shifting dates before publishing. Talk time and turn timing in `speech_segments.csv` can single people out in combination too. In a small sample, per-seat game outcomes (`scores.csv`, `actions.csv`) add to that combination: report them per group or condition where you can.
 5. Publish with the codebook and a licence (e.g. CC BY 4.0) in a repository approved by your institution. Audio is not published: quote what was said as text without names, never as audio clips. `[placeholder: whether audio may be shared outside the research team, e.g. with a second coder]`.
 6. Only now can the pseudonymised originals, audio included, be deleted (or kept under the retention policy).
 
@@ -501,7 +512,7 @@ Likelihood (L) and impact (I): low / medium / high, after mitigation.
 | 4 | Re-identification through combination (session date + seat + demographic brackets, small N) | M | M | Brackets with "prefer not to say"; report only aggregates; review anonymised exports before publishing (§ 11) |
 | 5 | Eavesdropping on the LAN | L | M | Dedicated network without uplink; WPA2/3 or cables; TLS by default, required for audio (see #21) |
 | 6 | Player opens the facilitator dashboard / API | L | M | Localhost-only by default; `ADMIN_TOKEN` for remote access |
-| 7 | Player sees other players' data in devtools (study integrity) | L | M | Server-side projections; automated leakage test |
+| 7 | Player sees other players' data in devtools (study integrity): another seat's knowledge layer, plan or private score, or the effect of another seat's use, which could give its layer away | L | M | Server-side projections: a player is sent only the public map and their own layer, plan and score; automated leakage tests |
 | 8 | Research data accidentally committed to the **public** GitHub repository | L | H | `data/` (including `data/audio/`), `exports/`, `*.db`, `*.csv` and audio files git-ignored; test asserts this; data dirs configurable outside the repo |
 | 9 | Uncontrolled copies of exports (USB sticks, e-mail) | M | M | Export register + manifest; policy: institutional storage only; delete local copies |
 | 10 | Takedown impossible (card lost and key sheet destroyed) | M | L | Explained in consent text; key sheet kept until the stated date |
@@ -623,7 +634,7 @@ The agents only see what a player of their seat would see (the same server-side 
 
 ## 18. Fake players in real sessions
 
-To try a session with real players when no group of people is present, the facilitator can let the server create **fake players** in setup step 08 (**Connect**: *Fake player* on an empty seat, one seat at a time; it always plays at the normal pace). A fake player is a test client: it connects to the server over the network exactly like a player's browser and proposes and decides at random. It is not a person:
+To try a session with real players when no group of people is present, the facilitator can let the server create **fake players** in setup step 08 (**Connect**: *Fake player* on an empty seat, one seat at a time; it always plays at the normal pace). A fake player is a test client: it connects to the server over the network exactly like a player's browser and proposes, plans and locks in at random. It is not a person:
 
 - **Marked in the data.** Its seat is logged with `SeatBound.fake = true` (and the pace it played at). Exports carry the mark in `players.csv` (`fake_player = 1`) and `session.json` (`fakeSeats`); DATABASE shows the session with a `fake ×N` tag, the CLI's `sessions` lists the fake seats, and LIVE shows **FAKE PLAYERS ×N**.
 - **No participant code.** It never appears in a participant look-up, an erasure or on a takedown card. The key sheet lists the seat as *FAKE PLAYER* with no name.

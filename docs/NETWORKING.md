@@ -30,7 +30,7 @@ Related documents: [ARCHITECTURE.md](ARCHITECTURE.md), [DATA-MANAGEMENT.md](DATA
 - **One server, five browsers.** The facilitator laptop runs a single Node.js process. It serves the web pages, the WebSocket endpoints and the REST API on one port (default `3000`). Four player PCs and the facilitator open it in a browser. Nothing is installed on the player PCs.
 - **A welcome page first.** The same process also serves a small **welcome page** over plain HTTP on a second port (`LANDING_PORT`, default `8080`). Participants open it first. Once a session is open it shows **Join live session**, which leads to the game page on port `3000` ([§ 4](#4-ports-interfaces-and-configuration)).
 - **Hub and spoke.** Players never talk to each other directly. Every message goes to the server, which validates it, records it and sends each recipient **its own projection** of the state.
-- **Low data rate.** The game is turn-based. A full player state is a few tens of kilobytes and is re-sent on every change. That is simpler and more robust than sending deltas, and amounts to well under 1 Mbit/s in total.
+- **Low data rate.** The game is played in rounds of a few minutes, not in real time. A full player state is a few tens of kilobytes and is re-sent on every change. That is simpler and more robust than sending deltas, and amounts to well under 1 Mbit/s in total.
 - **Offline by design.** All assets are bundled with the app (no CDNs, no web fonts, no analytics), so the LAN does not need an internet connection, and it is recommended not to have one.
 - **Transport:** Socket.IO 4 (WebSocket, with HTTP long-polling as automatic fallback) on Fastify 5, over **HTTPS** with a certificate the server makes itself ([§ 11](#11-security-on-the-lan)). Browsers only allow the microphone on a secure page.
 
@@ -84,12 +84,12 @@ flowchart LR
   FD -->|"exports, printing, erasure"| REST
 ```
 
-There is **no player-to-player channel**. Even the "mark for all players" effect of a proposal (the hatched sub-square) works this way: the server records the event, then pushes each player an updated projection that contains the mark.
+There is **no player-to-player channel**. Even a proposal, which every player sees at once (hatched on the map), works this way: the server records the event, then pushes each player an updated projection that contains it. A lock-in too: each player's projection says *that* the seat has locked in, never what it chose.
 
 | Namespace | Clients | Receives | May send |
 | --- | --- | --- | --- |
-| `/player` | the 4 player browsers (and unbound clients) | own `PlayerView` only | `hello`, `clock:ping`, onboarding submissions, `intent`, `telemetry`, `presence` |
-| `/facilitator` | the dashboard | full `GameState` of all seats (incl. participant codes), all views, live telemetry | session and seat commands, round control, revoke, broadcast, notes |
+| `/player` | the 4 player browsers (and unbound clients) | own `PlayerView` only: the public map, the player's own knowledge layer, plan and score | `hello`, `clock:ping`, onboarding submissions, `intent`, `telemetry`, `presence` |
+| `/facilitator` | the dashboard | full `GameState` of all seats (incl. participant codes, every plan and score), the scenario's boards with all four layers, live telemetry | session and seat commands, round control, revoke, unlock, broadcast, notes |
 
 ## 4. Ports, interfaces and configuration
 
@@ -193,7 +193,7 @@ sequenceDiagram
   H->>H: SeatBound (seat 3, terminal 7, fake true, no code), PlayerConnected
   H-->>FP: bound, state (PlayerView)
   H-->>F: ack (seats [3]), dashboard
-  Note over FP,H: during rounds: intent messages like a browser, at random
+  Note over FP,H: during rounds: intent messages (plan, propose, lock) like a browser, at random
 ```
 
 A **simulated session** has no binding at all: its seats are taken by agents that run inside the server (`AgentBound`, see [ARCHITECTURE.md § 14](ARCHITECTURE.md#14-simulated-players)). They send no messages over the network, and `seat:bind` is refused. Player browsers that connect meanwhile stay on the waiting screen. The facilitator starts the game with `simulation:start` instead of `onboarding:start`.
@@ -342,7 +342,7 @@ Every client→server payload is validated with the zod schema listed here. Inva
 | `mic:check` | `{ passed: boolean, attempts: integer 1–100, durationMs: number 0–86400000, settings: { sampleRate?: integer 8000–384000, echoCancellation?: boolean \| string (≤ 40 chars), noiseSuppression?: boolean, autoGainControl?: boolean, channelCount?: integer 1–32 }, noiseFloorDb: number -120–0, speechDb: number -120–0, speechMs: number ≥ 0, contextSampleRate?: integer 8000–384000, clientTs: number }` | `Ack` | MicCheckCompleted | Result of the player's own mic check (sessions that record audio; the last onboarding step, part 1 of 'Mic check & calibration'). Refused while PlayerView.audio.micCheckHeld (a seat has not finished the briefing yet). Only processing flags and the sample rate are sent, never the device name or id. |
 | `briefing:ack` | `{ textSha256: string (pattern), durationMs: number 0–86400000, clientTs: number }` | `Ack` | BriefingAcknowledged | Player confirms having read the briefing. |
 | `calibration:ready` | `{ clientTs: number }` | `Ack` | CalibrationReady, then CalibrationStarted when it was the last seat | The player is ready for the calibration (part 2 of 'Mic check & calibration'; only while PlayerView.audio.calibration.canSayReady). Once every recorded seat is ready, the server starts the turns. |
-| `intent` | `{ clientSeq: integer ≥ 1, kind: "propose" \| "plan" \| "lock", use?: any \| null, slot?: integer 1–5, clientTs: number }` | `{ ok: true, seq } \| { ok: false, reason, detail }` | ProposalMade; UsePlanned; DecisionMade per planned use + SeatLockedIn (then RoundResolved, RoundCompleted … once every seat has locked in); or IntentRejected | Propose a use of the power the player's layer fits, plan a use of their own power into a slot (or clear it), or lock in their plan for the round. Validated by the rules (game/uses.ts) and the round state. |
+| `intent` | `{ clientSeq: integer ≥ 1, kind: "propose" \| "plan" \| "lock", use?: Use \| null, slot?: integer 1–5, clientTs: number }` | `{ ok: true, seq } \| { ok: false, reason, detail }` | ProposalMade; UsePlanned; DecisionMade per planned use + SeatLockedIn (then RoundResolved, RoundCompleted … once every seat has locked in); or IntentRejected | Propose a use of the power the player's layer fits, plan a use of their own power into a slot (or clear it), or lock in their plan for the round. Validated by the rules (game/uses.ts) and the round state. |
 | `telemetry` | `{ clockOffsetMs: number, items: array<TelemetryItem> }` | `{ stored: number }` | telemetry table (one row per valid item) | Batch of UI telemetry items (every 2 s or 20 items). |
 | `presence` | `{ regionId: string (pattern) \| null }` | — (no ack) | Not stored (ephemeral). The persisted record is telemetry 'region_hover'. Dropped, like telemetry, before consent, after a withdrawal and once the session ended. | Volatile 'currently hovering' signal for the facilitator's live mirrors. |
 | `audio:start` | `{ trackId: string (uuid), reason: "mic_check" \| "resume" \| "reconnect" \| "reload" \| "permission_regained" \| "context_resumed" \| "clock_jump" \| "discontinuity" \| "cleared", sampleRate: 16000, chunkSamples?: integer 1–96000, clientTs: number, clockOffsetMs: number, inputLatencyMs?: number 0–10000, settings: { sampleRate?: integer 8000–384000, echoCancellation?: boolean \| string (≤ 40 chars), noiseSuppression?: boolean, autoGainControl?: boolean, channelCount?: integer 1–32 }, context?: { sampleRate: integer 8000–384000, baseLatencyMs: number \| null, outputLatencyMs: number \| null, timingMethod: string (≤ 40 chars) } }` | `AudioAck (ok, or refused with retry true = send again later / false = drop)` | AudioTrackStarted (the track is opened in the encrypted audio store) | A new audio track starts (one continuous capture run). Accepted only while the seat should record (PlayerView.audio.record: audio consent given, every seat done with consent, mic check reached and not skipped, recording not paused, game not complete, not a fake player or agent). A refused start is permanent (retry false): the browser drops the track's chunks too. |
@@ -398,7 +398,7 @@ Every client→server payload is validated with the zod schema listed here. Inva
 | Message | Payload | Logged as | Description |
 | --- | --- | --- | --- |
 | `dashboard` | `DashboardMsg` | — | Full session state (all seats incl. participant codes), connected clients and live per-seat statistics. |
-| `scenario` | `Scenario \| null` | — | The loaded scenario with ALL views (for the composite map). Sent when a session is loaded. |
+| `scenario` | `Scenario \| null` | — | The loaded scenario: its three boards with all four knowledge layers (for the facilitator's map). Sent when a session is loaded. |
 | `events` | `{ events: StoredEvent[], reset: boolean }` | — | New events for the live log (demographic answers redacted). The backlog is sent on connect. |
 | `telemetry:live` | `{ items: StoredTelemetry[], reset: boolean }` | — | Newly stored telemetry rows (chatty types such as state_received are omitted). |
 | `presence:live` | `{ seat: number, regionId: string \| null }` | — | Relayed hover presence of a seat for the live mirrors; null when the seat withdraws, is unbound or disconnects. |
@@ -409,6 +409,44 @@ Server→client payload types are TypeScript interfaces in `packages/shared/src/
 
 **One source for the protocol, checked by the compiler.** `protocol.ts` holds one table per namespace that says which zod schema validates which message (`PLAYER_SCHEMAS`, `FACILITATOR_SCHEMAS`). The typed Socket.IO event maps in `packages/shared/src/socket.ts` are derived from them (payload = the schema's input type, plus each message's acknowledgement and every server→client payload), and every socket uses them: `Socket<PlayerServerToClient, PlayerClientToServer>` in the browsers and test clients, and on the server `Namespace<ServerSide<…>, …>`, where an incoming payload stays `unknown` until the handler has validated it with the schema from the table. The catalogue above (`MESSAGES`) is typed so that it must document exactly the messages in the tables and maps, with the same schema; a message added in one place and not the others does not compile.
 
+### A round on the wire
+
+A player does everything in a round with one message, `intent`, of three kinds: `plan` puts a use of their own power into a slot (or clears it), `propose` shows everyone a use of the power their layer fits, and `lock` locks in the plan. The answer's `seq` is that of the event logged: `UsePlanned`, `ProposalMade` or `SeatLockedIn`. A refused intent is logged as `IntentRejected` and answered with its reason (for example `locked`: a plan or lock-in after the seat has locked in; proposals stay possible). The round resolves on the server, in one go, when the last active seat locks in.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant F as Facilitator dashboard
+  participant S as Server
+  participant B as Player browser (seat 2)
+  participant O as Other player browsers
+  F->>S: round:start
+  S->>S: append StageStarted and LabelsAssigned (first round of a stage only), then RoundStarted with the weather
+  S-->>B: state (map, weather, own layer)
+  S-->>O: state
+  B->>S: intent (clientSeq 7, plan, slot 1, well at B2)
+  S->>S: append UsePlanned
+  S-->>B: ack (ok, seq), state with the plan
+  S-->>O: state, without the plan
+  B->>S: intent (clientSeq 8, propose, Drain NW)
+  S->>S: append ProposalMade (power Pa, forSeat 1)
+  S-->>B: ack (ok, seq)
+  S-->>O: state with the proposal, hatched
+  B->>S: intent (clientSeq 9, lock)
+  S->>S: append DecisionMade per planned use, then SeatLockedIn
+  S-->>B: ack (ok, seq of SeatLockedIn)
+  S-->>O: state (seat 2 locked in, not what it chose)
+  Note over S: the last active seat locks in, or the time limit runs out, or round:end
+  S->>S: append RoundResolved, RoundCompleted (+ StageCompleted, GameCompleted)
+  S-->>B: state (round summary, own points and effects)
+  S-->>O: state (round summary)
+```
+
+- **Rule `manual`** (`defaultRound.rule`): the round does not resolve when everyone has locked in; it waits for the facilitator's `round:end` or the time limit.
+- **Time limit or `round:end`:** every seat that has not locked in is locked in with what it planned (`DecisionMade.lockedBy` `time_limit` or `facilitator`, no `client_ts`).
+- **Before the round resolves** the facilitator can withdraw a proposal (`action:revoke`, logged as `ActionRevoked`) or unlock a seat (`seat:unlock`, logged as `SeatUnlocked`); an unlocked seat plans and locks in again.
+- **The round summary** shows every seat's uses and how each cell changed, but the effect of a use (for example *delivered 12 (well site)*) only to the seat that made it: it would give that seat's layer and score away ([GAME-RULES.md § 8](GAME-RULES.md#8-what-players-see)).
+
 ## 10. REST API
 
 Used by the dashboard's data pages and by scripts. **Localhost-only** (except `/api/health` and `/api/landing`) unless `ADMIN_TOKEN` is set; then send `Authorization: Bearer <token>`. Routes with `:id` find the session in whichever database holds it. Participant look-up and erasure only search the participant database. A refused request answers with its status (400 invalid, 404 unknown session, 409 not now) and `{ "error": "<reason>" }`.
@@ -416,8 +454,9 @@ Used by the dashboard's data pages and by scripts. **Localhost-only** (except `/
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/health` | Liveness check (no data) |
-| `GET` | `/api/scenarios` | Available scenarios |
-| `GET` | `/api/scenarios/:id` | Full scenario (board, all views and starting scores) for the setup preview |
+| `GET` | `/api/scenarios` | Available scenarios (`ScenarioInfo`): id, title, version, description, `board` (the map size) and `boards` (the three board files: practice, A and B), or the `error` of a scenario that does not load |
+| `GET` | `/api/scenarios/:id` | Full scenario for the setup preview: its three board files, the same boards read (starting map and all four layers) and its hash |
+| `GET` | `/api/skins` | Every skin in `config/skins/` (the names players see; setup step 01 offers them). A skin file that does not load is left out and logged. |
 | `GET` | `/api/landing` | The welcome page's status: `{ live, joinUrl: "/", certificate, fingerprintSha256 }` ([§ 4](#the-welcome-page)). Open to every client, like `/api/health`: it says only whether a session with real participants is open. |
 | `GET` | `/api/server-info` | Player URLs on this machine's LAN interfaces, `landingUrls` (the welcome page URLs; empty with `LANDING_PORT=off`) for setup step 08 **Connect**, and `tls: { enabled, mode: "auto" \| "provided" \| "off", fingerprintSha256, sans, expires }` (see [§ 11](#11-security-on-the-lan)) |
 | `GET` | `/api/config/session-defaults` | Default session configuration for the setup form (`config/session.default.json`, validated) |
@@ -425,7 +464,7 @@ Used by the dashboard's data pages and by scripts. **Localhost-only** (except `/
 | `GET` | `/api/sessions/:id` | One session (metadata + reduced state + `players`) |
 | `GET` | `/api/sessions/:id/events` | Full event log (for replay); demographic answers redacted |
 | `GET` | `/api/sessions/:id/telemetry` | Telemetry rows of the session (`?afterId=&limit=` for paging) |
-| `GET` | `/api/sessions/:id/scenario` | Scenario of the session (all views) + whether its files still match the recorded hash (replay) |
+| `GET` | `/api/sessions/:id/scenario` | Scenario of the session (its boards with all four layers) + whether its files still match the recorded hash. Replay warns when they do not, but draws the board files the session recorded (`SessionCreated.boards`). |
 | `POST` | `/api/sessions/:id/export` | Write a standard (pseudonymised) export to `exports/` (simulated sessions: to `exports/simulations/`) |
 | `POST` | `/api/sessions/:id/anonymise` | Write an anonymised export to `exports/` |
 | `GET` | `/api/sessions/:id/print/keysheet` | Printable key sheet (seat → code, blank name column). 400 for a simulated session. |
@@ -450,7 +489,7 @@ Used by the dashboard's data pages and by scripts. **Localhost-only** (except `/
 | --- | --- |
 | A player opens the facilitator dashboard or the API from their PC | `/facilitator` page, `/facilitator` namespace and `/api/*` accept only loopback connections (`127.0.0.1`, `::1`) unless `ADMIN_TOKEN` is set. The remote address is used **only** for this check; it is never logged or stored. |
 | Remote facilitator access needed (e.g. a second laptop) | Set a long random `ADMIN_TOKEN`. The dashboard sends it as a bearer header and in the socket `auth` payload. Do not put it in URLs (URLs can end up in logs and browser history). The dashboard keeps it in the tab's `sessionStorage` (it survives a reload, not a closed tab), never in `localStorage`, which the player pages on the same address could read. |
-| A player reads other players' data via browser devtools | Not possible: the server never sends another view's content to a player (see [ARCHITECTURE.md § 8](ARCHITECTURE.md#8-projections-who-sees-what)). |
+| A player reads other players' data via browser devtools | Not possible: the server never sends a player another seat's knowledge layer, plan or private score, nor the effect of another seat's use (see [ARCHITECTURE.md § 8](ARCHITECTURE.md#8-projections-who-sees-what)). |
 | A player forges messages (e.g. acting for another seat) | The seat comes from the server-side socket binding, never from the payload. Every payload is schema-validated, and rules are enforced on the server. |
 | A browser pretends to be a fake player to skip consent | Not possible: a client is fake only if the server registered its terminal key before starting it. Nothing a client sends can set the flag. |
 | Eavesdropping on the LAN | HTTPS is on by default (`WKWA_TLS=auto`), so game actions, consent and demographic answers (all pseudonymised) and any microphone audio are **encrypted** on the LAN. Only with `WKWA_TLS=off` do they cross it in plaintext; use that for development and tests on `localhost` only. |

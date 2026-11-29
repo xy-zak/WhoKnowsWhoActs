@@ -2,6 +2,20 @@
 
 History of [GAME-RULES.md](../GAME-RULES.md). Newest first. How entries are written: [README.md](README.md).
 
+## Unreleased
+
+### Not yet committed · documents `db88031`
+
+- **Type:** Bug fix
+- **Change:** § 11 now names the third kind of briefing placeholder, the session's settings (`{{config.game.roundsPerCondition}}`), and says that a placeholder naming nothing stops the session from being created.
+- **Reason:** The briefing written in `db88031` uses these placeholders, but the server did not pass the settings in, so creating a session failed; the fix and this sentence make the rule and the code agree.
+
+### 2026-11-29 · `db88031` · Docs and briefing for the water game: GAME-RULES rewritten, briefing composed per skin, generated docs
+
+- **Type:** Feature
+- **Change:** Document rewritten for the water game of the let-in branch (game design step AR-31): a session as practice, Setup 1 and Setup 2; the 6 × 6 map of farm and nature cells with water levels 1–5 in four provinces; the four powers and the four knowledge layers they need; a round (weather, plan, propose, lock in); the fixed resolution order with examples; the three bars, system health and the collapse line; what players see; board files, scenarios and skins; the code map and the data. The generated rule-set table now lists `let-in` v1 and every number of `LET_IN`.
+- **Reason:** The placeholder game of squares and sub-squares was replaced by the thesis game; the document must describe the rules actually played, and mark where a detail the design left open was decided in the implementation.
+
 ### 2026-11-20 · `00f87ef` · Docs: round rules are two functions, standardRules is a plain object, audio REST shapes are types (wave 1 drift)
 
 - **Type:** Risk mitigation

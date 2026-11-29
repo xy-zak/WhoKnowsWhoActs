@@ -2,9 +2,9 @@
 
 *Change log: [ARCHITECTURE-CHANGELOG.md](changelog/ARCHITECTURE-CHANGELOG.md)*
 
-This document describes how the ***Who Knows, Who Acts?* harness** is built: the parts of the system, how a player's click becomes research data, how game state is derived, and how to extend the harness when the actual game design is ready. It is written as a standalone design reference that can be cited or adapted for a thesis methods chapter.
+This document describes how the ***Who Knows, Who Acts?* harness** is built: the parts of the system, how a player's click becomes research data, how game state is derived, how the water game sits on top of the harness, and how to change or extend it. It is written as a standalone design reference that can be cited or adapted for a thesis methods chapter.
 
-Related documents: [AUDIO.md](AUDIO.md) (microphone recording and speaker attribution), [NETWORKING.md](NETWORKING.md) (network and protocol), [DATA-MANAGEMENT.md](DATA-MANAGEMENT.md) (GDPR and research data management), [DATA-TYPES.md](DATA-TYPES.md) (field-level catalogue of everything logged).
+Related documents: [GAME-RULES.md](GAME-RULES.md) (the water game itself), [AUDIO.md](AUDIO.md) (microphone recording and speaker attribution), [NETWORKING.md](NETWORKING.md) (network and protocol), [DATA-MANAGEMENT.md](DATA-MANAGEMENT.md) (GDPR and research data management), [DATA-TYPES.md](DATA-TYPES.md) (field-level catalogue of everything logged).
 
 ## Contents
 
@@ -28,27 +28,28 @@ Related documents: [AUDIO.md](AUDIO.md) (microphone recording and speaker attrib
 
 ## 1. Purpose and scope
 
-The harness is the **infrastructure** for a 4-player, turn-based, map-interaction research game played on a local network (LAN). The game design itself is still open, so the harness provides the parts that every variant will need:
+The harness is the **infrastructure** for a 4-player, round-based, map-interaction research game played on a local network (LAN). It provides the parts that every game variant needs. The game it plays now, a water-management game on a 6 × 6 map (the let-in branch, AR-31; [GAME-RULES.md](GAME-RULES.md)), is built on top of it as pure rules code, board files and skins:
 
-| The harness provides | Left to the game built on top |
-| --- | --- |
-| Networking (hub-and-spoke, server-authoritative) | The actual scenario: board size, starting scores, narrative |
-| Sessions, seats, participant codes, K/P labels | Win conditions, extra action types |
-| A grid map (squares of four knowledge-type sub-squares), each player seeing only their own type's scores | |
-| `propose` / `decide` interactions with quotas | |
-| Pluggable **game rules**: what a player acts on, what actions do to the scores, the map score ([GAME-RULES.md](GAME-RULES.md)) | The final rule set and its numbers |
-| Configurable rounds (default: 5 + 5 per player, 3 rounds) | Final round structure |
-| Facilitator dashboard, composite view, replay | Game-specific dashboard widgets |
-| Complete event + telemetry logging, exports, codebook | Analysis scripts |
-| GDPR tooling: consent, pseudonymisation, encryption, erasure | Ethics approval, consent text, retention policy |
-| Optional microphone recording of every participant, encrypted storage, who-spoke-when attribution ([AUDIO.md](AUDIO.md)) | Transcription (researched only: [AUDIO-TRANSCRIPTION.md](AUDIO-TRANSCRIPTION.md)), what to analyse in the talk |
-| Simulated players: pluggable agent policies, a runner, a separate simulation database | The rules the agents follow (their policies) |
+| The harness provides | The water game adds ([GAME-RULES.md](GAME-RULES.md)) | Still open |
+| --- | --- | --- |
+| Networking (hub-and-spoke, server-authoritative) | | |
+| Sessions, seats, participant codes, K/P labels | **Stages** (practice, Setup 1, Setup 2) and the **aligned** and **separated** conditions: a seat keeps its power, its layer changes per stage | |
+| A grid map; each player is sent only their own knowledge layer | The 6 × 6 map of farms and nature, water levels and four provinces; four layers: ground types, well sites, habitat value, trust | |
+| Intents `propose`, `plan` and `lock` with quotas | Four powers and their uses: province rule, well, parcel, campaign | |
+| Pluggable **game rules**, run once per round on the server and recorded (`RoundResolved`) | The `let-in` rule set: weather, resolution order, bars, system health, the collapse line, private points | The balance checks of the boards (V1–V10) |
+| Configurable rounds (default: 2 uses and unlimited proposals per player, 240 s, 3 rounds per setup) | | Final numbers |
+| Scenarios (sets of board files) and skins | The `let-in` boards; the `water` and `abstract` skins; the briefing filled in per skin | |
+| Facilitator dashboard, composite view, replay | Lock-in states, round and stage results, layers and plans on the composite map | |
+| Complete event + telemetry logging, exports, codebook | `stages.csv`, `rounds.csv`, `scores.csv`, `cells.csv`, `boards.json` | Analysis scripts |
+| GDPR tooling: consent, pseudonymisation, encryption, erasure | | Ethics approval, consent text, retention policy |
+| Optional microphone recording of every participant, encrypted storage, who-spoke-when attribution ([AUDIO.md](AUDIO.md)) | | Transcription (researched only: [AUDIO-TRANSCRIPTION.md](AUDIO-TRANSCRIPTION.md)), what to analyse in the talk |
+| Simulated players: pluggable agent policies, a runner, a separate simulation database | A random baseline that plays the water game | The agents of the design checks (floor, ceiling, observer) |
 
 Design principles:
 
 - **Server-authoritative.** Clients only send *intents*. The server decides what happens and is the single source of truth.
-- **Event-sourced.** Every state change is an immutable event in an append-only log. Game state is always *derived* from the log and never stored separately.
-- **Asymmetry enforced on the server.** A player's browser never receives another player's view data.
+- **Event-sourced.** Every state change is an immutable event in an append-only log. Game state is always *derived* from the log and never stored separately. The game rules run once per round, on the server, and their whole result is recorded, so a replay never runs them again.
+- **Asymmetry enforced on the server.** A player's browser never receives another seat's knowledge layer or plans, nor the other seats' private scores before the stage ends.
 - **Privacy by design.** No names, IP addresses or device data (microphone names and ids included) are recorded. Participant codes live in one indexed column, so erasure is a single delete.
 - **One source of truth for documentation.** Schemas carry their own descriptions. The tables in DATA-TYPES.md, NETWORKING.md and the per-export codebook are generated from them.
 
@@ -60,14 +61,22 @@ Design principles:
 | **Client** | A player browser that connected to the server, shown as "Client N" until it is bound. In events, exports and the protocol the number is stored in fields named `terminal` (e.g. `SeatBound.terminal`, `players.csv.terminal`), kept for compatibility. |
 | **Seat** | One of the 4 player positions (1–4). A client is *bound* to a seat by the facilitator. |
 | **Participant code** | Random pseudonymous id (`WK-XXXX-XXXX-C`) generated when a seat is bound. Used for takedown requests. |
-| **Labels** | Each seat gets one knowledge type (`Ka`–`Kd`) and one power type (`Pa`–`Pd`). |
-| **Scenario** | A board size (squares), one *view* per knowledge type, and the starting score of every sub-square. |
-| **Square** | One tile of the grid map, e.g. `C7` (column C, row 7). It holds four sub-squares, one per knowledge type. |
-| **Sub-square (region)** | One knowledge type's part of a square, e.g. `C7-Kb`. It has a score (0–10) and is what every action targets. Events, telemetry and exports call its id the *region id*. |
-| **View** | One knowledge type (name and description): the scores of its sub-squares are what a seat with that view knows. By default a seat's view is its K label. |
-| **Game rules** | The rule set of a session: which sub-square an action lands on, what it does to the scores, and the map score ([GAME-RULES.md](GAME-RULES.md)). |
-| **Map score** | One score for the whole map; in the standard rules, the average of every sub-square's score. |
-| **Intent** | A request from a client ("decide C7-Kb"). It may be accepted or rejected. |
+| **Labels** | Each seat gets one power type (`Pa`–`Pd`), kept for the whole session, and in each stage one knowledge type (`Ka`–`Kd`): K = `pairedK(P, the stage's pairing)`. |
+| **Power** | What a seat can do (P label): `Pa` water board (a province's standing rule), `Pb` water company (a well), `Pc` nature fund (a parcel of two cells), `Pd` farm advisory (a campaign along a row or column). The names come from the skin. |
+| **Knowledge layer (view)** | What a seat knows about the board (K label): `Ka` ground types, `Kb` well sites, `Kc` habitat value, `Kd` trust per 2 × 2 block. A seat sees only its own layer; events still call it the seat's *view*, which always equals its K label. A layer *fits* the power with the same letter. |
+| **Stage** | A part of a session: the optional practice, Setup 1 and Setup 2 (`stages.ts`). Each starts on a fresh board with its own pairing; private scores and the collapse check belong to one stage. Rounds are numbered through the session (default 7). |
+| **Condition** | How layers are paired with powers in a stage: *aligned* (every seat holds the layer of its own power) or *separated* (a fixed 4-cycle D1–D6: every layer fits another seat's power). Setup 1 and Setup 2 have one condition each; players never see which. |
+| **Scenario** | The set of boards one group plays: a practice board and two matched boards, A and B (`scenarios/<id>/`). |
+| **Board** | One board file: the starting map (land use and water level of every cell) and all four knowledge layers, plus the seed of its weather. |
+| **Cell** | One square of the map, e.g. `C3` (column C, row 3). Every cell has a public state: land use, water level 1–5, lost, bought. Four 3 × 3 *provinces* (`NW` … `SE`) each have a standing rule. |
+| **Use (region)** | One use of a power, e.g. a well at `B2`. Its target is a text id that is the same in every skin: a province (`NW`), a cell (`C3`), a parcel (`C3+C4`) or a line (`row 3`, `col C`). Events, exports and the `action_draft` telemetry call the target the *region id*; hover and inspect telemetry name the cell. |
+| **Plan, lock in** | A seat *plans* uses of its power into its slots (2 per round by default) and changes them freely, then *locks in* (`DecisionMade` per use, then `SeatLockedIn`). A locked-in use is a *decision*. |
+| **Proposal** | A use of the power the proposer's layer fits, shown to everyone at once (`ProposalMade`). It changes nothing. |
+| **Game rules** | The rule set of a session (`let-in`): which uses are allowed, how a round resolves, the bars, system health and private points ([GAME-RULES.md](GAME-RULES.md)). |
+| **Resolution** | The result of one round, worked out once by the server when the round ends and recorded in `RoundResolved`: every change to the map and why, the bars, system health and every seat's points. |
+| **System health** | The lowest of three bars (groundwater, farms at a good level, nature alive). Checked against the collapse line (50 %) once, at the end of each stage. |
+| **Skin** | Every name a player sees, and nothing else (`config/skins/<id>.json`): `water` (themed) or `abstract`. Chosen per session and recorded in `SessionCreated`. |
+| **Intent** | A request from a client: propose a use, plan a use into a slot, or lock in. It may be accepted or rejected. |
 | **Event** | An immutable record in the session log (`ProposalMade`, `RoundStarted`, …). |
 | **Telemetry** | Fine-grained UI behaviour (hover, inspect, focus …). Stored separately and never changes game state. |
 | **Seat monitor** | The volatile per-seat figures of the facilitator's dashboard: telemetry counts, focus and visibility, hover, round trip, the mic meter merged with the stored track figures, and the last 500 live telemetry items. Owned by the `SessionManager` (`session/SeatMonitor.ts`), never stored, never sent to a player, and cleared by the events that end them (unbinding, withdrawal, mic check skipped, session closed or aborted). A new session starts with a new one. |
@@ -78,9 +87,9 @@ Design principles:
 | **Audio reason catalogue** | The single list of why an audio track started or stopped and of the states a microphone reports, with each one's label and meaning. The message schemas, the codebook and the screens all take their text from it. |
 | **Personal-data map** | The one list of which database tables and columns hold participant codes, session ids and audio files. Look-up, erasure, session deletion and audio deletion all work from it, so none of them can miss a table ([DATA-MANAGEMENT.md § 10](DATA-MANAGEMENT.md#10-takedown-and-erasure-procedure)). |
 | **Delivery policy** | How the player's browser sends one kind of message that needs an answer: whether it waits for its seat, how long it waits for the answer, and whether it sends again after a refusal or a reconnect (`once`, `whileSeated`, `attempt`, `retry`, `resend`). |
-| **Round rule** | The `rule` of a round spec (`quota` or `manual`): what counts as a round and when it is complete. |
+| **Round rule** | The `rule` of a round spec (`quota` or `manual`): what counts as a round and when it is complete. With `quota` a round resolves once every active seat has locked in. |
 | **Validator** | Plug-in that accepts or rejects an intent (a game-design hook). |
-| **Composite** | The facilitator's overlay of all four views on one map. |
+| **Composite** | The facilitator's map: the public map with any of the four layers, every seat's plan and every proposal drawn on it. |
 | **Fake player** | A test client the server creates itself in a session with real players (setup step 08, **Connect**). It connects over the network like a browser and plays at random, but its seat is logged as fake, gets no participant code and skips onboarding. |
 | **Simulated session** | A session where software agents play every seat instead of people (setup step 03 **Who plays**: *Simulated players*). |
 | **Agent** | The simulated player in one seat. It sees what a player of that seat would see and acts through the same rules. |
@@ -105,7 +114,7 @@ flowchart LR
       API["api<br/>REST endpoints"]
       SM["SessionManager<br/>validate, append, reduce, broadcast"]
       SIM["SimulationRunner<br/>agents of a simulated session"]
-      RULES["rules engine (shared)<br/>validators, round rules,<br/>reducer, projections"]
+      RULES["rules engine (shared)<br/>game rules, stage plan,<br/>validators, round rules,<br/>reducer, projections"]
       STORE["db<br/>eventStore, telemetryStore"]
       GDPR["export and gdpr<br/>CSV/JSON, codebook,<br/>erase, anonymise, print"]
       AUD["audio<br/>live ingest, encrypted files,<br/>attribution worker, export"]
@@ -143,13 +152,13 @@ flowchart LR
 
 | Component | Technology | Responsibility |
 | --- | --- | --- |
-| Player client | React + Vite, SVG map | Shows the player's own view, sends intents, collects telemetry, syncs its clock. |
-| Facilitator dashboard | React + Vite (same app, second page) | Session setup, seat binding, labels, composite map, live mirrors, controls, replay, data management. |
+| Player client | React + Vite, SVG map | Shows the public map with the player's own knowledge layer, sends intents (propose, plan, lock in), collects telemetry, syncs its clock. |
+| Facilitator dashboard | React + Vite (same app, second page) | Session setup (boards, rules, skin, conditions), seat binding, powers, composite map with every layer and plan, live mirrors, controls (start and end rounds, unlock a seat, withdraw a proposal), replay, data management. |
 | `net` | Socket.IO 4 on Fastify 5, over HTTPS (self-signed certificate by default) | Namespaces `/player` and `/facilitator`. Validates every incoming payload with zod. |
-| `api` | Fastify REST | Session listing, exports, printables (key sheet page, takedown-card PDFs), erasure, session deletion. |
+| `api` | Fastify REST | Session listing, scenarios and skins for setup (`GET /api/scenarios`, `GET /api/skins`), exports, printables (key sheet page, takedown-card PDFs), erasure, session deletion. |
 | Welcome page | Fastify (second instance, plain HTTP on `LANDING_PORT`) + React page `landing.html` | The page participants open first. It serves only `landing.html`, `/assets/*` and `GET /api/landing` (`LandingStatus`: whether a session with real participants is open, the join link, the certificate kind and fingerprint; nothing about the session itself). Every other path redirects to `/`. The page asks every 2 s and shows **Join live session** and why the certificate warning appears. The game server also serves `/landing` and `/api/landing`. |
-| `SessionManager` | TypeScript | Owns the live `GameState`. Turns intents and commands into events, appends them, then pushes projections. Audio ingest (`LiveAudio`), the calibration (`CalibrationRunner`) and the seat monitor (`SeatMonitor`) are parts it owns; their events go through its `append`. Everything a seat sends goes through one of its `submit*` methods (consent, mic check, telemetry, audio, mic level, presence) or `sayCalibrationReady`, and it decides which seats may get a fake player. At the end of each command it starts the calibration by itself once the room is ready for it. |
-| Rules engine | `packages/shared` (pure TS) | Validators, round rules, reducer, projections. The server, the client (replay) and the tests share the same code. |
+| `SessionManager` | TypeScript | Owns the live `GameState`. Turns intents and commands into events, appends them, then pushes projections. For the game it starts each stage (`StageStarted`, then `LabelsAssigned` with the stage's pairing), locks seats in, and when a round ends runs the game rules once and records the result (`RoundResolved`); the payloads come from `game/flow.ts`. The hub hands it the scenario and the session's skin (`ScenarioLibrary`, `SkinLibrary` in `content.ts`). Audio ingest (`LiveAudio`), the calibration (`CalibrationRunner`) and the seat monitor (`SeatMonitor`) are parts it owns; their events go through its `append`. Everything a seat sends goes through one of its `submit*` methods (consent, mic check, telemetry, audio, mic level, presence) or `sayCalibrationReady`, and it decides which seats may get a fake player. At the end of each command it starts the calibration by itself once the room is ready for it. |
+| Rules engine | `packages/shared` (pure TS) | The game rules (`game/`: uses, weather, resolution, skins), the stage plan, validators, round rules, reducer, projections. The server, the client (replay, the player's own checks while drafting a use) and the tests share the same code. |
 | `db` | better-sqlite3-multiple-ciphers | Encrypted SQLite (SQLCipher). Append-only `events`, `telemetry`, plus `sessions`, `erasures`, `exports`, `meta`. Two files with the same schema and passphrase: the participant database and the simulation database (`SessionStores` knows which session is where). |
 | `FakePlayers` | TypeScript + socket.io-client | Starts and stops the fake players of a real session: network clients of this same server whose terminal keys the server registers before they connect, so their seats are marked fake. |
 | `SimulationRunner` | TypeScript | Plays the agents of an attached simulated session: gives each agent a turn, asks its policy for an action and passes it to `SessionManager.intent` (§ 14). |
@@ -163,57 +172,67 @@ The repository is an npm-workspaces monorepo. All shared logic lives in one pure
 ```mermaid
 flowchart TB
   subgraph shared["packages/shared (pure TypeScript, no I/O)"]
-    S1["config, scenario,<br/>labels, ids"]
+    S1["config, stages, scenario,<br/>labels, ids"]
     S2["events, telemetry, protocol<br/>zod schemas + doc metadata"]
     S3["rules<br/>reducer, validators, roundRules"]
     S4["projections<br/>playerView"]
     S5["docgen, exportColumns"]
     S6["simulation<br/>PlayerPolicy, registry,<br/>built-in policies"]
+    S7["game<br/>geometry, model, boardFile, uses,<br/>weather, resolve, flow, session,<br/>rules registry, skin"]
     S3 --> S2
+    S3 --> S7
     S4 --> S3
+    S4 --> S7
     S5 --> S2
     S6 --> S4
+    S6 --> S7
+    S7 --> S1
   end
   server["apps/server<br/>Fastify, Socket.IO, SQLCipher, CLI, bots"] --> shared
   client["apps/client<br/>React, Vite<br/>player page + facilitator page"] --> shared
   gen["scripts/generate-docs.ts"] --> S5
   gen --> docs["docs/*.md<br/>generated blocks"]
+  boards["scripts/boards.ts"] --> S7
+  boards --> scen["scenarios/let-in/<br/>board files"]
   server -->|codebook.md| exports["exports/"]
 ```
 
 | Path | Contents |
 | --- | --- |
-| `packages/shared/src/config.ts` | Session config (rounds, quotas, visibility flags), study/consent/demographics schemas; `consentSections` splits the consent text into its `## ` sections, each with its one statement |
-| `packages/shared/src/board.ts` | Grid geometry: squares, sub-squares, ids (`C7-Kb`), starting-score matrices |
-| `packages/shared/src/game/` | `rules.ts` (rule sets: targeting, score changes, map score; registry `GAME_RULES`), `scoring.ts` (glue between rules and session state). See [GAME-RULES.md](GAME-RULES.md) |
-| `packages/shared/src/scenario.ts` | Scenario, region (sub-square) and view schemas |
+| `packages/shared/src/config.ts` | Session config (`game`: practice, condition order, separated pairing, board order, rounds per setup, skin; round specs and quotas, visibility flags; `roundCountOf`), study/consent/demographics schemas; `consentSections` splits the consent text into its `## ` sections, each with its one statement |
+| `packages/shared/src/board.ts` | The board size schema only (cells, provinces, blocks and lines are in `game/geometry.ts`) |
+| `packages/shared/src/game/` | The water game, pure code: `geometry.ts` (cells, provinces, blocks, lines, side neighbours), `model.ts` (land, levels, ground types, trust, rules, powers ↔ layers; every number in `LET_IN`), `boardFile.ts` (reading and checking a board file; the starting map), `uses.ts` (the four uses, their targets, `checkUse`, `possibleUses`), `weather.ts` (the seeded draw per board and round), `resolve.ts` (`resolveRound`: the six steps, bars, health, points; `effectOf`), `flow.ts` (the payloads of the game's events, shared by the server and the tests), `session.ts` (glue between the rules and the session state), `rules.ts` (registry `GAME_RULES`: `let-in` v1), `skin.ts` (`SkinSchema`, `composeBriefing`). See [GAME-RULES.md § 12](GAME-RULES.md#12-how-the-rules-are-applied-and-how-to-change-them) |
+| `packages/shared/src/stages.ts` | The stage plan: `stagePlan(config)` gives each stage (practice, Setup 1, Setup 2) with its condition, board, pairing and rounds; `stageOfRound`, `stageRound` |
+| `packages/shared/src/scenario.ts` | A scenario = a set of boards: `ScenarioFileSchema` (the practice board and boards A and B), `readScenarioBoards` |
 | `packages/shared/src/events.ts` | All game event types with payload schemas and documentation metadata |
 | `packages/shared/src/telemetry.ts` | All telemetry types |
 | `packages/shared/src/protocol.ts` | Socket message schemas, the schema table of each namespace (`PLAYER_SCHEMAS`, `FACILITATOR_SCHEMAS`) and the catalogue |
 | `packages/shared/src/socket.ts` | Typed Socket.IO event maps derived from the schema tables (payloads, acknowledgements, server→client messages); used by every socket ([NETWORKING.md § 9](NETWORKING.md#9-message-catalogue)) |
 | `packages/shared/src/rest.ts` | The REST response types of the DATABASE pages (sessions, exports, look-up, erasure, deletions), used by the server and the client |
-| `packages/shared/src/state.ts` | `GameState` and derived helpers; the onboarding order (`ONBOARDING_STEPS`, `nextOnboardingStep`) and the mic check hold (`micCheckHoldSeats`) |
-| `packages/shared/src/rules/` | `reducer.ts`, `validators.ts`, `roundRules.ts` |
-| `packages/shared/src/projections.ts` | `playerView` (the facilitator is sent the full `GameState`) |
-| `packages/shared/src/simulation/` | `policy.ts` (the `PlayerPolicy` interface, registry, helpers for writing policies), `policies.ts` (built-in policies `random` and `idle`) |
+| `packages/shared/src/state.ts` | `GameState` (with the stages, the map, this round's weather and plans, every resolution) and derived helpers (`currentStage`, `currentBoard`, `lastResolution`); the onboarding order (`ONBOARDING_STEPS`, `nextOnboardingStep`) and the mic check hold (`micCheckHoldSeats`) |
+| `packages/shared/src/rules/` | `reducer.ts`, `validators.ts` (the propose / plan / lock checks), `roundRules.ts` |
+| `packages/shared/src/projections.ts` | `playerView(state, seat, onboarding, now)`: the public map, the seat's own layer, plan and score, the round summary and the stage result (the facilitator is sent the full `GameState`) |
+| `packages/shared/src/simulation/` | `policy.ts` (the `PlayerPolicy` interface, registry, helpers for writing policies: `ownUses`, `proposableUses`, `randomTurn`), `policies.ts` (built-in policies `random` and `idle`) |
 | `packages/shared/src/audio.ts` | Audio constants, settings and ack schemas, REST response types; `state.ts` holds the mic check hold and the calibration gate |
 | `packages/shared/src/audioReasons.ts` | The audio reason catalogue: every track start and stop reason and every mic state, with label, description, whether a stop is clean or interrupted, and whether a state is capturing; the enums, schema descriptions and codebook texts are derived from it |
 | `packages/shared/src/recordingVerdict.ts` | `recordingVerdict(state, seat)`: whether a seat records and, if not, why; `shouldRecord` is its yes/no; per reason, the catalogue `NOT_RECORDING_REASONS` holds the track's stop reason, the player's indicator state, the facilitator's mic-column tooltip, the server's refusal text and whether a closed track's late chunks are still stored; so do the calibration's readiness rules (`calibrationSeats`, `calibrationNotReadySeats`, `calibrationWaitsIn`, `calibrationReadyToStart`, `canSayCalibrationReady`) |
 | `packages/shared/src/docgen.ts`, `exportColumns.ts` | Documentation and codebook generation; export file contract |
-| `apps/server/src/` | `index.ts` (boot), `cli.ts`, `app.ts`, `content.ts` (scenario/config loading), `db/` (SQLCipher, store, `stores.ts`: participant and simulation database, `personalData.ts`: the personal-data map with look-up, erasure, session and audio deletion), `session/SessionManager.ts`, `session/CalibrationRunner.ts` (the timed calibration turns, the quick check and the redo), `session/SeatMonitor.ts` (the seat monitor), `session/sessionGuard.ts`, `simulation/SimulationRunner.ts` (agents), `fake/FakePlayers.ts` (fake players), `net/hub.ts` (Socket.IO), `api/` (REST; `audioRoutes.ts`, `gdprRoutes.ts`; `http.ts`: one `HttpError`, answered as `{ error }` with its status, and `requireSession`), `audio/` (live ingest, encrypted `.wka` store, attribution, jobs; the speech model file is `apps/server/models/silero_vad.onnx`), `gdpr/` (exporter, print pages), `tls.ts` (self-signed certificate), `landing.ts` (the welcome page on `LANDING_PORT`), `tools/` (bots) |
+| `apps/server/src/` | `index.ts` (boot), `cli.ts`, `app.ts`, `content.ts` (loading scenarios, skins and the onboarding texts; the briefing is composed with the session's skin), `db/` (SQLCipher, store, `stores.ts`: participant and simulation database, `personalData.ts`: the personal-data map with look-up, erasure, session and audio deletion), `session/SessionManager.ts`, `session/CalibrationRunner.ts` (the timed calibration turns, the quick check and the redo), `session/SeatMonitor.ts` (the seat monitor), `session/sessionGuard.ts`, `simulation/SimulationRunner.ts` (agents), `fake/FakePlayers.ts` (fake players), `net/hub.ts` (Socket.IO), `api/` (REST; `audioRoutes.ts`, `gdprRoutes.ts`; `http.ts`: one `HttpError`, answered as `{ error }` with its status, and `requireSession`), `audio/` (live ingest, encrypted `.wka` store, attribution, jobs; the speech model file is `apps/server/models/silero_vad.onnx`), `gdpr/` (exporter, print pages), `tls.ts` (self-signed certificate), `landing.ts` (the welcome page on `LANDING_PORT`), `tools/` (bots) |
 | `apps/client/src/ui/` | Design system: `tokens.ts` (Catppuccin Latte/Mocha → semantic colour tokens, contrast-tested), `theme.css` (TUI base styles), `crt.css` (subtle CRT layer), components (`Panel`, `Button`, `Popup`, `useConfirm`, `Stepper`, `StatusTag`, `AsciiProgress`, …), `Icon.tsx` + `icons.ts` (semantic Iconoir icons), `prefs.ts` + `DisplaySettings.tsx` (per-browser display settings: colours, font, text size, animations). Rules: [AESTHETIC-RULES.md](AESTHETIC-RULES.md) |
-| `apps/client/src/facilitator/` | Manager shell (`App.tsx`: top bar, LIVE indicator, tabs, status bar, shortcuts), `setup/` (11-step wizard: 01 Scenario, 02 Rounds, 03 Who plays, 04 Seats & visibility, 05 Onboarding, 06 Tags, 07 Create session, 08 Connect, 09 Labels, 10 Key sheet, 11 Start; steps are addressed by key), `live/` (lifecycle, NEXT, tools, wrap-up), `seats.tsx`, `Composite.tsx`, `EventLog.tsx`, `Timeline.tsx`, `Replay.tsx`, `Database.tsx` |
-| `apps/client/src/player/` | Player screens (waiting, onboarding with stepper: consent as an accordion of sections, **Mic check & calibration** in two parts; game, end) and the DISPLAY panel; display settings are per browser (`ui/prefs.ts`), never from or to the server |
+| `apps/client/src/facilitator/` | Manager shell (`App.tsx`: top bar, LIVE indicator, tabs, status bar, shortcuts), `setup/` (11-step wizard: 01 Scenario, 02 Rounds, 03 Who plays, 04 Seats & visibility, 05 Onboarding, 06 Tags, 07 Create session, 08 Connect, 09 Labels, 10 Key sheet, 11 Start; steps are addressed by key), `live/` (lifecycle per stage round, NEXT, tools, the result of the latest round or stage, wrap-up), `seats.tsx` (the seats table with power, layer, this round's proposals and plan, lock-in and **Unlock**; the powers of setup step 09), `Composite.tsx` (the composite map with layer checkboxes and plans; the player views), `EventLog.tsx`, `Timeline.tsx`, `Replay.tsx`, `Database.tsx` |
+| `apps/client/src/player/` | Player screens (waiting, onboarding with stepper: consent as an accordion of sections, **Mic check & calibration** in two parts; game: status line, tool bar, map, side panel and round summary (`Game.tsx`); end: the last stage's result) and the DISPLAY panel; display settings are per browser (`ui/prefs.ts`), never from or to the server |
 | `apps/client/src/landing/` | The welcome page (`Landing.tsx`, entry `apps/client/landing.html`): title, welcome, **Join live session** and the certificate note; it reads `GET /api/landing` every 2 s |
 | `apps/client/src/audio/` | Browser capture engine (`MicRecorder`, AudioWorklet, resampler, chunker, send queue, speech detector); no socket or UI code. `player/recording.ts` connects it to the socket; its states and transitions are in `player/recordingMachine.ts`, and `player/micCheckAttempt.ts` runs one mic-check attempt (pass, hold, submit, give up) for `MicCheckScreen.tsx` |
-| `apps/client/src/` (other) | `map/` (grid map in SVG: squares, sub-squares, hatches, scores, legend, map score; themed via CSS variables), `net/` (typed sockets, `delivery.ts`: the seat gate and its delivery policies, clock sync, telemetry, `storage.ts`), `player/connection.ts` (the player's socket, seat and onboarding requests; it is given its socket and storage, so tests run it on a fake socket) |
-| `config/` | `study.json`, `consent.json` + `consent.md` (each statement names the `## ` section it confirms; audio item and section only in audio sessions), `demographics.json`, `briefing.md`, `audio.json` (mic-check phrase, calibration sentences), `session.default.json` |
-| `scenarios/<id>/` | `scenario.json` (board, views), `scores.json` (starting scores) |
-| `scripts/demo-scores.mjs` | Regenerates the fixed-seed starting scores of the demo scenarios |
+| `apps/client/src/` (other) | `map/` (`MapView.tsx`: the cell map in SVG with land, water, lost and bought cells, provinces and their rules, the weather, knowledge layers, proposals and uses, and its legend; `HealthBars.tsx`: the three bars and the collapse line; `names.ts`: names from the skin; themed via CSS variables), `net/` (typed sockets, `delivery.ts`: the seat gate and its delivery policies, clock sync, telemetry, `storage.ts`), `player/connection.ts` (the player's socket, seat and onboarding requests; it is given its socket and storage, so tests run it on a fake socket) |
+| `config/` | `study.json`, `consent.json` + `consent.md` (each statement names the `## ` section it confirms; audio item and section only in audio sessions), `demographics.json`, `briefing.md` (with `{{skin.…}}`, `{{numbers.…}}` and `{{config.…}}` placeholders, filled by `composeBriefing`), `skins/` (`water.json`, `abstract.json`), `audio.json` (mic-check phrase, calibration sentences), `session.default.json` |
+| `scenarios/<id>/` | `scenario.json` (names the three board files), `practice.json`, `board-a.json`, `board-b.json` (board files). Only `let-in` ships |
+| `scripts/boards.ts` | Generates the `let-in` boards from fixed seeds (`npx tsx scripts/boards.ts`; `--check` fails if the files differ) |
 
 ## 5. Event sourcing: from click to data
 
 Clients send **intents**. The server validates them against the current state and records the outcome as an **event**, *including rejections*. State is the fold of all events: `state = events.reduce(applyEvent, initialState())`.
+
+A player has three intents: `propose` a use (appends `ProposalMade`), `plan` a use into a slot or clear it (`UsePlanned`), and `lock` in the plan for the round. The diagram follows a lock-in, the intent that can end a round:
 
 ```mermaid
 sequenceDiagram
@@ -224,25 +243,26 @@ sequenceDiagram
   participant R as Rules (shared)
   participant DB as Event store (SQLCipher)
   participant O as Other clients and facilitator
-  P->>N: intent (clientSeq 7, decide, C7-Kb, clientTs)
+  P->>N: intent (clientSeq 7, lock, clientTs)
   N->>N: validate payload with zod
   N->>SM: handleIntent(seat 2, intent)
   SM->>SM: clientSeq 7 seen before? then repeat the earlier ack
   SM->>R: validateIntent(state, seat, intent)
   alt accepted
     R-->>SM: ok
-    SM->>R: game rules: score changes of this decision
-    SM->>DB: append DecisionMade (seq 58, scoreChanges)
+    SM->>DB: append DecisionMade per planned use, then SeatLockedIn (seq 58)
     SM->>R: applyEvent(state, event)
-    SM->>R: roundIsComplete(state)?
+    SM->>R: roundIsComplete(state)? (every active seat locked in)
     opt round complete
-      SM->>DB: append RoundCompleted (and GameCompleted after the last round)
+      SM->>R: resolveRound (the game rules, run once)
+      SM->>DB: append RoundResolved, RoundCompleted
+      SM->>DB: append StageCompleted (last round of a stage) and GameCompleted (last round)
     end
     SM-->>P: ack ok, seq 58
     SM->>O: push playerView per seat and dashboard
     SM-->>P: push own playerView
   else rejected
-    R-->>SM: rejected (quota_exhausted)
+    R-->>SM: rejected (locked)
     SM->>DB: append IntentRejected (state unchanged)
     SM-->>P: ack not ok, reason and detail
     SM->>O: facilitator log update
@@ -251,11 +271,11 @@ sequenceDiagram
 
 Properties that follow from this design:
 
-- **Complete audit trail.** Nothing is ever updated or deleted in normal operation. Undo is a new event (`ActionRevoked`) that marks the original as revoked.
-- **Deterministic replay.** The reducer is pure: no clock, no randomness. Replaying the log reproduces every intermediate state exactly. The facilitator's replay view and the tests rely on this.
+- **Complete audit trail.** Nothing is ever updated or deleted in normal operation. Undo is a new event that marks the original as revoked: `ActionRevoked` for a proposal, `SeatUnlocked` for a seat's locked-in uses.
+- **Deterministic replay.** The reducer is pure: no clock, no randomness. The randomness of the game (the weather) is drawn on the server from the board's seed and recorded in `RoundStarted`, and the result of the rules is recorded in `RoundResolved`, so the reducer only applies records and never runs the rules. Replaying the log reproduces every intermediate state exactly. The facilitator's replay view and the tests rely on this.
 - **Only the reducer changes state.** Everything outside `rules/reducer.ts` sees the state as `ReadonlyGameState` (a deep read-only type): `SessionManager.state`, the projections, rules, validators, `LiveAudio`, `CalibrationRunner` and the facilitator UI. The compiler rejects a write anywhere else. `SessionManager` holds the one mutable copy privately and hands it only to `applyEvent` and `afterReplay` (which marks every human seat disconnected after a load, until its browser says hello again).
 - **Idempotency.** Each intent carries a per-seat `clientSeq`. The browser resends an unanswered intent, unchanged, after every reconnect; the resend returns the original acknowledgement and appends nothing, also after a server restart (the answers are rebuilt from the log). See [NETWORKING.md § 7](NETWORKING.md#7-disconnects-and-reconnects).
-- **Facilitator commands are events too** (`SeatBound`, `LabelsAssigned`, `RoundStarted`, `GamePaused`, …), so the log also documents how the session was run.
+- **Facilitator commands are events too** (`SeatBound`, `LabelsAssigned`, `RoundStarted`, `SeatUnlocked`, `GamePaused`, …), so the log also documents how the session was run.
 
 ## 6. Session lifecycle
 
@@ -264,10 +284,11 @@ stateDiagram-v2
   [*] --> lobby: SessionCreated
   lobby --> lobby: SeatBound, SeatUnbound, LabelsAssigned
   lobby --> onboarding: OnboardingStarted
-  onboarding --> round_active: RoundStarted (round 1)
-  round_active --> round_complete: RoundCompleted
-  round_complete --> round_active: RoundStarted (next round)
-  round_complete --> game_complete: GameCompleted
+  onboarding --> round_active: StageStarted, LabelsAssigned, RoundStarted (round 1)
+  round_active --> round_complete: RoundResolved, RoundCompleted
+  round_complete --> round_complete: StageCompleted (last round of a stage)
+  round_complete --> round_active: RoundStarted (next round, after StageStarted and LabelsAssigned when a stage begins)
+  round_complete --> game_complete: GameCompleted (after the last round)
   game_complete --> closed: SessionClosed
   lobby --> aborted: SessionAborted
   onboarding --> aborted: SessionAborted
@@ -284,16 +305,33 @@ stateDiagram-v2
 
 | Phase | What happens | Who moves it on |
 | --- | --- | --- |
-| `lobby` | Clients connect and are bound to seats. K/P labels (and views) are assigned. | Facilitator: *Start onboarding* (all seats bound and labelled) |
-| `onboarding` | Each player completes consent → demographics → briefing → (**Mic check & calibration**, in sessions that record audio). Steps can be disabled in config. In an audio session the mic checks wait until every seat is through the briefing, and the calibration starts by itself once every recorded player has said they are ready. | Facilitator: *Start round 1* (only once every seat is ready, and the calibration is done or skipped) |
-| `round_active` | Players propose and decide within their quotas. Can be **paused** (by the facilitator, or automatically on disconnect). | Round rule (quotas met), time limit, or facilitator *End round* |
-| `round_complete` | Break between rounds. | Facilitator *Start round* (or auto-advance after `autoAdvanceDelaySec`) |
-| `game_complete` | End screen. Each player sees their participant code (takedown card). | Facilitator *Close session* |
+| `lobby` | Clients connect and are bound to seats. Each seat is given its power (P) for the whole session; its layer (K) follows from the first stage's pairing. | Facilitator: *Start onboarding* (all seats bound and labelled) |
+| `onboarding` | Each player completes consent → demographics → briefing → (**Mic check & calibration**, in sessions that record audio). Steps can be disabled in config. In an audio session the mic checks wait until every seat is through the briefing, and the calibration starts by itself once every recorded player has said they are ready. Powers can still be changed until round 1. | Facilitator: *Start round 1* (only once every seat is ready, and the calibration is done or skipped) |
+| `round_active` | Players see the round's weather, propose, plan their uses into slots and lock in. Can be **paused** (by the facilitator, or automatically on disconnect). | Every active seat locked in (round rule `quota`), the time limit, or facilitator *End round*; the last two lock in what each remaining seat planned. The round then resolves (`RoundResolved`). |
+| `round_complete` | Break between rounds. Players see the round summary and, after the last round of a stage, the stage result: the collapse check and every private score (`StageCompleted`). | Facilitator *Start round* (or auto-advance after `autoAdvanceDelaySec`) |
+| `game_complete` | End screen: the last stage's result. Each player sees their participant code (takedown card). | Facilitator *Close session* |
 | `closed` / `aborted` | Archived. Only erasure markers can still be appended. | — |
 
-When the facilitator ends the game early, the server records `RoundCompleted` (reason `facilitator`) followed by `GameCompleted` (reason `facilitator`).
+When the facilitator ends the game early, the server records `RoundCompleted` (reason `facilitator`) followed by `GameCompleted` (reason `facilitator`). A round in progress is then not resolved, and its stage gets no `StageCompleted`.
 
-A **simulated session** (§ 14) follows the same phases. Its seats are filled by agents when it is created, and *Start simulation* records `OnboardingStarted` with no steps and `RoundStarted` for round 1 in one command, so the `onboarding` phase lasts zero time.
+A **simulated session** (§ 14) follows the same phases and stages. Its seats are filled by agents when it is created, and *Start simulation* records `OnboardingStarted` with no steps, the first stage's `StageStarted` and `LabelsAssigned`, and `RoundStarted` for round 1 in one command, so the `onboarding` phase lasts zero time.
+
+### Stages within the game
+
+The phases do not change from stage to stage: a **stage** is a run of rounds inside the game. `stagePlan(config)` (`stages.ts`) lays them out from `config.game`, and rounds are numbered through the session (shown with the defaults):
+
+```mermaid
+flowchart LR
+  O(["onboarding"]) --> P["Practice (optional)<br/>round 1<br/>practice board, aligned"]
+  P --> S1["Setup 1<br/>rounds 2–4<br/>board A or B<br/>aligned or separated"]
+  S1 --> S2["Setup 2<br/>rounds 5–7<br/>the other board<br/>the other condition"]
+  S2 --> G(["game_complete"])
+```
+
+- **Start.** When the first round of a stage starts, the server first records `StageStarted` (condition, board, pairing, its first and last round) and `LabelsAssigned` (method `condition`): every seat keeps its power and gets the layer `pairedK(P, pairing)`. The reducer puts the stage's fresh starting map in the state.
+- **End.** After the stage's last `RoundCompleted`, the server records `StageCompleted`: the collapse line is checked once, and every private score is revealed.
+- **Defaults.** Practice on, `aligned-first`, separated pairing D1, boards `a-b`, 3 rounds per setup: 7 rounds. `roundCountOf(config)` gives the total; `roundOverrides` are keyed by the session's round number.
+- Players see only "Practice", "Setup 1" and "Setup 2", never the condition. The rules of a stage are in [GAME-RULES.md § 2](GAME-RULES.md#2-a-session-practice-setup-1-setup-2).
 
 ## 7. Seat onboarding
 
@@ -350,18 +388,18 @@ The full `GameState` exists only on the server. Each recipient gets a **projecti
 
 ```mermaid
 flowchart LR
-  LOG[("Event log")] -->|reduce| GS["GameState<br/>all seats, codes,<br/>all actions"]
-  SC["Scenario + session<br/>grid, scores of<br/>Ka, Kb, Kc, Kd"]
+  LOG[("Event log")] -->|reduce| GS["GameState<br/>all seats, codes, plans,<br/>actions, resolutions"]
+  SC["Boards of the session<br/>(from SessionCreated)<br/>public map + layers<br/>Ka, Kb, Kc, Kd"]
   GS --> V1["playerView seat 1"]
   GS --> V2["playerView seat 2"]
   GS --> V3["playerView seat 3"]
   GS --> V4["playerView seat 4"]
   GS --> FV["full GameState<br/>+ seat monitor figures"]
-  SC -->|grid + scores of seat 1's view only| V1
-  SC -->|grid + scores of seat 2's view only| V2
-  SC -->|grid + scores of seat 3's view only| V3
-  SC -->|grid + scores of seat 4's view only| V4
-  SC -->|all scores| FV
+  SC -->|public map + seat 1's own layer only| V1
+  SC -->|public map + seat 2's own layer only| V2
+  SC -->|public map + seat 3's own layer only| V3
+  SC -->|public map + seat 4's own layer only| V4
+  SC -->|all four layers| FV
   V1 --> B1["Seat 1 browser"]
   V2 --> B2["Seat 2 browser"]
   V3 --> B3["Seat 3 browser"]
@@ -371,46 +409,68 @@ flowchart LR
 
 | Information | Own player | Other players | Facilitator |
 | --- | --- | --- | --- |
-| Grid (board size, knowledge-type names) | ✓ | ✓ | ✓ |
-| Scores of the player's own knowledge type (view) | ✓ | ✗ never sent | ✓ (all types) |
-| Map score | ✓ | ✓ | ✓ |
-| Which knowledge type the player acts on (`me.actsOn`) | ✓ | ✗ | ✓ |
-| Proposals and decisions (hatched / filled marks) | ✓ | ✓ (actor seat only if `showActorToPlayers`) | ✓ with seat and time |
-| Own K/P labels | if `showOwnLabels` | if `showOtherLabelsToPlayers` | ✓ |
-| Quota progress | ✓ | if `showOthersProgress` | ✓ |
+| Public map (land, water, lost and bought cells), province rules, this round's weather, the skin | ✓ | ✓ | ✓ |
+| Bars, system health, the collapse line | ✓ | ✓ | ✓ |
+| The player's own knowledge layer (`map.layer`) | ✓ | ✗ never sent | ✓ (all four layers) |
+| The player's power (its role) | ✓ | ✓ | ✓ |
+| The player's layer | ✓ | if `showOtherLabelsToPlayers` | ✓ |
+| The K/P codes next to them | if `showOwnLabels` | if `showOtherLabelsToPlayers` | ✓ |
+| The power the player proposes for, and who holds it (`me.proposesFor`) | ✓ | ✗ | ✓ |
+| Proposals (hatched marks) | ✓ | ✓ (proposer only if `showActorToPlayers`) | ✓ with seat and time |
+| Planned uses | ✓ | ✗ never sent | ✓ |
+| Whether the player has locked in | ✓ | ✓ | ✓ (and who locked it in) |
+| Locked-in uses | ✓ | in the round summary, once the round resolved (seat only if `showActorToPlayers`) | ✓ |
+| What a use did (e.g. "delivered 12 (well site)") | own uses only | ✗ | ✓ |
+| Private score | ✓ live | at the end of the stage | ✓ live |
+| Proposal counts | ✓ | if `showOthersProgress` | ✓ |
 | Connection / ready status of seats | ✓ | ✓ | ✓ (+ focus, idle, latency, hover) |
 | Participant code (+ study contact for takedown) | only on the end / withdrawn screen | ✗ | ✓ |
 | Demographic answers | ✗ (only sends them) | ✗ | ✗ live (only "submitted ✓"); in exports only |
 | Consent answers | ✗ | ✗ | consent status only |
 
-`playerView` is the **only** code path that builds a message for a player. The automated tests check that no player's messages ever contain another view's scores.
+`playerView` is the **only** code path that builds a message for a player. The round summary in it shows the other seats' uses and the net change of each cell, but not what another seat's use did, because "delivered 12 (well site)" would give that seat's layer and score away ([GAME-RULES.md § 8](GAME-RULES.md#8-what-players-see)). The automated tests check that no player's messages ever contain another seat's layer, plans or effects, or a board file.
 
 The facilitator's `dashboard` message carries the full `GameState`, including fields the reducer derives for the server's own use (`audio.pauses`, `audio.gameCompleteTs`, `audio.calibrationRuns`), plus the seat monitor's live figures per seat. Demographic answers are redacted from the events it is sent.
 
 ## 9. Rounds and the rules engine
 
-**What counts as a round** is set per session (`SessionConfig.defaultRound`, overridable per round via `roundOverrides`):
+**What counts as a round** is set per session (`SessionConfig.defaultRound`, overridable per round via `roundOverrides`, keyed by the session's round number):
 
 | Rule | Ends when | Quotas |
 | --- | --- | --- |
-| `quota` (default) | every active seat has used all limited quotas | `propose` and `decide` per player per round (default 5 and 5; `null` = unlimited) |
-| `manual` | the facilitator ends it | quotas still cap actions |
-| *(any)* + `timeLimitSec` | additionally when the time limit (paused time excluded) elapses | — |
+| `quota` (default) | every active seat has locked in | `decide`: uses each player plans and locks in per round (default 2, 1–5, the same for every seat); `propose`: proposals per player per round (default `null` = unlimited) |
+| `manual` | the facilitator ends it | the same slots and proposal quota |
+| *(any)* + `timeLimitSec` | additionally when the time limit (default 240 s, paused time excluded) elapses | — |
 
-**Validation pipeline.** Every intent passes an ordered list of validators. The first rejection wins and is logged as `IntentRejected` with a machine-readable reason:
+A round never ends with seats left hanging: the time limit and the facilitator's *End round* first lock in every active seat that has not locked in, with what it planned (`lockedBy` `time_limit` or `facilitator`; an empty slot is a pass). Then the server resolves the round:
+
+```mermaid
+flowchart TB
+  A["the last active seat locks in<br/>(rule quota)"] --> R
+  T["the time limit runs out<br/>(paused time excluded)"] --> L
+  F["facilitator: End round"] --> L
+  L["every seat not locked in is locked in<br/>with what it planned<br/>DecisionMade + SeatLockedIn"] --> R
+  R["resolveCurrentRound<br/>the game rules, run once"] --> RR["RoundResolved"]
+  RR --> RC["RoundCompleted"]
+  RC -->|last round of a stage| SC["StageCompleted<br/>collapse check, scores revealed"]
+  SC -->|last round of the session| GC["GameCompleted"]
+```
+
+**Validation pipeline.** Every intent (`propose`, `plan`, `lock`) passes an ordered list of validators (`rules/validators.ts`). The first rejection wins and is logged as `IntentRejected` with a machine-readable reason:
 
 | # | Validator | Rejection reason |
 | --- | --- | --- |
 | 1 | `roundIsActive` | `round_not_active` |
 | 2 | `notPaused` | `paused` |
 | 3 | `seatIsActive` (bound, not withdrawn) | `seat_inactive` |
-| 4 | `regionExists` (a sub-square of the board) | `unknown_region` |
-| 5 | `roundRuleAllows` (quota) | `quota_exhausted` |
-| 6 | `gameRulesAllow`: the sub-square the game rules give the seat (standard rules: the one of its power type), then the rule set's own validators | `rule` |
+| 4 | `notLockedIn`: no plans or lock-ins once the seat has locked in (proposals may go on, like the talk) | `locked` |
+| 5 | `targetOnBoard`: every cell and line of the use is on the map | `unknown_region` |
+| 6 | `quotaAllows`: the proposal quota; a planned use goes into one of the round's slots | `quota_exhausted` |
+| 7 | `useAllowed`, the game's check: a proposal is a use of the power the proposer's layer fits, a planned use one of the seat's own power, and a lock-in's uses hold together; each through `checkUse` (`game/uses.ts`) | `rule` |
 
-`decide` is deliberately **independent** of `propose`: a player may decide any square. The `DecisionMade` event records which seats had proposed or decided that sub-square beforehand, so the relationship can still be analysed.
+A planned use never needs a proposal first. `DecisionMade.priorProposals` records which seats had proposed that same use earlier in the round, so the relationship can still be analysed.
 
-**Scores.** When the server accepts a proposal or decision, it asks the session's game rules what the action does to the scores and records the result in the event (`scoreChanges`). The reducer only replays recorded changes, so a past session's scores never change when the rules do. Revoking an action records the changes that undo it. Details and the rule set itself: [GAME-RULES.md](GAME-RULES.md).
+**Resolution.** Uses change nothing while the round runs. When it ends, the server runs the session's game rules once (`resolveCurrentRound` → `resolveRound`: the round's weather and every locked-in use, in a fixed order) and records the whole result in `RoundResolved`: every change to every cell with its step and the decisions that caused it, the map after the round, the bars, system health and every seat's points. The reducer only applies that record, so a past session never changes when the rules do. Undo is a new event: `ActionRevoked` withdraws a proposal, and `SeatUnlocked` marks a seat's locked-in uses revoked before the round resolves, so they never reach the resolution. Details and the rule set itself: [GAME-RULES.md](GAME-RULES.md).
 
 ## 10. Timing model
 
@@ -429,30 +489,34 @@ Clients estimate their clock offset with an NTP-style exchange (5 samples on con
 - **Two database files.** Sessions with participants live in `data/wkwa.db`, simulated sessions in `data/wkwa-sim.db` (same schema, same passphrase). Every API call and *Resume* finds the right file from the session id.
 - **Server restart:** start the server again, enter the passphrase, then use *Resume* on the dashboard (`session:resume`). The server broadcasts `rehello`, and every player browser re-claims its seat with the reconnect token stored in `localStorage` (see [NETWORKING.md § 7](NETWORKING.md#7-disconnects-and-reconnects)). Durations keep counting from the logged timestamps.
 - **Switching sessions** (create or resume another, an erasure's reload, a deletion) sends `detached` to the seated browsers: they keep their tokens, so resuming the session again gives every player their seat back.
-- **Reproducibility:** `SessionCreated` stores the full effective configuration, the scenario id, version and **SHA-256 hash**, and the harness version and git commit. Together with the event log, that is enough to replay exactly what every participant saw.
+- **Reproducibility:** `SessionCreated` stores the full effective configuration, the scenario id, version and **SHA-256 hash**, the three board files whole (`boards`), the skin, the id and version of the game rules, and the harness version and git commit. Each round's weather is recorded in `RoundStarted` and its resolution in `RoundResolved`. Together with the event log, that is enough to replay exactly what every participant saw, even after the scenario files, the skin or the rules have changed.
 - **Encryption at rest:** the SQLite file is encrypted with SQLCipher. The passphrase is typed at start-up and never stored (see [DATA-MANAGEMENT.md](DATA-MANAGEMENT.md#9-encryption-and-key-management)).
 
 ## 12. Extension guide
 
-The harness is meant to be extended once the game design is settled. For each extension point: **where** to change it, and what to keep in sync.
+The harness is meant to be extended; the water game is built on it through these same extension points. For each one: **where** to change it, and what to keep in sync.
 
 ### Change the game rules
 
-Everything that is "the game" lives in `packages/shared/src/game/rules.ts`: which sub-square an action lands on (`targetOf`), what it does to the scores (`deltas`), the map score, and optional extra validators. Change the numbers in `STANDARD`, or add a rule set to `GAME_RULES`; bump the version, update the tests in `packages/shared/test/gameRules.test.ts` and [GAME-RULES.md](GAME-RULES.md) (step by step in its § 10). Nothing else in the harness needs to change.
+The water game's rules are pure code in `packages/shared/src/game/`: every number in `LET_IN` (`model.ts`), what each power may do (`checkUse` in `uses.ts`), the weather (`weather.ts`) and how a round resolves (`resolveRound` in `resolve.ts`). Keep them pure and deterministic (no clock; randomness only from a seed, as in `weather.ts`), so the server and the tests get the same answer. Bump `version` of the rule set in `rules.ts`, or add a rule set to `GAME_RULES` for a variant that should stay selectable; update the tests in `packages/shared/test/game.test.ts`, run `npm run docs:generate`, and update [GAME-RULES.md](GAME-RULES.md) (step by step in its § 12). A change of numbers or of the resolution needs nothing else in the harness: the server records each round's result, so past sessions stay as they were. A new power or layer also needs the client's map and tools (`apps/client/src/map/`, `player/Game.tsx`) and a name in every skin.
+
+### Change the stages or the conditions
+
+The stage plan is in `packages/shared/src/stages.ts` (`stagePlan`), driven by `config.game` (setup step 01). The events that start and end a stage are built in `game/flow.ts` (`stageStartFor`, `stageCompletionFor`). A new setting goes in `GameSetupSchema` in `config.ts`; run `npm run docs:generate` (the config table and the `StageStarted` payload).
 
 ### Add a harness validator
 
-Restrictions that are part of the game (e.g. "decide only on sub-squares proposed by someone else") belong in the rule set's `validators` (above). A validator that every game needs goes in `packages/shared/src/rules/validators.ts`:
+Restrictions on what a use may be (e.g. "the water board's two uses must be for different provinces") belong in `checkUse` in `game/uses.ts` (above). A check on the intent itself goes in `packages/shared/src/rules/validators.ts`:
 
-1. Write a `Validator`. Return `{ ok: false, reason: "rule", detail }` to reject.
+1. Write a `Validator`: `(state, seat, intent)`, where `intent` is `{ kind: "propose" | "plan" | "lock", use, slot }`. Return `{ ok: false, reason: "rule", detail }` to reject.
 2. Add it to `DEFAULT_VALIDATORS` (order matters; the first rejection wins).
 3. Add a unit test in `packages/shared/test/rules.test.ts`.
 
-Labels are available in the state (`state.seats[seat].k` / `.p`), so rules like "power type `Pa` may decide twice as often" are validators too.
+Labels and the stage are available in the state (`state.seats[seat].k` / `.p`, `currentStage(state)`), so rules like "in the practice, only proposed uses may be planned" are validators too.
 
 ### Add an agent policy (simulated players)
 
-1. Write a policy with `definePolicy({ id, version, name, description, params, act })` in `packages/shared/src/simulation/policies.ts` (a commented template is at the top of the file). `act(view, ctx)` gets the seat's `PlayerView` and returns `{ kind, regionId }` or `null`.
+1. Write a policy with `definePolicy({ id, version, name, description, params, act })` in `packages/shared/src/simulation/policies.ts` (a commented template is at the top of the file). `act(view, ctx)` gets the seat's `PlayerView` and returns one action, `{ kind: "propose", use }`, `{ kind: "plan", slot, use }` or `{ kind: "lock" }`, or `null`. `ownUses(view, slot)` and `proposableUses(view)` list every valid use; `randomTurn` is the random baseline.
 2. Add it to `BUILT_IN_POLICIES` in the same file. It then appears in setup step 03.
 3. Use `ctx.random()` for every random choice (never `Math.random()`), and `ctx.memory` for anything to remember between turns.
 4. Add a unit test in `packages/shared/test/simulation.test.ts` and run `npm run docs:generate` (§ 14 lists every policy and its parameters).
@@ -466,12 +530,12 @@ Labels are available in the state (`state.seats[seat].k` / `.p`), so rules like 
 
 ### Add a new action type (e.g. `veto`)
 
-1. Add the kind to `ACTION_KINDS` in `labels.ts`, and a quota field to `RoundSpecSchema.quota`.
-2. Add an event definition (`VetoMade`) to `EVENT_DEFS` with metadata and an example.
-3. Handle it in the reducer. TypeScript's exhaustiveness check flags the missing `case`.
-4. Give it a colour or style in the client map overlay and a tool button.
+1. Add the kind to the `intent` message's `kind` in `protocol.ts`, to `IntentKind` in `rules/validators.ts` and to `IntentRejected.kind`. If it is recorded as an action, add it to `ACTION_KINDS` in `labels.ts`, and a quota field to `RoundSpecSchema.quota` if it needs a cap.
+2. Add an event definition (`VetoMade`) to `EVENT_DEFS` with metadata and an example, and build its payload in `game/flow.ts`.
+3. Handle it in `SessionManager.processIntent` and in the reducer. TypeScript's exhaustiveness check flags the missing `case`.
+4. Give it a tool button and a mark on the map (`player/Game.tsx`, `map/MapView.tsx`), with a colour or pattern from [AESTHETIC-RULES.md](AESTHETIC-RULES.md).
 5. Include it in `actions.csv` (`exportColumns.ts` `kind` description and the exporter).
-6. Regenerate the docs and update the briefing text.
+6. Regenerate the docs and update the briefing text (`config/briefing.md`).
 
 ### Add an event type
 
@@ -496,24 +560,37 @@ Labels are available in the state (`state.seats[seat].k` / `.p`), so rules like 
 
 ### Add a scenario / map
 
+A scenario is the set of boards one group plays: a practice board and two matched boards, A and B.
+
 ```
 scenarios/<id>/
-  scenario.json   { id, title, version, description, board: { cols, rows },
-                    views: { "Ka": { name, description }, "Kb": …, "Kc": …, "Kd": … },
-                    scores: "scores.json" }
-  scores.json     { "Ka": [[3, 5, …], …], "Kb": …, "Kc": …, "Kd": … }   rows top first, columns A first
+  scenario.json   { id, title, version, description,
+                    boards: { practice: "practice.json", a: "board-a.json", b: "board-b.json" } }
+  practice.json   a board file: { id, title, version, description, size: { cols, rows },
+  board-a.json      land, water, ground, habitat (rows of characters, top row first, column A first),
+  board-b.json      trust (one character per 2 × 2 block), wellSites, weatherSeed, startRules? }
 ```
 
-- The board is at most 26 × 26 squares. `demo` is 10 × 10 (400 sub-squares) and `demo-small` 5 × 5 (100).
-- Every knowledge type `Ka`–`Kd` needs a view and a score matrix of exactly `rows` × `cols` numbers; the server lists a scenario with a size error in setup step 01 and does not let you choose it. Starting scores must lie in the rule set's range (0–10 for the standard rules).
-- Details: [GAME-RULES.md § 11](GAME-RULES.md#11-starting-scores-and-scenarios).
-- Bump `version` whenever you change the scenario. Its hash is recorded in every session anyway.
+- The three boards must have the same size, even in both directions (provinces are quarters, trust is per 2 × 2 block), at most 26 × 26 cells. The `let-in` boards are 6 × 6.
+- The server checks every board when it loads the scenario (sizes, characters, well sites on the map, no nature starting Parched). A broken scenario is listed with its error in setup step 01 and cannot be chosen.
+- The `let-in` boards are generated by `npx tsx scripts/boards.ts` from fixed seeds; edit the script rather than the files, and run it with `--check` to compare. Board files are excluded from the formatter (`biome.json`), so the rows stay one per line.
+- Details: [GAME-RULES.md § 10](GAME-RULES.md#10-board-files-and-scenarios).
+- Bump `version` whenever you change a board or the scenario. The board files are stored whole in `SessionCreated`, with the scenario's hash, anyway.
+
+### Change a skin or the briefing
+
+1. A skin is `config/skins/<id>.json` (schema `SkinSchema` in `game/skin.ts`, the file named after its `id`): every name a player sees, and no numbers or rules. The server lists it in setup step 01 (`GET /api/skins`); a broken skin file is left out with a warning in the server log.
+2. The briefing `config/briefing.md` uses placeholders that `composeBriefing` fills when a session is created: `{{skin.…}}` (e.g. `{{skin.powers.Pa.name}}`), `{{numbers.…}}` (the rules' numbers, e.g. `{{numbers.collapseLine}}`) and `{{config.…}}` (the session's settings). A placeholder that names nothing stops the session from being created, so a typo never reaches a participant.
+3. `packages/shared/test/skins.test.ts` checks every skin: names only, every use named, the briefing composed with no placeholder left. `apps/server/test/content.test.ts` composes the shipped briefing the way the server does at **CREATE SESSION**, with every skin and a session's settings.
 
 ### Keeping documentation and data contracts in sync
 
 | Changed | Run / update |
 | --- | --- |
 | Any schema in `packages/shared` | `npm run docs:generate` (tests fail if you forget) |
+| The game rules (a number in `LET_IN` or a behaviour) | bump `version` in `game/rules.ts` → `npm run docs:generate` (the rules table in GAME-RULES.md § 9) → update GAME-RULES.md §§ 4–7 |
+| The `let-in` boards | edit `scripts/boards.ts` (it also writes `scenario.json`: bump the versions there) → `npx tsx scripts/boards.ts` |
+| A skin or the briefing's placeholders | `npm test` (`skins.test.ts` composes the briefing with every skin) |
 | Export columns | `exportColumns.ts` → exporter → `npm run docs:generate` |
 | Consent text | bump `version` in `config/consent.json` (the text hash is logged anyway) |
 | Demographic questions | bump `version` in `config/demographics.json` |
@@ -523,18 +600,18 @@ scenarios/<id>/
 
 | Layer | Tool | What is checked |
 | --- | --- | --- |
-| Rules | Vitest (`packages/shared/test`) | Quotas, round completion, pause, revoke, overrides, custom validators, deterministic replay, projection asymmetry, participant-code checksums |
-| Game rules | Vitest (`packages/shared/test/gameRules.test.ts`) | Board ids and starting-score matrices, targeting by power type (also in a dissociated pairing), +4 / −1 with the 0–10 limits, map score, the reducer replaying recorded score changes, revoke replay, a second rule set plugging in |
+| Rules | Vitest (`packages/shared/test`, mainly `rules.test.ts`) | Powers and onboarding; stages (rounds numbered through the session, a fresh board per stage, the stage's layer for each power, the collapse check once per stage); plans only of one's own power and in the round's slots, lock-ins and round completion, proposals aimed at the seat holding the power, the time limit and the facilitator locking in what was planned, unlock, revoke, pause, the `manual` rule, overrides and 1–5 uses per round, withdrawn seats, custom validators; deterministic replay (the resolution replayed, never recomputed); projection asymmetry (own layer only, other seats' plans and the effects of their uses hidden, proposers and layers per visibility setting); participant-code checksums |
+| Game | Vitest (`packages/shared/test/game.test.ts`, `skins.test.ts`) | Geometry (provinces, 2 × 2 blocks, side neighbours, lines); board files (every layer read, broken boards refused with a readable error); uses checked against the power and the map; the seeded weather; each step of the resolution (province rules standing until changed, bought land, well sites and a cell's last level shared between wells, campaigns followed by trust, nature lost for good), bars, health and points, what each decision did; skins hold names only, name every use and compose the briefing with no placeholder left |
 | Documentation | Vitest + `npm run docs:check` | Generated blocks are up to date; every event, telemetry type and message is documented |
-| Server integration | Vitest + `socket.io-client` bots | A full 3-round game with 4 bots on a temporary encrypted DB: event counts, rejections, reconnect + auto-pause, intent deduplication (also across a server restart), the transient "Not seated" refusal, revoke, resume from the log, **no cross-view data leakage**, no codes in payloads, logs without IPs or participant codes (a code in a request path is redacted) |
+| Server integration | Vitest + `socket.io-client` bots | A full default game (practice + 2 setups × 3 rounds = 7 rounds, 2 uses per round) with 4 bots on a temporary encrypted DB: event counts (uses, lock-ins, one resolution per round, the stages in order), powers and the layer of the first stage, rejections, reconnect + auto-pause, intent deduplication (also across a server restart), the transient "Not seated" refusal, revoke, resume from the log, **no cross-seat data leakage** (each player only ever received its own layer, and nobody else's plans or scores), no codes in payloads, logs without IPs or participant codes (a code in a request path is redacted) |
 | Protocol | Vitest (`packages/shared/test/protocol.test.ts`, `apps/client/test/connection.test.ts`, `delivery.test.ts`) and the compiler | The catalogue documents exactly the schema tables' messages with the same schemas; the typed event maps check every emit and listener; the player connection, run on an in-memory fake socket, goes through `hello`, `bound`, reconnects, `detached` and `unbound`: actions are sent only while seated, resent unchanged after a reconnect and given up after their deadline, a "Not seated" refusal of a request is sent again once seated, and telemetry waits for the seat; the facilitator connection refuses a command while offline instead of queuing it, and a failed download shows the server's `error` text (`facilitator-connection.test.ts`); every REST refusal answers its status with `{ error }`, and every registered `/api` route except `/api/health` and `/api/landing` refuses a request from another computer with 403 (`apps/server/test/restErrors.test.ts`) |
 | GDPR | Vitest | Wrong passphrase fails; no plaintext codes in the DB file; export files match `EXPORT_FILES` column by column; anonymised exports contain no codes; erasure removes every row, adds the register entry (the erasure and session-deletion registers are checked field by field) and never reuses seq numbers, every `reaction_ms` in the export matches the stored telemetry, and leaves `secure_delete` on with no freed pages in the file; a failed export leaves no folder; the session guard refuses each operation in each session state and busy state with the documented message (`apps/server/test/sessionGuard.test.ts`); the personal-data map covers every table of the schema that holds a code, a session id or an audio file, and after an erasure no table holds the code (`apps/server/test/personalData.test.ts`); backups are encrypted; rekey works; data folders are git-ignored |
 | Live figures | Vitest (`apps/server/test/seatMonitor.test.ts` on a `SessionManager` driven directly, `apps/server/test/dashboard.test.ts` over sockets) | Telemetry is stored, and hover shown, only after consent and never after a withdrawal; what clears a seat's figures in the seat monitor (unbinding, withdrawal, mic check skipped, disconnect, end of session); mic readings kept only for a seat that may be recorded; the rule for fake players (real session, lobby, a free seat); a session switch leaves no live figures of the previous session; a pending dashboard refresh ends with its session; a session switch that fails shows that no session is attached |
-| Fake players | Vitest (`apps/server/test/fake.test.ts`) | Fake players in a real session: seats logged as fake without codes, no consent or demographics recorded for them, they play a full round over the network, `fake_player` / `fakeSeats` in exports, FAKE PLAYER on the key sheet and no takedown card, refused outside the lobby and in simulated sessions, a browser can never count as fake, restored after a server restart with their pace |
-| Simulated players | Vitest (`packages/shared/test/simulation.test.ts`, `apps/server/test/simulation.test.ts`) | Policy registry and parameters, the random policy's quotas and seed, agents see only their own view; a full simulated game in the simulation database only, no participant codes or consent, a run repeats exactly from its seed, per-seat policies, a failing policy is stopped and noted, simulation exports, resume after a restart |
-| Browser | Playwright (`npm run test:e2e`) | That the screens drive what the server tests prove over sockets (fresh temporary DB per run): the welcome page (no button before a session, **Join live session** once one is open); the facilitator's eleven setup steps → one real player browser and three socket bots bound to the seats → consent (every accordion section gone through before **I agree — continue**) → demographics → briefing → a round of propose/decide → end screen with code → export → DATABASE → replay; a simulated session through setup (onboarding and key sheet skipped) → LIVE → export → DATABASE › Simulations; display and motion settings; every Mermaid diagram in the docs parses and renders. The specs and the screenshot scenarios share `e2e/flows.ts`: `setupSession()` walks the setup by each step's `data-step` key, so a new step with defaults needs no test change |
+| Fake players | Vitest (`apps/server/test/fake.test.ts`) | Fake players in a real session: seats logged as fake without codes, no consent or demographics recorded for them, they plan and lock in every round over the network, `fake_player` / `fakeSeats` in exports, FAKE PLAYER on the key sheet and no takedown card, refused outside the lobby and in simulated sessions, a browser can never count as fake, restored after a server restart with their pace |
+| Simulated players | Vitest (`packages/shared/test/simulation.test.ts`, `apps/server/test/simulation.test.ts`) | Policy registry and parameters, the random policy (proposes, plans a valid use of its own power into each slot, locks in; `passBias`; reproducible from its seed); a whole default game with agents (7 rounds, 2 uses per seat per round) in the simulation database only, agents see only their own layer, no participant codes or consent, a run repeats exactly from its seed, per-seat policies, a failing policy is stopped and noted, simulation exports, resume after a restart |
+| Browser | Playwright (`npm run test:e2e`) | That the screens drive what the server tests prove over sockets (fresh temporary DB per run): the welcome page (no button before a session, **Join live session** once one is open); the facilitator's eleven setup steps → one real player browser and three socket bots bound to the seats → consent (every accordion section gone through before **I agree — continue**) → demographics → briefing → Setup 1 (plan, propose, lock in, the round summary and the stage result) → Setup 2 on a fresh map with another layer → end screen with code → export → DATABASE → replay; a simulated session through setup (onboarding and key sheet skipped) → LIVE → export → DATABASE › Simulations; display and motion settings; every Mermaid diagram in the docs parses and renders. The specs and the screenshot scenarios share `e2e/flows.ts`: `setupSession()` walks the setup by each step's `data-step` key, so a new step with defaults needs no test change |
 | Audio | Vitest (`apps/server/test/liveAudio.test.ts`, `audioProcessing.test.ts`, `audioRoutes.test.ts`, `tls.test.ts`, attribution and file-store suites; `apps/client/test/audio-*.test.ts`; `packages/shared/test/audio.test.ts`, `recordingVerdict.test.ts`, `audioReasons.test.ts`), Playwright (`e2e/app-audio.spec.ts`) | The recording verdict as a table of cases, and that a seat counts as paused only when the pause is all that stops it, the reason catalogue against the schemas and the codebook, every not-recording reason's answer to an audio message (accepted or refused, with its text; `audioRefusal.test.ts`), the recording controller's transitions as a table (state and input → next state and the track start or stop it causes), the mic-check attempt on a fake clock, the encrypted store (round trip, tampering, truncation, no plaintext on disk), every ingest gate, the onboarding order and the mic check hold (until every seat is through the briefing; by consent only in an older session), the ready seats and the automatic calibration start, calibration timers, pause and resume, track lifecycle, attribution against synthetic headset and laptop-like mixes with known truth, the export of a clean track with a damaged record, the `.partial` export folder and its clean-up at start, erasure (overlap partners stripped) and the busy check; the welcome page and `LANDING_PORT` (`tls.test.ts`); a real Chromium with a fake microphone that plays a synthetic voice goes through the hold, mic check, **I'm ready for the calibration**, the automatic calibration, a round, pause and game complete, with fake players on the other seats (tracks only for real seats, takedown cards only for them, the session marked in DATABASE) |
-| Screenshots | Playwright (`npm run screenshots -- capture`, own project, not run by `test:e2e`) | Not a test: five scenarios (a full session with 4 player browsers, a 5 × 5 session with fake players, a simulation, microphone problems, a session played by bots with audio) take the shots listed in `e2e/screenshots/catalogue.ts` at 1920 × 1080 and compare them with the published versions. `publish` files a real change as a new version (`name-v2.png`, …) in `docs/img/server/` (facilitator) or `docs/img/client/` (players), so old versions stay; the gallery [docs/img/SCREENSHOTS.md](img/SCREENSHOTS.md) is generated from the version history `docs/img/screenshots.json`. Setup shots are named by step key (`server/setup-<key>`). Workflow: the `/screenshot-app` skill |
+| Screenshots | Playwright (`npm run screenshots -- capture`, own project, not run by `test:e2e`) | Not a test: five scenarios (a full session with 4 player browsers, one player PC with three fake players, a simulation, microphone problems, a session played by bots with audio) take the shots listed in `e2e/screenshots/catalogue.ts` at 1920 × 1080 and compare them with the published versions. `publish` files a real change as a new version (`name-v2.png`, …) in `docs/img/server/` (facilitator) or `docs/img/client/` (players), so old versions stay; the gallery [docs/img/SCREENSHOTS.md](img/SCREENSHOTS.md) is generated from the version history `docs/img/screenshots.json`. Setup shots are named by step key (`server/setup-<key>`). Workflow: the `/screenshot-app` skill |
 
 `npm run test:coverage` runs the unit tests with a coverage report (`coverage/`); it is not enforced, and the speed checks of the attribution tests are skipped under it.
 
@@ -553,7 +630,7 @@ Three kinds of non-human players exist, for different purposes:
 
 Prefer fake players over bots for rehearsals: their data is marked, and no consent or demographic answers are invented.
 
-**Bots** (`npm run bots -- --count 3`) are test players for **real** sessions. They connect like real browsers, complete onboarding and propose/decide at random within their quotas. Use them to rehearse a session alone: run 3 bots, play the fourth seat yourself, and watch the dashboard. They are not the same as **simulated players** (§ 14): bots test the network path of a real session and are stored in the participant database, while agents run inside the server, follow a policy and are stored in the simulation database.
+**Bots** (`npm run bots -- --count 3`) are test players for **real** sessions. They connect like real browsers, complete onboarding and propose, plan and lock in at random (`randomTurn`, as the random policy). Use them to rehearse a session alone: run 3 bots, play the fourth seat yourself, and watch the dashboard. They are not the same as **simulated players** (§ 14): bots test the network path of a real session and are stored in the participant database, while agents run inside the server, follow a policy and are stored in the simulation database.
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
@@ -561,7 +638,7 @@ Prefer fake players over bots for rehearsals: their data is marked, and no conse
 | `--insecure` | off | Accept an unchecked (self-signed) certificate from a server on **another** machine; on this laptop (`localhost`, `127.0.0.1`, `[::1]`) it is accepted anyway |
 | `--count` | `3` | Number of simulated players |
 | `--delay` | `1500-5000` | Random pause between a bot's actions (ms, `min-max`) |
-| `--auto` | off | Also act as facilitator: create a session if none is attached, bind every client (bots **and** humans) to the next free seat, randomise labels, start onboarding and each round. **Never use during a real session.** |
+| `--auto` | off | Also act as facilitator: create a session if none is attached, bind every client (bots **and** humans) to the next free seat, shuffle the powers, start onboarding and each round. **Never use during a real session.** |
 | `--audio` | off | Test microphone recording: tick the audio consent item, pass the mic check and upload synthetic 16 kHz audio (a noise floor with speech-like bursts, louder in the bot's own calibration turn, with 22 dB of crosstalk). With `--auto` it also creates an audio session. Each bot clicks **I'm ready for the calibration** after its mic check (and again after a redo), so the calibration starts by itself. Without it, a bot in an audio session declines the audio item and waits. The bursts are not a real voice, so the speech model finds no speech in them: start the server with `WKWA_SPEECH_MODEL=off` to attribute bot audio by energy (the e2e server does this). |
 | `--seats` | `4` | Seat count of the session `--auto` creates |
 | `--round-pause` | `3000` | Pause (ms) `--auto` waits between rounds |
@@ -571,7 +648,7 @@ Prefer fake players over bots for rehearsals: their data is marked, and no conse
 
 A **simulated session** is played by software **agents** instead of people. The facilitator chooses *Simulated players* in setup step 03 (**Who plays**, with the agents' settings); consent, client binding, participant codes and the key sheet are then skipped, and the session is stored in the **simulation database** (`data/wkwa-sim.db`, see [DATA-MANAGEMENT.md § 17](DATA-MANAGEMENT.md#17-simulated-sessions-and-the-simulation-database)).
 
-The rules the agents follow are not designed yet. The harness provides the frame for them: a small interface (`PlayerPolicy`), a registry, a runner that plays the agents, and two baseline policies.
+The agents of the design checks (floor, ceiling, observer) are not written yet. The harness provides the frame for them: a small interface (`PlayerPolicy`), a registry, a runner that plays the agents, and two baseline policies (`random` plays the water game at random, `idle` never acts).
 
 ### How an agent takes a turn
 
@@ -588,10 +665,10 @@ sequenceDiagram
   RUN->>RUN: round active, not paused, seat active?
   RUN->>P: act(playerView of seat 2, context)
   alt returns an action
-    P-->>RUN: propose C7-Kb
-    RUN->>SM: intent(seat 2, propose C7-Kb), like a player's click
+    P-->>RUN: plan slot 1, a well at B2
+    RUN->>SM: intent(seat 2, plan slot 1, well B2), like a player's click
     SM->>SM: same validators and quotas
-    SM->>DB: append ProposalMade or IntentRejected
+    SM->>DB: append UsePlanned or IntentRejected
     SM-->>RUN: ack
     RUN->>P: onFeedback(accepted or rejected) [optional]
     SM->>F: push dashboard
@@ -601,9 +678,9 @@ sequenceDiagram
   RUN->>T: schedule seat 2's next turn
 ```
 
-- **Same information as a person.** The policy gets the seat's `PlayerView`: the projection a player's browser would receive (§ 8), with only its own view's data. Information asymmetry between seats holds for agents too.
-- **Same rules as a person.** An agent cannot change the state; it can only return one action per turn, which goes through `SessionManager.intent`, the validators and quotas, and is logged with the same event types (`ProposalMade`, `DecisionMade`, `IntentRejected`). Facilitator controls (pause, end round, revoke, withdraw, labels) work as in a real session.
-- **Turns.** While a round is running and not paused, each agent gets a turn after a pause drawn between `simulation.minDelayMs` and `maxDelayMs`. After a pass (or an error) it is asked again after at least 250 ms. Rounds end by the round rule as usual; later rounds start by the facilitator or automatically (`roundAdvance`).
+- **Same information as a person.** The policy gets the seat's `PlayerView`: the projection a player's browser would receive (§ 8), with the public map and only its own knowledge layer. Information asymmetry between seats holds for agents too.
+- **Same rules as a person.** An agent cannot change the state; it can only return one action per turn (propose, plan or lock in), which goes through `SessionManager.intent`, the validators and quotas, and is logged with the same event types (`ProposalMade`, `UsePlanned`, `DecisionMade`, `SeatLockedIn`, `IntentRejected`). Facilitator controls (pause, end round, unlock, revoke, withdraw, powers) work as in a real session.
+- **Turns.** While a round is running and not paused, each agent gets a turn after a pause drawn between `simulation.minDelayMs` and `maxDelayMs`. After a pass (or an error) it is asked again after at least 250 ms. Rounds end as usual: once every agent has locked in, by the time limit, or by the facilitator; later rounds and stages start by the facilitator or automatically (`roundAdvance`).
 - **Errors.** If a policy throws three times in a row, its agent stops and a `SessionNote` (actor `system`) records why. The rest of the session carries on.
 - **Dashboard.** Agents can act many times a second, so while they play the server sends the facilitator's full `dashboard` at most every 100 ms. New events still reach the event log one batch at a time.
 
@@ -613,10 +690,10 @@ sequenceDiagram
 flowchart LR
   C["session:create<br/>players = simulated"] --> E1["SessionCreated<br/>config with seed"]
   E1 --> E2["AgentBound × seats<br/>policy, version, params, seed"]
-  E2 --> L["LabelsAssigned<br/>(step 09, as usual)"]
+  E2 --> L["LabelsAssigned<br/>(powers, step 09, as usual)"]
   L --> S["simulation:start"]
-  S --> E3["OnboardingStarted (no steps)<br/>RoundStarted 1"]
-  E3 --> R["agents play<br/>rounds as configured"]
+  S --> E3["OnboardingStarted (no steps)<br/>StageStarted, LabelsAssigned<br/>RoundStarted 1"]
+  E3 --> R["agents propose, plan and lock in<br/>through every stage and round"]
   R --> G["GameCompleted"]
   G --> X["export to exports/simulations/<br/>SessionClosed"]
 ```
@@ -643,10 +720,11 @@ export const cautiousPolicy = definePolicy({
   params: z.object({ threshold: z.number().min(0).max(1).default(0.3).describe("…") }),
   act(view, ctx) {
     if (!canAct(view)) return null;            // round running, not paused, not withdrawn
-    // view.scores: this seat's own knowledge type · view.highlights: what is on the map
-    // view.me.actsOn[kind]: the K of the sub-square an action lands on (Pa → Ka …)
-    // ctx.params, ctx.random(), ctx.memory, kindsWithQuota(view), pick(list, ctx.random)
-    return null;                               // or { kind: "propose", regionId: "C7-Kb" }
+    // view.map.cells: the public map · view.map.layer: this seat's OWN knowledge layer
+    // view.me.power, view.me.plan, view.me.lockedIn · view.me.proposesFor: the power its layer fits
+    // ownUses(view, slot), proposableUses(view), proposalsLeft(view): what it may do now
+    // ctx.params, ctx.random(), ctx.memory, pick(list, ctx.random)
+    return null;                               // or { kind: "plan", slot: 1, use }, { kind: "propose", use }, { kind: "lock" }
   },
 });
 ```

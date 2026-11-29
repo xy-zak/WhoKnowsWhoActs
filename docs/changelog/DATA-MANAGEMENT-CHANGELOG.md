@@ -2,6 +2,20 @@
 
 History of [DATA-MANAGEMENT.md](../DATA-MANAGEMENT.md). Newest first. How entries are written: [README.md](README.md).
 
+## Unreleased
+
+### Not yet committed · documents `bc7700e`, `9db0947`, `723ae8c`, `db88031`
+
+- **Type:** Risk mitigation
+- **Change:** The data inventory (§ 3) and the data-flow diagram (§ 4) list the game's records: powers and layers per stage, proposals, plans and lock-ins, round and stage results, board files and the skin. § 11 lists the new export files (`stages.csv`, `rounds.csv`, `scores.csv`, `cells.csv`, `boards.json`) and which of them are non-personal or pseudonymous (linked to a person only through the participant code); § 10 states that an erasure leaves the round and stage results, so the erased seat's points and the map changes its uses caused remain, keyed by seat number only.
+- **Reason:** Every new record needs a personal-data class and a place in the erasure procedure, and the ethics review must see what an erasure does not remove from a shared game outcome.
+
+### 2026-11-29 · `db88031` · Docs and briefing for the water game: GAME-RULES rewritten, briefing composed per skin, generated docs
+
+- **Type:** Feature
+- **Change:** The generated table of events by data class (personal or not) lists the new game events: `StageStarted`, `RoundResolved` and `StageCompleted` as non-personal; `UsePlanned`, `SeatLockedIn` and `SeatUnlocked` as pseudonymous (tied to a seat).
+- **Reason:** The water game logs plans, lock-ins, the resolution of each round and the end of each stage; every new record needs its personal-data class.
+
 ### 2026-11-20 · `2a6c8a1` · Docs: audit fixes (log redaction, failed-export clean-up, admin token storage, offline facilitator commands, action resend, REST errors, verify warning, reason catalogue, layout classes); change logs
 
 - **Type:** Risk mitigation

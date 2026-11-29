@@ -2,6 +2,20 @@
 
 History of [NETWORKING.md](../NETWORKING.md). Newest first. How entries are written: [README.md](README.md).
 
+## Unreleased
+
+### Not yet committed · documents `bc7700e`, `9db0947`, `723ae8c`, `db88031`
+
+- **Type:** Feature
+- **Change:** § 9 gains "A round on the wire", a sequence diagram of planning, proposing, locking in and resolving, with notes on the manual round rule, the time limit, withdrawing a proposal, unlocking a seat and what the round summary hides. The REST table adds `GET /api/skins` and explains the scenario routes and their hash check; §§ 1, 3, 5 and 11 use the new terms, and in the generated catalogue an intent's `use` shows as the type `Use` and the facilitator's `scenario` message no longer claims to carry every player's view.
+- **Reason:** A round now has several messages per player before anything is resolved; the sequence shows when the server answers and what each client is sent.
+
+### 2026-11-29 · `db88031` · Docs and briefing for the water game: GAME-RULES rewritten, briefing composed per skin, generated docs
+
+- **Type:** Feature
+- **Change:** The generated message catalogue shows the new `intent` (propose, plan a use into a slot, or lock in), the new facilitator message `seat:unlock`, `labels:set` and `labels:randomise` with powers instead of K labels, `round:end` locking in every seat before the round resolves, `action:revoke` for proposals only, presence on cell ids, and the new contents of the player's `state`.
+- **Reason:** The water game's round (plan, propose, lock in, resolve at once) needed new requests from the player and the facilitator.
+
 ### 2026-11-20 · `49a2392` · Docs(shared): telemetry:live catalogue schema includes reset (SH14)
 
 - **Type:** Bug fix

@@ -4,7 +4,19 @@ History of [ARCHITECTURE.md](../ARCHITECTURE.md). Newest first. How entries are 
 
 ## Unreleased
 
-### Not yet committed · documents `9f38db2`, `296af03`, `b8b9872`, `004ca42`, `8b64115`
+### Not yet committed · documents `bc7700e`, `9db0947`, `723ae8c`, `db88031`
+
+- **Type:** Feature
+- **Change:** The hand-written text now describes the water game: the purpose table (what the harness provides, what the game adds, what is still open), the glossary (power, knowledge layer, stage, condition, board, cell, use, plan and lock in, resolution, system health, skin), the code layout with the new `game/` module, `stages.ts` and `scripts/boards.ts`, and the event-sourcing, lifecycle and projection diagrams and tables. New: a sub-section "Stages within the game" with its own diagram, a diagram of how a round ends, a validator table with the `locked` reason, and an extension guide for rules, board files, stages and skins.
+- **Reason:** The old text described the placeholder game of squares and sub-squares; a developer must find where the new rules, stages and boards live and how to change them.
+
+### 2026-11-29 · `db88031` · Docs and briefing for the water game: GAME-RULES rewritten, briefing composed per skin, generated docs
+
+- **Type:** Feature
+- **Change:** The generated policy table describes the `random` agent policy v3: it may propose a use of the power its layer fits, plans a random valid use into each slot, then locks in; new parameters `proposals` (most proposals per round) and `passBias` (chance of leaving a slot empty).
+- **Reason:** Simulated players must play the new game's propose / plan / lock-in round, so the baseline policy was rewritten.
+
+### 2026-11-20 · `e32c914` · Docs: testing table covers the every-route 403 check, download error text, register and reaction_ms checks; change logs for the systems refactor
 
 - **Type:** Risk mitigation
 - **Change:** § 13's testing table adds four checks: a failed download on the dashboard shows the server's error text; every `/api` route except `/api/health` and `/api/landing` refuses a request from another computer with 403; the erasure and session-deletion registers (the records of what was deleted) are checked field by field; every `reaction_ms` (reaction time) in the export matches the stored telemetry.

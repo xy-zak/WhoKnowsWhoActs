@@ -55,6 +55,31 @@ function keySig(js: JS): string {
     .join(",");
 }
 
+/** Discriminated unions recognised by the values of their discriminator, rendered as a named type. */
+const NAMED_UNIONS: Array<{ name: string; link: string; key: string; values: string }> = [
+  {
+    name: "Use",
+    link: "GAME-RULES.md#4-powers-and-knowledge-layers",
+    key: "power",
+    values: "campaign,parcel,rule,well",
+  },
+  {
+    name: "CellChange",
+    link: "GAME-RULES.md#6-resolving-a-round",
+    key: "field",
+    values: "bought,land,lost,water",
+  },
+];
+
+function namedUnion(js: JS): (typeof NAMED_UNIONS)[number] | undefined {
+  const members: JS[] | undefined = js.oneOf ?? js.anyOf;
+  if (!Array.isArray(members)) return undefined;
+  return NAMED_UNIONS.find((u) => {
+    const values = members.map((m) => m.properties?.[u.key]?.const);
+    return values.every((v) => typeof v === "string") && [...values].sort().join(",") === u.values;
+  });
+}
+
 function namedType(js: JS): (typeof NAMED_TYPES)[number] | undefined {
   if (js.type !== "object" || !js.properties) return undefined;
   const sig = keySig(js);
@@ -107,12 +132,12 @@ export function typeString(js: JS, compactObjects = false, depth = 0): string {
 }
 
 function typeStringInner(js: JS, compactObjects: boolean, depth: number): string {
-  const named = namedType(js);
+  const named = namedType(js) ?? namedUnion(js);
   if (named) return named.name;
   if (js.enum) return js.enum.map((v: unknown) => JSON.stringify(v)).join(" | ");
   if (js.const !== undefined) return JSON.stringify(js.const);
-  if (Array.isArray(js.anyOf))
-    return js.anyOf.map((m: JS) => typeString(m, compactObjects, depth)).join(" | ");
+  const union: JS[] | undefined = js.anyOf ?? js.oneOf;
+  if (Array.isArray(union)) return union.map((m: JS) => typeString(m, compactObjects, depth)).join(" | ");
   if (js.type === undefined && js.format === "binary") return "binary";
   const t = Array.isArray(js.type) ? js.type.join(" | ") : js.type;
   switch (t) {

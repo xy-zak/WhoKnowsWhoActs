@@ -2,6 +2,14 @@
 
 History of [SESSION-RUNBOOK.md](../SESSION-RUNBOOK.md). Newest first. How entries are written: [README.md](README.md).
 
+## Unreleased
+
+### Not yet committed · documents `bc7700e`, `9db0947`, `723ae8c`, `db88031`
+
+- **Type:** Feature
+- **Change:** The procedures follow the new session: practice, Setup 1 and Setup 2 in the overview diagram; preparing boards and skins and balancing the setup order across groups (§ 2); setup step 01 for boards, skin and setup order, step 02 for uses per round and the time limit, and step 09 for powers only. LIVE (§ 4.4) explains the stage stepper, what players see during and between rounds, **Withdraw** for a proposal and **Unlock** for a seat (replacing Revoke); the troubleshooting table (§ 6) adds a mistaken lock-in, uses locked in by the time limit, and a broken scenario, skin or briefing.
+- **Reason:** Facilitators run sessions from this document; it must match the new screens and the mistakes that can now happen during a round.
+
 ### 2026-11-20 · `2a6c8a1` · Docs: audit fixes (log redaction, failed-export clean-up, admin token storage, offline facilitator commands, action resend, REST errors, verify warning, reason catalogue, layout classes); change logs
 
 - **Type:** Risk mitigation

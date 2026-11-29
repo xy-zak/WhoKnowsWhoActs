@@ -636,7 +636,7 @@ export const MESSAGES: {
       },
       scenario: {
         description:
-          "The loaded scenario with ALL views (for the composite map). Sent when a session is loaded.",
+          "The loaded scenario: its three boards with all four knowledge layers (for the facilitator's map). Sent when a session is loaded.",
         schema: "Scenario | null",
         logged: "—",
       },

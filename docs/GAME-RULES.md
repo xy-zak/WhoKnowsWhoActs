@@ -226,7 +226,7 @@ A **skin** (`config/skins/<id>.json`, schema `SkinSchema` in `packages/shared/sr
 | `water` | the themed version: water board, water company, nature fund, farm advisory; farms and nature |
 | `abstract` | the reference version: Player A–D, zone rules, pumps, claims, line signals; F and N cells |
 
-The facilitator picks the skin in setup step 01; the whole skin is recorded in `SessionCreated.skin`. Cell, province and line ids and every number are the same in every skin. The **briefing** (`config/briefing.md`) is written with placeholders that the skin and the rules fill in when a session is created, e.g. `{{skin.powers.Pa.name}}` or `{{numbers.collapseLine}}`; the hash recorded with `BriefingAcknowledged` is that of the composed text.
+The facilitator picks the skin in setup step 01; the whole skin is recorded in `SessionCreated.skin`. Cell, province and line ids and every number are the same in every skin. The **briefing** (`config/briefing.md`) is written with placeholders that the skin, the rules and the session's settings fill in when a session is created, e.g. `{{skin.powers.Pa.name}}`, `{{numbers.collapseLine}}` or `{{config.game.roundsPerCondition}}`; a placeholder that names nothing stops the session from being created; the hash recorded with `BriefingAcknowledged` is that of the composed text.
 
 ## 12. How the rules are applied, and how to change them
 
