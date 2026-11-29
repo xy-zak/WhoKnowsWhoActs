@@ -4,7 +4,7 @@ import { isEvent } from "@wkwa/shared";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
 import { Bot, FacilitatorClient } from "../src/tools/botClient";
-import { cleanup, PASSPHRASE, readCsv, startTestServer, type TestServer } from "./harness";
+import { cleanup, PASSPHRASE, playToEnd, readCsv, startTestServer, type TestServer } from "./harness";
 
 const ROUND = { rule: "quota" as const, quota: { propose: 2, decide: 1 }, timeLimitSec: null };
 
@@ -20,8 +20,8 @@ describe("fake players (real sessions)", () => {
     fac = new FacilitatorClient(srv.url);
     await fac.connected();
     ({ sessionId } = await fac.cmd("session:create", {
-      scenarioId: "demo",
-      config: { roundCount: 1, defaultRound: ROUND },
+      scenarioId: "let-in",
+      config: { game: { practice: false, roundsPerCondition: 1 }, defaultRound: ROUND },
       notes: "fake player test",
     }));
     // seat 4: an ordinary client (stands in for a person's browser); seats 1–3: fake players
@@ -34,9 +34,8 @@ describe("fake players (real sessions)", () => {
     await fac.cmd("onboarding:start");
     // only the real client goes through consent, demographics and briefing
     await fac.waitForDashboard((d) => d.state?.seats[4]?.briefing === true);
-    await fac.cmd("round:start");
-    await fac.waitForDashboard((d) => d.state?.phase === "game_complete", 20_000);
-  }, 40_000);
+    await playToEnd(fac);
+  }, 60_000);
 
   afterAll(async () => {
     human?.stop();
@@ -81,11 +80,12 @@ describe("fake players (real sessions)", () => {
     expect(st.seats[4]!.consent).toBe("given");
   });
 
-  it("fake players play over the network like a client and complete the round", () => {
-    const actions = events().filter((e) => e.type === "ProposalMade" || e.type === "DecisionMade");
-    expect(actions).toHaveLength(12);
+  it("fake players play over the network like a client: they plan and lock in every round", () => {
+    const decisions = events().filter((e) => e.type === "DecisionMade");
+    expect(decisions).toHaveLength(4 * 1 * 2); // 4 seats × 1 use × 2 rounds
     for (const seat of [1, 2, 3]) {
-      expect(actions.filter((a) => a.seat === seat)).toHaveLength(3);
+      expect(decisions.filter((a) => a.seat === seat)).toHaveLength(2);
+      expect(events().filter((e) => e.type === "SeatLockedIn" && e.seat === seat)).toHaveLength(2);
       expect(events().some((e) => e.type === "PlayerConnected" && e.seat === seat)).toBe(true);
     }
     // fake players send no telemetry
@@ -114,13 +114,13 @@ describe("fake players (real sessions)", () => {
   it("answers a refused fake:add with the reason (the rules themselves: seatMonitor.test.ts)", async () => {
     await expect(fac.cmd("fake:add", {})).rejects.toThrow(/lobby/);
     // left unfinished: on the restart below, both databases hold an unfinished session
-    await fac.cmd("session:create", { scenarioId: "demo", config: { players: "simulated" } });
+    await fac.cmd("session:create", { scenarioId: "let-in", config: { players: "simulated" } });
     await expect(fac.cmd("fake:add", {})).rejects.toThrow(/simulated session/);
   });
 
   it("only server-created clients count as fake; a fake seat ends with its unbinding", async () => {
     const { sessionId: id } = await fac.cmd("session:create", {
-      scenarioId: "demo",
+      scenarioId: "let-in",
       config: { seatCount: 2 },
     });
     const browser = new Bot({ url: srv.url, name: "browser", autoPlay: false });
@@ -138,15 +138,24 @@ describe("fake players (real sessions)", () => {
   });
 
   it("restores fake players after a server restart; they re-claim their seats", async () => {
+    // a manual round with 5 uses each: the fake players are still planning when the server restarts
     const { sessionId: id } = await fac.cmd("session:create", {
-      scenarioId: "demo",
-      config: { seatCount: 2, roundCount: 1, defaultRound: { ...ROUND, quota: { propose: 50, decide: 50 } } },
+      scenarioId: "let-in",
+      config: {
+        seatCount: 2,
+        game: { practice: false, roundsPerCondition: 1 },
+        defaultRound: { rule: "manual", quota: { propose: null, decide: 5 }, timeLimitSec: null },
+      },
     });
     await fac.cmd("fake:add", { pace: "fast" });
     await fac.cmd("labels:randomise");
     await fac.cmd("onboarding:start");
     await fac.cmd("round:start");
-    await fac.waitForDashboard((x) => (x.state?.actions.length ?? 0) >= 4, 10_000);
+    const planned = (st: { plans: Readonly<Record<number, readonly unknown[]>> } | null | undefined) =>
+      Object.values(st?.plans ?? {})
+        .flat()
+        .filter(Boolean).length;
+    await fac.waitForDashboard((x) => planned(x.state) >= 1, 10_000);
     fac.close();
     human.stop();
     await srv.close();
@@ -156,13 +165,16 @@ describe("fake players (real sessions)", () => {
       await ctx.app.listen({ host: "127.0.0.1", port: 0 });
       expect(ctx.hub.session?.sessionId).toBe(id);
       const st = () => ctx.hub.session!.state;
-      const before = st().actions.length;
-      // the restart paused the game; resume once both fake players are back
+      const playerEvents = () =>
+        ctx.store.listEvents(id).filter((e) => e.type === "UsePlanned" || e.type === "SeatLockedIn").length;
+      const before = playerEvents();
+      // the restart paused the game; resume once both fake players are back, then they plan on and lock in
       await vi.waitFor(
         () => {
           if (st().paused && Object.values(st().seats).every((s) => s.connected)) ctx.hub.session!.resume();
           expect(st().paused).toBe(false);
-          expect(st().actions.length).toBeGreaterThan(before + 2);
+          expect(playerEvents()).toBeGreaterThan(before);
+          expect(Object.values(st().seats).every((s) => s.lockedIn)).toBe(true);
         },
         { timeout: 10_000, interval: 50 },
       );

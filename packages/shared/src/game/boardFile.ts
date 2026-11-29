@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { type Board, BoardSchema } from "../board";
+import type { DeepReadonly } from "../state";
 import { blockOf, blocksOf, CellIdSchema, cellsOf, onBoard, PROVINCES, type Province } from "./geometry";
 import {
   type GroundType,
@@ -55,7 +56,10 @@ export const BoardFileSchema = z
       .describe("Starting rule per province (default: Hold everywhere)"),
   })
   .describe("One board: starting map and all four knowledge layers");
+/** A board file as written (optional fields may be left out). */
 export type BoardFile = z.input<typeof BoardFileSchema>;
+/** A board file with its defaults filled in: what SessionCreated stores. */
+export type BoardFileData = z.output<typeof BoardFileSchema>;
 
 /** A board file read into cell-by-cell maps. */
 export interface GameBoard {
@@ -150,7 +154,7 @@ export function parseBoard(input: unknown): GameBoard {
 }
 
 /** The map at the start of a condition: the board's land and water, nothing lost or bought, the starting rules. */
-export function startMap(board: GameBoard): MapState {
+export function startMap(board: DeepReadonly<GameBoard>): MapState {
   const cells: MapState["cells"] = {};
   for (const id of board.cells)
     cells[id] = { land: board.land[id]!, water: board.water[id]!, lost: false, bought: false };
@@ -161,7 +165,7 @@ export function startMap(board: GameBoard): MapState {
 }
 
 /** Trust of the block a cell lies in. */
-export function trustAt(board: GameBoard, cell: string): TrustLevel {
+export function trustAt(board: DeepReadonly<GameBoard>, cell: string): TrustLevel {
   return board.trust[blockOf(cell)] ?? "low";
 }
 

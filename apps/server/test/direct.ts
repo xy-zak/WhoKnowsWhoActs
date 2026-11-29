@@ -3,10 +3,17 @@
  * helpers that take its seats through binding, labels, consent, mic check and onboarding.
  */
 import path from "node:path";
-import { AUDIO_CONSENT_ITEM, type SessionConfigInput, type StoredEvent } from "@wkwa/shared";
+import {
+  AUDIO_CONSENT_ITEM,
+  type PLabel,
+  proposalPowerOf,
+  type SessionConfigInput,
+  type StoredEvent,
+  type Use,
+} from "@wkwa/shared";
 import pino from "pino";
 import type { AudioFileStore } from "../src/audio/fileStore";
-import { loadOnboardingContent, ScenarioLibrary } from "../src/content";
+import { loadOnboardingContent, ScenarioLibrary, SkinLibrary } from "../src/content";
 import type { Store } from "../src/db/store";
 import { REPO_ROOT } from "../src/runtime";
 import { SessionManager } from "../src/session/SessionManager";
@@ -15,6 +22,7 @@ import { tempStore } from "./audioFixtures";
 
 export const CONFIG_DIR = path.join(REPO_ROOT, "config");
 export const SCENARIOS = new ScenarioLibrary(path.join(REPO_ROOT, "scenarios"));
+export const SKINS = new SkinLibrary(path.join(CONFIG_DIR, "skins"));
 export const SETTINGS = BOT_SETTINGS;
 export const ROUND = { rule: "quota" as const, quota: { propose: 1, decide: 1 }, timeLimitSec: null };
 
@@ -38,15 +46,21 @@ export function direct(
   const audio = config.players !== "simulated" && config.audio?.enabled === true;
   const deps = {
     store: t.store,
-    scenario: SCENARIOS.load("demo"),
-    onboarding: loadOnboardingContent(CONFIG_DIR, { audio }),
+    scenario: SCENARIOS.load("let-in"),
+    skin: SKINS.load("water"),
+    onboarding: loadOnboardingContent(CONFIG_DIR, { audio, skin: SKINS.load("water") }),
     serverSecret: "test-secret",
     log: pino({ level: "silent" }),
     clock: opts.clock,
   };
   const m = SessionManager.create(
     { ...deps, onEvents: (e) => events.push(...e) },
-    { seatCount: 2, roundCount: 1, defaultRound: ROUND, ...config } as never,
+    {
+      seatCount: 2,
+      game: { practice: false, roundsPerCondition: 1 },
+      defaultRound: ROUND,
+      ...config,
+    } as never,
     "live audio test",
   );
   const loaded: SessionManager[] = [];
@@ -72,7 +86,7 @@ export function direct(
 export function onboard(m: SessionManager, fake: number[] = []) {
   for (const s of Object.keys(m.state.seats).map(Number))
     m.bindSeat(s, s, fake.includes(s) ? { fake: true } : {});
-  m.randomiseLabels();
+  m.randomisePowers();
   m.startOnboarding();
 }
 
@@ -117,3 +131,17 @@ export function toMicCheck(m: SessionManager, seat: number, audio = true, consen
   if (consentFirst) consent(m, seat, audio);
   finishOnboarding(m, seat);
 }
+
+/** A simple valid use of each power (on a fresh map). */
+export const SAMPLE_USE: Record<PLabel, Use> = {
+  Pa: { power: "rule", province: "NW", rule: "drain" },
+  Pb: { power: "well", cell: "B2" },
+  Pc: { power: "parcel", cells: ["A1", "B1"] },
+  Pd: { power: "campaign", line: { axis: "row", index: 0 }, advice: "irrigate" },
+};
+
+/** A valid use of the seat's own power. */
+export const ownUse = (m: SessionManager, seat: number): Use => SAMPLE_USE[m.state.seats[seat]!.p!];
+/** A valid proposal of the seat (a use of the power its layer fits). */
+export const proposalUse = (m: SessionManager, seat: number): Use =>
+  SAMPLE_USE[proposalPowerOf(m.state, seat)!];

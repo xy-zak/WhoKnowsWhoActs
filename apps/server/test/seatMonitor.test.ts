@@ -62,7 +62,7 @@ describe("presence (hover)", () => {
     d.m.bindSeat(1, 1);
     expect(d.m.submitPresence(1, "A1-Ka")).toBe(false); // lobby: no consent yet
     d.m.bindSeat(2, 2);
-    d.m.randomiseLabels();
+    d.m.randomisePowers();
     d.m.startOnboarding();
     expect(d.m.submitPresence(1, "A1-Ka")).toBe(false);
     expect(stats(1).hoverRegionId).toBeNull();

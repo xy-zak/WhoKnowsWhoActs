@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { PLabel } from "../labels";
 import { PLabelSchema, SeatSchema } from "../labels";
+import type { DeepReadonly } from "../state";
 import { type GameBoard, trustAt } from "./boardFile";
 import {
   CellIdSchema,
@@ -181,7 +182,7 @@ export type Resolution = z.infer<typeof ResolutionSchema>;
 const inRange = (v: number, r: { min: number; max: number }) => v >= r.min && v <= r.max;
 
 /** The three bars of a map (each 0–100). An empty share (no farms, no nature) counts as 100. */
-export function barsOf(map: MapState): Bars {
+export function barsOf(map: DeepReadonly<MapState>): Bars {
   const cells = Object.values(map.cells);
   const total = cells.reduce((s, c) => s + c.water, 0);
   const farms = cells.filter((c) => c.land === "farm");
@@ -200,12 +201,16 @@ export function healthOf(bars: Bars): number {
 }
 
 /** Cells whose water matches their ground's ideal (the water board's measure). */
-export function cellsAtIdeal(board: GameBoard, map: MapState, numbers: GameNumbers = LET_IN): number {
+export function cellsAtIdeal(
+  board: DeepReadonly<GameBoard>,
+  map: DeepReadonly<MapState>,
+  numbers: GameNumbers = LET_IN,
+): number {
   return board.cells.filter((id) => map.cells[id]?.water === numbers.groundIdeal[board.ground[id]!]).length;
 }
 
 /** Habitat value of bought cells still alive (the nature fund's measure). */
-export function liveHabitat(board: GameBoard, map: MapState): number {
+export function liveHabitat(board: DeepReadonly<GameBoard>, map: DeepReadonly<MapState>): number {
   return board.cells.reduce((s, id) => {
     const c = map.cells[id];
     return c?.bought && c.land === "nature" && !c.lost ? s + (board.habitat[id] ?? 0) : s;
@@ -221,7 +226,7 @@ function distance(level: number, range: { min: number; max: number }): number {
   return level < range.min ? range.min - level : level > range.max ? level - range.max : 0;
 }
 
-function cloneMap(map: MapState): MapState {
+function cloneMap(map: DeepReadonly<MapState>): MapState {
   const cells: Record<string, CellState> = {};
   for (const [id, c] of Object.entries(map.cells)) cells[id] = { ...c };
   const rules = Object.fromEntries(PROVINCES.map((p) => [p, { ...map.rules[p] }])) as MapState["rules"];
@@ -239,7 +244,12 @@ function usesOf<P extends Use["power"]>(uses: readonly DecidedUse[], power: P) {
 
 /** Resolve one round: the map after it, every change and why, the bars, health and this round's private points. */
 export function resolveRound(
-  input: { board: GameBoard; map: MapState; weather: Weather; uses: readonly DecidedUse[] },
+  input: {
+    board: DeepReadonly<GameBoard>;
+    map: DeepReadonly<MapState>;
+    weather: DeepReadonly<Weather>;
+    uses: readonly DecidedUse[];
+  },
   numbers: GameNumbers = LET_IN,
 ): Resolution {
   const { board, weather, uses } = input;
@@ -396,7 +406,10 @@ export function resolveRound(
 /* ─────────────────────────── What one decision did ─────────────────────────── */
 
 /** Short, skin-free summary of what one locked-in use did in a resolution, e.g. "NW hold→drain; 9 cells changed". */
-export function effectOf(resolution: Resolution, decision: { seq: number; use: Use }): string {
+export function effectOf(
+  resolution: DeepReadonly<Resolution>,
+  decision: { seq: number; use: DeepReadonly<Use> },
+): string {
   const { seq, use } = decision;
   switch (use.power) {
     case "rule": {

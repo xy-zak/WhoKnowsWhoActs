@@ -2,26 +2,34 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import path from "node:path";
 import {
   applyEvent,
+  blockOf,
+  describeUse,
   EXPORT_FILES,
   type ExportColumn,
   type ExportKind,
+  effectOf,
   expandColumns,
   exportFile,
   fakeSeats,
   generateAnonymousId,
   initialState,
   isEvent,
-  mapScoreOf,
   type PayloadOf,
   pairingName,
   pairingText,
-  parseCellId,
   parseSessionConfig,
+  provinceOf,
   randomCrockford,
   reduceEvents,
   renderCodebook,
+  rulesFor,
   type SessionExportResult,
+  STAGES,
+  type StageId,
   type StoredTelemetry,
+  startMap,
+  type Use,
+  useOption,
 } from "@wkwa/shared";
 import { speechSegmentsOf, trackViews } from "../audio/records";
 import { type ScenarioLibrary, sha256 } from "../content";
@@ -95,11 +103,14 @@ function writeExport(
   const final = reduceEvents(events);
   mkdirSync(dir, { recursive: true });
 
-  let regionNames = new Map<string, string>();
-  try {
-    const sc = deps.scenarios.load(row.scenario_id);
-    regionNames = new Map(sc.regions.map((r) => [r.id, r.name]));
-  } catch {}
+  // stage and condition of a round (the session's stages as they were played)
+  const stageOf = (round: number | null | undefined) =>
+    round ? (final.stages.find((st) => round >= st.firstRound && round <= st.lastRound) ?? null) : null;
+  const stageCols = (round: number | null | undefined) => {
+    const st = stageOf(round);
+    return { stage: st?.stage ?? null, condition: st?.condition ?? null };
+  };
+  const resolutionOf = (round: number) => final.resolutions.find((r) => r.round === round) ?? null;
 
   // participant id mapping (identity for standard exports)
   const codes = new Set<string>();
@@ -136,6 +147,10 @@ function writeExport(
   /* players.csv */
   const lastConsent = new Map<number, PayloadOf<"ConsentRecorded">>();
   for (const e of events) if (e.type === "ConsentRecorded" && e.seat) lastConsent.set(e.seat, e.payload);
+  const layerIn = new Map<string, string>(); // `${seat}:${stage}` → K
+  for (const e of events)
+    if (e.type === "LabelsAssigned" && e.payload.stage)
+      for (const a of e.payload.assignments) layerIn.set(`${a.seat}:${e.payload.stage}`, a.k);
   const players = Object.values(final.seats)
     .filter((s) => s.bound || s.withdrawn)
     .map((s) => ({
@@ -143,9 +158,12 @@ function writeExport(
       seat: s.seat,
       participant_code: pid(s.participantCode),
       terminal: s.terminal,
-      k_label: s.k,
       p_label: s.p,
+      k_label: s.k,
       view: s.view,
+      k_practice: layerIn.get(`${s.seat}:practice`) ?? null,
+      k_setup1: layerIn.get(`${s.seat}:setup1`) ?? null,
+      k_setup2: layerIn.get(`${s.seat}:setup2`) ?? null,
       consent_status: s.consent,
       consent_version: lastConsent.get(s.seat)?.formVersion ?? null,
       demographics_submitted: s.demographics,
@@ -171,7 +189,11 @@ function writeExport(
   const lastAckBefore = (seat: number, ts: number): number | null =>
     acks.get(seat)?.findLast((t) => t.clientTs <= ts)?.clientTs ?? null;
   const revokedBy = new Map<number, number>();
-  for (const e of events) if (e.type === "ActionRevoked") revokedBy.set(e.payload.targetSeq, e.seq);
+  for (const e of events) {
+    if (e.type === "ActionRevoked") revokedBy.set(e.payload.targetSeq, e.seq);
+    if (e.type === "SeatUnlocked") for (const seq of e.payload.revokedSeqs) revokedBy.set(seq, e.seq);
+  }
+  const skin = final.skin;
   const actions: Array<Record<string, unknown>> = [];
   const prevOwn = new Map<string, number>();
   const walk = initialState();
@@ -182,35 +204,42 @@ function writeExport(
       const key = `${e.seat}:${e.round}`;
       const prev = prevOwn.get(key);
       const ack = lastAckBefore(e.seat, e.serverTs);
+      const use = e.payload.use as Use;
+      const decision = e.type === "DecisionMade";
+      const res = resolutionOf(e.round);
       actionRow = {
         session_id: sessionId,
         seq: e.seq,
+        ...stageCols(e.round),
         round: e.round,
+        stage_round:
+          res?.stageRound ?? (stageOf(e.round) ? e.round - stageOf(e.round)!.firstRound + 1 : null),
         seat: e.seat,
         participant_code: pid(e.participantCode),
         k_label: s?.k ?? null,
         p_label: s?.p ?? null,
         view: s?.view ?? null,
-        kind: e.type === "ProposalMade" ? "propose" : "decide",
+        kind: decision ? "decide" : "propose",
+        power: decision ? (s?.p ?? null) : (e.payload as PayloadOf<"ProposalMade">).power,
+        for_seat: decision ? e.seat : (e.payload as PayloadOf<"ProposalMade">).forSeat,
         region_id: e.payload.regionId,
-        region_name: regionNames.get(e.payload.regionId) ?? e.payload.regionId,
-        square_id: parseCellId(e.payload.regionId)?.id ?? null,
-        target_k: parseCellId(e.payload.regionId)?.k ?? null,
+        option: useOption(use),
+        region_name: skin ? describeUse(skin, use) : e.payload.regionId,
+        use_json: use,
+        slot: decision ? (e.payload as PayloadOf<"DecisionMade">).slot : null,
         server_ts: e.serverTs,
         server_wall: e.serverWall,
         client_ts: e.clientTs,
         client_seq: e.clientSeq,
         ms_since_round_start: e.payload.msSinceRoundStart,
         ms_since_prev_own_action: prev === undefined ? null : Math.round(e.serverTs - prev),
-        reaction_ms: ack === null ? null : Math.round(e.serverTs - ack),
+        reaction_ms: ack === null || e.clientTs === null ? null : Math.round(e.serverTs - ack),
         quota_used: e.payload.quotaUsed,
         quota_limit: e.payload.quotaLimit,
         prior_proposals: e.payload.priorProposals,
-        prior_decisions: e.payload.priorDecisions,
-        score_changes: (e.payload.scoreChanges ?? [])
-          .map((c) => `${c.regionId} ${c.from}>${c.to}`)
-          .join("; "),
-        map_score_after: null,
+        locked_by: decision ? (e.payload as PayloadOf<"DecisionMade">).lockedBy : null,
+        effect: decision && res && !revokedBy.has(e.seq) ? effectOf(res, { seq: e.seq, use }) : null,
+        health_after: res ? Math.round(res.health * 10_000) / 10_000 : null,
         revoked: revokedBy.has(e.seq),
         revoked_by_seq: revokedBy.get(e.seq) ?? null,
       };
@@ -218,10 +247,6 @@ function writeExport(
       prevOwn.set(key, e.serverTs);
     }
     applyEvent(walk, e);
-    if (actionRow && walk.board) {
-      const score = mapScoreOf(walk);
-      actionRow.map_score_after = score === null ? null : Math.round(score * 10_000) / 10_000;
-    }
   }
   csv("actions.csv", actions);
 
@@ -236,6 +261,7 @@ function writeExport(
       seat: e.seat,
       participant_code: pid(e.participantCode),
       round: e.round,
+      ...stageCols(e.round),
       server_ts: e.serverTs,
       server_wall: e.serverWall,
       client_ts: e.clientTs,
@@ -253,6 +279,7 @@ function writeExport(
       seat: t.seat,
       participant_code: pid(t.participantCode),
       round: t.round,
+      ...stageCols(t.round),
       type: t.type,
       client_ts: t.clientTs,
       client_offset_ms: t.clientOffsetMs,
@@ -338,6 +365,7 @@ function writeExport(
       end_server_ts: g.endTs,
       duration_ms: g.durationMs,
       round: g.round,
+      ...stageCols(g.round),
       phase: g.phase,
       paused: g.paused,
       recording_paused: g.recordingPaused,
@@ -350,8 +378,125 @@ function writeExport(
     })),
   );
 
+  /* stages.csv */
+  const stageRows = final.stages.map((st) => ({
+    session_id: sessionId,
+    stage: st.stage,
+    condition: st.condition,
+    position: STAGES.indexOf(st.stage),
+    board: st.board,
+    board_id: st.boardId,
+    pairing: pairingName(st.pairing),
+    first_round: st.firstRound,
+    last_round: st.lastRound,
+    rounds_resolved: final.resolutions.filter((r) => r.stage === st.stage).length,
+    groundwater_end: st.result?.bars.groundwater ?? null,
+    food_end: st.result?.bars.food ?? null,
+    nature_end: st.result?.bars.nature ?? null,
+    health_end: st.result?.health ?? null,
+    collapse_line: st.result?.collapseLine ?? null,
+    collapsed: st.result ? st.result.collapsed : null,
+  }));
+  csv("stages.csv", stageRows);
+
+  /* rounds.csv */
+  const conditionOf = (stage: StageId) => final.stages.find((st) => st.stage === stage)?.condition ?? null;
+  const lineOf = (stage: StageId) =>
+    final.stages.find((st) => st.stage === stage)?.result?.collapseLine ?? null;
+  const rulesLine = rulesFor(final).numbers.collapseLine;
+  csv(
+    "rounds.csv",
+    final.resolutions.map((r) => ({
+      session_id: sessionId,
+      stage: r.stage,
+      condition: conditionOf(r.stage),
+      round: r.round,
+      stage_round: r.stageRound,
+      wetter: r.weather.wetter.join(" "),
+      drier: r.weather.drier.join(" "),
+      rules_after: Object.fromEntries(Object.entries(r.map.rules).map(([p, x]) => [p, x.rule])),
+      uses: final.actions.filter((a) => a.kind === "decide" && a.round === r.round && !a.revoked).length,
+      losses: r.losses.join(" "),
+      purchases: r.purchases.map((x) => x.cells.join("+")).join(" "),
+      groundwater: r.bars.groundwater,
+      food: r.bars.food,
+      nature: r.bars.nature,
+      health: r.health,
+      below_line: r.health < (lineOf(r.stage) ?? rulesLine),
+      changes_json: r.changes,
+    })),
+  );
+
+  /* scores.csv */
+  const scoreRows: Array<Record<string, unknown>> = [];
+  for (const r of final.resolutions) {
+    const st = final.stages.find((x) => x.stage === r.stage);
+    for (const [seatKey, points] of Object.entries(r.seatPoints)) {
+      const seat = Number(seatKey);
+      const s = final.seats[seat];
+      scoreRows.push({
+        session_id: sessionId,
+        stage: r.stage,
+        condition: st?.condition ?? null,
+        round: r.round,
+        stage_round: r.stageRound,
+        seat,
+        participant_code: pid(s?.participantCode),
+        p_label: s?.p ?? null,
+        k_label: layerIn.get(`${seat}:${r.stage}`) ?? s?.k ?? null,
+        points,
+        total: r.seatTotals[seat] ?? null,
+        final: st ? r.round === st.lastRound : false,
+      });
+    }
+  }
+  csv("scores.csv", scoreRows);
+
+  /* cells.csv */
+  const cellRows: Array<Record<string, unknown>> = [];
+  for (const st of final.stages) {
+    const board = final.boards?.[st.board];
+    if (!board) continue;
+    const snapshots = [
+      { after: null as number | null, map: startMap(board) },
+      ...final.resolutions.filter((r) => r.stage === st.stage).map((r) => ({ after: r.round, map: r.map })),
+    ];
+    for (const snap of snapshots)
+      for (const cell of board.cells) {
+        const c = snap.map.cells[cell]!;
+        const province = provinceOf(board.size, cell);
+        cellRows.push({
+          session_id: sessionId,
+          stage: st.stage,
+          condition: st.condition,
+          after_round: snap.after,
+          cell,
+          province,
+          land: c.land,
+          water: c.water,
+          lost: c.lost,
+          bought: c.bought,
+          rule: snap.map.rules[province]?.rule ?? null,
+          ground: board.ground[cell] ?? null,
+          well_site: board.wellSites.includes(cell),
+          habitat: board.habitat[cell] ?? null,
+          trust: board.trust[blockOf(cell)] ?? null,
+        });
+      }
+  }
+  csv("cells.csv", cellRows);
+
+  /* boards.json */
+  const createdEv = events.find(isEvent("SessionCreated"));
+  const boardsDoc = {
+    scenario: createdEv?.payload.scenario ?? null,
+    files: createdEv?.payload.boards ?? null,
+    stages: Object.fromEntries(final.stages.map((st) => [st.stage, st.board])),
+  };
+  write("boards.json", `${JSON.stringify(boardsDoc, null, 2)}\n`, 1);
+
   /* session.json */
-  const created = events.find(isEvent("SessionCreated"));
+  const created = createdEv;
   const session = {
     exportId: id,
     kind,
@@ -366,15 +511,33 @@ function writeExport(
     harness: created?.payload.harness ?? { version: row.harness_version, gitCommit: row.git_commit },
     rounds: final.rounds.map((r) => {
       const done = events.filter(isEvent("RoundCompleted")).find((e) => e.payload.round === r.round);
+      const st = stageOf(r.round);
       return {
         round: r.round,
+        stage: st?.stage ?? null,
+        stageRound: st ? r.round - st.firstRound + 1 : null,
         startedWall: wall(r.startedTs),
         endedWall: r.endedTs === null ? null : wall(r.endedTs),
         reason: r.reason,
         durationMs: done?.payload.durationMs ?? null,
         pausedMs: done?.payload.pausedMs ?? null,
+        health: resolutionOf(r.round)?.health ?? null,
       };
     }),
+    conditions: { ...final.config.game, skin: undefined },
+    stages: final.stages.map((st) => ({
+      stage: st.stage,
+      condition: st.condition,
+      board: st.board,
+      boardId: st.boardId,
+      pairing: pairingName(st.pairing),
+      firstRound: st.firstRound,
+      lastRound: st.lastRound,
+      health: st.result?.health ?? null,
+      collapsed: st.result ? st.result.collapsed : null,
+    })),
+    skin: final.skin ? { id: final.skin.id, name: final.skin.name } : null,
+    rules: final.rules,
     labelPairing: final.labelPairing
       ? {
           ...final.labelPairing,
@@ -388,6 +551,7 @@ function writeExport(
       telemetry: telemetry.length,
       actions: actions.length,
       players: players.length,
+      rounds: final.resolutions.length,
       audioTracks: tracks.length,
       speechSegments: speech.length,
     },

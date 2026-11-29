@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { seededRandom } from "../ids";
+import type { DeepReadonly } from "../state";
 import type { GameBoard } from "./boardFile";
 import { CellIdSchema, compareCells } from "./geometry";
 import { type GameNumbers, LET_IN } from "./model";
@@ -25,7 +26,11 @@ export type Weather = z.infer<typeof WeatherSchema>;
 export const NO_WEATHER: Weather = { wetter: [], drier: [] };
 
 /** The weather of round `stageRound` (1-based, within the condition) on a board. Pure: same board and round, same draw. */
-export function drawWeather(board: GameBoard, stageRound: number, numbers: GameNumbers = LET_IN): Weather {
+export function drawWeather(
+  board: DeepReadonly<GameBoard>,
+  stageRound: number,
+  numbers: GameNumbers = LET_IN,
+): Weather {
   const cells = [...board.cells];
   const rng = seededRandom(`${board.weatherSeed}:${stageRound}`);
   for (let i = cells.length - 1; i > 0; i--) {

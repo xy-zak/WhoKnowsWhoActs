@@ -1,7 +1,33 @@
-import { parseCellId, type Scores } from "./board";
+import type { Board } from "./board";
 import type { OnboardingContent, RoundSpec, StudyConfig } from "./config";
-import { actorOf, mapScoreOf, rulesFor } from "./game/scoring";
-import { type ActionKind, K_LABELS, type KLabel, type PLabel } from "./labels";
+import { roundCountOf } from "./config";
+import type { GameBoard } from "./game/boardFile";
+import { startMap } from "./game/boardFile";
+import type { Province } from "./game/geometry";
+import {
+  type Bars,
+  type CellState,
+  type GroundType,
+  LAYER_OF,
+  type Level,
+  type MapState,
+  type ProvinceRule,
+  type TrustLevel,
+} from "./game/model";
+import { barsOf, effectOf, healthOf } from "./game/resolve";
+import {
+  healthNow,
+  planOf,
+  proposalPowerOf,
+  rulesFor,
+  seatWithPower,
+  stageTotals,
+  usesPerRound,
+} from "./game/session";
+import type { Skin } from "./game/skin";
+import type { Use } from "./game/uses";
+import type { Weather } from "./game/weather";
+import type { ActionKind, KLabel, PLabel } from "./labels";
 import {
   calibrationNotReadySeats,
   calibrationWaitsIn,
@@ -10,15 +36,19 @@ import {
   recordingVerdict,
 } from "./recordingVerdict";
 import { quotaLimit, quotaUsed } from "./rules/roundRules";
-import type { MapGeometry, Scenario } from "./scenario";
+import { type StageId, stageRound } from "./stages";
 import {
   type CalibrationStatus,
   type ConsentStatus,
   calibrationWaitingSeats,
+  currentBoard,
   currentCalibrationTurn,
+  currentStage,
+  type DeepReadonly,
   type GameState,
   hasEnded,
   isMicCheckHeld,
+  lastResolution,
   type MicCheckStatus,
   nextOnboardingStep,
   type OnboardingStep,
@@ -26,16 +56,19 @@ import {
   type ReadonlyGameState,
   type ReadonlySeatState,
   seatList,
-  visibleActions,
+  visibleProposals,
 } from "./state";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * PROJECTIONS — what each recipient is allowed to see.
  *
  * Information asymmetry is enforced HERE, on the server: a player's
- * projection contains only the scores of their own view (one knowledge
- * type). Other knowledge types' scores never leave the server towards that
- * player; only the map score (one average) does.
+ * projection contains the public map (land, water, lost and bought cells,
+ * province rules, the round's weather) and only their OWN knowledge layer.
+ * The other three layers never leave the server towards that player, and
+ * neither do the other seats' plans or private scores (revealed only when
+ * the stage ends) or anything that would give a layer away (whether a well
+ * was on a well site, how much it delivered).
  * ═══════════════════════════════════════════════════════════════════════════ */
 
 export interface QuotaStatus {
@@ -48,15 +81,85 @@ export function quotaLeft(q: QuotaStatus): number {
   return q.limit === null ? Number.POSITIVE_INFINITY : Math.max(0, q.limit - q.used);
 }
 
-export interface Highlight {
+/** A proposal on the map, as a player sees it. */
+export interface ProposalMark {
   seq: number;
-  kind: ActionKind;
-  /** Sub-square, e.g. "C7-Kb". */
-  regionId: string;
-  round: number;
-  /** Seat that acted; null when the session hides actors from players. */
+  /** Seat that proposed; null when the session hides proposers from players. */
   seat: number | null;
   mine: boolean;
+  /** The power proposed and the seat that holds it. */
+  power: PLabel;
+  forSeat: number | null;
+  /** The proposal is aimed at this player's own power. */
+  forMe: boolean;
+  use: Use;
+  regionId: string;
+  round: number;
+}
+
+/** One knowledge layer, as the seat holding it sees it (never sent to anyone else). */
+export type LayerView =
+  | { layer: "ground"; k: KLabel; ground: Record<string, GroundType>; ideals: Record<GroundType, Level> }
+  | { layer: "sites"; k: KLabel; sites: string[] }
+  | { layer: "habitat"; k: KLabel; habitat: Record<string, number> }
+  | { layer: "trust"; k: KLabel; trust: Record<string, TrustLevel> };
+
+/** The layer K of a board, whole. */
+export function layerView(
+  board: DeepReadonly<GameBoard>,
+  k: KLabel,
+  ideals: Record<GroundType, Level>,
+): LayerView {
+  switch (LAYER_OF[k]) {
+    case "ground":
+      return { layer: "ground", k, ground: { ...board.ground }, ideals: { ...ideals } };
+    case "sites":
+      return { layer: "sites", k, sites: [...board.wellSites] };
+    case "habitat":
+      return { layer: "habitat", k, habitat: { ...board.habitat } };
+    case "trust":
+      return { layer: "trust", k, trust: { ...board.trust } };
+  }
+}
+
+/** Bars and system health, with the collapse line. */
+export interface HealthView {
+  bars: Bars;
+  health: number;
+  collapseLine: number;
+}
+
+/** What a player sees of a resolved round (the round summary). */
+export interface RoundSummary {
+  round: number;
+  stageRound: number;
+  weather: Weather;
+  /** Every seat's locked-in uses (the seat is null when the session hides actors). */
+  uses: Array<{
+    seat: number | null;
+    power: PLabel;
+    slot: number;
+    use: Use;
+    regionId: string;
+    mine: boolean;
+    /** What the use did, for the player's OWN uses only (it could give another seat's layer away). */
+    effect: string | null;
+  }>;
+  /** Cells whose state changed over the round: before and after (the net change, not the steps). */
+  cells: Array<{ cell: string; from: CellState; to: CellState }>;
+  before: { bars: Bars; health: number };
+  after: { bars: Bars; health: number };
+  /** This player's own private points this round. */
+  myPoints: number | null;
+}
+
+/** The end of a stage: the collapse check and every private score, revealed to all. */
+export interface StageResultView {
+  stage: StageId;
+  collapsed: boolean;
+  health: number;
+  collapseLine: number;
+  totals: Record<number, number>;
 }
 
 export interface PlayerView {
@@ -72,20 +175,29 @@ export interface PlayerView {
   roundSpec: RoundSpec | null;
   roundStartedTs: number | null;
   roundPausedMs: number;
+  /** The part of the session being played: its name only (never its condition), round within it, its rounds. */
+  stage: { stage: StageId; round: number; rounds: number } | null;
   me: {
     seat: number;
     terminal: number | null;
+    /** Own labels, when the session shows them (showOwnLabels). */
     k: KLabel | null;
     p: PLabel | null;
-    viewName: string | null;
-    /** Knowledge type whose scores this seat sees (its view). */
-    knows: KLabel | null;
-    /** Knowledge type of the sub-square this seat's proposals / decisions land on (from the game rules; null = cannot act). */
-    actsOn: Record<ActionKind, KLabel | null>;
+    /** Own power (the role) and own knowledge layer: always known to the player. */
+    power: PLabel | null;
+    layer: KLabel | null;
+    /** The power this player's layer fits (proposals are uses of it) and the seat holding it. */
+    proposesFor: { power: PLabel; seat: number | null } | null;
     consent: ConsentStatus;
     nextStep: OnboardingStep | null;
     withdrawn: boolean;
+    /** propose: proposals made / allowed; decide: uses locked in / uses per round. */
     quota: Record<ActionKind, QuotaStatus>;
+    /** This round's planned uses, one per slot (null = empty). */
+    plan: Array<Use | null>;
+    lockedIn: boolean;
+    /** Own private score in this stage (null before the first stage). */
+    score: { total: number; lastRound: number | null } | null;
     /** Only revealed on the end screen, so the participant can note it for takedown requests. */
     participantCode: string | null;
   };
@@ -94,18 +206,34 @@ export interface PlayerView {
     connected: boolean;
     withdrawn: boolean;
     ready: boolean;
+    /** The seat's power (its role): always shown. */
+    power: PLabel | null;
+    /** The seat's layer, only when the session shows other seats' labels. */
+    layer: KLabel | null;
     k: KLabel | null;
     p: PLabel | null;
+    lockedIn: boolean;
     progress: Record<ActionKind, QuotaStatus> | null;
   }>;
-  map: MapGeometry;
+  map: {
+    board: Board;
+    /** The public map (null before the first stage). */
+    cells: Record<string, CellState> | null;
+    rules: Record<Province, ProvinceRule> | null;
+    /** This round's weather (shown from the start of the round). */
+    weather: Weather | null;
+    /** This player's OWN knowledge layer of the current board. */
+    layer: LayerView | null;
+  };
+  health: HealthView | null;
+  skin: Skin | null;
   /** Game rules of the session (id + version; look the rule set up with getGameRules). */
   rules: { id: string; version: string };
-  /** Scores of THIS player's knowledge type only (sub-square id → score). */
-  scores: Scores;
-  /** Score of the whole map (null before the session has a board). */
-  mapScore: number | null;
-  highlights: Highlight[];
+  proposals: ProposalMark[];
+  /** The latest resolved round of this stage (shown between rounds). */
+  summary: RoundSummary | null;
+  /** The result of the latest completed stage, while no new stage has started. */
+  stageResult: StageResultView | null;
   broadcasts: Array<{ seq: number; text: string; serverTs: number }>;
   onboarding: OnboardingContent | null;
   /** Onboarding steps used in this session (for the player's wayfinding stepper). */
@@ -224,13 +352,76 @@ function playerAudioView(
 function quotaFor(state: ReadonlyGameState, seat: number): Record<ActionKind, QuotaStatus> {
   return {
     propose: { used: quotaUsed(state, seat, "propose"), limit: quotaLimit(state, "propose") },
-    decide: { used: quotaUsed(state, seat, "decide"), limit: quotaLimit(state, "decide") },
+    decide: { used: quotaUsed(state, seat, "decide"), limit: usesPerRound(state) },
+  };
+}
+
+const plainMap = (m: DeepReadonly<MapState>) => m as MapState;
+
+/** The round summary of the latest resolved round of the current stage, as `seatNo` may see it. */
+export function roundSummaryFor(state: ReadonlyGameState, seatNo: number | null): RoundSummary | null {
+  const res = lastResolution(state);
+  const board = currentBoard(state);
+  if (!res || !board) return null;
+  const st = currentStage(state)!;
+  const showActor = seatNo === null || state.config.visibility.showActorToPlayers;
+  const prior = state.resolutions.filter((r) => r.stage === st.stage && r.round < res.round).at(-1);
+  const beforeMap: MapState = prior ? plainMap(prior.map) : startMap(board);
+  const beforeBars = barsOf(beforeMap);
+  const afterMap = plainMap(res.map);
+  const cells: RoundSummary["cells"] = [];
+  for (const id of board.cells) {
+    const from = beforeMap.cells[id]!;
+    const to = afterMap.cells[id]!;
+    if (
+      from.water !== to.water ||
+      from.land !== to.land ||
+      from.lost !== to.lost ||
+      from.bought !== to.bought
+    )
+      cells.push({ cell: id, from: { ...from }, to: { ...to } });
+  }
+  const uses = state.actions
+    .filter((a) => a.kind === "decide" && a.round === res.round && !a.revoked)
+    .map((a) => {
+      const mine = seatNo !== null && a.seat === seatNo;
+      return {
+        seat: showActor || mine ? a.seat : null,
+        power: a.power,
+        slot: a.slot ?? 1,
+        use: a.use as Use,
+        regionId: a.regionId,
+        mine,
+        effect: mine || seatNo === null ? effectOf(res, a) : null,
+      };
+    });
+  return {
+    round: res.round,
+    stageRound: res.stageRound,
+    weather: { wetter: [...res.weather.wetter], drier: [...res.weather.drier] },
+    uses,
+    cells,
+    before: { bars: beforeBars, health: healthOf(beforeBars) },
+    after: { bars: { ...res.bars }, health: res.health },
+    myPoints: seatNo === null ? null : (res.seatPoints[seatNo] ?? null),
+  };
+}
+
+/** The latest completed stage's result, while the next stage has not started. */
+export function stageResultFor(state: ReadonlyGameState): StageResultView | null {
+  const st = currentStage(state);
+  if (!st?.result) return null;
+  return {
+    stage: st.stage,
+    collapsed: st.result.collapsed,
+    health: st.result.health,
+    collapseLine: st.result.collapseLine,
+    totals: { ...st.result.totals },
   };
 }
 
 export function playerView(
   state: ReadonlyGameState,
-  scenario: Scenario,
   seatNo: number,
   onboarding: OnboardingContent | null,
   now: number,
@@ -238,16 +429,15 @@ export function playerView(
   const seat = state.seats[seatNo];
   if (!seat) throw new Error(`No seat ${seatNo}`);
   const vis = state.config.visibility;
-  const view = seat.view ? scenario.views[seat.view] : undefined;
-  const knows =
-    seat.view && (K_LABELS as readonly string[]).includes(seat.view) ? (seat.view as KLabel) : null;
   const rules = rulesFor(state);
-  const scores: Scores = {};
-  if (knows) {
-    for (const [id, v] of Object.entries(state.scores)) if (parseCellId(id)?.k === knows) scores[id] = v;
-  }
+  const board = currentBoard(state);
+  const st = currentStage(state);
   const inGame = state.round > 0;
   const nextStep = state.phase === "onboarding" ? nextOnboardingStep(state, seat) : null;
+  const proposesPower = proposalPowerOf(state, seatNo);
+  const totals = st ? stageTotals(state) : null;
+  const last = lastResolution(state);
+  const now_ = healthNow(state);
 
   return {
     seq: state.lastSeq,
@@ -258,25 +448,32 @@ export function playerView(
     pauseReason: state.pauseReason,
     pausedSince: state.pausedSince,
     round: state.round,
-    roundCount: state.config.roundCount,
+    roundCount: roundCountOf(state.config),
     roundSpec: state.roundSpec,
     roundStartedTs: state.roundStartedTs,
     roundPausedMs: state.roundPausedMs,
+    stage: st
+      ? {
+          stage: st.stage,
+          round: Math.max(0, stageRound(st, Math.min(state.round, st.lastRound))),
+          rounds: st.lastRound - st.firstRound + 1,
+        }
+      : null,
     me: {
       seat: seat.seat,
       terminal: seat.terminal,
       k: vis.showOwnLabels ? seat.k : null,
       p: vis.showOwnLabels ? seat.p : null,
-      viewName: view?.name ?? null,
-      knows,
-      actsOn: {
-        propose: rules.targetOf(actorOf(state, seat.seat), "propose"),
-        decide: rules.targetOf(actorOf(state, seat.seat), "decide"),
-      },
+      power: seat.p,
+      layer: seat.k,
+      proposesFor: proposesPower ? { power: proposesPower, seat: seatWithPower(state, proposesPower) } : null,
       consent: seat.consent,
       nextStep,
       withdrawn: seat.withdrawn,
       quota: quotaFor(state, seat.seat),
+      plan: planOf(state, seatNo),
+      lockedIn: seat.lockedIn,
+      score: totals ? { total: totals[seatNo] ?? 0, lastRound: last?.seatPoints[seatNo] ?? null } : null,
       participantCode: hasEnded(state.phase) || seat.withdrawn ? seat.participantCode : null,
     },
     others: seatList(state)
@@ -286,22 +483,41 @@ export function playerView(
         connected: s.connected,
         withdrawn: s.withdrawn,
         ready: state.phase === "onboarding" ? nextOnboardingStep(state, s) === null : true,
+        power: s.p,
+        layer: vis.showOtherLabelsToPlayers ? s.k : null,
         k: vis.showOtherLabelsToPlayers ? s.k : null,
         p: vis.showOtherLabelsToPlayers ? s.p : null,
+        lockedIn: s.lockedIn,
         progress: vis.showOthersProgress && inGame ? quotaFor(state, s.seat) : null,
       })),
-    map: { board: state.board ?? scenario.board, views: scenario.views },
+    map: {
+      board: state.board ?? { cols: 0, rows: 0 },
+      cells: state.map ? structuredClone(plainMap(state.map).cells) : null,
+      rules: state.map
+        ? (Object.fromEntries(Object.entries(state.map.rules).map(([p, r]) => [p, r.rule])) as Record<
+            Province,
+            ProvinceRule
+          >)
+        : null,
+      weather: state.weather ? { wetter: [...state.weather.wetter], drier: [...state.weather.drier] } : null,
+      layer: board && seat.k ? layerView(board, seat.k, rules.numbers.groundIdeal) : null,
+    },
+    health: now_ ? { ...now_, collapseLine: rules.numbers.collapseLine } : null,
+    skin: state.skin ? (structuredClone(state.skin) as Skin) : null,
     rules: { id: rules.id, version: state.rules?.version ?? rules.version },
-    scores,
-    mapScore: mapScoreOf(state),
-    highlights: visibleActions(state).map((a) => ({
+    proposals: visibleProposals(state).map((a) => ({
       seq: a.seq,
-      kind: a.kind,
-      regionId: a.regionId,
-      round: a.round,
       seat: vis.showActorToPlayers || a.seat === seatNo ? a.seat : null,
       mine: a.seat === seatNo,
+      power: a.power,
+      forSeat: a.forSeat,
+      forMe: a.forSeat === seatNo,
+      use: a.use as Use,
+      regionId: a.regionId,
+      round: a.round,
     })),
+    summary: roundSummaryFor(state, seatNo),
+    stageResult: stageResultFor(state),
     broadcasts: state.broadcasts.slice(-5),
     onboarding: nextStep ? withoutAudioTexts(onboarding) : null,
     onboardingSteps: [...state.onboardingSteps],

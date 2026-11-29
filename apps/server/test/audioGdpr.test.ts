@@ -40,7 +40,11 @@ describe("audio: store, GDPR hooks and CLI", () => {
   beforeAll(async () => {
     srv = await startTestServer();
     // four bound seats (participant codes) in a session that has ended; no clients needed
-    const m = srv.ctx.hub.createSession("demo", parseSessionConfig({ seatCount: 4, roundCount: 1 }), "");
+    const m = srv.ctx.hub.createSession(
+      "let-in",
+      parseSessionConfig({ seatCount: 4, game: { practice: false, roundsPerCondition: 1 } }),
+      "",
+    );
     onboard(m);
     m.abort("test");
     sessionId = m.sessionId;

@@ -1,7 +1,10 @@
 import { AUDIO_CONSENT_ITEM } from "../audio";
 import { parseSessionConfig } from "../config";
 import type { StoredEvent } from "../events";
-import { applyScoreChanges } from "../game/rules";
+import { type GameBoard, parseBoard, startMap } from "../game/boardFile";
+import type { MapState } from "../game/model";
+import { normaliseUse } from "../game/uses";
+import type { BoardKey } from "../stages";
 import {
   type CalibrationState,
   emptyAudioState,
@@ -46,10 +49,18 @@ export function applyEvent(state: GameState, ev: StoredEvent): GameState {
       state.scenario = p.scenario;
       state.regionIds = p.regionIds;
       state.viewIds = p.viewIds;
+      // (a log written by hand, e.g. by a test, may leave the map out: the session then has no game)
       state.board = p.board ?? null;
       state.rules = p.rules ?? null;
-      state.initialScores = { ...(p.initialScores ?? {}) };
-      state.scores = { ...(p.initialScores ?? {}) };
+      state.skin = p.skin ?? null;
+      // the board files were checked when the session was created; read them the same way again
+      state.boards = p.boards
+        ? ({
+            practice: parseBoard(p.boards.practice),
+            a: parseBoard(p.boards.a),
+            b: parseBoard(p.boards.b),
+          } satisfies Record<BoardKey, GameBoard>)
+        : null;
       state.phase = "lobby";
       state.seats = {};
       for (let i = 1; i <= p.config.seatCount; i++) state.seats[i] = emptySeat(i);
@@ -258,6 +269,25 @@ export function applyEvent(state: GameState, ev: StoredEvent): GameState {
       if (s) s.connected = false;
       break;
     }
+    case "StageStarted": {
+      const p = ev.payload;
+      const board = state.boards?.[p.board];
+      state.stages.push({
+        stage: p.stage,
+        condition: p.condition,
+        board: p.board,
+        boardId: p.boardId,
+        pairing: p.pairing,
+        firstRound: p.firstRound,
+        lastRound: p.lastRound,
+        startedTs: ev.serverTs,
+        result: null,
+      });
+      state.map = board ? startMap(board) : null;
+      state.weather = null;
+      state.plans = {};
+      break;
+    }
     case "RoundStarted":
       state.phase = "round_active";
       state.round = ev.payload.round;
@@ -267,6 +297,12 @@ export function applyEvent(state: GameState, ev: StoredEvent): GameState {
       state.paused = false;
       state.pauseReason = null;
       state.pausedSince = null;
+      state.weather = ev.payload.weather;
+      state.plans = {};
+      for (const s of Object.values(state.seats)) {
+        s.lockedIn = false;
+        s.lockedBy = null;
+      }
       state.rounds.push({
         round: ev.payload.round,
         spec: ev.payload.spec,
@@ -275,23 +311,71 @@ export function applyEvent(state: GameState, ev: StoredEvent): GameState {
         reason: null,
       });
       break;
-    case "ProposalMade":
-    case "DecisionMade": {
+    case "UsePlanned": {
+      const s = seatOf(ev.seat);
+      if (!s) break;
+      const plan = state.plans[s.seat] ?? [];
+      while (plan.length < ev.payload.slot) plan.push(null);
+      plan[ev.payload.slot - 1] = ev.payload.use ? normaliseUse(ev.payload.use) : null;
+      state.plans[s.seat] = plan;
+      break;
+    }
+    case "ProposalMade": {
       const s = seatOf(ev.seat);
       state.actions.push({
         seq: ev.seq,
-        kind: ev.type === "ProposalMade" ? "propose" : "decide",
+        kind: "propose",
         seat: ev.seat ?? 0,
         regionId: ev.payload.regionId,
+        use: normaliseUse(ev.payload.use),
+        power: ev.payload.power,
+        forSeat: ev.payload.forSeat,
+        slot: null,
         round: state.round,
+        stage: state.stages.at(-1)?.stage ?? null,
         serverTs: ev.serverTs,
         revoked: false,
         k: s?.k ?? null,
         p: s?.p ?? null,
       });
-      // the server applied the game rules when it accepted the action; replay what it recorded
-      applyScoreChanges(state.scores, ev.payload.scoreChanges);
       if (s) s.lastActionTs = ev.serverTs;
+      break;
+    }
+    case "DecisionMade": {
+      const s = seatOf(ev.seat);
+      state.actions.push({
+        seq: ev.seq,
+        kind: "decide",
+        seat: ev.seat ?? 0,
+        regionId: ev.payload.regionId,
+        use: normaliseUse(ev.payload.use),
+        power: s?.p ?? "Pa",
+        forSeat: ev.seat ?? null,
+        slot: ev.payload.slot,
+        round: state.round,
+        stage: state.stages.at(-1)?.stage ?? null,
+        serverTs: ev.serverTs,
+        revoked: false,
+        k: s?.k ?? null,
+        p: s?.p ?? null,
+      });
+      if (s) s.lastActionTs = ev.serverTs;
+      break;
+    }
+    case "SeatLockedIn": {
+      const s = seatOf(ev.seat);
+      if (!s) break;
+      s.lockedIn = true;
+      s.lockedBy = ev.payload.by;
+      break;
+    }
+    case "SeatUnlocked": {
+      const s = seatOf(ev.payload.seat);
+      if (s) {
+        s.lockedIn = false;
+        s.lockedBy = null;
+      }
+      for (const a of state.actions) if (ev.payload.revokedSeqs.includes(a.seq)) a.revoked = true;
       break;
     }
     case "IntentRejected": {
@@ -302,7 +386,23 @@ export function applyEvent(state: GameState, ev: StoredEvent): GameState {
     case "ActionRevoked": {
       const a = state.actions.find((x) => x.seq === ev.payload.targetSeq);
       if (a) a.revoked = true;
-      applyScoreChanges(state.scores, ev.payload.scoreChanges);
+      break;
+    }
+    case "RoundResolved": {
+      const { round, stage, stageRound, weather, seatPoints, seatTotals, ...resolution } = ev.payload;
+      // the server ran the rules once and recorded the result; replay only applies it
+      state.map = resolution.map as MapState;
+      state.resolutions.push({
+        ...resolution,
+        map: resolution.map as MapState,
+        round,
+        stage,
+        stageRound,
+        weather,
+        seatPoints: numberKeys(seatPoints),
+        seatTotals: numberKeys(seatTotals),
+        resolvedTs: ev.serverTs,
+      });
       break;
     }
     case "RoundCompleted": {
@@ -311,11 +411,25 @@ export function applyEvent(state: GameState, ev: StoredEvent): GameState {
       state.pauseReason = null;
       state.pausedSince = null;
       state.phase = "round_complete";
+      state.weather = null;
       const r = state.rounds.find((x) => x.round === ev.payload.round);
       if (r) {
         r.endedTs = ev.serverTs;
         r.reason = ev.payload.reason;
       }
+      break;
+    }
+    case "StageCompleted": {
+      const st = state.stages.find((x) => x.stage === ev.payload.stage);
+      if (st)
+        st.result = {
+          health: ev.payload.health,
+          bars: ev.payload.bars,
+          collapseLine: ev.payload.collapseLine,
+          collapsed: ev.payload.collapsed,
+          totals: numberKeys(ev.payload.totals),
+          completedTs: ev.serverTs,
+        };
       break;
     }
     case "GamePaused":
@@ -361,6 +475,13 @@ export function applyEvent(state: GameState, ev: StoredEvent): GameState {
     }
   }
   return state;
+}
+
+/** { "1": 3 } → { 1: 3 } (per-seat records are keyed by seat number). */
+function numberKeys(rec: Record<string, number>): Record<number, number> {
+  const out: Record<number, number> = {};
+  for (const [k, v] of Object.entries(rec)) out[Number(k)] = v;
+  return out;
 }
 
 /** Close the calibration's latest turn if still open: at its nominal end, or at `ts` if that is earlier. */

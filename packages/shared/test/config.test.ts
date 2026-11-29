@@ -39,7 +39,7 @@ describe("display settings are not session data", () => {
   it("is not part of the config or the player view", () => {
     const log = readySession();
     expect("appearance" in log.state.config).toBe(false);
-    expect("appearance" in playerView(log.state, testScenario, 1, null, 0)).toBe(false);
+    expect("appearance" in playerView(log.state, 1, null, 0)).toBe(false);
   });
 
   it("drops the legacy appearance block (playerTheme / playerCrt / playerAnimations)", () => {

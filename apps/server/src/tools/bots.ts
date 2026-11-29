@@ -110,7 +110,7 @@ async function autoFacilitate() {
       if (!st || isFinalPhase(st.phase)) {
         if (!st) {
           const r = await fac.cmd("session:create", {
-            scenarioId: "demo",
+            scenarioId: "let-in",
             config: { seatCount, ...(values.audio ? { audio: { enabled: true } } : {}) },
             notes: "auto-facilitated test session (bots)",
           });

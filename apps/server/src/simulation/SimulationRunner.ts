@@ -140,7 +140,7 @@ export class SimulationRunner {
     let failed = false;
     try {
       const now = nowTs();
-      const view = playerView(this.session.state, this.session.scenario, a.seat, null, now);
+      const view = playerView(this.session.state, a.seat, null, now);
       const ctx = this.context(a, now);
       let action: AgentAction | null;
       try {
@@ -156,8 +156,7 @@ export class SimulationRunner {
       acted = true;
       const ack = this.session.intent(a.seat, {
         clientSeq: this.session.nextClientSeq(a.seat),
-        kind: action.kind,
-        regionId: action.regionId,
+        ...action,
         clientTs: now,
       });
       if (a.policy.onFeedback) {
@@ -195,10 +194,8 @@ export class SimulationRunner {
   }
 }
 
-/** Agents' actions are checked like a browser's intent message (same kinds, same region id limits). */
-const ActionShape = IntentMsg.pick({ kind: true, regionId: true });
-
+/** Agents' actions are checked like a browser's intent message (same kinds, same use shapes). */
 function checkAction(action: AgentAction) {
-  const r = ActionShape.safeParse(action);
+  const r = IntentMsg.safeParse({ ...action, clientSeq: 1, clientTs: 0 });
   if (!r.success) throw new Error(`policy returned an invalid action: ${r.error.issues[0]?.message ?? ""}`);
 }

@@ -376,7 +376,7 @@ describe("recording verdict through the event log", () => {
     for (const n of [1, 2]) toMicCheck(log, n);
     // the fake seat never holds; seat 3 is still reading
     expect(micCheckHoldSeats(log.state)).toEqual([3]);
-    expect(playerView(log.state, testScenario, 1, content, 0).audio).toMatchObject({
+    expect(playerView(log.state, 1, content, 0).audio).toMatchObject({
       micCheckHeld: true,
       record: false,
       notRecording: "mic_check_held",
@@ -390,7 +390,7 @@ describe("recording verdict through the event log", () => {
       { seat: 3, code: code(3), actor: "facilitator" },
     );
     expect(micCheckHoldSeats(log.state)).toEqual([]);
-    expect(playerView(log.state, testScenario, 1, content, 0).audio).toMatchObject({
+    expect(playerView(log.state, 1, content, 0).audio).toMatchObject({
       micCheckHeld: false,
       record: true,
       notRecording: null,
@@ -433,7 +433,7 @@ describe("calibration", () => {
     const t0 = turn(log, 0, 2, "h01-01");
     expect(c().turnIndex).toBe(0);
     // seat 2 sees its own sentence; everyone else only sees whose turn it is
-    const v2 = playerView(log.state, testScenario, 2, content, t0.serverTs).audio;
+    const v2 = playerView(log.state, 2, content, t0.serverTs).audio;
     expect(v2.calibration).toMatchObject({
       status: "running",
       turnSeat: 2,
@@ -442,7 +442,7 @@ describe("calibration", () => {
       turnEndsAt: t0.serverTs + 6000,
       order: [2, 1, 4, 3],
     });
-    const v1 = playerView(log.state, testScenario, 1, content, t0.serverTs).audio;
+    const v1 = playerView(log.state, 1, content, t0.serverTs).audio;
     expect(v1.calibration).toMatchObject({ turnSeat: 2, myTurn: false, sentence: null });
     expect(JSON.stringify(v1)).not.toContain("birch");
 
@@ -457,7 +457,7 @@ describe("calibration", () => {
     expect(c()).toMatchObject({ status: "done", turnIndex: null, turns });
     expect(c().completedTs).not.toBeNull();
     expect(canStartFirstRound(log.state)).toBe(true);
-    expect(playerView(log.state, testScenario, 2, content, 0).audio.calibration).toMatchObject({
+    expect(playerView(log.state, 2, content, 0).audio.calibration).toMatchObject({
       status: "done",
       turnSeat: null,
       myTurn: false,
@@ -570,7 +570,7 @@ describe("calibration", () => {
     expect(canSayCalibrationReady(log.state, seat(log, 1))).toBe(false);
     expect(calibrationNotReadySeats(log.state)).toEqual([2]);
     expect(calibrationReadyToStart(log.state)).toBe(false);
-    expect(playerView(log.state, testScenario, 1, content, 0).audio.calibration).toMatchObject({
+    expect(playerView(log.state, 1, content, 0).audio.calibration).toMatchObject({
       ready: true,
       canSayReady: false,
       waitingFor: [2],
@@ -608,7 +608,7 @@ describe("calibration", () => {
 describe("player view: audio", () => {
   it("is disabled in sessions without audio", () => {
     const log = readySession();
-    expect(playerView(log.state, testScenario, 1, null, 0).audio).toEqual({
+    expect(playerView(log.state, 1, null, 0).audio).toEqual({
       enabled: false,
       record: false,
       notRecording: "audio_off",
@@ -632,7 +632,7 @@ describe("player view: audio", () => {
   it("tells the browser to record and shows the mic check phrase at the mic check", () => {
     const log = audioSession();
     for (const n of [1, 2, 3, 4]) toMicCheck(log, n);
-    const v = playerView(log.state, testScenario, 1, content, 0);
+    const v = playerView(log.state, 1, content, 0);
     expect(v.me.nextStep).toBe("mic_check");
     expect(v.audio).toMatchObject({ enabled: true, record: true, paused: false, micCheck: "pending" });
     expect(v.audio.micCheckPhrase).toBe(content.audio!.micCheck.phrase);
@@ -642,11 +642,11 @@ describe("player view: audio", () => {
     expect(v.onboarding!.audio).toBeUndefined();
     expect(JSON.stringify(v)).not.toContain("birch");
     micCheck(log, 1);
-    const after = playerView(log.state, testScenario, 1, content, 0).audio;
+    const after = playerView(log.state, 1, content, 0).audio;
     expect(after.micCheck).toBe("passed");
     expect(after.micCheckPhrase).toBeUndefined();
     log.push("RecordingPaused", {}, { actor: "facilitator" });
-    expect(playerView(log.state, testScenario, 1, content, 0).audio).toMatchObject({
+    expect(playerView(log.state, 1, content, 0).audio).toMatchObject({
       record: false,
       paused: true,
     });

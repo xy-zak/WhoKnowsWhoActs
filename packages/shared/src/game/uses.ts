@@ -1,15 +1,18 @@
 import { z } from "zod";
 import type { Board } from "../board";
 import type { PLabel } from "../labels";
+import type { DeepReadonly } from "../state";
 import {
   areSideBySide,
   CellIdSchema,
+  cellsOf,
   cellsOfProvince,
   compareCells,
   LineSchema,
   lineCells,
   lineId,
   lineOnBoard,
+  linesOf,
   onBoard,
   ProvinceSchema,
   sideNeighbours,
@@ -61,7 +64,7 @@ export type Use = z.infer<typeof UseSchema>;
 export type UseOf<P extends PowerId> = Extract<Use, { power: P }>;
 
 /** Same use in a canonical form (a parcel's cells in reading order), so equal uses compare equal. */
-export function normaliseUse(use: Use): Use {
+export function normaliseUse(use: DeepReadonly<Use>): Use {
   if (use.power === "parcel") {
     const [a, b] = [...use.cells].sort(compareCells) as [string, string];
     return { power: "parcel", cells: [a, b] };
@@ -71,7 +74,7 @@ export function normaliseUse(use: Use): Use {
 }
 
 /** Target of a use, the same in every skin: "NW", "C3", "C3+C4", "row 3" / "col C". */
-export function useTarget(use: Use): string {
+export function useTarget(use: DeepReadonly<Use>): string {
   switch (use.power) {
     case "rule":
       return use.province;
@@ -87,23 +90,26 @@ export function useTarget(use: Use): string {
 }
 
 /** The option chosen with the target: the rule (drain/hold/letin) or the advice (irrigate/drain); null for wells and parcels. */
-export function useOption(use: Use): string | null {
+export function useOption(use: DeepReadonly<Use>): string | null {
   if (use.power === "rule") return use.rule;
   if (use.power === "campaign") return use.advice;
   return null;
 }
 
 /** A key that is equal for equal uses: "rule|NW|drain", "well|C3|", "parcel|C3+C4|", "campaign|row 3|irrigate". */
-export function useKey(use: Use): string {
+export function useKey(use: DeepReadonly<Use>): string {
   return `${use.power}|${useTarget(use)}|${useOption(use) ?? ""}`;
 }
 
-export function sameUse(a: Use | null | undefined, b: Use | null | undefined): boolean {
+export function sameUse(
+  a: DeepReadonly<Use> | null | undefined,
+  b: DeepReadonly<Use> | null | undefined,
+): boolean {
   return !!a && !!b && useKey(a) === useKey(b);
 }
 
 /** Cells a use can change (for highlighting on the map). */
-export function useCells(board: Board, use: Use): string[] {
+export function useCells(board: Board, use: DeepReadonly<Use>): string[] {
   switch (use.power) {
     case "rule":
       return cellsOfProvince(board, use.province);
@@ -117,7 +123,7 @@ export function useCells(board: Board, use: Use): string[] {
 }
 
 /** The cell a use is anchored on, for markers (a province's or line's first cell). */
-export function useAnchor(board: Board, use: Use): string {
+export function useAnchor(board: Board, use: DeepReadonly<Use>): string {
   return useCells(board, use)[0]!;
 }
 
@@ -127,10 +133,10 @@ export function useAnchor(board: Board, use: Use): string {
  */
 export function checkUse(
   board: Board,
-  map: MapState | null,
+  map: DeepReadonly<MapState> | null,
   p: PLabel,
-  use: Use,
-  others: readonly (Use | null)[] = [],
+  use: DeepReadonly<Use>,
+  others: readonly (DeepReadonly<Use> | null)[] = [],
 ): string | null {
   if (use.power !== POWER_OF[p]) return `That is not a use of your power`;
   switch (use.power) {
@@ -141,7 +147,8 @@ export function checkUse(
     case "well":
       return onBoard(board, use.cell) ? null : `Cell ${use.cell} is not on the map`;
     case "parcel": {
-      const [a, b] = use.cells;
+      const a = use.cells[0] ?? "";
+      const b = use.cells[1] ?? "";
       if (!onBoard(board, a) || !onBoard(board, b)) return "Both cells must be on the map";
       if (!areSideBySide(a, b)) return "A parcel is two cells side by side";
       const bought = [a, b].find((c) => map?.cells[c]?.bought);
@@ -153,4 +160,36 @@ export function checkUse(
     case "campaign":
       return lineOnBoard(board, use.line) ? null : "That line is not on the map";
   }
+}
+
+/**
+ * Every valid use of power `p` on this map, given the seat's other uses this round (for agents,
+ * fake players and searches). Small: 12 rules, 36 wells, ≤ 60 parcels, 24 campaigns on a 6 × 6 map.
+ */
+export function possibleUses(
+  board: Board,
+  map: DeepReadonly<MapState> | null,
+  p: PLabel,
+  others: readonly (DeepReadonly<Use> | null)[] = [],
+): Use[] {
+  const all: Use[] = [];
+  switch (POWER_OF[p]) {
+    case "rule":
+      for (const province of ["NW", "NE", "SW", "SE"] as const)
+        for (const rule of ["drain", "hold", "letin"] as const) all.push({ power: "rule", province, rule });
+      break;
+    case "well":
+      for (const cell of cellsOf(board)) all.push({ power: "well", cell });
+      break;
+    case "parcel":
+      for (const a of cellsOf(board))
+        for (const b of sideNeighbours(board, a))
+          if (compareCells(a, b) < 0) all.push({ power: "parcel", cells: [a, b] });
+      break;
+    case "campaign":
+      for (const line of linesOf(board))
+        for (const advice of ["irrigate", "drain"] as const) all.push({ power: "campaign", line, advice });
+      break;
+  }
+  return all.filter((u) => checkUse(board, map, p, u, others) === null);
 }

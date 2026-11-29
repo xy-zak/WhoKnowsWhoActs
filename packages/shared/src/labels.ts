@@ -25,10 +25,16 @@ export const ViewIdSchema = z
   .min(1)
   .describe("Id of the map view (dataset) shown to a seat, e.g. 'Ka'");
 
-/** Interaction kinds a player can perform on a region. */
+/**
+ * The two kinds of recorded action: a PROPOSAL (a use of the power the proposer's layer fits, shown
+ * to everyone, no effect) and a DECISION (a use of one's own power, locked in, takes effect when the
+ * round resolves).
+ */
 export const ACTION_KINDS = ["propose", "decide"] as const;
 export type ActionKind = (typeof ACTION_KINDS)[number];
-export const ActionKindSchema = z.enum(ACTION_KINDS).describe("Map interaction: 'propose' or 'decide'");
+export const ActionKindSchema = z
+  .enum(ACTION_KINDS)
+  .describe("'propose' (a proposal) or 'decide' (a locked-in use)");
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * K–P PAIRINGS
@@ -105,6 +111,16 @@ export function pairingPerm(p: LabelPairing): Perm {
 /** The P label paired with a K label under a pairing. */
 export function pairedP(k: KLabel, p: LabelPairing): PLabel {
   return P_LABELS[pairingPerm(p)[K_LABELS.indexOf(k)]!]!;
+}
+
+/**
+ * The K label paired with a P label under a pairing (the inverse of pairedP). In the water game a
+ * person keeps their power for the whole session, and each condition gives them the layer K with
+ * pairedK(their P, the condition's pairing).
+ */
+export function pairedK(p: PLabel, pairing: LabelPairing): KLabel {
+  const perm = pairingPerm(pairing);
+  return K_LABELS[perm.indexOf(P_LABELS.indexOf(p))]!;
 }
 
 /** Short name: "aligned" or "D1"…"D6". */

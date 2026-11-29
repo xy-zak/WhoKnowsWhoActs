@@ -3,15 +3,15 @@ import { AUDIO_SAMPLE_RATE, AudioSettingsSchema, Dbfs, TrackIdSchema as TrackId 
 import { AudioStartReasonSchema, AudioStopReasonSchema } from "./audioReasons";
 import { BoardSchema } from "./board";
 import { FakePaceSchema, RoundSpecSchema, SessionConfigSchema } from "./config";
-import {
-  ActionKindSchema,
-  KLabelSchema,
-  LabelPairingSchema,
-  PLabelSchema,
-  SeatSchema,
-  ViewIdSchema,
-} from "./labels";
+import { BoardFileSchema } from "./game/boardFile";
+import { BarsSchema } from "./game/model";
+import { ResolutionSchema } from "./game/resolve";
+import { EXAMPLE_SKIN, SkinSchema } from "./game/skin";
+import { UseSchema } from "./game/uses";
+import { WeatherSchema } from "./game/weather";
+import { KLabelSchema, LabelPairingSchema, PLabelSchema, SeatSchema, ViewIdSchema } from "./labels";
 import { defineRecord } from "./meta";
+import { BoardKeySchema, ConditionSchema, StageIdSchema } from "./stages";
 import { ONBOARDING_STEPS } from "./state";
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -38,19 +38,36 @@ const EXAMPLE_SETTINGS = {
 };
 const SentenceId = z.string().min(1).max(40).describe("Id of the calibration sentence (config/audio.json)");
 
-/** One sub-square's score before and after an action, as computed by the game rules when it was accepted. */
-const ScoreChangesSchema = z
-  .array(
-    z.object({
-      regionId: z.string().describe("Sub-square whose score changed, e.g. 'C7-Ka'"),
-      from: z.number().describe("Score before"),
-      to: z.number().describe("Score after"),
-    }),
-  )
-  .optional()
+const EXAMPLE_USE = { power: "rule", province: "NW", rule: "drain" } as const;
+/** A 2 × 2 board, to keep the examples short (the real boards are 6 × 6: scenarios/let-in/). */
+const EXAMPLE_BOARD = {
+  id: "example",
+  title: "Example (2 × 2)",
+  version: "1",
+  description: "",
+  size: { cols: 2, rows: 2 },
+  land: ["FN", "NF"],
+  water: ["34", "23"],
+  ground: ["PC", "SC"],
+  habitat: ["03", "10"],
+  trust: ["H"],
+  wellSites: ["B2"],
+  weatherSeed: "example",
+};
+const EXAMPLE_RULES = {
+  NW: { rule: "drain", seq: 88, seat: 1 },
+  NE: { rule: "hold", seq: null, seat: null },
+  SW: { rule: "hold", seq: null, seat: null },
+  SE: { rule: "hold", seq: null, seat: null },
+} as const;
+const Target = z
+  .string()
   .describe(
-    "Score changes caused by this event, computed by the session's game rules (docs/GAME-RULES.md); only sub-squares whose score changed. Absent in sessions recorded before the grid map",
+    "Target of the use, the same in every skin: a province ('NW'), a cell ('C3'), a parcel ('C3+C4') or a line ('row 3', 'col C')",
   );
+const Slot = z.number().int().min(1).max(5).describe("Which of the seat's uses this round (1, 2, …)");
+const PerSeat = (d: string) =>
+  z.record(z.string().regex(/^\d$/), z.number()).describe(`${d}, keyed by seat number`);
 
 export const EVENT_DEFS = {
   SessionCreated: defineRecord({
@@ -71,21 +88,15 @@ export const EVENT_DEFS = {
           hash: z.string().describe("SHA-256 of the loaded scenario (board, views and starting scores)"),
         })
         .describe("Scenario used in this session"),
-      regionIds: z
-        .array(z.string())
+      regionIds: z.array(z.string()).describe("Every cell id of the map, e.g. 'C3'"),
+      viewIds: z.array(z.string()).describe("The knowledge layers (one per K label)"),
+      board: BoardSchema.describe("Size of the grid map in cells"),
+      boards: z
+        .object({ practice: BoardFileSchema, a: BoardFileSchema, b: BoardFileSchema })
         .describe(
-          "Every region id of the map: one per sub-square, e.g. 'C7-Kb' (square C7, knowledge type Kb)",
+          "The scenario's three board files, whole (starting map and all four knowledge layers): the practice board and the matched boards A and B",
         ),
-      viewIds: z
-        .array(z.string())
-        .describe("All view ids available in the scenario (one per knowledge type)"),
-      board: BoardSchema.optional().describe(
-        "Size of the grid map in squares (absent in sessions recorded before the grid map)",
-      ),
-      initialScores: z
-        .record(z.string(), z.number())
-        .optional()
-        .describe("Starting score of every sub-square, by region id (from the scenario)"),
+      skin: SkinSchema.describe("The skin the players saw (every name on their screens)"),
       rules: z
         .object({
           id: z.string().describe("Id of the game rules (game/rules.ts)"),
@@ -93,7 +104,6 @@ export const EVENT_DEFS = {
             .string()
             .describe("Version of those rules' code (bumped whenever their behaviour changes)"),
         })
-        .optional()
         .describe("Game rules this session is played with (docs/GAME-RULES.md)"),
       harness: z
         .object({
@@ -105,12 +115,13 @@ export const EVENT_DEFS = {
     }),
     example: {
       config: ConfigExample,
-      scenario: { id: "demo", title: "Demo grid", version: "2", hash: "9f2c…" },
-      regionIds: ["A1-Ka", "A1-Kb", "A1-Kc", "A1-Kd", "B1-Ka"],
+      scenario: { id: "let-in", title: "Let-in boards", version: "1", hash: "9f2c…" },
+      regionIds: ["A1", "B1", "A2", "B2"],
       viewIds: ["Ka", "Kb", "Kc", "Kd"],
-      board: { cols: 10, rows: 10 },
-      initialScores: { "A1-Ka": 6, "A1-Kb": 3, "A1-Kc": 8, "A1-Kd": 5, "B1-Ka": 7 },
-      rules: { id: "standard", version: "1" },
+      board: { cols: 2, rows: 2 },
+      boards: { practice: EXAMPLE_BOARD, a: EXAMPLE_BOARD, b: EXAMPLE_BOARD },
+      skin: EXAMPLE_SKIN,
+      rules: { id: "let-in", version: "1" },
       harness: { version: "0.1.0", gitCommit: "3e1a9c2" },
       notes: "Pilot session",
     },
@@ -212,9 +223,10 @@ export const EVENT_DEFS = {
   }),
 
   LabelsAssigned: defineRecord({
-    summary: "Knowledge-type, power-type and map view were (re)assigned to seats, with the K–P pairing used.",
+    summary:
+      "Power (P), knowledge layer (K) and map view were (re)assigned to seats, with the K–P pairing used. A person keeps their power for the whole session; each stage gives them the layer its pairing pairs with that power.",
     trigger:
-      "Facilitator chooses the K–P pairing (each seat keeps its K; seat n holds the n-th K by default), in setup step 09 or between rounds; the bots and tests may also shuffle K across seats. P always follows from the pairing. Not allowed during an active round.",
+      "Facilitator assigns the powers to the seats in setup step 09 (seat n holds the n-th power by default, or shuffled); the server again at the start of every stage, with that stage's pairing (method 'condition'). Not allowed during an active round.",
     actors: ["facilitator"],
     changesState: true,
     visibleTo: "Facilitator; each player sees own labels (configurable)",
@@ -231,9 +243,14 @@ export const EVENT_DEFS = {
           }),
         )
         .describe("Complete assignment for every seat"),
-      method: z.enum(["manual", "random"]).describe("How the assignment was produced"),
+      method: z
+        .enum(["manual", "random", "condition"])
+        .describe(
+          "How the assignment was produced: by hand, shuffled (seed logged), or by the condition plan at the start of a stage",
+        ),
       seed: z.string().nullable().describe("Seed of the random part of the assignment (null for manual)"),
       pairing: LabelPairingSchema,
+      stage: StageIdSchema.optional().describe("The stage this assignment is for (method 'condition')"),
     }),
     example: {
       assignments: [
@@ -633,161 +650,311 @@ export const EVENT_DEFS = {
     example: { reason: "everyone uses a headset" },
   }),
 
+  StageStarted: defineRecord({
+    summary:
+      "A stage began (the practice, Setup 1 or Setup 2): a fresh map from its board, with its condition and pairing. The players see only the stage's name, never its condition.",
+    trigger: "Server, right before the first RoundStarted of the stage (the facilitator starts that round).",
+    actors: ["system"],
+    changesState: true,
+    visibleTo: "Everyone (players see the stage's name and the new map)",
+    dataClass: "non-personal",
+    frequency: "1 per stage (3 per session with the practice on)",
+    payload: z.object({
+      stage: StageIdSchema,
+      condition: ConditionSchema,
+      board: BoardKeySchema.describe("Which of the scenario's boards this stage is played on"),
+      boardId: z.string().describe("Id of that board file"),
+      pairing: LabelPairingSchema,
+      firstRound: z.number().int().min(1).describe("First round of the stage (session numbering)"),
+      lastRound: z.number().int().min(1).describe("Last round of the stage (session numbering)"),
+    }),
+    example: {
+      stage: "setup1",
+      condition: "separated",
+      board: "a",
+      boardId: "board-a",
+      pairing: { mode: "dissociated", id: 1 },
+      firstRound: 2,
+      lastRound: 4,
+    },
+  }),
+
   RoundStarted: defineRecord({
-    summary: "A round began; players may now propose/decide.",
+    summary:
+      "A round began, with this round's weather shown to everyone: players may now talk, propose and plan their uses.",
     trigger: "Facilitator clicks 'Start round' (or auto-advance timer fires).",
     actors: ["facilitator", "system"],
     changesState: true,
     visibleTo: "Everyone",
     dataClass: "non-personal",
-    frequency: "roundCount per session (default 3)",
+    frequency: "roundCount per session (default 7: 1 practice + 2 × 3)",
     payload: z.object({
-      round: z.number().int().min(1).describe("Round number (1-based)"),
+      round: z.number().int().min(1).describe("Round number in the session (1-based)"),
+      stage: StageIdSchema,
+      stageRound: z.number().int().min(1).describe("Round number within the stage (1-based)"),
       spec: RoundSpecSchema.describe("Effective round definition"),
+      weather: WeatherSchema.describe(
+        "This round's weather (drawn from the board's seed, shown before anyone acts)",
+      ),
       startedBy: z
         .enum(["facilitator", "auto"])
         .describe("Started by the facilitator, or automatically (roundAdvance = auto)"),
     }),
     example: {
-      round: 1,
-      spec: { rule: "quota", quota: { propose: 5, decide: 5 }, timeLimitSec: null },
+      round: 2,
+      stage: "setup1",
+      stageRound: 1,
+      spec: { rule: "quota", quota: { propose: null, decide: 2 }, timeLimitSec: 240 },
+      weather: { wetter: ["A1", "C4"], drier: ["B2", "F6"] },
       startedBy: "facilitator",
     },
   }),
 
-  ProposalMade: defineRecord({
+  UsePlanned: defineRecord({
     summary:
-      "A player proposed a sub-square of the map (hatched in its knowledge-type colour for all players).",
-    trigger:
-      "Player picks a square with the propose tool and confirms; the server accepts it. The sub-square is the one the game rules give the player (standard rules: the one matching their power type).",
+      "A player planned (or cleared) one of their uses this round. Plans can change freely until the player locks in; only the player and the facilitator see them.",
+    trigger: "Player picks a use with their power tool and confirms it into a slot, or clears a slot.",
     actors: ["player"],
     changesState: true,
-    visibleTo: "Everyone (actor seat visible to players if showActorToPlayers)",
+    visibleTo: "Facilitator and the player (other players never see plans)",
     dataClass: "pseudonymous",
-    frequency: "≤ quota.propose × seats × rounds (default 60)",
+    frequency: "a few per seat per round",
     payload: z.object({
-      regionId: z.string().describe("Target sub-square, e.g. 'C7-Kb'"),
+      slot: Slot,
+      use: UseSchema.nullable().describe("The planned use (null = the slot was cleared)"),
+      regionId: Target.nullable().describe("Target of the planned use (null when cleared)"),
+      msSinceRoundStart: Ms("Active (un-paused) server time since the round started"),
+    }),
+    example: { slot: 1, use: EXAMPLE_USE, regionId: "NW", msSinceRoundStart: 51234 },
+  }),
+
+  ProposalMade: defineRecord({
+    summary:
+      "A player proposed a use of the power their knowledge layer fits (their own power when aligned, another seat's when separated). Shown to everyone at once; changes nothing.",
+    trigger: "Player picks a use with the propose tool and confirms; the server accepts it.",
+    actors: ["player"],
+    changesState: true,
+    visibleTo: "Everyone (proposer visible to players if showActorToPlayers)",
+    dataClass: "pseudonymous",
+    frequency: "unlimited by default (quota.propose)",
+    payload: z.object({
+      regionId: Target,
+      use: UseSchema,
+      power: PLabelSchema.describe("The power proposed: the one the proposer's layer fits"),
+      forSeat: SeatSchema.nullable().describe(
+        "The seat holding that power, to whom the proposal is aimed (null if nobody holds it)",
+      ),
       quotaUsed: z
         .number()
         .int()
         .min(1)
         .describe("Proposals this seat has made this round, including this one"),
       quotaLimit: z.number().int().nullable().describe("Proposal quota this round (null = unlimited)"),
-      priorProposals: SeatList.describe("Seats that had already proposed this sub-square this round"),
-      priorDecisions: SeatList.describe("Seats that had already decided this sub-square this round"),
+      priorProposals: SeatList.describe("Seats that had already proposed this same use this round"),
       msSinceRoundStart: Ms("Active (un-paused) server time since the round started"),
-      scoreChanges: ScoreChangesSchema,
     }),
     example: {
-      regionId: "C7-Kb",
+      regionId: "NW",
+      use: EXAMPLE_USE,
+      power: "Pa",
+      forSeat: 1,
       quotaUsed: 2,
-      quotaLimit: 5,
+      quotaLimit: null,
       priorProposals: [3],
-      priorDecisions: [],
       msSinceRoundStart: 51234,
-      scoreChanges: [],
     },
   }),
 
   DecisionMade: defineRecord({
     summary:
-      "A player decided on a sub-square of the map (filled in its knowledge-type colour for all players); the game rules change the scores.",
+      "One use of a player's own power, locked in. It takes effect when the round resolves (RoundResolved), together with every other seat's uses.",
     trigger:
-      "Player picks a square with the decide tool and confirms; the server accepts it. The sub-square is the one the game rules give the player (standard rules: the one matching their power type).",
-    actors: ["player"],
+      "The player locks in (one DecisionMade per planned use, then SeatLockedIn), or the time limit / facilitator ends the round and locks in what the player had planned.",
+    actors: ["player", "system", "facilitator"],
     changesState: true,
-    visibleTo: "Everyone (actor seat visible to players if showActorToPlayers)",
+    visibleTo:
+      "Facilitator; the players see only that the seat locked in, and every use in the round summary",
     dataClass: "pseudonymous",
-    frequency: "≤ quota.decide × seats × rounds (default 60)",
+    frequency: "≤ quota.decide × seats × rounds (default 2 × 4 × 7 = 56)",
     payload: z.object({
-      regionId: z.string().describe("Target sub-square, e.g. 'C7-Kb'"),
+      regionId: Target,
+      use: UseSchema,
+      slot: Slot,
       quotaUsed: z
         .number()
         .int()
         .min(1)
-        .describe("Decisions this seat has made this round, including this one"),
-      quotaLimit: z.number().int().nullable().describe("Decision quota this round (null = unlimited)"),
-      priorProposals: SeatList.describe(
-        "Seats that had proposed this sub-square this round before this decision",
-      ),
-      priorDecisions: SeatList.describe("Seats that had already decided this sub-square this round"),
+        .describe("Uses this seat has locked in this round, including this one"),
+      quotaLimit: z.number().int().nullable().describe("Uses per seat this round"),
+      priorProposals: SeatList.describe("Seats that had proposed this same use earlier this round"),
+      lockedBy: z
+        .enum(["player", "time_limit", "facilitator"])
+        .describe("Locked in by the player, by the time limit, or by the facilitator ending the round"),
       msSinceRoundStart: Ms("Active (un-paused) server time since the round started"),
-      scoreChanges: ScoreChangesSchema,
     }),
     example: {
-      regionId: "C7-Kb",
+      regionId: "NW",
+      use: EXAMPLE_USE,
+      slot: 1,
       quotaUsed: 1,
-      quotaLimit: 5,
-      priorProposals: [3, 2],
-      priorDecisions: [],
-      msSinceRoundStart: 73410,
-      scoreChanges: [
-        { regionId: "C7-Kb", from: 6, to: 10 },
-        { regionId: "C7-Ka", from: 5, to: 4 },
-        { regionId: "C7-Kc", from: 2, to: 1 },
-      ],
+      quotaLimit: 2,
+      priorProposals: [3],
+      lockedBy: "player",
+      msSinceRoundStart: 173410,
     },
   }),
 
+  SeatLockedIn: defineRecord({
+    summary:
+      "A seat locked in its uses for this round (after its DecisionMade events; an empty slot is a pass). Everyone sees that the seat has locked in, not what it chose.",
+    trigger: "Player clicks 'Lock in' and confirms; or the time limit / facilitator ends the round.",
+    actors: ["player", "system", "facilitator"],
+    changesState: true,
+    visibleTo: "Everyone (as 'locked in')",
+    dataClass: "pseudonymous",
+    frequency: "1 per seat per round",
+    payload: z.object({
+      uses: z.number().int().min(0).describe("Uses locked in (DecisionMade events just before this one)"),
+      passes: z.number().int().min(0).describe("Slots left empty"),
+      by: z.enum(["player", "time_limit", "facilitator"]).describe("Who locked the seat in"),
+      msSinceRoundStart: Ms("Active (un-paused) server time since the round started"),
+    }),
+    example: { uses: 2, passes: 0, by: "player", msSinceRoundStart: 173410 },
+  }),
+
+  SeatUnlocked: defineRecord({
+    summary:
+      "The facilitator unlocked a seat before the round resolved (e.g. a misclick): its locked-in uses are undone and it can plan and lock in again. The original events are kept.",
+    trigger: "Facilitator clicks 'Unlock' on a locked-in seat during the active round.",
+    actors: ["facilitator"],
+    changesState: true,
+    visibleTo: "Everyone (the seat is no longer locked in)",
+    dataClass: "pseudonymous",
+    frequency: "rare",
+    payload: z.object({
+      seat: SeatSchema,
+      revokedSeqs: z.array(z.number().int()).describe("seq of the DecisionMade events undone"),
+      reason: z.string().max(200).describe("Facilitator's reason (free text, no personal data)"),
+    }),
+    example: { seat: 2, revokedSeqs: [88, 89], reason: "misclick" },
+  }),
+
   IntentRejected: defineRecord({
-    summary: "A player's propose/decide attempt was refused by the rules.",
+    summary: "A player's propose / plan / lock-in attempt was refused.",
     trigger:
-      "Server validation fails (not active, paused, quota used up, unknown sub-square, a sub-square the game rules do not give this player, …).",
+      "Server validation fails (not active, paused, already locked in, quota used up, a target off the map, a use the rules do not allow, …).",
     actors: ["player"],
     changesState: false,
     visibleTo: "Facilitator; the acting player gets an error message",
     dataClass: "pseudonymous",
     frequency: "rare",
     payload: z.object({
-      kind: ActionKindSchema,
-      regionId: z.string().describe("Sub-square the player tried to act on"),
+      kind: z
+        .enum(["propose", "plan", "lock"])
+        .describe("What the player tried: propose, plan a use, or lock in"),
+      regionId: z.string().describe("Target of the use the player tried ('' for a lock-in)"),
       reason: z
-        .enum(["round_not_active", "paused", "seat_inactive", "unknown_region", "quota_exhausted", "rule"])
+        .enum([
+          "round_not_active",
+          "paused",
+          "seat_inactive",
+          "unknown_region",
+          "quota_exhausted",
+          "rule",
+          "locked",
+        ])
         .describe("Machine-readable rejection reason"),
       detail: z.string().describe("Human-readable explanation"),
     }),
     example: {
-      kind: "decide",
-      regionId: "B2-Ka",
-      reason: "quota_exhausted",
-      detail: "No decisions left this round",
+      kind: "plan",
+      regionId: "C3+D4",
+      reason: "rule",
+      detail: "A parcel is two cells side by side",
     },
   }),
 
   ActionRevoked: defineRecord({
-    summary: "Facilitator undid a proposal/decision (e.g. misclick). The original event is kept.",
-    trigger: "Facilitator clicks 'Revoke' on an action during the active round.",
+    summary: "Facilitator withdrew a proposal (e.g. misclick). The original event is kept.",
+    trigger: "Facilitator clicks 'Revoke' on a proposal during the active round.",
     actors: ["facilitator"],
     changesState: true,
-    visibleTo: "Everyone (the hatch/fill disappears and its score changes are undone)",
+    visibleTo: "Everyone (the proposal disappears from the map)",
     dataClass: "pseudonymous",
     frequency: "rare",
     payload: z.object({
-      targetSeq: z.number().int().describe("seq of the ProposalMade/DecisionMade being revoked"),
-      targetType: z.enum(["ProposalMade", "DecisionMade"]).describe("Type of the revoked event"),
-      targetSeat: SeatSchema.describe("Seat whose action was revoked"),
-      regionId: z.string().describe("Sub-square of the revoked action"),
+      targetSeq: z.number().int().describe("seq of the ProposalMade being revoked"),
+      targetType: z.enum(["ProposalMade"]).describe("Type of the revoked event"),
+      targetSeat: SeatSchema.describe("Seat whose proposal was revoked"),
+      regionId: z.string().describe("Target of the revoked proposal"),
       reason: z.string().max(200).describe("Facilitator's reason (free text, no personal data)"),
-      scoreChanges: ScoreChangesSchema.describe(
-        "Score changes caused by the revocation: the scores replayed without the revoked action, compared with before. Absent in sessions recorded before the grid map",
-      ),
     }),
     example: {
       targetSeq: 57,
-      targetType: "DecisionMade",
+      targetType: "ProposalMade",
       targetSeat: 4,
-      regionId: "F3-Kd",
+      regionId: "row 3",
       reason: "misclick",
-      scoreChanges: [
-        { regionId: "F3-Kd", from: 9, to: 5 },
-        { regionId: "F3-Ka", from: 2, to: 3 },
+    },
+  }),
+
+  RoundResolved: defineRecord({
+    summary:
+      "Every locked-in use of the round took effect at once, in the fixed order (parcels, weather, province rules, campaigns, wells, loss). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again.",
+    trigger:
+      "Server, as soon as every active seat has locked in, or when the time limit runs out, or the facilitator ends the round.",
+    actors: ["system"],
+    changesState: true,
+    visibleTo:
+      "Everyone (the round summary: the map, the bars and every use); each player sees only their own private points until the stage ends",
+    dataClass: "non-personal",
+    frequency: "1 per round",
+    payload: ResolutionSchema.extend({
+      round: z.number().int().min(1).describe("Round resolved"),
+      stage: StageIdSchema,
+      stageRound: z.number().int().min(1).describe("Round within the stage"),
+      weather: WeatherSchema.describe("The weather that was applied"),
+      seatPoints: PerSeat("Private points earned this round"),
+      seatTotals: PerSeat("Private score in the stage after this round"),
+    }),
+    example: {
+      round: 2,
+      stage: "setup1",
+      stageRound: 1,
+      weather: { wetter: ["A1"], drier: [] },
+      changes: [
+        { cell: "A1", step: "weather", field: "water", from: 3, to: 4, seqs: [] },
+        { cell: "A1", step: "rules", field: "water", from: 4, to: 3, seqs: [88] },
+        { cell: "B2", step: "wells", field: "water", from: 3, to: 2, seqs: [90] },
+        { cell: "B1", step: "wells", field: "water", from: 4, to: 3, seqs: [90] },
+        { cell: "A2", step: "wells", field: "water", from: 2, to: 1, seqs: [90] },
       ],
+      ruleChanges: [{ seat: 1, seq: 88, province: "NW", from: "hold", to: "drain" }],
+      deliveries: [{ seat: 2, seq: 90, cell: "B2", site: true, pumped: 3, delivered: 9 }],
+      follows: [],
+      purchases: [],
+      losses: ["A2"],
+      map: {
+        cells: {
+          A1: { land: "farm", water: 3, lost: false, bought: false },
+          B1: { land: "nature", water: 3, lost: false, bought: false },
+          A2: { land: "nature", water: 1, lost: true, bought: false },
+          B2: { land: "farm", water: 2, lost: false, bought: false },
+        },
+        rules: EXAMPLE_RULES,
+      },
+      bars: { groundwater: 45, food: 100, nature: 50 },
+      health: 45,
+      points: { Pa: 2, Pb: 9, Pc: 0, Pd: 0 },
+      seatPoints: { "1": 2, "2": 9, "3": 0, "4": 0 },
+      seatTotals: { "1": 2, "2": 9, "3": 0, "4": 0 },
     },
   }),
 
   RoundCompleted: defineRecord({
-    summary: "A round ended.",
-    trigger: "All quotas used (rule 'quota'), time limit elapsed, or facilitator force-ended the round.",
+    summary: "A round ended (right after it resolved, unless the facilitator ended the game first).",
+    trigger:
+      "RoundResolved (every seat locked in, the time limit ran out, or the facilitator ended the round), or the facilitator ended the game during the round.",
     actors: ["system", "facilitator"],
     changesState: true,
     visibleTo: "Everyone",
@@ -797,19 +964,52 @@ export const EVENT_DEFS = {
       round: z.number().int().min(1).describe("Round that ended (1-based)"),
       reason: z
         .enum(["quota_met", "time_limit", "facilitator"])
-        .describe("Why the round ended: all quotas used, time limit elapsed, or facilitator force-ended it"),
+        .describe(
+          "Why the round ended: every seat locked in, the time limit ran out, or the facilitator ended it",
+        ),
       durationMs: Ms("Wall-clock server time from RoundStarted to RoundCompleted, pauses included"),
       pausedMs: Ms("Total time paused during the round"),
       actionCounts: z
         .record(z.string(), z.object({ propose: z.number().int(), decide: z.number().int() }))
-        .describe("Non-revoked actions per seat in this round"),
+        .describe("Non-revoked proposals and locked-in uses per seat in this round"),
     }),
     example: {
       round: 1,
       reason: "quota_met",
-      durationMs: 612000,
+      durationMs: 212000,
       pausedMs: 0,
-      actionCounts: { "1": { propose: 5, decide: 5 }, "2": { propose: 5, decide: 5 } },
+      actionCounts: { "1": { propose: 3, decide: 2 }, "2": { propose: 1, decide: 2 } },
+    },
+  }),
+
+  StageCompleted: defineRecord({
+    summary:
+      "A stage ended: the collapse line is checked once (if health ended below it, everyone lost this setup) and every private score is revealed to all players.",
+    trigger: "Server, right after the last round of the stage completed.",
+    actors: ["system"],
+    changesState: true,
+    visibleTo: "Everyone (all private scores and the collapse result)",
+    dataClass: "non-personal",
+    frequency: "1 per stage",
+    payload: z.object({
+      stage: StageIdSchema,
+      condition: ConditionSchema,
+      bars: BarsSchema,
+      health: z.number().describe("System health at the end of the stage (%)"),
+      collapseLine: z.number().describe("The collapse line (%)"),
+      collapsed: z.boolean().describe("Health ended below the collapse line: everyone lost this setup"),
+      totals: PerSeat("Private score of every seat in this stage"),
+      roundsPlayed: z.number().int().min(0).describe("Rounds of the stage that resolved"),
+    }),
+    example: {
+      stage: "setup1",
+      condition: "separated",
+      bars: { groundwater: 55, food: 72.2, nature: 88.9 },
+      health: 55,
+      collapseLine: 50,
+      collapsed: false,
+      totals: { "1": 31, "2": 27, "3": 9, "4": 6 },
+      roundsPlayed: 3,
     },
   }),
 

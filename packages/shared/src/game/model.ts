@@ -30,12 +30,7 @@ export const MIN_LEVEL = 1;
 export const MAX_LEVEL = 5;
 export const LEVELS = [1, 2, 3, 4, 5] as const;
 export type Level = (typeof LEVELS)[number];
-export const LevelSchema = z
-  .number()
-  .int()
-  .min(MIN_LEVEL)
-  .max(MAX_LEVEL)
-  .describe("Water level, 1 (Parched) to 5 (Flooded)");
+export const LevelSchema = z.literal(LEVELS).describe("Water level, 1 (Parched) to 5 (Flooded)");
 
 export const LAND_USES = ["farm", "nature"] as const;
 export type LandUse = (typeof LAND_USES)[number];

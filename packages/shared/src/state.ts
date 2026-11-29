@@ -1,7 +1,14 @@
-import type { Board, Scores } from "./board";
+import type { Board } from "./board";
 import { type FakePlayerPace, type RoundSpec, type SessionConfig, SessionConfigSchema } from "./config";
 import type { PayloadOf } from "./events";
+import type { GameBoard } from "./game/boardFile";
+import type { Bars, MapState } from "./game/model";
+import type { Resolution } from "./game/resolve";
+import type { Skin } from "./game/skin";
+import type { Use } from "./game/uses";
+import type { Weather } from "./game/weather";
 import type { ActionKind, KLabel, LabelPairing, PLabel } from "./labels";
+import type { BoardKey, Condition, StageId } from "./stages";
 
 export const PHASES = [
   "lobby",
@@ -62,6 +69,10 @@ export interface SeatState {
   fake: boolean;
   /** Pace of the fake player (null unless `fake`). */
   fakePace: FakePlayerPace | null;
+  /** The seat has locked in its uses for the current round (SeatLockedIn; reset when a round starts). */
+  lockedIn: boolean;
+  /** Who locked it in: the player, the time limit or the facilitator ending the round (null while not locked in). */
+  lockedBy: PayloadOf<"SeatLockedIn">["by"] | null;
   /** The seat's own mic check (audio sessions): pending, passed, or skipped by the facilitator. */
   micCheck: MicCheckStatus;
   /**
@@ -71,20 +82,68 @@ export interface SeatState {
   audioConsent: boolean;
 }
 
+/** A proposal (ProposalMade) or a locked-in use (DecisionMade). */
 export interface ActionRecord {
   seq: number;
   kind: ActionKind;
   seat: number;
-  /** Target sub-square, e.g. "C7-Kb". */
+  /** Target of the use, the same in every skin: "NW", "C3", "C3+C4", "row 3". */
   regionId: string;
+  use: Use;
+  /** The power of the use: the seat's own for a decision, the one its layer fits for a proposal. */
+  power: PLabel;
+  /** Proposals: the seat holding that power (null when nobody holds it). Decisions: the seat itself. */
+  forSeat: number | null;
+  /** Decisions: which of the seat's uses this round (1, 2, …); null for proposals. */
+  slot: number | null;
   round: number;
+  stage: StageId | null;
   serverTs: number;
+  /** A revoked proposal (ActionRevoked), or a decision undone when the facilitator unlocked the seat (SeatUnlocked). */
   revoked: boolean;
   /** The seat's knowledge type when it acted. */
   k: KLabel | null;
   /** The seat's power type when it acted. */
   p: PLabel | null;
 }
+
+/** What a stage ended with (StageCompleted): the collapse check and every private score. */
+export interface StageResult {
+  health: number;
+  bars: Bars;
+  collapseLine: number;
+  /** Health ended below the collapse line: everyone lost this setup. */
+  collapsed: boolean;
+  /** Private score of every seat (the sum of its points over the stage's rounds). */
+  totals: Record<number, number>;
+  completedTs: number;
+}
+
+/** A stage that has started (StageStarted), with its result once it is complete. */
+export interface StageRecord {
+  stage: StageId;
+  condition: Condition;
+  board: BoardKey;
+  boardId: string;
+  pairing: LabelPairing;
+  firstRound: number;
+  lastRound: number;
+  startedTs: number;
+  result: StageResult | null;
+}
+
+/** A resolved round (RoundResolved), as everyone saw it in the round summary. */
+export type RoundResolution = Resolution & {
+  round: number;
+  stage: StageId;
+  stageRound: number;
+  weather: Weather;
+  /** Private points of every seat this round (from `points`, by the seat's power). */
+  seatPoints: Record<number, number>;
+  /** Every seat's private score in the stage after this round. */
+  seatTotals: Record<number, number>;
+  resolvedTs: number;
+};
 
 export interface RoundRecord {
   round: number;
@@ -186,16 +245,28 @@ export interface GameState {
   createdTs: number | null;
   config: SessionConfig;
   scenario: PayloadOf<"SessionCreated">["scenario"] | null;
+  /** Every cell id of the map. */
   regionIds: string[];
+  /** The knowledge layers (K labels). */
   viewIds: string[];
-  /** Grid map of the session (null for sessions recorded before the grid map). */
+  /** Size of the grid map. */
   board: Board | null;
+  /** The session's boards (practice, A, B), read from the files recorded in SessionCreated. */
+  boards: Record<BoardKey, GameBoard> | null;
+  /** The skin the players see (recorded in SessionCreated). */
+  skin: Skin | null;
   /** Game rules recorded at creation (see game/rules.ts and docs/GAME-RULES.md). */
   rules: NonNullable<PayloadOf<"SessionCreated">["rules"]> | null;
-  /** Starting score of every sub-square (from the scenario). */
-  initialScores: Scores;
-  /** Current score of every sub-square: the starting scores plus every recorded score change. */
-  scores: Scores;
+  /** Stages started so far, in order; the last one is the current stage. */
+  stages: StageRecord[];
+  /** The public map of the current stage (null before the first stage starts). */
+  map: MapState | null;
+  /** This round's weather (shown when the round starts; null outside a round). */
+  weather: Weather | null;
+  /** Every seat's planned uses this round (one entry per slot; null = empty). Hidden from the other players. */
+  plans: Record<number, Array<Use | null>>;
+  /** Every resolved round of the session, in order. */
+  resolutions: RoundResolution[];
   phase: Phase;
   onboardingSteps: OnboardingStep[];
   /** K–P pairing of the latest label assignment (null before labels are assigned). */
@@ -242,6 +313,8 @@ export function emptySeat(seat: number): SeatState {
     agent: null,
     fake: false,
     fakePace: null,
+    lockedIn: false,
+    lockedBy: null,
     micCheck: "pending",
     audioConsent: false,
   };
@@ -295,9 +368,14 @@ export function initialState(): GameState {
     regionIds: [],
     viewIds: [],
     board: null,
+    boards: null,
+    skin: null,
     rules: null,
-    initialScores: {},
-    scores: {},
+    stages: [],
+    map: null,
+    weather: null,
+    plans: {},
+    resolutions: [],
     phase: "lobby",
     onboardingSteps: [],
     labelPairing: null,
@@ -517,11 +595,34 @@ export function actionsOf(
   );
 }
 
-/** Live (non-revoked) actions currently shown on the map. */
-export function visibleActions(state: ReadonlyGameState): readonly DeepReadonly<ActionRecord>[] {
+/** Live (non-revoked) proposals currently shown on the map: this stage's (only this round's when clearHighlightsEachRound). */
+export function visibleProposals(state: ReadonlyGameState): readonly DeepReadonly<ActionRecord>[] {
+  const stage = currentStage(state)?.stage ?? null;
   return state.actions.filter(
-    (a) => !a.revoked && (!state.config.clearHighlightsEachRound || a.round === state.round),
+    (a) =>
+      a.kind === "propose" &&
+      !a.revoked &&
+      a.stage === stage &&
+      (!state.config.clearHighlightsEachRound || a.round === state.round),
   );
+}
+
+/** The stage being played (the last one started), or null before the first. */
+export function currentStage(state: ReadonlyGameState): DeepReadonly<StageRecord> | null {
+  return state.stages.at(-1) ?? null;
+}
+
+/** The board of the current stage (null before the first stage). */
+export function currentBoard(state: ReadonlyGameState): DeepReadonly<GameBoard> | null {
+  const st = currentStage(state);
+  return st && state.boards ? state.boards[st.board] : null;
+}
+
+/** The latest resolution of the current stage (null before its first round resolved). */
+export function lastResolution(state: ReadonlyGameState): DeepReadonly<RoundResolution> | null {
+  const st = currentStage(state);
+  const r = state.resolutions.at(-1);
+  return r && st && r.stage === st.stage ? r : null;
 }
 
 /** Milliseconds of active (un-paused) time elapsed in the current round at time `now`. */

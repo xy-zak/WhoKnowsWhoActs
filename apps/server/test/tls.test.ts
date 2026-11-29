@@ -21,7 +21,7 @@ import {
   wantedSans,
 } from "../src/tls";
 import { FacilitatorClient } from "../src/tools/botClient";
-import { cleanup, startTestServer, type TestServer } from "./harness";
+import { cleanup, playToEnd, startTestServer, type TestServer } from "./harness";
 
 const DAY = 24 * 3600_000;
 
@@ -329,7 +329,7 @@ describe("welcome page (LANDING_PORT)", () => {
       expect(other.headers).toMatchObject({ location: "/" });
       expect((await get(`${base}/api/sessions`)).status).toBe(302);
       await fac.connected();
-      await fac.cmd("session:create", { scenarioId: "demo", config: { seatCount: 2 }, notes: "" });
+      await fac.cmd("session:create", { scenarioId: "let-in", config: { seatCount: 2 }, notes: "" });
       expect((await status()).live).toBe(true);
       // the status says nothing about the session itself
       expect(Object.keys(await status()).sort()).toEqual([
@@ -420,22 +420,21 @@ describe("server with TLS on", () => {
     try {
       await fac.connected();
       const { sessionId } = await fac.cmd("session:create", {
-        scenarioId: "demo",
+        scenarioId: "let-in",
         config: {
           seatCount: 2,
-          roundCount: 1,
+          game: { practice: false, roundsPerCondition: 1 },
           defaultRound: { rule: "quota", quota: { propose: 2, decide: 1 }, timeLimitSec: null },
         },
       });
       expect((await fac.cmd("fake:add", { pace: "fast" })).seats).toEqual([1, 2]);
       await fac.cmd("labels:randomise");
       await fac.cmd("onboarding:start");
-      await fac.cmd("round:start");
-      await fac.waitForDashboard((d) => d.state?.phase === "game_complete", 20_000);
+      await playToEnd(fac);
       const events = srv.ctx.store.listEvents(sessionId);
       for (const seat of [1, 2]) {
         expect(events.some((e) => e.type === "PlayerConnected" && e.seat === seat)).toBe(true);
-        expect(events.filter((e) => e.type === "ProposalMade" && e.seat === seat)).toHaveLength(2);
+        expect(events.filter((e) => e.type === "DecisionMade" && e.seat === seat)).toHaveLength(2); // 1 use × 2 rounds
       }
     } finally {
       fac.close();

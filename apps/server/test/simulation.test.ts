@@ -19,7 +19,7 @@ const FAST = { minDelayMs: 0, maxDelayMs: 0 };
 /** Create a simulated session with random labels and start it; its id. */
 async function startSimulation(fac: FacilitatorClient, config: Record<string, unknown>): Promise<string> {
   const { sessionId } = await fac.cmd("session:create", {
-    scenarioId: "demo",
+    scenarioId: "let-in",
     config: { players: "simulated", ...config },
   });
   await fac.cmd("labels:randomise");
@@ -34,7 +34,7 @@ async function runSimulation(
   config: Record<string, unknown> = {},
 ): Promise<string> {
   const { sessionId } = await fac.cmd("session:create", {
-    scenarioId: "demo",
+    scenarioId: "let-in",
     config: {
       players: "simulated",
       roundAdvance: "auto",
@@ -46,8 +46,7 @@ async function runSimulation(
   });
   await fac.waitForDashboard((d) => d.state?.sessionId === sessionId);
   await fac.cmd("labels:set", {
-    assignments: [1, 2, 3, 4].map((seat, i) => ({ seat, k: (["Ka", "Kb", "Kc", "Kd"] as const)[i]! })),
-    pairing: { mode: "aligned", id: null },
+    assignments: [1, 2, 3, 4].map((seat, i) => ({ seat, p: (["Pa", "Pb", "Pc", "Pd"] as const)[i]! })),
   });
   await fac.cmd("simulation:start");
   await fac.waitForDashboard((d) => d.state?.phase === "game_complete", 20_000);
@@ -58,6 +57,7 @@ const actionsOf = (events: StoredEvent[]) =>
   events
     .filter((e) => e.type === "ProposalMade" || e.type === "DecisionMade")
     .map((e) => `${e.round}:${e.seat}:${e.type === "ProposalMade" ? "P" : "D"}:${e.payload.regionId}`);
+const decisionsOf = (events: StoredEvent[]) => events.filter((e) => e.type === "DecisionMade");
 
 describe("simulated players", () => {
   let srv: TestServer;
@@ -78,11 +78,13 @@ describe("simulated players", () => {
     cleanup(srv.dir);
   });
 
-  it("plays a whole default game with agents: 3 rounds, 120 actions", () => {
+  it("plays a whole default game with agents: 7 rounds, 2 uses per seat per round", () => {
     expect(sessionId).toMatch(/^SIM-\d{8}-[0-9A-Z]{4}$/);
     const events = srv.ctx.stores.simulated.listEvents(sessionId);
-    expect(actionsOf(events)).toHaveLength(120);
-    expect(events.filter((e) => e.type === "RoundCompleted")).toHaveLength(3); // rounds advanced on their own
+    expect(decisionsOf(events)).toHaveLength(4 * 2 * 7);
+    expect(events.filter((e) => e.type === "RoundCompleted")).toHaveLength(7); // rounds advanced on their own
+    expect(events.filter((e) => e.type === "RoundResolved")).toHaveLength(7);
+    expect(events.filter((e) => e.type === "StageCompleted")).toHaveLength(3);
     expect(events.at(-1)?.type).toBe("GameCompleted");
   });
 
@@ -100,8 +102,8 @@ describe("simulated players", () => {
       [1, 2, 3, 4].map((seat) => ({
         seat,
         policy: "random",
-        policyVersion: "2",
-        params: { proposeBias: 0.5 },
+        policyVersion: "3",
+        params: { proposeBias: 0.5, proposals: 1, passBias: 0 },
         seed: `TESTSEED:${seat}`,
       })),
     );
@@ -122,7 +124,7 @@ describe("simulated players", () => {
     const bot = new Bot({ url: srv.url, autoPlay: false });
     const terminal = await bot.waitForTerminal();
     const fresh = await fac.cmd("session:create", {
-      scenarioId: "demo",
+      scenarioId: "let-in",
       config: { players: "simulated", simulation: FAST },
     });
     expect(fresh.sessionId).toMatch(/^SIM-/);
@@ -148,8 +150,11 @@ describe("simulated players", () => {
 
   it("uses per-seat policies; idle seats never act and the facilitator ends the round", async () => {
     const id = await startSimulation(fac, { simulation: { ...FAST, seatPolicies: { "2": "idle" } } });
-    // the three random agents use their quotas; the idle one keeps the round open
-    await fac.waitForDashboard((d) => (d.state?.actions.length ?? 0) === 30, 10_000);
+    // the three random agents lock in; the idle one keeps the round open
+    await fac.waitForDashboard(
+      (d) => d.state !== null && [1, 3, 4].every((seat) => d.state!.seats[seat]!.lockedIn),
+      10_000,
+    );
     expect(srv.ctx.hub.session!.state.phase).toBe("round_active");
     await fac.cmd("round:end");
     await fac.cmd("game:end");
@@ -160,7 +165,12 @@ describe("simulated players", () => {
       "random",
       "random",
     ]);
+    // the facilitator's end of the round locked the idle seat in with nothing planned: a pass
     expect(actionsOf(events).filter((a) => a.split(":")[1] === "2")).toEqual([]);
+    expect(events.find((e) => e.type === "SeatLockedIn" && e.seat === 2)?.payload).toMatchObject({
+      uses: 0,
+      by: "facilitator",
+    });
   });
 
   it.each([
@@ -168,7 +178,7 @@ describe("simulated players", () => {
     ["invalid parameters", { params: { random: { proposeBias: 3 } } }, /proposeBias/],
   ])("refuses to create a session with %s", async (_, simulation, error) => {
     await expect(
-      fac.cmd("session:create", { scenarioId: "demo", config: { players: "simulated", simulation } }),
+      fac.cmd("session:create", { scenarioId: "let-in", config: { players: "simulated", simulation } }),
     ).rejects.toThrow(error);
   });
 
@@ -221,9 +231,9 @@ describe("simulated players", () => {
       return views;
     });
     await fac.cmd("game:end");
-    const ids = Object.keys(seat1[0]!.scores);
-    expect(ids).toHaveLength(100); // seat 1's own scores, one per square
-    expect(ids.every((id) => id.endsWith(`-${k[1]}`))).toBe(true); // never seat 2's
+    expect(seat1[0]!.map.layer?.k).toBe(k[1]); // seat 1's own layer, never seat 2's
+    expect(Object.keys(seat1[0]!.map.cells ?? {})).toHaveLength(36);
+    expect(JSON.stringify(seat1)).not.toContain("wellSites");
   });
 
   it("exports simulated sessions into exports/simulations with the agent policy per seat", async () => {

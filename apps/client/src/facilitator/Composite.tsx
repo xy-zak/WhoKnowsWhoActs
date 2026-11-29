@@ -299,7 +299,7 @@ export function PlayerMirrors({
         {seats.map((s) => {
           let pv: ReturnType<typeof playerView> | null = null;
           try {
-            pv = s.bound ? playerView(state, scenario, s.seat, null, now) : null;
+            pv = s.bound ? playerView(state, s.seat, null, now) : null;
           } catch {}
           const hover = presence[s.seat];
           return (

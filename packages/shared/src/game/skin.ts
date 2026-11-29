@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { K_LABELS, type KLabel, P_LABELS, type PLabel } from "../labels";
 import { columnLetter, type Line, PROVINCES } from "./geometry";
-import { ADVICE, GROUND_TYPES, LAND_USES, LEVELS, PROVINCE_RULES, TRUST_LEVELS } from "./model";
+import { ADVICE, GROUND_TYPES, LAND_USES, LET_IN, LEVELS, PROVINCE_RULES, TRUST_LEVELS } from "./model";
 import type { Use } from "./uses";
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -111,3 +111,64 @@ export function describeUse(skin: Skin, use: Use): string {
       return `${skin.advice[use.advice]} ${skin.terms.along} ${lineName(skin, use.line)}`;
   }
 }
+
+/**
+ * Fill a briefing text with the skin's names and the rules' numbers: `{{skin.powers.Pa.name}}`,
+ * `{{skin.rules.drain}}`, `{{numbers.collapseLine}}`, `{{numbers.groundIdeal.peat}}`, … Pure, so the
+ * hash of the composed text identifies exactly what a participant read. Throws on a placeholder that
+ * names nothing, so a typo never reaches a participant.
+ */
+export function composeBriefing(markdown: string, skin: Skin, numbers: object = LET_IN): string {
+  const root: Record<string, unknown> = { skin, numbers };
+  return markdown.replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g, (whole, key: string) => {
+    let v: unknown = root;
+    for (const part of key.split("."))
+      v = v && typeof v === "object" ? (v as Record<string, unknown>)[part] : undefined;
+    if (typeof v === "string" || typeof v === "number") return String(v);
+    throw new Error(`Briefing: '${whole}' names nothing in the skin or the rules' numbers`);
+  });
+}
+
+/** A short skin for documentation examples and tests. The real skins are data: config/skins/<id>.json. */
+export const EXAMPLE_SKIN: Skin = {
+  id: "example",
+  name: "Example",
+  description: "",
+  powers: {
+    Pa: { name: "Water board", action: "Set a province rule", description: "…" },
+    Pb: { name: "Water company", action: "Drill a well", description: "…" },
+    Pc: { name: "Nature fund", action: "Buy a parcel", description: "…" },
+    Pd: { name: "Farm advisory", action: "Run a campaign", description: "…" },
+  },
+  layers: {
+    Ka: { name: "Ground types", description: "…" },
+    Kb: { name: "Well sites", description: "…" },
+    Kc: { name: "Habitat value", description: "…" },
+    Kd: { name: "Trust", description: "…" },
+  },
+  land: { farm: "Farm", nature: "Nature" },
+  levels: { "1": "Parched", "2": "Dry", "3": "Moist", "4": "Wet", "5": "Flooded" },
+  provinces: { NW: "North-west", NE: "North-east", SW: "South-west", SE: "South-east" },
+  rules: { drain: "Drain", hold: "Hold", letin: "Let in" },
+  advice: { irrigate: "Irrigate", drain: "Drain ditches" },
+  ground: { peat: "Peat", clay: "Clay", sand: "Sand" },
+  trust: { low: "Low", medium: "Medium", high: "High" },
+  bars: { groundwater: "Groundwater", food: "Farms", nature: "Nature", health: "System health" },
+  terms: {
+    well: "well",
+    wellSite: "well site",
+    buy: "buy",
+    parcel: "parcel",
+    along: "along",
+    row: "row",
+    column: "column",
+    water: "water",
+    points: "points",
+    lost: "lost",
+    bought: "bought",
+    wetter: "wetter",
+    drier: "drier",
+    collapse: "collapse line",
+  },
+  stages: { practice: "Practice", setup1: "Setup 1", setup2: "Setup 2" },
+};

@@ -8,7 +8,7 @@ import type { Logger } from "pino";
 import { Server } from "socket.io";
 import { registerApi } from "./api/routes";
 import { AudioFileStore, audioDirOf } from "./audio/fileStore";
-import { ScenarioLibrary } from "./content";
+import { ScenarioLibrary, SkinLibrary } from "./content";
 import { type DB, openDatabase, WrongPassphraseError } from "./db/database";
 import { Store } from "./db/store";
 import { DB_FILES, dbFile, SessionStores } from "./db/stores";
@@ -33,6 +33,7 @@ export interface AppContext {
   /** HTTPS of this run: off, a self-signed certificate (auto) or TLS_CERT/TLS_KEY (provided). */
   tls: TlsState;
   scenarios: ScenarioLibrary;
+  skins: SkinLibrary;
   close(): Promise<void>;
 }
 
@@ -78,6 +79,8 @@ export async function createApp(
   const store = new Store(db, audioFiles);
   const stores = new SessionStores(store, new Store(simDb));
   const scenarios = new ScenarioLibrary(runtime.scenariosDir);
+  const skins = new SkinLibrary(path.join(runtime.configDir, "skins"));
+  for (const p of skins.list().problems) log.warn(p, "skin file not loaded");
 
   const https = tls.https;
 
@@ -103,6 +106,7 @@ export async function createApp(
     io,
     stores,
     scenarios,
+    skins,
     configDir: runtime.configDir,
     log,
     adminToken: runtime.adminToken,
@@ -135,6 +139,7 @@ export async function createApp(
     runtime,
     tls,
     scenarios,
+    skins,
     async close() {
       hub.close();
       io.close();

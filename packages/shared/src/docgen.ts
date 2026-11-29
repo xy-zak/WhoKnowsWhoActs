@@ -502,12 +502,11 @@ export function renderSimulationPolicies(): string {
 export function renderGameRules(): string {
   const out: string[] = [
     table(
-      ["Rules (`rules`)", "Version", "Name", "Score range", "What it does"],
+      ["Rules (`rules`)", "Version", "Name", "What it does"],
       GAME_RULES.map((r) => [
         `${code(r.id)}${r.id === DEFAULT_GAME_RULES ? " (default)" : ""}`,
         r.version,
         r.name,
-        `${r.scoreRange.min}–${r.scoreRange.max}`,
         r.summary,
       ]),
     ),
@@ -515,11 +514,11 @@ export function renderGameRules(): string {
   for (const r of GAME_RULES) {
     out.push(
       "",
-      `**${code(r.id)} numbers** (${code("packages/shared/src/game/rules.ts")}):`,
+      `**${code(r.id)} numbers** (${code("packages/shared/src/game/model.ts")}, ${code("LET_IN")}):`,
       "",
       table(
         ["Parameter", "Value"],
-        Object.entries(r.params).map(([k, v]) => [k, code(typeof v === "string" ? v : JSON.stringify(v))]),
+        Object.entries(r.params).map(([k, v]) => [k, String(v)]),
       ),
     );
   }

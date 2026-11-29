@@ -1,10 +1,15 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { type PlayerView, roundCountOf } from "@wkwa/shared";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Bot, FacilitatorClient } from "../src/tools/botClient";
+import { SAMPLE_USE } from "./direct";
 import { cleanup, setupSession, startTestServer, type TestServer } from "./harness";
 
-describe("full game with 4 bot players (default rules: 3 rounds × 5 propose + 5 decide)", () => {
+/** A valid proposal for a bot (a use of the power its layer fits). */
+const proposal = (v: PlayerView) => SAMPLE_USE[v.me.proposesFor!.power];
+
+describe("full game with 4 bot players (default: practice + 2 setups × 3 rounds, 2 uses per round)", () => {
   let srv: TestServer;
   let result: Awaited<ReturnType<typeof setupSession>>;
 
@@ -12,15 +17,17 @@ describe("full game with 4 bot players (default rules: 3 rounds × 5 propose + 5
     srv = await startTestServer();
     result = await setupSession(srv.url, {}, 4, { minDelayMs: 5, maxDelayMs: 20 });
     const { fac } = result;
-    for (let round = 1; round <= 3; round++) {
+    const rounds = roundCountOf(srv.ctx.hub.session!.state.config);
+    for (let round = 1; round <= rounds; round++) {
       await fac.cmd("round:start");
       await fac.waitForDashboard(
-        (d) => d.state?.phase === (round < 3 ? "round_complete" : "game_complete"),
+        (d) =>
+          d.state?.phase === (round < rounds ? "round_complete" : "game_complete") && d.state.round === round,
         20_000,
       );
     }
     for (const b of result.bots) await b.flushTelemetry();
-  }, 60_000);
+  }, 120_000);
 
   afterAll(async () => {
     result?.stop();
@@ -28,17 +35,30 @@ describe("full game with 4 bot players (default rules: 3 rounds × 5 propose + 5
     cleanup(srv.dir);
   });
 
-  it("logs exactly 120 actions and the right round transitions", () => {
+  it("logs 2 uses per seat per round, a resolution per round and the stages in order", () => {
     const events = srv.ctx.store.listEvents(result.sessionId);
     const types = events.map((e) => e.type);
-    expect(types.filter((t) => t === "ProposalMade")).toHaveLength(60);
-    expect(types.filter((t) => t === "DecisionMade")).toHaveLength(60);
+    expect(types.filter((t) => t === "DecisionMade")).toHaveLength(4 * 2 * 7);
+    expect(types.filter((t) => t === "SeatLockedIn")).toHaveLength(4 * 7);
+    expect(types.filter((t) => t === "RoundResolved")).toHaveLength(7);
+    // at most one proposal per seat per round (the bots' random play)
+    expect(types.filter((t) => t === "ProposalMade").length).toBeLessThanOrEqual(4 * 7);
     const rounds = events.filter((e) => e.type === "RoundCompleted");
-    expect(rounds.map((e) => e.payload)).toMatchObject([
-      { round: 1, reason: "quota_met" },
-      { round: 2, reason: "quota_met" },
-      { round: 3, reason: "quota_met" },
+    expect(rounds.map((e) => e.payload)).toMatchObject(
+      [1, 2, 3, 4, 5, 6, 7].map((round) => ({ round, reason: "quota_met" })),
+    );
+    expect(events.filter((e) => e.type === "StageStarted").map((e) => e.payload)).toMatchObject([
+      { stage: "practice", condition: "practice", firstRound: 1 },
+      { stage: "setup1", condition: "aligned", board: "a", firstRound: 2 },
+      {
+        stage: "setup2",
+        condition: "separated",
+        board: "b",
+        pairing: { mode: "dissociated", id: 1 },
+        firstRound: 5,
+      },
     ]);
+    expect(types.filter((t) => t === "StageCompleted")).toHaveLength(3);
     expect(types.at(-1)).toBe("GameCompleted");
     // seq is gap-free and every player event carries the participant code in the column
     events.forEach((e, i) => {
@@ -53,15 +73,17 @@ describe("full game with 4 bot players (default rules: 3 rounds × 5 propose + 5
     }
   });
 
-  it("each player only ever received its own knowledge type's scores", () => {
-    const state = srv.ctx.hub.session!.state;
+  it("each player only ever received its own knowledge layer, and nobody else's plans or scores", () => {
     for (const bot of result.bots) {
-      const view = state.seats[bot.seat!]!.view!;
       expect(bot.states.length).toBeGreaterThan(10);
       for (const s of bot.states) {
-        const ids = Object.keys(s.scores);
-        if (s.phase === "round_active") expect(ids).toHaveLength(100); // one per square of the 10 × 10 demo
-        for (const id of ids) expect(id.endsWith(`-${view}`)).toBe(true);
+        if (s.map.layer) expect(s.map.layer.k).toBe(s.me.layer);
+        const json = JSON.stringify({ ...s, skin: null }); // the skin names every layer: leave it out
+        expect(json).not.toContain("wellSites"); // board files never leave the server
+        if (s.map.layer?.layer !== "sites") expect(json).not.toContain('"sites":[');
+        if (s.map.layer?.layer !== "trust") expect(json).not.toContain('"trust":{');
+        for (const o of s.others) expect(Object.keys(o)).not.toContain("plan");
+        if (s.summary) for (const u of s.summary.uses) if (!u.mine) expect(u.effect).toBeNull();
       }
       // participant code only revealed once the game is over
       for (const s of bot.states) {
@@ -83,12 +105,7 @@ describe("full game with 4 bot players (default rules: 3 rounds × 5 propose + 5
 
   it("rejects and logs intents after the game ended", async () => {
     const bot = result.bots[0]!;
-    const ack = await bot.emit("intent", {
-      clientSeq: 10_000,
-      kind: "propose",
-      regionId: "A1-Ka",
-      clientTs: Date.now(),
-    });
+    const ack = await bot.emit("intent", { clientSeq: 10_000, kind: "lock", clientTs: Date.now() });
     expect(ack).toMatchObject({ ok: false, reason: "round_not_active" });
     const last = srv.ctx.store.listEvents(result.sessionId).at(-1)!;
     expect(last).toMatchObject({ type: "IntentRejected", seat: bot.seat, clientSeq: 10_000 });
@@ -128,8 +145,12 @@ describe("robustness", () => {
     await fac.cmd("round:start");
     const b = bots[1]!;
     await b.waitFor((v) => v.phase === "round_active");
-    const target = b.states.at(-1)!.me.actsOn.propose!;
-    const msg = { clientSeq: 1, kind: "propose" as const, regionId: `C1-${target}`, clientTs: Date.now() };
+    const msg = {
+      clientSeq: 1,
+      kind: "propose" as const,
+      use: proposal(b.states.at(-1)!),
+      clientTs: Date.now(),
+    };
     const a1 = await b.emit("intent", msg);
     const a2 = await b.emit("intent", msg);
     expect(a1).toMatchObject({ ok: true });
@@ -140,7 +161,8 @@ describe("robustness", () => {
     const busy = vi.spyOn(srv.ctx.store, "appendEvent").mockImplementationOnce(() => {
       throw new Error("SQLITE_BUSY");
     });
-    const msg2 = { ...msg, clientSeq: 2, kind: "decide" as const, clientTs: Date.now() };
+    const own = SAMPLE_USE[b.states.at(-1)!.me.power!];
+    const msg2 = { clientSeq: 2, kind: "plan" as const, slot: 1, use: own, clientTs: Date.now() };
     expect(await b.emit("intent", msg2)).toMatchObject({ ok: false, retry: true });
     busy.mockRestore();
     expect(await b.emit("intent", msg2)).not.toMatchObject({ reason: "duplicate" });
@@ -161,11 +183,11 @@ describe("robustness", () => {
     expect(types.filter((t) => t === "PlayerConnected").length).toBe(5);
     expect(srv.ctx.hub.session!.state.seats[seat!]!.reconnects).toBe(1);
 
-    // facilitator undo restores quota
+    // the facilitator withdraws the proposal: the quota is back and it leaves the map
     const seq = (a1 as { seq: number }).seq;
     await fac.cmd("action:revoke", { seq, reason: "test" });
     const v = await b.waitFor((x) => x.me.quota.propose.used === 0);
-    expect(v.highlights.find((h) => h.seq === seq)).toBeUndefined();
+    expect(v.proposals.find((p) => p.seq === seq)).toBeUndefined();
     stop();
   });
 
@@ -178,9 +200,18 @@ describe("robustness", () => {
       await fac.cmd("round:start");
       const b = bots[2]!;
       await b.waitFor((v) => v.phase === "round_active");
-      const target = b.states.at(-1)!.me.actsOn.propose!;
-      const ok = { clientSeq: 1, kind: "propose" as const, regionId: `C2-${target}`, clientTs: Date.now() };
-      const bad = { clientSeq: 2, kind: "propose" as const, regionId: "Z99-Ka", clientTs: Date.now() };
+      const ok = {
+        clientSeq: 1,
+        kind: "propose" as const,
+        use: proposal(b.states.at(-1)!),
+        clientTs: Date.now(),
+      };
+      const bad = {
+        clientSeq: 2,
+        kind: "propose" as const,
+        use: { power: "well" as const, cell: "Z9" },
+        clientTs: Date.now(),
+      };
       const first = await b.emit("intent", ok);
       const rejected = await b.emit("intent", bad);
       expect(first).toMatchObject({ ok: true });
@@ -216,7 +247,7 @@ describe("robustness", () => {
     expect(tokens.every((t) => typeof t === "string")).toBe(true);
 
     // another session is created (the first is detached): the browsers lose the seat, not the token
-    await fac.cmd("session:create", { scenarioId: "demo", config: { seatCount: 4 }, notes: "other" });
+    await fac.cmd("session:create", { scenarioId: "let-in", config: { seatCount: 4 }, notes: "other" });
     await vi.waitFor(() => expect(bots.map((b) => b.seat)).toEqual([null, null, null, null]));
     expect(bots.map((b) => b.seatToken)).toEqual(tokens);
 
@@ -237,19 +268,14 @@ describe("robustness", () => {
     const { stop } = await setupSession(srv.url, {}, 4, { autoPlay: false });
     const stranger = new Bot({ url: srv.url, autoPlay: false });
     await stranger.waitForTerminal();
-    const ack = await stranger.emit("intent", {
-      clientSeq: 1,
-      kind: "propose",
-      regionId: "A1-Ka",
-      clientTs: 0,
-    });
+    const ack = await stranger.emit("intent", { clientSeq: 1, kind: "lock", clientTs: 0 });
     expect(ack).toEqual({ ok: false, error: "Not seated", retry: true });
     stranger.stop();
     stop();
   });
 });
 
-describe("label pairings", () => {
+describe("powers and layers", () => {
   let srv: TestServer;
   beforeAll(async () => {
     srv = await startTestServer();
@@ -259,43 +285,39 @@ describe("label pairings", () => {
     cleanup(srv.dir);
   });
 
-  it("derives P from the pairing; dissociated without a number picks D1–D6 and logs it", async () => {
+  it("gives every seat a power for the session; its layer follows from the first stage's pairing", async () => {
     const fac = new FacilitatorClient(srv.url);
     await fac.connected();
-    await fac.cmd("session:create", { scenarioId: "demo", config: {}, notes: "" });
+    await fac.cmd("session:create", {
+      scenarioId: "let-in",
+      config: { game: { practice: false, order: "separated-first", separatedPairing: 6 } },
+      notes: "",
+    });
     const bots = Array.from({ length: 4 }, () => new Bot({ url: srv.url, autoPlay: false }));
     const terminals = await Promise.all(bots.map((b) => b.waitForTerminal()));
     for (let i = 0; i < 4; i++) await fac.cmd("seat:bind", { terminal: terminals[i]!, seat: i + 1 });
     const seats = () => Object.values(srv.ctx.hub.session!.state.seats).map((s) => `${s.k}${s.p}`);
 
     await fac.cmd("labels:set", {
-      assignments: [1, 2, 3, 4].map((seat) => ({ seat, k: (["Ka", "Kb", "Kc", "Kd"] as const)[seat - 1]! })),
-      pairing: { mode: "dissociated", id: 6 },
+      assignments: [1, 2, 3, 4].map((seat) => ({ seat, p: (["Pd", "Pc", "Pb", "Pa"] as const)[seat - 1]! })),
     });
-    expect(seats()).toEqual(["KaPd", "KbPc", "KcPa", "KdPb"]);
+    // Setup 1 is separated with D6 (Ka–Pd Kb–Pc Kc–Pa Kd–Pb): the seat holding Pd sees Ka, …
+    expect(seats()).toEqual(["KaPd", "KbPc", "KdPb", "KcPa"]);
     expect(srv.ctx.hub.session!.state.labelPairing).toEqual({ mode: "dissociated", id: 6 });
 
-    await fac.cmd("labels:randomise", { pairing: { mode: "dissociated", id: null }, shuffleK: true });
+    await fac.cmd("labels:randomise", { shufflePowers: true });
     const st = srv.ctx.hub.session!.state;
-    expect(st.labelPairing?.mode).toBe("dissociated");
-    expect(st.labelPairing?.id).toBeGreaterThanOrEqual(1);
+    expect(new Set(Object.values(st.seats).map((s) => s.p)).size).toBe(4);
     for (const s of Object.values(st.seats)) expect(s.k!.slice(1)).not.toBe(s.p!.slice(1)); // never the same letter
 
-    await fac.cmd("labels:randomise", { pairing: { mode: "aligned", id: null }, shuffleK: true });
-    for (const s of Object.values(srv.ctx.hub.session!.state.seats))
-      expect(s.k!.slice(1)).toBe(s.p!.slice(1));
-
     await expect(
-      fac.cmd("labels:set", {
-        assignments: [1, 2, 3, 4].map((seat) => ({ seat, k: "Ka" })),
-        pairing: { mode: "aligned", id: null },
-      }),
-    ).rejects.toThrow(/only once/);
+      fac.cmd("labels:set", { assignments: [1, 2, 3, 4].map((seat) => ({ seat, p: "Pa" as const })) }),
+    ).rejects.toThrow(/one seat only/);
     const last = srv.ctx.store
       .listEvents(srv.ctx.hub.session!.sessionId)
       .filter((e) => e.type === "LabelsAssigned")
       .at(-1)!;
-    expect(last.payload).toMatchObject({ method: "random", pairing: { mode: "aligned", id: null } });
+    expect(last.payload).toMatchObject({ method: "random", pairing: { mode: "dissociated", id: 6 } });
     for (const b of bots) b.stop();
     fac.close();
   });

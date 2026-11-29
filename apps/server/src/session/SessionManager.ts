@@ -1,6 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import {
-  type ActionKind,
   type ActorKind,
   AUDIO_CONSENT_ITEM,
   type AudioAck,
@@ -11,8 +10,8 @@ import {
   calibrationReadyToStart,
   canSayCalibrationReady,
   canStartFirstRound,
+  cellsOf,
   checkSimulationConfig,
-  DISSOCIATED_PAIRINGS,
   type EventType,
   type FakePlayerPace,
   type GameState,
@@ -27,8 +26,7 @@ import {
   isOnboardingComplete,
   isSimulated,
   K_LABELS,
-  type KLabel,
-  type LabelPairing,
+  lockInFor,
   type MicCheckResult,
   micCheckApplies,
   type NewEvent,
@@ -37,31 +35,39 @@ import {
   type OnboardingContent,
   type OnboardingStep,
   onboardingStepsFor,
+  P_LABELS,
   type PayloadOf,
+  type PLabel,
   type PlayerMessage,
-  pairedP,
+  pairedK,
   parseSessionConfig,
   parseTelemetryItem,
-  quotaLimit,
+  planFor,
+  proposalFor,
   quotaUsed,
   RECORDING_PHASES,
   type ReadonlyGameState,
   randomCrockford,
+  resolutionFor,
   resolvePolicyParams,
   roundActiveMs,
+  roundCountOf,
   roundIsComplete,
   roundRemainingMs,
-  roundSpecFor,
+  roundStartFor,
   type Scenario,
   type SessionConfig,
+  type Skin,
   type StoredEvent,
   type StoredTelemetry,
-  scoreChangesForIntent,
-  scoreChangesForRevoke,
   seatList,
   seatPolicyId,
   seededRandom,
+  stageCompletionFor,
+  stagePlan,
+  stageStartFor,
   type TelemetryItem,
+  useTarget,
   validateIntent,
 } from "@wkwa/shared";
 import type { Logger } from "pino";
@@ -75,6 +81,8 @@ import { type MicLevelReading, SeatMonitor } from "./SeatMonitor";
 export interface SessionDeps {
   store: Store;
   scenario: Scenario;
+  /** The skin the players see (config.game.skin, from config/skins/). */
+  skin: Skin;
   onboarding: OnboardingContent;
   serverSecret: string;
   log: Logger;
@@ -83,7 +91,7 @@ export interface SessionDeps {
   clock?: () => number;
 }
 
-type LabelAssignment = { seat: number; k: KLabel; view?: string };
+type PowerAssignment = { seat: number; p: PLabel };
 
 /**
  * Answers to recent intents kept per seat. A browser resends only the intents it has no answer
@@ -93,7 +101,13 @@ const ACK_CACHE_SIZE = 50;
 
 /** The answer an intent got, read back from its event (null for events that are not intents). */
 function intentAckOf(ev: StoredEvent): IntentAck | null {
-  if (ev.type === "ProposalMade" || ev.type === "DecisionMade") return { ok: true, seq: ev.seq };
+  if (
+    ev.type === "ProposalMade" ||
+    ev.type === "UsePlanned" ||
+    ev.type === "DecisionMade" ||
+    ev.type === "SeatLockedIn"
+  )
+    return { ok: true, seq: ev.seq };
   if (ev.type === "IntentRejected")
     return { ok: false, reason: ev.payload.reason, detail: ev.payload.detail };
   return null;
@@ -208,13 +222,10 @@ export class SessionManager {
     }
     const rules = getGameRules(config.rules);
     if (!rules) throw new CommandError(`Unknown game rules '${config.rules}'`);
-    const { min, max } = rules.scoreRange;
-    const outOfRange = Object.entries(deps.scenario.initialScores).find(([, v]) => v < min || v > max);
-    if (outOfRange) {
+    if (deps.skin.id !== config.game.skin)
       throw new CommandError(
-        `Scenario '${deps.scenario.id}': the starting score of ${outOfRange[0]} (${outOfRange[1]}) is outside the range of the '${rules.id}' rules (${min}–${max})`,
+        `The session asks for skin '${config.game.skin}', but '${deps.skin.id}' was loaded`,
       );
-    }
     const sessionId = generateSessionId(new Date(), config.players);
     const m = new SessionManager(sessionId, deps);
     const hv = harnessVersion();
@@ -243,10 +254,11 @@ export class SessionManager {
             version: deps.scenario.version,
             hash: deps.scenario.hash,
           },
-          regionIds: deps.scenario.regions.map((r) => r.id),
-          viewIds: Object.keys(deps.scenario.views),
-          board: deps.scenario.board,
-          initialScores: deps.scenario.initialScores,
+          regionIds: cellsOf(deps.scenario.boards.a.size),
+          viewIds: [...K_LABELS],
+          board: deps.scenario.boards.a.size,
+          boards: deps.scenario.files,
+          skin: deps.skin,
           rules: { id: rules.id, version: rules.version },
           harness: hv,
           notes,
@@ -303,7 +315,7 @@ export class SessionManager {
       if (!now || now.version !== m.state.rules.version) {
         deps.log.warn(
           { sessionId, recorded: m.state.rules, current: now ? { id: now.id, version: now.version } : null },
-          "game rules changed since the session was created; recorded scores stay as they were, new actions use the current rules",
+          "game rules changed since the session was created; recorded rounds stay as they were, new rounds use the current rules",
         );
       }
     }
@@ -529,69 +541,52 @@ export class SessionManager {
   /* ═════════════════════════ labels ═════════════════════════ */
 
   /**
-   * Assign K labels (each at most once) and a K–P pairing. P is always derived
-   * from the pairing — aligned (Ka–Pa …) or one of the six fully dissociative
-   * pairings D1–D6 — so no other K/P combination can ever occur.
-   * A dissociated pairing without a number gets a random one (seed logged).
+   * Give every seat its power (each P at most once), kept for the whole session. The seat's layer
+   * (K) follows from the first stage's pairing; every later stage assigns the layers again with its
+   * own pairing (LabelsAssigned, method 'condition').
    */
-  setLabels(
-    assignments: LabelAssignment[],
-    pairingIn: LabelPairing = { mode: "aligned", id: null },
+  setPowers(
+    assignments: PowerAssignment[],
     method: "manual" | "random" = "manual",
-    seedIn: string | null = null,
+    seed: string | null = null,
   ) {
     this.run(() => {
-      this.requirePhase("lobby", "onboarding", "round_complete");
-      const cfg = this.state.config;
+      this.requirePhase("lobby", "onboarding");
+      if (this.state.round > 0) throw new CommandError("Powers are fixed once the game has started");
       const seats = seatList(this.state).map((s) => s.seat);
       const given = assignments.map((a) => a.seat).sort((a, b) => a - b);
       if (given.length !== seats.length || given.some((s, i) => s !== seats[i])) {
-        throw new CommandError(`Assign labels to every seat exactly once (seats ${seats.join(", ")})`);
+        throw new CommandError(`Assign a power to every seat exactly once (seats ${seats.join(", ")})`);
       }
-      if (new Set(assignments.map((a) => a.k)).size !== assignments.length) {
-        throw new CommandError("Each K label may be used only once");
+      if (new Set(assignments.map((a) => a.p)).size !== assignments.length) {
+        throw new CommandError("Each power may be held by one seat only");
       }
-      let seed = seedIn;
-      let pairing: LabelPairing;
-      if (pairingIn.mode === "aligned") pairing = { mode: "aligned", id: null };
-      else if (pairingIn.id !== null) pairing = { mode: "dissociated", id: pairingIn.id };
-      else {
-        seed = seed ?? randomCrockford(6);
-        const rng = seededRandom(`${seed}:pairing`);
-        pairing = { mode: "dissociated", id: 1 + Math.floor(rng() * DISSOCIATED_PAIRINGS.length) };
-        method = "random";
-      }
+      const first = stagePlan(this.state.config)[0]!;
       const full = assignments.map((a) => {
-        const view =
-          cfg.viewAssignment === "byKnowledgeType" ? a.k : (a.view ?? this.state.seats[a.seat]?.view ?? a.k);
-        if (!this.scenario.views[view]) throw new CommandError(`Scenario has no view '${view}'`);
-        return { seat: a.seat, k: a.k, p: pairedP(a.k, pairing), view };
+        const k = pairedK(a.p, first.pairing);
+        return { seat: a.seat, k, p: a.p, view: k };
       });
       this.append({
         type: "LabelsAssigned",
         actorKind: "facilitator",
-        payload: { assignments: full, method, seed, pairing },
+        payload: { assignments: full, method, seed, pairing: { ...first.pairing } },
       });
     });
   }
 
-  /** Shuffle which seat gets which K (or keep seat order) and apply a pairing. Seed is logged. */
-  randomiseLabels(pairing: LabelPairing = { mode: "aligned", id: null }, shuffleK = true) {
+  /** Shuffle which seat gets which power (or keep seat order: seat n = the n-th power). Seed is logged. */
+  randomisePowers(shuffle = true) {
     const seed = randomCrockford(6);
     const rng = seededRandom(seed);
-    const ks = [...K_LABELS];
-    if (shuffleK) {
-      for (let i = ks.length - 1; i > 0; i--) {
+    const ps = [...P_LABELS];
+    if (shuffle) {
+      for (let i = ps.length - 1; i > 0; i--) {
         const j = Math.floor(rng() * (i + 1));
-        [ks[i], ks[j]] = [ks[j]!, ks[i]!];
+        [ps[i], ps[j]] = [ps[j]!, ps[i]!];
       }
     }
-    const assignments = seatList(this.state).map((s, i) => ({
-      seat: s.seat,
-      k: ks[i % ks.length]!,
-      view: s.view ?? undefined,
-    }));
-    this.setLabels(assignments, pairing, "random", seed);
+    const assignments = seatList(this.state).map((s, i) => ({ seat: s.seat, p: ps[i % ps.length]! }));
+    this.setPowers(assignments, shuffle ? "random" : "manual", shuffle ? seed : null);
   }
 
   /* ═════════════════════════ flow ═════════════════════════ */
@@ -638,7 +633,7 @@ export class SessionManager {
     }
     if (st.phase === "round_complete") {
       if (st.audio.calibration.status === "running") return "Wait for the calibration to finish (or skip it)";
-      return st.round < st.config.roundCount ? null : "All rounds have been played";
+      return st.round < roundCountOf(st.config) ? null : "All rounds have been played";
     }
     return `Not possible in phase '${st.phase}'`;
   }
@@ -650,10 +645,16 @@ export class SessionManager {
       if (this.advanceTimer) clearTimeout(this.advanceTimer);
       this.advanceTimer = null;
       const round = this.state.round + 1;
+      // a new stage starts on a fresh board, with its condition's pairing
+      const stage = stageStartFor(this.state, round);
+      if (stage) {
+        this.append({ type: "StageStarted", actorKind: "system", payload: stage.started });
+        this.append({ type: "LabelsAssigned", actorKind: "system", payload: stage.labels });
+      }
       this.append({
         type: "RoundStarted",
         actorKind: by === "auto" ? "system" : "facilitator",
-        payload: { round, spec: roundSpecFor(this.state.config, round), startedBy: by },
+        payload: roundStartFor(this.state, round, by),
       });
       this.armTimers();
     });
@@ -662,8 +663,37 @@ export class SessionManager {
   endRound() {
     this.run(() => {
       this.requirePhase("round_active");
-      this.completeRound("facilitator", false);
+      this.finishRound("facilitator");
     });
+  }
+
+  /**
+   * End the active round: every active seat that has not locked in is locked in with what it
+   * planned (by the time limit or the facilitator), the round resolves (RoundResolved), then
+   * completes.
+   */
+  private finishRound(reason: "quota_met" | "time_limit" | "facilitator") {
+    const by = reason === "facilitator" ? "facilitator" : "time_limit";
+    for (const s of activeSeats(this.state)) {
+      if (!s.lockedIn) this.lockIn(s.seat, by, reason === "facilitator" ? "facilitator" : "system");
+    }
+    const resolved = resolutionFor(this.state);
+    if (resolved) this.append({ type: "RoundResolved", actorKind: "system", payload: resolved });
+    this.completeRound(reason, false);
+  }
+
+  /** Lock a seat in: one DecisionMade per planned use, then SeatLockedIn. Returns the last event. */
+  private lockIn(
+    seat: number,
+    by: "player" | "time_limit" | "facilitator",
+    actor: ActorKind,
+    clientTs?: number,
+    clientSeq?: number,
+  ): StoredEvent {
+    const ms = Math.round(roundActiveMs(this.state, this.clock()));
+    const { decisions, locked } = lockInFor(this.state, seat, by, ms);
+    for (const d of decisions) this.seatEvent(seat, "DecisionMade", actor, d, clientTs, clientSeq);
+    return this.seatEvent(seat, "SeatLockedIn", actor, locked, clientTs, clientSeq);
   }
 
   private completeRound(reason: "quota_met" | "time_limit" | "facilitator", forceGameEnd: boolean) {
@@ -696,7 +726,12 @@ export class SessionManager {
         actorKind: "facilitator",
         payload: { roundsPlayed: st.round, reason: "facilitator" },
       });
-    } else if (st.round >= st.config.roundCount) {
+      return;
+    }
+    // the collapse line is checked once, at the end of each stage, and every private score is revealed
+    const stageDone = stageCompletionFor(this.state);
+    if (stageDone) this.append({ type: "StageCompleted", actorKind: "system", payload: stageDone });
+    if (st.round >= roundCountOf(st.config)) {
       this.append({
         type: "GameCompleted",
         actorKind: "system",
@@ -729,22 +764,35 @@ export class SessionManager {
     });
   }
 
+  /** Withdraw a proposal of the current round (e.g. a misclick). */
   revoke(seq: number, reason: string) {
     this.run(() => {
       this.requirePhase("round_active");
       const a = this.state.actions.find((x) => x.seq === seq);
-      if (!a) throw new CommandError(`No proposal/decision with seq ${seq}`);
+      if (!a || a.kind !== "propose") throw new CommandError(`No proposal with seq ${seq}`);
       if (a.revoked) throw new CommandError("Already revoked");
       if (a.round !== this.state.round)
-        throw new CommandError("Only actions of the current round can be revoked");
+        throw new CommandError("Only proposals of the current round can be withdrawn");
       this.seatEvent(a.seat, "ActionRevoked", "facilitator", {
         targetSeq: seq,
-        targetType: a.kind === "propose" ? "ProposalMade" : "DecisionMade",
+        targetType: "ProposalMade",
         targetSeat: a.seat,
         regionId: a.regionId,
         reason,
-        scoreChanges: scoreChangesForRevoke(this.state, seq),
       });
+    });
+  }
+
+  /** Unlock a seat before the round resolves (e.g. a misclick): its locked-in uses are undone, its plan stays. */
+  unlock(seat: number, reason: string) {
+    this.run(() => {
+      this.requirePhase("round_active");
+      const s = this.requireSeat(seat);
+      if (!s.lockedIn) throw new CommandError(`Seat ${seat} has not locked in`);
+      const revokedSeqs = this.state.actions
+        .filter((a) => a.kind === "decide" && a.seat === seat && a.round === this.state.round && !a.revoked)
+        .map((a) => a.seq);
+      this.seatEvent(seat, "SeatUnlocked", "facilitator", { seat, revokedSeqs, reason });
     });
   }
 
@@ -1196,43 +1244,54 @@ export class SessionManager {
 
   private processIntent(seat: number, msg: PlayerMessage<"intent">): IntentAck {
     const st = this.state;
-    const v = validateIntent(st, seat, { kind: msg.kind, regionId: msg.regionId });
+    const intent = { kind: msg.kind, use: msg.use ?? null, slot: msg.slot };
+    const v = validateIntent(st, seat, intent);
     if (!v.ok) {
       this.seatEvent(
         seat,
         "IntentRejected",
         "player",
-        { kind: msg.kind, regionId: msg.regionId, reason: v.reason, detail: v.detail },
+        { kind: msg.kind, regionId: msg.use ? useTarget(msg.use) : "", reason: v.reason, detail: v.detail },
         msg.clientTs,
         msg.clientSeq,
       );
       return { ok: false, reason: v.reason, detail: v.detail };
     }
-    const onRegion = st.actions.filter(
-      (a) => a.round === st.round && !a.revoked && a.regionId === msg.regionId,
-    );
-    const seatsWith = (kind: ActionKind) =>
-      [...new Set(onRegion.filter((a) => a.kind === kind).map((a) => a.seat))].sort((a, b) => a - b);
-    const payload: PayloadOf<"ProposalMade"> = {
-      regionId: msg.regionId,
-      quotaUsed: quotaUsed(st, seat, msg.kind) + 1,
-      quotaLimit: quotaLimit(st, msg.kind),
-      priorProposals: seatsWith("propose"),
-      priorDecisions: seatsWith("decide"),
-      msSinceRoundStart: Math.round(roundActiveMs(st, this.clock())),
-      // the game rules run once, here; the event records their effect (see game/rules.ts)
-      scoreChanges: scoreChangesForIntent(st, seat, { kind: msg.kind, regionId: msg.regionId }),
-    };
-    const type = msg.kind === "propose" ? "ProposalMade" : "DecisionMade";
-    const ev = this.seatEvent(seat, type, "player", payload, msg.clientTs, msg.clientSeq);
-    this.afterAction();
+    const ms = Math.round(roundActiveMs(st, this.clock()));
+    let ev: StoredEvent;
+    switch (msg.kind) {
+      case "propose":
+        ev = this.seatEvent(
+          seat,
+          "ProposalMade",
+          "player",
+          proposalFor(st, seat, msg.use!, ms),
+          msg.clientTs,
+          msg.clientSeq,
+        );
+        break;
+      case "plan":
+        ev = this.seatEvent(
+          seat,
+          "UsePlanned",
+          "player",
+          planFor(msg.slot!, msg.use ?? null, ms),
+          msg.clientTs,
+          msg.clientSeq,
+        );
+        break;
+      case "lock":
+        ev = this.lockIn(seat, "player", "player", msg.clientTs, msg.clientSeq);
+        this.afterAction();
+        break;
+    }
     return { ok: true, seq: ev.seq };
   }
 
-  /** Check round completion after anything that may complete it. */
+  /** Resolve the round once every active seat has locked in (after a lock-in or a withdrawal). */
   private afterAction() {
     if (this.state.phase === "round_active" && roundIsComplete(this.state)) {
-      this.completeRound("quota_met", false);
+      this.finishRound("quota_met");
     }
   }
 
@@ -1251,7 +1310,7 @@ export class SessionManager {
           try {
             this.run(() => {
               if (this.state.phase === "round_active" && this.state.round === round && !this.state.paused) {
-                this.completeRound("time_limit", false);
+                this.finishRound("time_limit");
               }
             });
           } catch (e) {
@@ -1263,7 +1322,7 @@ export class SessionManager {
     if (
       st.phase === "round_complete" &&
       st.config.roundAdvance === "auto" &&
-      st.round < st.config.roundCount
+      st.round < roundCountOf(st.config)
     ) {
       if (this.advanceTimer) clearTimeout(this.advanceTimer);
       const endedTs = st.rounds.at(-1)?.endedTs ?? this.clock();
