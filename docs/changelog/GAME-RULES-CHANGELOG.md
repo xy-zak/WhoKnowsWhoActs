@@ -2,6 +2,12 @@
 
 History of [GAME-RULES.md](../GAME-RULES.md). Newest first. How entries are written: [README.md](README.md).
 
+### 2026-11-29 · `c9be1c6` · Game UI as a table: board with droplets, forecast and power chips; cell card; round track; shared health; player mat
+
+- **Type:** Feature
+- **Change:** § 8 now describes the player's forecast (an implementation choice): level + weather + standing rule + the player's own plan, with the other roles unknown, computed in the browser from the player's own view and never recorded. § 11 names the skin's `mapIcons` field (themed or plain pictures).
+- **Reason:** The new game screen shows players where each cell is heading; the rules document says what it uses, that it reveals nothing new and that it is the same in both conditions.
+
 ### 2026-11-29 · `9557147` · Docs for the water game: architecture, runbook, aesthetics, data, networking, transcription and README; change logs
 
 - **Type:** Bug fix

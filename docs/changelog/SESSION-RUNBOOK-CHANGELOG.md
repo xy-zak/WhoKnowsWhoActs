@@ -2,6 +2,12 @@
 
 History of [SESSION-RUNBOOK.md](../SESSION-RUNBOOK.md). Newest first. How entries are written: [README.md](README.md).
 
+### 2026-11-29 · `c9be1c6` · Game UI as a table: board with droplets, forecast and power chips; cell card; round track; shared health; player mat
+
+- **Type:** Feature
+- **Change:** "What players see in the game" now describes the table layout: the round track, shared health and the other roles, the board (droplets, weather, chips, forecast, pieces), the cell card, the role card and use cards, and the stage popup; between rounds the board shows each cell's change.
+- **Reason:** The facilitator explains the screen to participants and must recognise what they see.
+
 ### 2026-11-29 · `9557147` · Docs for the water game: architecture, runbook, aesthetics, data, networking, transcription and README; change logs
 
 - **Type:** Feature

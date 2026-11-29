@@ -2,6 +2,12 @@
 
 History of [AESTHETIC-RULES.md](../AESTHETIC-RULES.md). Newest first. How entries are written: [README.md](README.md).
 
+### 2026-11-29 · `c9be1c6` · Game UI as a table: board with droplets, forecast and power chips; cell card; round track; shared health; player mat
+
+- **Type:** Feature
+- **Change:** New § 12 describes the player's game screen as a game table: its layout (with a diagram), rounded cards, the round track, shared health first, role badges, the cell card with the next-round sum, and `plain` skins. § 2.2 now describes droplets (new token `--water-drop`), the forecast, power chips and uses drawn as pieces; principle 6, the keyboard table (§ 10), the checklist and the wayfinding text were brought in line.
+- **Reason:** Players could not tell what was going on, what their power was or how the numbers would change; the redesign makes the map read like a board game, and the rules record the exceptions it makes to the terminal look.
+
 ### 2026-11-29 · `9557147` · Docs for the water game: architecture, runbook, aesthetics, data, networking, transcription and README; change logs
 
 - **Type:** Feature

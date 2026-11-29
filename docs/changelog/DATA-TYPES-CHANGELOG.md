@@ -2,6 +2,12 @@
 
 History of [DATA-TYPES.md](../DATA-TYPES.md). Newest first. How entries are written: [README.md](README.md).
 
+### 2026-11-29 · `c9be1c6` · Game UI as a table: board with droplets, forecast and power chips; cell card; round track; shared health; player mat
+
+- **Type:** Risk mitigation
+- **Change:** Generated only: the skin's new `mapIcons` field, and new wording of the triggers of `tool_select`, `action_draft` and `region_inspect` (the choice is now made in a cell's card, not with tool buttons). The events' fields are unchanged.
+- **Reason:** Keeps the telemetry definitions true to what the new screen logs, so analyses read the events correctly.
+
 ### 2026-11-29 · `9557147` · Docs for the water game: architecture, runbook, aesthetics, data, networking, transcription and README; change logs
 
 - **Type:** Feature

@@ -2,6 +2,12 @@
 
 History of [ARCHITECTURE.md](../ARCHITECTURE.md). Newest first. How entries are written: [README.md](README.md).
 
+### 2026-11-29 · `c9be1c6` · Game UI as a table: board with droplets, forecast and power chips; cell card; round track; shared health; player mat
+
+- **Type:** Feature
+- **Change:** The module tables now list `game/forecast.ts` (the player's forecast) and the new `player/game/` folder of the game screen, and describe the map as a board; the extension guides say where a new power or action gets its button and its piece.
+- **Reason:** The game screen was split into parts and gained a shared forecast; the guide must point at the files a developer now has to change.
+
 ### 2026-11-29 · `9557147` · Docs for the water game: architecture, runbook, aesthetics, data, networking, transcription and README; change logs
 
 - **Type:** Feature
