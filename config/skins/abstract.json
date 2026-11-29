@@ -1,0 +1,69 @@
+{
+  "id": "abstract",
+  "name": "Abstract (reference)",
+  "description": "The same game without a theme: powers and layers are named by what they do (requirement T2).",
+  "powers": {
+    "Pa": {
+      "name": "Player A",
+      "action": "Set a zone rule",
+      "description": "Sets a standing rule for a whole zone: Lower takes every cell down one level each round, Hold leaves them, Raise adds one. The rule stays until you change it, and Lower skips claimed cells."
+    },
+    "Pb": {
+      "name": "Player B",
+      "action": "Place a pump",
+      "description": "A pump takes one level from its cell and from the cells beside it, and you collect those units. On a site the same pump collects much more."
+    },
+    "Pc": {
+      "name": "Player C",
+      "action": "Claim two cells",
+      "description": "Claims two cells side by side, for good. A claimed F cell becomes an N cell, and zone rules and pumps can no longer lower claimed cells."
+    },
+    "Pd": {
+      "name": "Player D",
+      "action": "Send a line signal",
+      "description": "Signals every F cell along one row or column to go up or down one level. Cells only respond where their rating is high enough."
+    }
+  },
+  "layers": {
+    "Ka": {
+      "name": "Zone types",
+      "description": "A type for every cell: P, C or S. Each type has its own ideal level."
+    },
+    "Kb": { "name": "Sites", "description": "The few cells where a pump collects much more." },
+    "Kc": { "name": "Cell values", "description": "A value for every cell, from 0 to 3." },
+    "Kd": {
+      "name": "Block ratings",
+      "description": "A rating for each block of 2 × 2 cells: low, medium or high."
+    }
+  },
+  "land": { "farm": "F cell", "nature": "N cell" },
+  "levels": { "1": "Level 1", "2": "Level 2", "3": "Level 3", "4": "Level 4", "5": "Level 5" },
+  "provinces": { "NW": "Zone NW", "NE": "Zone NE", "SW": "Zone SW", "SE": "Zone SE" },
+  "rules": { "drain": "Lower", "hold": "Hold", "letin": "Raise" },
+  "advice": { "irrigate": "Up", "drain": "Down" },
+  "ground": { "peat": "Type P", "clay": "Type C", "sand": "Type S" },
+  "trust": { "low": "Low", "medium": "Medium", "high": "High" },
+  "bars": {
+    "groundwater": "Total level",
+    "food": "F cells at 2–3",
+    "nature": "N cells active",
+    "health": "Health"
+  },
+  "terms": {
+    "well": "pump",
+    "wellSite": "site",
+    "buy": "claim",
+    "parcel": "claim",
+    "along": "along",
+    "row": "row",
+    "column": "column",
+    "water": "units",
+    "points": "points",
+    "lost": "inactive",
+    "bought": "claimed",
+    "wetter": "up",
+    "drier": "down",
+    "collapse": "collapse line"
+  },
+  "stages": { "practice": "Practice", "setup1": "Setup 1", "setup2": "Setup 2" }
+}
