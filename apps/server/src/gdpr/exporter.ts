@@ -14,6 +14,7 @@ import {
   generateAnonymousId,
   initialState,
   isEvent,
+  optionOfUse,
   type PayloadOf,
   pairingName,
   pairingText,
@@ -29,7 +30,6 @@ import {
   type StoredTelemetry,
   startMap,
   type Use,
-  useOption,
 } from "@wkwa/shared";
 import { speechSegmentsOf, trackViews } from "../audio/records";
 import { type ScenarioLibrary, sha256 } from "../content";
@@ -223,7 +223,7 @@ function writeExport(
         power: decision ? (s?.p ?? null) : (e.payload as PayloadOf<"ProposalMade">).power,
         for_seat: decision ? e.seat : (e.payload as PayloadOf<"ProposalMade">).forSeat,
         region_id: e.payload.regionId,
-        option: useOption(use),
+        option: optionOfUse(use),
         region_name: skin ? describeUse(skin, use) : e.payload.regionId,
         use_json: use,
         slot: decision ? (e.payload as PayloadOf<"DecisionMade">).slot : null,

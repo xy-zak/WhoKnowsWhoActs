@@ -1,4 +1,4 @@
-import { fakeSeats, isFinalPhase, isSimulated } from "@wkwa/shared";
+import { fakeSeats, isFinalPhase, isSimulated, roundCountOf } from "@wkwa/shared";
 import { useState } from "react";
 import { fmtDuration } from "../common/format";
 import { useStore } from "../net/store";
@@ -190,7 +190,7 @@ export function App({ conn }: { conn: FacilitatorConnection }) {
         {st && (
           <span className="seg">
             <strong>{PHASE_LABEL[st.phase]}</strong>
-            {st.round > 0 && ` ${st.round}/${st.config.roundCount}`}
+            {st.round > 0 && ` ${st.round}/${roundCountOf(st.config)}`}
             {st.paused && <strong className="t-warn"> PAUSED</strong>}
           </span>
         )}

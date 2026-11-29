@@ -5,6 +5,7 @@ import {
   AUDIO_SAMPLE_RATE,
   type AudioStartReason,
   type AudioStopReason,
+  anchorOfUse,
   audioSendResult,
   clampDb,
   type DashboardMsg,
@@ -25,8 +26,7 @@ import {
   samplesToMs,
   seededRandom,
   type TelemetryItem,
-  useAnchor,
-  useTarget,
+  targetOfUse,
 } from "@wkwa/shared";
 import { io, type Socket } from "socket.io-client";
 
@@ -396,9 +396,9 @@ export class Bot {
       if (action) {
         if (this.opts.telemetry !== false && action.kind !== "lock" && action.use) {
           const kind = action.kind === "propose" ? "propose" : "decide";
-          const regionId = useTarget(action.use);
+          const regionId = targetOfUse(action.use);
           this.track("region_hover", {
-            regionId: useAnchor(v.map.board, action.use),
+            regionId: anchorOfUse(v.map.board, action.use),
             durationMs: 200 + Math.round(Math.random() * 800),
           });
           this.track("tool_select", { tool: kind });

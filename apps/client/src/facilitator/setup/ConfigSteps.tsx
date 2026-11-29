@@ -1,9 +1,15 @@
 import {
-  averageScore,
+  BOARD_KEYS,
+  type BoardKey,
+  barsOf,
+  DISSOCIATED_PAIRINGS,
   GAME_RULES,
   getGameRules,
   getPolicy,
+  healthOf,
   K_LABELS,
+  type KLabel,
+  layerView,
   listPolicies,
   MAX_TAG_LENGTH,
   MAX_TAGS,
@@ -11,18 +17,23 @@ import {
   type OnboardingStep as OnboardingStepId,
   onboardingStepsFor,
   type PlayerMode,
-  parseCellId,
+  pairingText,
   policyParamRows,
   type RoundSpec,
+  roundCountOf,
   type Scenario,
   type ScenarioInfo,
-  type Scores,
   type SessionConfig,
   type SimulationConfig,
+  type Skin,
   seatPolicyId,
+  stagePlan,
+  startMap,
 } from "@wkwa/shared";
 import { type TextareaHTMLAttributes, useEffect, useMemo, useState } from "react";
-import { MapScore, MapView } from "../../map/MapView";
+import { HealthBars } from "../../map/HealthBars";
+import { MapLegend, MapView } from "../../map/MapView";
+import { layerName, stageName } from "../../map/names";
 import { useLatest } from "../../net/latest";
 import {
   Callout,
@@ -68,7 +79,9 @@ function JsonField({
   );
 }
 
-/* ─── 01 SCENARIO ─── */
+/* ─── 01 SCENARIO & GAME ─── */
+
+const BOARD_LABEL: Record<BoardKey, string> = { practice: "Practice board", a: "Board A", b: "Board B" };
 
 export function ScenarioStep({
   conn,
@@ -82,7 +95,9 @@ export function ScenarioStep({
   scenarios: ScenarioInfo[];
 }) {
   const [preview, setPreview] = useState<Scenario | null>(null);
-  const [view, setView] = useState("all");
+  const [skins, setSkins] = useState<Skin[]>([]);
+  const [boardKey, setBoardKey] = useState<BoardKey>("a");
+  const [shown, setShown] = useState<Record<KLabel, boolean>>({ Ka: true, Kb: true, Kc: true, Kd: true });
   const latest = useLatest();
   useEffect(() => {
     if (!d.scenarioId) return;
@@ -92,21 +107,32 @@ export function ScenarioStep({
       ifLatest(() => setPreview(null)),
     );
   }, [conn, d.scenarioId, latest]);
-  const scores = useMemo(() => {
-    if (!preview) return {};
-    if (view === "all") return preview.initialScores;
-    const out: Scores = {};
-    for (const [id, v] of Object.entries(preview.initialScores)) if (parseCellId(id)?.k === view) out[id] = v;
-    return out;
-  }, [preview, view]);
-  const rules = getGameRules(d.config.rules);
+  useEffect(() => {
+    conn.api<Skin[]>("/api/skins").then(setSkins, () => setSkins([]));
+  }, [conn]);
+  const c = d.config;
+  const g = c.game;
+  const setGame = (patch: Partial<SessionConfig["game"]>) => setCfg(d, upd, { game: { ...g, ...patch } });
+  const rules = getGameRules(c.rules);
+  const skin = skins.find((x) => x.id === g.skin) ?? null;
+  const board = preview?.boards[boardKey] ?? null;
+  const layers = useMemo(
+    () =>
+      board && rules
+        ? K_LABELS.filter((k) => shown[k]).map((k) => layerView(board, k, rules.numbers.groundIdeal))
+        : [],
+    [board, rules, shown],
+  );
+  const start = board ? startMap(board) : null;
+  const bars = start ? barsOf(start) : null;
+  const plan = stagePlan(c);
 
   return (
     <div className="grid-2" style={{ alignItems: "start" }}>
       <div className="col">
         <span className="hint">
-          Choose the map: its size, knowledge types and starting scores. Scenarios live in{" "}
-          <code>scenarios/&lt;id&gt;/</code>.
+          Choose the boards (a scenario holds a practice board and two matched boards, A and B), then how this
+          group's session is laid out. Scenarios live in <code>scenarios/&lt;id&gt;/</code>.
         </span>
         <GridTable>
           {scenarios.map((s) => (
@@ -130,8 +156,8 @@ export function ScenarioStep({
                 <strong>{s.title}</strong>
                 <div className="small muted">
                   {s.id} v{s.version}
-                  {s.board ? ` · ${s.board.cols} × ${s.board.rows} squares` : ""} · {s.regionCount}{" "}
-                  sub-squares · types {s.viewIds.join(" ")}
+                  {s.board ? ` · ${s.board.cols} × ${s.board.rows} cells` : ""}
+                  {s.boards ? ` · ${BOARD_KEYS.map((k) => s.boards![k].id).join(", ")}` : ""}
                 </div>
                 <ErrorText text={s.error} />
               </td>
@@ -139,69 +165,148 @@ export function ScenarioStep({
           ))}
         </GridTable>
         {preview?.description && <p className="small muted">{preview.description}</p>}
-        <Field
-          label="Game rules"
-          hint={
-            <>
-              {rules?.summary ?? "Unknown rules"} The rules live in{" "}
-              <code>packages/shared/src/game/rules.ts</code> (see GAME-RULES.md).
-            </>
-          }
-        >
-          <select
-            aria-label="Game rules"
-            value={d.config.rules}
-            disabled={GAME_RULES.length < 2}
-            data-tip="What players act on and how proposals and decisions change the scores. More rule sets appear here once they are added in code"
-            onChange={(e) => setCfg(d, upd, { rules: e.target.value })}
+        <div className="grid-2">
+          <Field label="Game rules" hint={rules?.summary ?? "Unknown rules"}>
+            <select
+              aria-label="Game rules"
+              value={c.rules}
+              disabled={GAME_RULES.length < 2}
+              onChange={(e) => setCfg(d, upd, { rules: e.target.value })}
+            >
+              {GAME_RULES.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name} ({r.id} v{r.version})
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Skin" hint={skin?.description ?? "The names players see (config/skins/<id>.json)"}>
+            <select aria-label="Skin" value={g.skin} onChange={(e) => setGame({ skin: e.target.value })}>
+              {skins.length === 0 && <option value={g.skin}>{g.skin}</option>}
+              {skins.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field
+            label="Order of the conditions"
+            hint="Balance the two orders across groups (requirement C4)."
           >
-            {GAME_RULES.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name} ({r.id} v{r.version})
-              </option>
-            ))}
-          </select>
-        </Field>
+            <select
+              aria-label="Order of the conditions"
+              value={g.order}
+              onChange={(e) => setGame({ order: e.target.value as SessionConfig["game"]["order"] })}
+            >
+              <option value="aligned-first">Setup 1 aligned, Setup 2 separated</option>
+              <option value="separated-first">Setup 1 separated, Setup 2 aligned</option>
+            </select>
+          </Field>
+          <Field label="Separated pairing" hint="The same 4-cycle for every group (decision D-10).">
+            <select
+              aria-label="Separated pairing"
+              value={g.separatedPairing}
+              onChange={(e) => setGame({ separatedPairing: Number(e.target.value) })}
+            >
+              {DISSOCIATED_PAIRINGS.map((_, i) => i + 1).map((id) => (
+                <option key={`d${id}`} value={id}>
+                  D{id} · {pairingText({ mode: "dissociated", id })}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Boards" hint="Which matched board Setup 1 is played on.">
+            <select
+              aria-label="Board order"
+              value={g.boardOrder}
+              onChange={(e) => setGame({ boardOrder: e.target.value as SessionConfig["game"]["boardOrder"] })}
+            >
+              <option value="a-b">Setup 1 on board A, Setup 2 on board B</option>
+              <option value="b-a">Setup 1 on board B, Setup 2 on board A</option>
+            </select>
+          </Field>
+          <Field label="Rounds per setup" hint="3 in the design.">
+            <input
+              type="number"
+              min={1}
+              max={10}
+              aria-label="Rounds per setup"
+              value={g.roundsPerCondition}
+              onChange={(e) =>
+                setGame({ roundsPerCondition: Math.min(10, Math.max(1, Number(e.target.value))) })
+              }
+            />
+          </Field>
+        </div>
+        <Check
+          label="Practice round on the practice board first (aligned, 1 round)"
+          checked={g.practice}
+          onChange={(v) => setGame({ practice: v })}
+        />
+        <Callout icon="rounds">
+          {plan.map((p) => (
+            <div key={p.stage}>
+              <strong>{stageName(skin, p.stage)}</strong>: {p.lastRound - p.firstRound + 1} round
+              {p.lastRound > p.firstRound ? "s" : ""} on {BOARD_LABEL[p.board]} ·{" "}
+              {p.condition === "practice" ? "aligned" : p.condition}
+              {p.pairing.mode === "dissociated" ? ` (D${p.pairing.id})` : ""}
+            </div>
+          ))}
+          <div className="muted small">
+            {roundCountOf(c)} rounds in all. Players only see the parts' names, never the conditions.
+          </div>
+        </Callout>
       </div>
       <div className="col">
-        {preview ? (
+        {preview && board && start && bars ? (
           <>
             <div className="row">
-              <span className="small muted upper">Preview · starting scores</span>
+              <span className="small muted upper">Preview</span>
               <select
-                aria-label="Preview scores of"
-                value={view}
-                onChange={(e) => setView(e.target.value)}
-                data-tip="Which starting scores to write in the preview: every knowledge type, or what one type's players will see"
+                aria-label="Board to preview"
+                value={boardKey}
+                onChange={(e) => setBoardKey(e.target.value as BoardKey)}
               >
-                <option value="all">all knowledge types</option>
-                {K_LABELS.map((k) => (
+                {BOARD_KEYS.map((k) => (
                   <option key={k} value={k}>
-                    {k} — {preview.views[k]?.name ?? k}
+                    {BOARD_LABEL[k]} · {preview.boards[k].id}
                   </option>
                 ))}
               </select>
               <span className="spacer" />
-              <MapScore
-                label="Start"
-                value={averageScore(preview.initialScores)}
-                max={rules?.scoreRange.max ?? 10}
-                decimals={rules?.mapScoreDecimals ?? 2}
-              />
-            </div>
-            <div style={{ height: "min(520px, 60vh)" }}>
-              <MapView board={preview.board} views={preview.views} scores={scores} />
-            </div>
-            <div className="row small">
               {K_LABELS.map((k) => (
-                <span key={k} className="row nowrap gap-1">
-                  <LabelTag label={k} /> <span className="muted">{preview.views[k]?.name}</span>
-                </span>
+                <Check
+                  key={k}
+                  label={
+                    <>
+                      <LabelTag label={k} /> {layerName(skin, k)}
+                    </>
+                  }
+                  checked={shown[k]}
+                  onChange={(v) => setShown({ ...shown, [k]: v })}
+                />
               ))}
             </div>
+            <HealthBars
+              skin={skin}
+              bars={bars}
+              health={healthOf(bars)}
+              line={rules?.numbers.collapseLine ?? 50}
+            />
+            <div style={{ height: "min(560px, 62vh)" }}>
+              <MapView
+                board={board.size}
+                skin={skin}
+                cells={start.cells}
+                rules={Object.fromEntries(Object.entries(start.rules).map(([p, r]) => [p, r.rule])) as never}
+                layers={layers}
+              />
+            </div>
+            <MapLegend skin={skin} layers={layers} />
           </>
         ) : (
-          <span className="faint">Select a scenario to preview it.</span>
+          <span className="faint">Select a scenario to preview its boards.</span>
         )}
       </div>
     </div>
@@ -244,32 +349,36 @@ export function RoundsStep({ d, upd }: { d: Draft; upd: Upd }) {
   return (
     <div className="col">
       <div className="grid-2">
-        <Field label="Number of rounds">
+        <Field
+          label="Uses per player per round"
+          hint="2 in the design; every seat gets the same number (P6)."
+        >
           <input
             type="number"
             min={1}
-            max={20}
-            value={c.roundCount}
-            onChange={(e) => setCfg(d, upd, { roundCount: Math.max(1, Number(e.target.value)) })}
+            max={5}
+            aria-label="Uses per player per round"
+            value={r.quota.decide ?? 2}
+            onChange={(e) =>
+              setRound({ quota: { ...r.quota, decide: Math.min(5, Math.max(1, Number(e.target.value))) } })
+            }
           />
-        </Field>
-        <Field label="A round ends when">
-          <select value={r.rule} onChange={(e) => setRound({ rule: e.target.value as RoundSpec["rule"] })}>
-            <option value="quota">every player has used all quotas</option>
-            <option value="manual">the facilitator ends it</option>
-          </select>
         </Field>
         <QuotaInput
           label="Proposals per player"
           value={r.quota.propose}
           onChange={(v) => setRound({ quota: { ...r.quota, propose: v } })}
         />
-        <QuotaInput
-          label="Decisions per player"
-          value={r.quota.decide}
-          onChange={(v) => setRound({ quota: { ...r.quota, decide: v } })}
-        />
-        <Field label="Time limit (seconds)" hint="Empty = no limit. Paused time does not count.">
+        <Field label="A round ends when">
+          <select value={r.rule} onChange={(e) => setRound({ rule: e.target.value as RoundSpec["rule"] })}>
+            <option value="quota">every player has locked in</option>
+            <option value="manual">the facilitator ends it</option>
+          </select>
+        </Field>
+        <Field
+          label="Time limit (seconds)"
+          hint="Empty = no limit. When it runs out, what each player planned is locked in. Paused time does not count."
+        >
           <input
             type="number"
             min={1}
@@ -310,12 +419,14 @@ export function RoundsStep({ d, upd }: { d: Draft; upd: Upd }) {
         value={d.overridesText}
         onChange={(e) => upd({ overridesText: e.target.value })}
         placeholder={
-          '{ "3": { "rule": "quota", "quota": { "propose": 2, "decide": 2 }, "timeLimitSec": 300 } }'
+          '{ "1": { "rule": "quota", "quota": { "propose": null, "decide": 2 }, "timeLimitSec": 300 } }'
         }
       />
       <Callout icon="rounds">
-        Default rule: {c.roundCount} rounds; a round ends when every player has made {r.quota.propose ?? "∞"}{" "}
-        proposals and {r.quota.decide ?? "∞"} decisions
+        {roundCountOf(c)} rounds (numbered through the session, see step 01). Each round every player plans{" "}
+        {r.quota.decide ?? 2} use{(r.quota.decide ?? 2) === 1 ? "" : "s"} of their power and locks in;{" "}
+        {r.quota.propose === null ? "proposals are unlimited" : `up to ${r.quota.propose} proposals`}. The
+        round resolves {r.rule === "quota" ? "once everyone has locked in" : "when you end it"}
         {r.timeLimitSec ? `, or after ${r.timeLimitSec} s` : ""}.
       </Callout>
     </div>
@@ -570,34 +681,24 @@ export function PlayersStep({ d, upd }: { d: Draft; upd: Upd }) {
               }
             />
           </Field>
-          <Field label="Map view per seat">
-            <select
-              value={c.viewAssignment}
-              onChange={(e) =>
-                setCfg(d, upd, { viewAssignment: e.target.value as SessionConfig["viewAssignment"] })
-              }
-            >
-              <option value="byKnowledgeType">follows the K label (Ka → view Ka)</option>
-              <option value="manual">chosen per seat</option>
-            </select>
-          </Field>
           <span className="hint">
-            K and P labels are assigned in step 09: seat 1 holds Ka, seat 2 Kb and so on, and P follows from
-            the pairing (aligned or fully dissociated D1–D6).
+            Powers are assigned in step 09 (seat 1 holds the first power, or shuffled). Each person keeps
+            their power for the whole session; every part of the game gives them the layer of its condition
+            (step 01).
           </span>
           <h3 style={{ marginTop: 8 }}>What players see</h3>
           <Check
-            label="Which seat proposed / decided"
+            label="Which seat made each proposal (and each use, in the round summary)"
             checked={c.visibility.showActorToPlayers}
             onChange={(v) => vis({ showActorToPlayers: v })}
           />
           <Check
-            label="Their own K/P labels"
+            label="Their own K/P labels (next to their power and layer)"
             checked={c.visibility.showOwnLabels}
             onChange={(v) => vis({ showOwnLabels: v })}
           />
           <Check
-            label="Other seats' K/P labels"
+            label="Other seats' knowledge layers (powers are always shown)"
             checked={c.visibility.showOtherLabelsToPlayers}
             onChange={(v) => vis({ showOtherLabelsToPlayers: v })}
           />

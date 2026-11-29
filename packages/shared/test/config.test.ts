@@ -7,7 +7,7 @@ import {
   reduceEvents,
   SessionConfigSchema,
 } from "../src";
-import { readySession, testScenario } from "./helpers";
+import { readySession } from "./helpers";
 
 describe("session tags", () => {
   it("splits, trims, collapses whitespace and de-duplicates case-insensitively", () => {

@@ -1,8 +1,8 @@
 import { consentSections, type PlayerView } from "@wkwa/shared";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { Markdown } from "../common/Markdown";
+import { powerAction, powerName } from "../map/names";
 import {
-  ActSwatch,
   Button,
   Callout,
   Check,
@@ -379,37 +379,19 @@ export function BriefingScreen({ conn, view }: { conn: PlayerConnection; view: P
       }
     >
       <Markdown text={b.markdown} />
-      {(view.me.k || view.me.p) && (
+      {view.me.power && (
         <Callout icon="labels">
           <span className="row" style={{ gap: 6 }}>
-            Your roles:
-            {view.me.k && (
-              <LabelTag
-                label={view.me.k}
-                tip="Your knowledge type: on the map you see the scores of these sub-squares"
-              />
-            )}
-            {view.me.p && (
-              <LabelTag
-                label={view.me.p}
-                filled
-                tip="Your power type: your proposals and decisions land on the sub-squares of this letter"
-              />
-            )}
-            {view.me.viewName && (
-              <>
-                · you see the <strong>{view.me.viewName}</strong> scores
-                {view.me.knows ? ` (${view.me.knows} sub-squares)` : ""}
-              </>
-            )}
-            {view.me.actsOn.decide && <> · you act on the {view.me.actsOn.decide} sub-squares</>}
+            Your role: <LabelTag label={view.me.power} filled tip="Your power, for the whole session" />
+            <strong>{powerName(view.skin, view.me.power)}</strong> · {powerAction(view.skin, view.me.power)}.
+            Each part of the game also gives you one knowledge layer; you see it on the map when the game
+            starts.
           </span>
         </Callout>
       )}
       <p className="hint row" style={{ gap: 6 }}>
-        <ActSwatch kind="propose" /> Propose marks a sub-square (hatched) for everyone ·{" "}
-        <ActSwatch kind="decide" /> Decide fills it and changes the scores · keys <kbd>P</kbd> <kbd>D</kbd>{" "}
-        <kbd>Enter</kbd> <kbd>Esc</kbd>
+        Each round: talk, propose, plan your uses, then <strong>lock in</strong>. Every locked-in use takes
+        effect at once when the round ends · keys <kbd>P</kbd> <kbd>D</kbd> <kbd>Enter</kbd> <kbd>Esc</kbd>
       </p>
     </Page>
   );

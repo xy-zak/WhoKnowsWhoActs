@@ -857,7 +857,7 @@ table.grid tr.selected {
   color: var(--faint);
 }
 
-/* ─── map: a grid of squares, each with one sub-square per knowledge type ─── */
+/* ─── map: the water game's grid of cells, framed by province ─── */
 .map-wrap {
   position: relative;
   width: 100%;
@@ -875,44 +875,144 @@ table.grid tr.selected {
   height: 100%;
   display: block;
 }
-.grid-square {
-  fill: var(--panel);
+.map-cell {
   stroke: var(--map-stroke);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
-.grid-square-hit.interactive {
+.map-cell-hit.interactive {
   cursor: pointer;
 }
-.grid-cell {
+.map-cell-hit.interactive:hover .map-cell {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+.map-water {
+  fill: var(--water);
+  pointer-events: none;
+}
+.map-land,
+.map-num,
+.map-weather,
+.map-layer {
+  pointer-events: none;
+  paint-order: stroke;
+  stroke-linejoin: round;
+}
+.map-land {
+  fill: var(--muted);
+  font-weight: 700;
+}
+.map-num {
+  fill: var(--text);
+  font-weight: 700;
+  stroke: var(--panel);
+  stroke-width: 5px;
+}
+.map-weather {
+  fill: var(--text);
+  stroke: var(--panel);
+  stroke-width: 4px;
+}
+.map-layer {
+  font-weight: 700;
+  stroke: var(--panel);
+  stroke-width: 4px;
+}
+.map-lost line {
+  stroke: var(--danger);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.map-bought rect {
+  fill: none;
+  stroke-width: 2;
+  stroke-dasharray: 6 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.map-province rect {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.map-province text {
+  fill: var(--text);
+}
+.map-province-id {
+  font-weight: 700;
+}
+.map-province .muted {
+  fill: var(--muted);
+}
+.map-rule {
+  font-weight: 700;
+}
+.map-trust rect {
+  fill: none;
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+}
+.map-trust rect.map-trust-tag {
+  fill: var(--panel);
+  stroke-dasharray: none;
+}
+.map-use {
+  vector-effect: non-scaling-stroke;
+}
+.map-use.proposal {
+  opacity: 0.4;
+  stroke-width: 1.5;
+}
+.map-use.plan {
+  fill: none;
+  stroke-width: 4;
+  stroke-dasharray: 8 5;
+}
+.map-use.locked {
+  fill: none;
+  stroke-width: 4;
+}
+.map-use-label rect {
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
 }
-.grid-square-hit.interactive:hover .grid-cell {
-  stroke-width: 2.5;
+.map-use-label text {
+  font-weight: 700;
 }
-.grid-selected {
+.map-selected {
   fill: none;
   stroke: var(--focus);
   stroke-width: 3;
   vector-effect: non-scaling-stroke;
 }
-.grid-preview {
+.map-preview {
   fill: none;
   stroke: var(--focus);
   stroke-width: 3;
   stroke-dasharray: 4 3;
   vector-effect: non-scaling-stroke;
 }
-.grid-score {
-  font-weight: 700;
-  pointer-events: none;
+.map-pick {
+  fill: none;
+  stroke: var(--focus);
+  stroke-width: 2;
+  stroke-dasharray: 2 4;
+  vector-effect: non-scaling-stroke;
 }
-.grid-score.halo {
-  paint-order: stroke;
-  stroke: var(--panel);
-  stroke-width: 5px;
-  stroke-linejoin: round;
+.map-sw {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.4em;
+  height: 1.4em;
+  border: 1px solid var(--map-stroke);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 0.85em;
 }
 .map-axis {
   fill: var(--muted);

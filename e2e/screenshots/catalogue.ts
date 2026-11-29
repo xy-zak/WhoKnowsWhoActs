@@ -134,9 +134,9 @@ export const GROUPS = [
   },
   {
     id: "small-map",
-    title: "The 5 × 5 map",
-    intro: "The small demo grid: 25 squares, 100 sub-squares.",
-    sources: ["scenarios/demo-small/**", `${C}/map/**`],
+    title: "The map with fake players",
+    intro: "The 6 × 6 water map of the let-in boards, played by one player PC and three fake players.",
+    sources: ["scenarios/let-in/**", `${C}/map/**`],
   },
   {
     id: "audio",

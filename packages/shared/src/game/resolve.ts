@@ -320,7 +320,7 @@ export function resolveRound(
     const delta = numbers.campaign[u.use.advice];
     for (const cell of lineCells(size, u.use.line)) {
       const c = map.cells[cell];
-      if (!c || c.land !== "farm") continue;
+      if (c?.land !== "farm") continue;
       const from = c.water;
       const to = clamp(from + delta);
       if (to === from) continue;

@@ -52,7 +52,6 @@ import {
   readySession,
   type SessionSetup,
   startRound,
-  testScenario,
 } from "./helpers";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));

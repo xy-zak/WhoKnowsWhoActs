@@ -12,6 +12,7 @@ import {
   effectOf,
   type GameBoard,
   healthOf,
+  keyOfUse,
   lineCells,
   type MapState,
   NO_WEATHER,
@@ -21,9 +22,8 @@ import {
   resolveRound,
   sideNeighbours,
   startMap,
+  targetOfUse,
   type Use,
-  useKey,
-  useTarget,
 } from "../src/game";
 
 /* A 6 × 6 test board. Rows top first, column A first.
@@ -115,9 +115,9 @@ describe("board files", () => {
 
 describe("uses", () => {
   it("have targets the same in every skin", () => {
-    expect(useTarget({ power: "rule", province: "NW", rule: "drain" })).toBe("NW");
-    expect(useTarget({ power: "parcel", cells: ["C4", "C3"] })).toBe("C3+C4");
-    expect(useKey({ power: "campaign", line: { axis: "col", index: 2 }, advice: "irrigate" })).toBe(
+    expect(targetOfUse({ power: "rule", province: "NW", rule: "drain" })).toBe("NW");
+    expect(targetOfUse({ power: "parcel", cells: ["C4", "C3"] })).toBe("C3+C4");
+    expect(keyOfUse({ power: "campaign", line: { axis: "col", index: 2 }, advice: "irrigate" })).toBe(
       "campaign|col C|irrigate",
     );
   });

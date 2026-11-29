@@ -67,7 +67,7 @@ import {
   stagePlan,
   stageStartFor,
   type TelemetryItem,
-  useTarget,
+  targetOfUse,
   validateIntent,
 } from "@wkwa/shared";
 import type { Logger } from "pino";
@@ -769,7 +769,7 @@ export class SessionManager {
     this.run(() => {
       this.requirePhase("round_active");
       const a = this.state.actions.find((x) => x.seq === seq);
-      if (!a || a.kind !== "propose") throw new CommandError(`No proposal with seq ${seq}`);
+      if (a?.kind !== "propose") throw new CommandError(`No proposal with seq ${seq}`);
       if (a.revoked) throw new CommandError("Already revoked");
       if (a.round !== this.state.round)
         throw new CommandError("Only proposals of the current round can be withdrawn");
@@ -1251,7 +1251,7 @@ export class SessionManager {
         seat,
         "IntentRejected",
         "player",
-        { kind: msg.kind, regionId: msg.use ? useTarget(msg.use) : "", reason: v.reason, detail: v.detail },
+        { kind: msg.kind, regionId: msg.use ? targetOfUse(msg.use) : "", reason: v.reason, detail: v.detail },
         msg.clientTs,
         msg.clientSeq,
       );

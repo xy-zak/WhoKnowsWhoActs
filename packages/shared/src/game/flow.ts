@@ -15,7 +15,7 @@ import {
   stageTotals,
   usesPerRound,
 } from "./session";
-import { checkUse, normaliseUse, sameUse, type Use, useTarget } from "./uses";
+import { checkUse, normaliseUse, sameUse, targetOfUse, type Use } from "./uses";
 import { drawWeather } from "./weather";
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -104,7 +104,7 @@ export function proposalFor(
     (a) => a.kind === "propose" && a.seat === seat && a.round === state.round && !a.revoked,
   );
   return {
-    regionId: useTarget(u),
+    regionId: targetOfUse(u),
     use: u,
     power,
     forSeat: seatWithPower(state, power),
@@ -118,7 +118,7 @@ export function proposalFor(
 /** UsePlanned for an accepted plan of `seat`. */
 export function planFor(slot: number, use: Use | null, msSinceRoundStart: number): PayloadOf<"UsePlanned"> {
   const u = use ? normaliseUse(use) : null;
-  return { slot, use: u, regionId: u ? useTarget(u) : null, msSinceRoundStart };
+  return { slot, use: u, regionId: u ? targetOfUse(u) : null, msSinceRoundStart };
 }
 
 /**
@@ -140,7 +140,7 @@ export function lockInFor(
     const others = plan.filter((_, j) => j !== i);
     if (checkUse(board.size, state.map, s.p, use, others) !== null) return;
     decisions.push({
-      regionId: useTarget(use),
+      regionId: targetOfUse(use),
       use: normaliseUse(use),
       slot: i + 1,
       quotaUsed: decisions.length + 1,

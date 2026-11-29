@@ -74,7 +74,7 @@ export function normaliseUse(use: DeepReadonly<Use>): Use {
 }
 
 /** Target of a use, the same in every skin: "NW", "C3", "C3+C4", "row 3" / "col C". */
-export function useTarget(use: DeepReadonly<Use>): string {
+export function targetOfUse(use: DeepReadonly<Use>): string {
   switch (use.power) {
     case "rule":
       return use.province;
@@ -90,26 +90,26 @@ export function useTarget(use: DeepReadonly<Use>): string {
 }
 
 /** The option chosen with the target: the rule (drain/hold/letin) or the advice (irrigate/drain); null for wells and parcels. */
-export function useOption(use: DeepReadonly<Use>): string | null {
+export function optionOfUse(use: DeepReadonly<Use>): string | null {
   if (use.power === "rule") return use.rule;
   if (use.power === "campaign") return use.advice;
   return null;
 }
 
 /** A key that is equal for equal uses: "rule|NW|drain", "well|C3|", "parcel|C3+C4|", "campaign|row 3|irrigate". */
-export function useKey(use: DeepReadonly<Use>): string {
-  return `${use.power}|${useTarget(use)}|${useOption(use) ?? ""}`;
+export function keyOfUse(use: DeepReadonly<Use>): string {
+  return `${use.power}|${targetOfUse(use)}|${optionOfUse(use) ?? ""}`;
 }
 
 export function sameUse(
   a: DeepReadonly<Use> | null | undefined,
   b: DeepReadonly<Use> | null | undefined,
 ): boolean {
-  return !!a && !!b && useKey(a) === useKey(b);
+  return !!a && !!b && keyOfUse(a) === keyOfUse(b);
 }
 
 /** Cells a use can change (for highlighting on the map). */
-export function useCells(board: Board, use: DeepReadonly<Use>): string[] {
+export function cellsOfUse(board: Board, use: DeepReadonly<Use>): string[] {
   switch (use.power) {
     case "rule":
       return cellsOfProvince(board, use.province);
@@ -123,8 +123,8 @@ export function useCells(board: Board, use: DeepReadonly<Use>): string[] {
 }
 
 /** The cell a use is anchored on, for markers (a province's or line's first cell). */
-export function useAnchor(board: Board, use: DeepReadonly<Use>): string {
-  return useCells(board, use)[0]!;
+export function anchorOfUse(board: Board, use: DeepReadonly<Use>): string {
+  return cellsOfUse(board, use)[0]!;
 }
 
 /**

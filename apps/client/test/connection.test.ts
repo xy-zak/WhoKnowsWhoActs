@@ -170,18 +170,26 @@ describe("PlayerConnection: seat lifecycle", () => {
 
 /* ─── intents: `resend` ─── */
 
+const well = (cell: string) => ({ kind: "propose" as const, use: { power: "well" as const, cell } });
+const plan = (cell: string) => ({ kind: "plan" as const, slot: 1, use: { power: "well" as const, cell } });
+
 describe("PlayerConnection: intents", () => {
   it("holds an intent made while unseated (never handed to Socket.IO's buffer) and sends it once bound", async () => {
     const { socket, conn } = setup();
     socket.connect();
-    const p = conn.intent("propose", "C7-Kb");
+    const p = conn.intent(well("C7"));
     expect(socket.sent("intent")).toHaveLength(0);
 
     socket.answer("hello", { ok: true, terminal: 1, seat: null });
     expect(socket.sent("intent")).toHaveLength(0);
     socket.server("bound", { seat: 2, sessionId: "s1", seatToken: "token-2" });
     expect(intentPayloads(socket)).toEqual([
-      { clientSeq: expect.any(Number), kind: "propose", regionId: "C7-Kb", clientTs: expect.any(Number) },
+      {
+        clientSeq: expect.any(Number),
+        kind: "propose",
+        use: { power: "well", cell: "C7" },
+        clientTs: expect.any(Number),
+      },
     ]);
     expect(socket.last("intent").buffered).toBe(false);
 
@@ -191,13 +199,13 @@ describe("PlayerConnection: intents", () => {
 
   it("sends at once while seated, and only once when hello's answer and `bound` both report the seat", async () => {
     const { socket, conn } = setup();
-    void conn.intent("propose", "A1");
+    void conn.intent(well("A1"));
     socket.connect();
     socket.answer("hello", { ok: true, terminal: 1, seat: 2 });
     socket.server("bound", { seat: 2, sessionId: "s1", seatToken: "token-2" });
     expect(socket.sent("intent")).toHaveLength(1);
 
-    const p = conn.intent("decide", "A2");
+    const p = conn.intent(plan("A2"));
     expect(socket.sent("intent")).toHaveLength(2);
     socket.answer("intent", { ok: false, reason: "quota_exhausted", detail: "No decisions left" });
     await expect(p).resolves.toEqual({ ok: false, reason: "quota_exhausted", detail: "No decisions left" });
@@ -206,7 +214,7 @@ describe("PlayerConnection: intents", () => {
   it("resends an unanswered intent unchanged after a reconnect", async () => {
     const { socket, conn } = setup();
     bind(socket);
-    const p = conn.intent("propose", "C7-Kb");
+    const p = conn.intent(well("C7"));
     reconnect(socket);
     const [first, again] = intentPayloads(socket);
     expect(again).toEqual(first);
@@ -217,7 +225,7 @@ describe("PlayerConnection: intents", () => {
   it("takes the first answer: a late answer to an earlier send is ignored", async () => {
     const { socket, conn } = setup();
     bind(socket);
-    const p = conn.intent("propose", "C7-Kb");
+    const p = conn.intent(well("C7"));
     const lost = socket.last("intent");
     // the session is detached and attached again: same connection, so the first send can still be answered
     socket.server("detached", { reason: "switched" });
@@ -231,20 +239,20 @@ describe("PlayerConnection: intents", () => {
 
   it("resends every unanswered intent in clientSeq order", () => {
     const { socket, conn } = setup();
-    void conn.intent("propose", "A1");
-    void conn.intent("propose", "A2");
-    void conn.intent("decide", "A3");
+    void conn.intent(well("A1"));
+    void conn.intent(well("A2"));
+    void conn.intent(plan("A3"));
     bind(socket);
     const seqs = intentPayloads(socket).map((x) => x.clientSeq);
     expect(seqs).toHaveLength(3);
     expect([...seqs].sort((a, b) => a - b)).toEqual(seqs);
-    expect(intentPayloads(socket).map((x) => x.regionId)).toEqual(["A1", "A2", "A3"]);
+    expect(intentPayloads(socket).map((x) => (x.use as { cell: string }).cell)).toEqual(["A1", "A2", "A3"]);
   });
 
   it("rejects on a permanent refusal", async () => {
     const { socket, conn } = setup();
     bind(socket);
-    const p = conn.intent("propose", "A1");
+    const p = conn.intent(well("A1"));
     socket.answer("intent", { ok: false, error: "Invalid message: regionId", retry: false });
     await expect(p).rejects.toThrow("Invalid message: regionId");
   });
@@ -252,7 +260,7 @@ describe("PlayerConnection: intents", () => {
   it("gives up after its deadline and never sends that intent again", async () => {
     const { socket, conn } = setup();
     socket.connect();
-    const caught = conn.intent("propose", "A1").catch((e: Error) => e.message);
+    const caught = conn.intent(well("A1")).catch((e: Error) => e.message);
     await vi.advanceTimersByTimeAsync(INTENT_DEADLINE_MS);
     expect(await caught).toMatch(/did not confirm/);
     socket.answer("hello", { ok: true, terminal: 1, seat: 2 });
@@ -262,9 +270,9 @@ describe("PlayerConnection: intents", () => {
   it("fails every unanswered intent when the seat is released", async () => {
     const { socket, conn } = setup();
     bind(socket);
-    const sent = conn.intent("propose", "A1");
+    const sent = conn.intent(well("A1"));
     socket.disconnect();
-    const waiting = conn.intent("propose", "A2");
+    const waiting = conn.intent(well("A2"));
     socket.connect();
     socket.server("unbound", { reason: "This seat was opened in another window" });
     await expect(sent).rejects.toThrow("Your seat was released");

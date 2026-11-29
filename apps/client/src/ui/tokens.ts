@@ -215,9 +215,27 @@ const DEFS: Array<{
   },
   {
     token: "map-stroke",
-    role: "Map: outline of each square of the grid",
+    role: "Map: outline of each cell and province of the grid",
     value: (t) => cat(t, t === "latte" ? "overlay1" : "overlay0"),
     source: (t) => (t === "latte" ? "overlay1" : "overlay0"),
+  },
+  {
+    token: "land-farm",
+    role: "Map: background of a farm cell (always with its letter F; never used elsewhere)",
+    value: (t) => mix(cat(t, "base"), cat(t, "yellow"), t === "latte" ? 0.22 : 0.12),
+    source: (t) => `base + ${t === "latte" ? 22 : 12}% yellow`,
+  },
+  {
+    token: "land-nature",
+    role: "Map: background of a nature cell (always with its letter N; never used elsewhere)",
+    value: (t) => mix(cat(t, "base"), cat(t, "teal"), t === "latte" ? 0.18 : 0.12),
+    source: (t) => `base + ${t === "latte" ? 18 : 12}% teal`,
+  },
+  {
+    token: "water",
+    role: "Map: the water in a cell, filled from the bottom up to its level (the level is always written as a number too)",
+    value: (t) => mix(cat(t, "base"), cat(t, "sky"), t === "latte" ? 0.45 : 0.3),
+    source: (t) => `base + ${t === "latte" ? 45 : 30}% sky`,
   },
   ...KNOWLEDGE_DEFS(),
 ];
@@ -272,6 +290,9 @@ const HIGH_CONTRAST: Record<string, string> = {
   "seat-3": "#4cf08a",
   "seat-4": "#e09cff",
   "map-stroke": "#ffffff",
+  "land-farm": "#2a2410",
+  "land-nature": "#0e2622",
+  water: "#0b2c45",
   ...Object.fromEntries(
     KNOWLEDGE_LETTERS.flatMap((l) => [
       [`k-${l}`, KNOWLEDGE_COLOURS[l].contrast],
@@ -375,6 +396,12 @@ export const CONTRAST_PAIRS: Array<[string, string, number]> = [
   ["seat-2", "panel", 3],
   ["seat-3", "panel", 3],
   ["seat-4", "panel", 3],
+  // map cells: the water level is written on the land and on the water
+  ["text", "land-farm", 4.5],
+  ["text", "land-nature", 4.5],
+  ["text", "water", 4.5],
+  ["muted", "land-farm", 4.5],
+  ["muted", "land-nature", 4.5],
   ...KNOWLEDGE_LETTERS.flatMap(
     (l): Array<[string, string, number]> => [
       [`k-${l}`, "panel", 3],
