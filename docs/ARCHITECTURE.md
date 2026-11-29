@@ -658,14 +658,16 @@ See [§ 12 Add an agent policy](#add-an-agent-policy-simulated-players) for wher
 
 | Policy | Version | Name | What it does |
 | --- | --- | --- | --- |
-| `random` | 2 | Random | Baseline. On each turn it proposes or decides on a uniformly random square (the sub-square the game rules give it) while it has quota left. It ignores the scores it sees. |
+| `random` | 3 | Random | Baseline. Each round it may propose a random use of the power its layer fits, plans a random valid use of its own power into each slot, then locks in. It ignores the map and its layer. |
 | `idle` | 1 | Idle | Never acts. Use it for a seat that only watches, or to test time limits and rounds the facilitator ends. |
 
 **`random` parameters** (`simulation.params.random`):
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `proposeBias` | `number 0–1` | `0.5` | Chance of proposing rather than deciding when both are still possible |
+| `proposeBias` | `number 0–1` | `0.5` | Chance, on each turn while it still may, of making a proposal first |
+| `proposals` | `integer 0–20` | `1` | Most proposals per round |
+| `passBias` | `number 0–1` | `0` | Chance of leaving a slot empty (a pass) |
 
 **`idle` parameters** (`simulation.params.idle`): none.
 

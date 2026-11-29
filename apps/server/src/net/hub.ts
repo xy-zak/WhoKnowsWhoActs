@@ -196,6 +196,7 @@ export class Hub {
         audio: audioEnabled(parsed),
         skin,
         numbers: getGameRules(parsed.rules)?.numbers,
+        config: parsed,
       });
     } catch (e) {
       throw new CommandError((e as Error).message);

@@ -2,7 +2,10 @@ import { z } from "zod";
 import { SessionConfigSchema } from "./config";
 import { EVENT_DEFS, EVENT_TYPES, EventEnvelopeSchema, type EventType, type PayloadOf } from "./events";
 import { EXPORT_FILES, type ExportFileDef, expandColumns } from "./exportColumns";
+import { BoardFileSchema } from "./game/boardFile";
+import { MapStateSchema } from "./game/resolve";
 import { DEFAULT_GAME_RULES, GAME_RULES } from "./game/rules";
+import { SkinSchema } from "./game/skin";
 import { CROCKFORD, normaliseParticipantCode } from "./ids";
 import { DISSOCIATED_PAIRINGS, K_LABELS, type LabelPairing, P_LABELS, pairedP, pairingPerm } from "./labels";
 import type { DataClass, RecordMeta } from "./meta";
@@ -37,6 +40,13 @@ function toJS(schema: z.ZodType, io: "input" | "output" = "output"): JS {
 const NAMED_TYPES: Array<{ name: string; link: string; keys: string }> = [
   { name: "SessionConfig", link: "#session-configuration", keys: keySig(toJS(SessionConfigSchema)) },
   { name: "TelemetryItem", link: "#telemetry-types", keys: keySig(toJS(TelemetryItemSchema)) },
+  {
+    name: "BoardFile",
+    link: "GAME-RULES.md#10-board-files-and-scenarios",
+    keys: keySig(toJS(BoardFileSchema)),
+  },
+  { name: "Skin", link: "GAME-RULES.md#11-skins", keys: keySig(toJS(SkinSchema)) },
+  { name: "MapState", link: "GAME-RULES.md#3-the-map", keys: keySig(toJS(MapStateSchema)) },
 ];
 
 function keySig(js: JS): string {

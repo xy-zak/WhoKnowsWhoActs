@@ -68,7 +68,10 @@ The table below is generated from `apps/client/src/ui/tokens.ts`.
 | `--seat-2` | Seat 2 identity colour | `#166f7f (sapphire −30%)` | `#74c7ec (sapphire)` | `#5cc8ff` |
 | `--seat-3` | Seat 3 identity colour | `#307820 (green −25%)` | `#a6e3a1 (green)` | `#4cf08a` |
 | `--seat-4` | Seat 4 identity colour | `#8136e3 (mauve −5%)` | `#cba6f7 (mauve)` | `#e09cff` |
-| `--map-stroke` | Map: outline of each square of the grid | `#8c8fa1 (overlay1)` | `#6c7086 (overlay0)` | `#ffffff` |
+| `--map-stroke` | Map: outline of each cell and province of the grid | `#8c8fa1 (overlay1)` | `#6c7086 (overlay0)` | `#ffffff` |
+| `--land-farm` | Map: background of a farm cell (always with its letter F; never used elsewhere) | `#ebdbc5 (base + 22% yellow)` | `#38363d (base + 12% yellow)` | `#2a2410` |
+| `--land-nature` | Map: background of a nature cell (always with its letter N; never used elsewhere) | `#c8e0e4 (base + 18% teal)` | `#2c3642 (base + 12% teal)` | `#0e2622` |
+| `--water` | Map: the water in a cell, filled from the bottom up to its level (the level is always written as a number too) | `#85cfee (base + 45% sky)` | `#3e5767 (base + 30% sky)` | `#0b2c45` |
 | `--k-a` | Knowledge type Ka (and power type Pa): sub-square outline, hatch (proposed) and fill (decided) on the map, timeline marks, label swatches | `#1d61e9 (blue, validated categorical)` | `#5b86f0 (blue, validated categorical)` | `#4d8dff` |
 | `--k-a-on` | Score text on a decided (filled) Ka sub-square | `#eff1f5 (base (latte))` | `#11111b (crust (mocha))` | `#000000` |
 | `--k-b` | Knowledge type Kb (and power type Pb): sub-square outline, hatch (proposed) and fill (decided) on the map, timeline marks, label swatches | `#be7919 (amber, validated categorical)` | `#c2871f (amber, validated categorical)` | `#ffb000` |
@@ -152,6 +155,11 @@ Every pair that carries text or UI meaning is checked automatically (`apps/clien
 | `--seat-2` | `--panel` | 3:1 | 5.14:1 | 8.69:1 | 11.16:1 |
 | `--seat-3` | `--panel` | 3:1 | 4.84:1 | 11.03:1 | 14.14:1 |
 | `--seat-4` | `--panel` | 3:1 | 5.20:1 | 8.07:1 | 10.37:1 |
+| `--text` | `--land-farm` | 4.5:1 | 5.88:1 | 8.24:1 | 15.46:1 |
+| `--text` | `--land-nature` | 4.5:1 | 5.79:1 | 8.47:1 | 15.92:1 |
+| `--text` | `--water` | 4.5:1 | 4.62:1 | 5.25:1 | 14.38:1 |
+| `--muted` | `--land-farm` | 4.5:1 | 4.61:1 | 5.35:1 | 12.39:1 |
+| `--muted` | `--land-nature` | 4.5:1 | 4.54:1 | 5.51:1 | 12.76:1 |
 | `--k-a` | `--panel` | 3:1 | 4.71:1 | 4.77:1 | 6.57:1 |
 | `--k-a-on` | `--k-a` | 4.5:1 | 4.71:1 | 5.46:1 | 6.57:1 |
 | `--k-b` | `--panel` | 3:1 | 3.13:1 | 5.29:1 | 11.46:1 |

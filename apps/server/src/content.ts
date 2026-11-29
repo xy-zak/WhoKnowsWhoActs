@@ -18,6 +18,7 @@ import {
   type Scenario,
   ScenarioFileSchema,
   type ScenarioInfo,
+  type SessionConfig,
   type Skin,
   SkinSchema,
   StudyConfigSchema,
@@ -154,7 +155,7 @@ const AUDIO_CONSENT_VERSION_SUFFIX = "+audio";
  */
 export function loadOnboardingContent(
   configDir: string,
-  opts: { audio?: boolean; skin?: Skin; numbers?: GameNumbers } = {},
+  opts: { audio?: boolean; skin?: Skin; numbers?: GameNumbers; config?: SessionConfig } = {},
 ): OnboardingContent {
   const audio = opts.audio === true;
   const read = (f: string) => readFileSync(path.join(configDir, f), "utf8");

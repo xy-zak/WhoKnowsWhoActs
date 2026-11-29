@@ -2,183 +2,264 @@
 
 *Change log: [GAME-RULES-CHANGELOG.md](changelog/GAME-RULES-CHANGELOG.md)*
 
-What players act on, what their actions do to the map, and how the rules are kept separate from the rest of the harness so they can change without breaking anything else. The rules themselves are code in [`packages/shared/src/game/rules.ts`](../packages/shared/src/game/rules.ts); the table in [§ 9](#9-rule-sets-and-versions) is generated from it.
+The game the harness plays: four players manage water on a shared map, each with one power and one piece of knowledge. This document says what the rules are, how a session is laid out, what each player sees, and where the rules live in the code. The rules themselves are pure code in [`packages/shared/src/game/`](../packages/shared/src/game/); the table in [§ 9](#9-rule-sets-and-versions) is generated from it.
 
-## 1. The map
+The design behind it is the game design log (*Game Description*, as of step AR-31: the let-in branch, with Let in, wet and dry starting provinces, health starting just below the collapse line, and random weather). Where the design leaves a number or a detail open, the choice made here is marked *(implementation choice)*.
 
-The map is a grid of **squares**: columns lettered `A`, `B`, `C`, …, rows numbered `1`, `2`, `3`, …. Every square holds four **sub-squares**, one per knowledge type, always in the same place:
+## Contents
 
-```
-┌────┬────┐
-│ Ka │ Kb │
-├────┼────┤
-│ Kc │ Kd │
-└────┴────┘
-```
+1. [The game in short](#1-the-game-in-short)
+2. [A session: practice, Setup 1, Setup 2](#2-a-session-practice-setup-1-setup-2)
+3. [The map](#3-the-map)
+4. [Powers and knowledge layers](#4-powers-and-knowledge-layers)
+5. [A round](#5-a-round)
+6. [Resolving a round](#6-resolving-a-round)
+7. [Scores and the collapse line](#7-scores-and-the-collapse-line)
+8. [What players see](#8-what-players-see)
+9. [Rule sets and versions](#9-rule-sets-and-versions)
+10. [Board files and scenarios](#10-board-files-and-scenarios)
+11. [Skins](#11-skins)
+12. [How the rules are applied, and how to change them](#12-how-the-rules-are-applied-and-how-to-change-them)
+13. [Where the game shows up in the data](#13-where-the-game-shows-up-in-the-data)
 
-A sub-square is the unit players act on and the unit that has a **score**. Its id is the *region id* used in every event, telemetry record and export: `<square>-<K>`, e.g. `C7-Kb` (column C, row 7, knowledge type Kb). Telemetry about the info panel (`region_inspect`) uses the square id alone (`C7`), because the panel shows all four sub-squares.
+## 1. The game in short
 
-| Scenario | Board | Squares | Sub-squares |
+- **Four seats, four powers.** The water board sets a standing rule for a whole province (Drain, Hold or Let in), the water company drills wells, the nature fund buys parcels of land, and the farm advisory runs campaigns along a row or column. A person keeps their power for the whole session.
+- **Four knowledge layers.** Ground types, well sites, habitat value and trust. Each layer *fits* one power (the same letter: Ka fits Pa …). In the **aligned** condition every seat holds the layer of its own power; in the **separated** condition every seat holds a layer that fits someone else's power, so it has to tell that player what it knows.
+- **Rounds.** Each round the players see the weather, talk, propose and plan their uses, then lock in. All uses then take effect at once, in a fixed order.
+- **Two kinds of score.** Each player earns a private score with their own power. The group shares system health, the lowest of three bars; if it ends a setup below the collapse line, everyone loses that setup.
+
+## 2. A session: practice, Setup 1, Setup 2
+
+One group plays one session. Consent, participant codes, audio and calibration happen once; the game then runs in **stages** *(implementation choice: one session per group)*:
+
+| Stage | Rounds | Board | Condition |
 | --- | --- | --- | --- |
-| `demo` | 10 × 10 | 100 | 400 |
-| `demo-small` | 5 × 5 | 25 | 100 |
+| Practice (optional, on by default) | 1 | the practice board | aligned |
+| Setup 1 | `roundsPerCondition` (3) | board A or B | aligned or separated |
+| Setup 2 | `roundsPerCondition` (3) | the other board | the other condition |
 
-The board size comes from the scenario (§ 11), up to 26 × 26.
+- **Set in setup step 01** (`config.game`): whether there is a practice round, the order of the conditions (`aligned-first` / `separated-first`, to balance across groups), the separated pairing (one of the six 4-cycles D1–D6, the same for every group), which matched board Setup 1 uses (`a-b` / `b-a`), the rounds per setup and the skin.
+- **Rounds are numbered through the session.** With the defaults, round 1 is the practice, rounds 2–4 are Setup 1 and rounds 5–7 Setup 2. Every event carries the session round; exports add the stage, the condition and the round within the stage.
+- **Each stage starts fresh.** A new board (starting map and all four layers), every province on its starting rule, private scores at 0. The server logs `StageStarted` and then `LabelsAssigned` with the stage's pairing before the stage's first round.
+- **People keep their power; the layer changes.** Setup step 09 gives every seat its power (P). Each stage gives the seat the layer K = pairedK(P, pairing): its own layer when aligned, another seat's when separated.
+- **Players never see the condition.** They see "Practice", "Setup 1" and "Setup 2" (requirement C3); at the start of each stage they are told which layer they now hold and which power it fits.
+- **The end of a stage.** After its last round the server checks the collapse line once and reveals every private score to everyone (`StageCompleted`).
 
-The look follows an election tile map: a base grid of outlined squares, each sub-square outlined in the colour of its knowledge type. A **proposed** sub-square is **hatched** in that colour and a **decided** one is **filled** (a decision wins over a proposal). The same colour-and-pattern code is used in the timeline, the legends and every label swatch ([AESTHETIC-RULES.md § 2.2](AESTHETIC-RULES.md#22-reserved-meanings)).
+## 3. The map
 
-## 2. Who sees which scores
+The map is a grid of **cells**, 6 × 6 on the let-in boards: columns `A`–`F`, rows `1`–`6`. A cell's id (`C3`) is the same in every skin and easy to say aloud.
 
-| | Player | Facilitator |
+| Unit | What it is | Ids |
 | --- | --- | --- |
-| Grid, marks (hatched / filled) | ✓ | ✓ |
-| Scores of the player's own knowledge type | ✓ (written in the sub-squares) | ✓ |
-| Scores of the other three knowledge types | ✗ never sent | ✓ (composite map, all or one type) |
-| Map score (§ 5) | ✓ | ✓ |
+| Cell | one square of the map | `A1` … `F6` |
+| Province | a quarter of the map, 3 × 3 | `NW` (A–C × 1–3), `NE` (D–F × 1–3), `SW` (A–C × 4–6), `SE` (D–F × 4–6) |
+| Block | a 2 × 2 square of cells (the trust layer) | named by its corners: `A1:B2`, `C3:D4`, … (blocks in columns C–D and rows 3–4 cross province borders) |
+| Line | a whole row or column (campaigns) | `row 3`, `col C` |
 
-A player *knows* one knowledge type: the view of their seat, which by default is their K label (setup step 04 can switch to choosing views by hand, per seat, in the **Labels** step 09). The server filters the scores before it sends the state, so a player's browser never receives the scores of another type. A sub-square whose score a player does not know shows no number, and its hover text says "score unknown to you". There is no toggle: the knowledge split is the point of the game.
+Every cell has a public state, which every player sees:
 
-## 3. What a player can act on
-
-Each seat has a **power type** (P label). A player's proposals and decisions always land on the sub-square of the knowledge type with the **same letter as their power type**: Pa → Ka, Pb → Kb, Pc → Kc, Pd → Kd.
-
-- The player picks a **square** (click it with the Propose or Decide tool, or open its panel and use the buttons there). The screen turns that into the sub-square of their power type and outlines it with a dashed border before they confirm.
-- In an **associated** pairing (K and P share the letter) a player acts on the sub-squares whose scores they know. In a **dissociated** pairing they act on sub-squares whose scores they cannot see, and someone else knows them. This is the research question in game form: who knows, who acts?
-- The server checks the target again. An intent for any other sub-square is rejected with reason `rule` ("You can only act on Kb sub-squares (your power type)").
-
-Quotas (how many proposals and decisions per seat per round) are round rules, set in setup step 02; they are separate from these game rules.
-
-## 4. Proposals and decisions
-
-Both actions pass through a confirmation step and are visible to everyone at once.
-
-| Action | Mark on the map | Effect on scores |
+| Field | Values | Meaning |
 | --- | --- | --- |
-| **Propose** | the sub-square is hatched | none |
-| **Decide** | the sub-square is filled | **+4** on the decided sub-square, **−1** on each of the other three sub-squares of the same square |
+| land use | farm · nature | Farms do well at levels **2–3**, nature at **3–4**. Only level 3 suits both. |
+| water level | 1 Parched · 2 Dry · 3 Moist · 4 Wet · 5 Flooded | Every change is kept within 1–5. |
+| lost | yes · no | Nature that ends a round Parched is **lost for good**: it stays nature but never counts as alive again. |
+| bought | yes · no | Bought by the nature fund: a bought farm has turned into nature, and drain rules and well spill-over no longer lower the cell. |
 
-Scores always stay within **0–10**. A change that would go past a limit stops at the limit, and only real changes are recorded. Example: square A1 holds Ka 5, Kb 9, Kc 0, Kd 1, and a Pa player decides A1:
+Each province also has a **standing rule** (Drain, Hold or Let in; every province starts on Hold), which the water board changes. The map as recorded (`MapState`): the state of every cell and the standing rule of every province, with the decision that set it.
 
-| Sub-square | Before | Rule | After | Recorded |
-| --- | --- | --- | --- | --- |
-| A1-Ka | 5 | +4 | 9 | ✓ |
-| A1-Kb | 9 | −1 | 8 | ✓ |
-| A1-Kc | 0 | −1 (already 0) | 0 | — |
-| A1-Kd | 1 | −1 | 0 | ✓ |
+## 4. Powers and knowledge layers
 
-A decision does not need an earlier proposal, and a sub-square can be decided more than once. Each decision applies the rule again.
+| P | Power (water skin) | One use | K | Layer it needs | Private points per round |
+| --- | --- | --- | --- | --- | --- |
+| `Pa` | Water board | set a province's standing rule: **Drain** (−1 per cell per round, not bought cells), **Hold** (0) or **Let in** (+1, river water) | `Ka` | **Ground types**: peat, clay or sand under every cell, in zones that cross province borders; each ground has an ideal level (peat 4, clay 3, sand 2) | cells whose level equals their ground's ideal |
+| `Pb` | Water company | drill a **well** at a cell: it pumps one level from the cell and from each side neighbour (spill-over), not from Parched or bought cells, and delivers that water | `Kb` | **Well sites**: a few cells where a well delivers 3 water per level pumped instead of 1 | water delivered |
+| `Pc` | Nature fund | **buy a parcel**: two side-by-side cells not bought before; it cannot be undone | `Kc` | **Habitat value**: 0–3 per cell | the habitat value of every bought cell that is nature and alive |
+| `Pd` | Farm advisory | run a **campaign** along a row or column: **Irrigate** (+1) or **Drain ditches** (−1) for every farm on it that follows | `Kd` | **Trust** per 2 × 2 block: Low, Medium or High | farms that followed (one count per campaign) |
 
-## 5. The map score
+- **No use is simply good or bad** (AR-18): draining saves flooded farms but dries out nature; a well helps a flooded area and hurts a dry one; a bought farm stops counting for the farms bar but cannot be drained any more.
+- **Who follows a campaign:** a farm on the line whose block trust is **High** follows any advice; at **Medium** it follows only if the advice takes it no further from 2–3; at **Low** it never follows. A farm counts as following only when its level changes *(implementation choices)*.
+- **Two uses per round** (setup step 02, `quota.decide`; every seat the same, requirement P6). The water board's two uses must be for different provinces; the fund's two parcels cannot share a cell.
+- **Proposals** are uses of the power the proposer's **layer fits**: aligned, a player proposes uses of their own power; separated, of the power of the seat their layer serves (holding well sites, you propose wells to the water company). A proposal is shown to everyone at once and changes nothing. Proposals are unlimited by default (`quota.propose`).
 
-The **map score** is the average of every sub-square's score, shown with two decimals (`MAP SCORE ▰▰▰▰▰▱▱▱▱▱ 4.72/10`). Every player and the facilitator see it, also when the player does not know most of the scores it is made of. Setup step 01 shows the starting map score of the chosen scenario.
-
-## 6. Rounds
-
-Scores carry over from round to round. The setup option **Clear map marks at the start of each round** (on by default) only clears the hatching and fills. The marks then show the current round's actions, while the scores keep every round's effect.
-
-## 7. Revoking an action
-
-The facilitator can revoke a proposal or decision of the current round (a misclick, for example). The seat gets its quota back, the mark disappears, and the scores are put back **as if the action had never happened**. The server replays every remaining action from the starting scores and records the difference in the `ActionRevoked` event. Because of the 0–10 limits, this is not always the same as subtracting the action's own changes. Example: a sub-square at 9 is decided twice (9 → 10 → 10); revoking the first decision leaves it at 10, because the second decision alone also reaches 10.
-
-## 8. How the rules are applied
-
-The rules run **once, on the server, when it accepts an action**. The score changes they produce are stored in the event (`scoreChanges: [{ regionId, from, to }]`). Everything else (the state on every screen, replay, exports) only replays those recorded changes. So the scores of a past session never change, even after the rules in the code have changed.
+## 5. A round
 
 ```mermaid
 flowchart LR
-  I["Player intent<br/>decide · C7-Kb"] --> V["Validators<br/>round active · not paused · seat active<br/>sub-square exists · quota · gameRulesAllow"]
-  V -->|rejected| R["IntentRejected<br/>reason · detail"]
-  V -->|accepted| D["Game rules<br/>targetOf · deltas · score range"]
-  D --> E["DecisionMade<br/>scoreChanges C7-Kb 6→10, C7-Ka 4→3, …"]
-  E --> L[("events table<br/>append-only")]
-  L --> Red["Reducer<br/>applies recorded scoreChanges"]
-  Red --> S["Scores per sub-square"]
-  S --> MS["Map score<br/>rules.mapScore"]
-  S --> P["Player state<br/>own knowledge type only"]
-  S --> F["Facilitator state<br/>all scores"]
+  S["Round starts<br/>weather shown"] --> T["Talk · propose<br/>plan uses (slots)"]
+  T --> L["Lock in<br/>(final for the round)"]
+  L -->|every seat locked in<br/>or time limit / facilitator| R["Resolve<br/>RoundResolved"]
+  R --> C["Round summary<br/>RoundCompleted"]
+  C -->|last round of the stage| E["Collapse check<br/>scores revealed<br/>StageCompleted"]
 ```
 
-| Piece | File | Job |
-| --- | --- | --- |
-| Board geometry and ids | `packages/shared/src/board.ts` | squares, sub-squares, `C7-Kb` ids, starting-score matrices; no rules |
-| Rule sets | `packages/shared/src/game/rules.ts` | `targetOf`, `deltas`, `mapScore`, score range, optional validators; the registry `GAME_RULES` |
-| Glue | `packages/shared/src/game/scoring.ts` | the session's rule set, score changes for an intent or a revoke, map score of a state |
-| Rule check on intents | `packages/shared/src/rules/validators.ts` (`gameRulesAllow`) | rejects a sub-square the rules do not give the seat, then runs the rule set's own validators |
-| Recording | `apps/server/src/session/SessionManager.ts` | puts `scoreChanges` into `ProposalMade`, `DecisionMade` and `ActionRevoked` |
-| Replay | `packages/shared/src/rules/reducer.ts` | applies recorded changes; never calls the rules |
+1. **Start.** The facilitator starts the round (`RoundStarted`, with this round's weather). If it is the first round of a stage, the stage starts first (§ 2).
+2. **Weather** (AR-31): a new draw makes a third of the cells wetter (+1), a third drier (−1) and leaves the rest. The draw comes from the board's weather seed and the round number within the stage, so every group on a board gets the same weather (V7). Players see it from the start of the round (▲ / ▼ on the map).
+3. **Talk, propose, plan.** Players plan their uses into slots (`UsePlanned`; only they and the facilitator see their plan) and change them freely; they may propose at any time, also after locking in.
+4. **Lock in.** "Lock in" commits the plan (`DecisionMade` per use, then `SeatLockedIn`); an empty slot is a pass. Everyone sees *that* a seat has locked in, not what it chose.
+5. **Resolve.** As soon as every active seat has locked in, the round resolves (`RoundResolved`). If the time limit runs out (240 s by default; paused time does not count), or the facilitator ends the round, every seat that has not locked in is locked in with what it planned. The facilitator can **unlock** a seat before the round resolves (a misclick: `SeatUnlocked`) and withdraw a proposal (`ActionRevoked`).
+6. **Summary.** Players see every use of the round, the cells that changed, the bars before and after, and their own points; the facilitator sees every effect and every seat's points.
 
-The harness (server, network, UI, data pipeline) only calls these functions. A rule change therefore never touches the network protocol, the database or the export pipeline.
+## 6. Resolving a round
+
+All locked-in uses take effect at once, in a fixed order, so it never matters who locked in first (AR-11). Inside a step, uses act in seat and slot order. Levels stay within 1–5 after every step.
+
+| Step | What happens |
+| --- | --- |
+| 1. parcels | Each bought cell is marked bought; a bought farm turns into nature. |
+| 2. weather | Wetter cells +1, drier cells −1 (bought and lost cells too). |
+| 3. rules | New province rules are set; then every province's standing rule acts on its cells: Drain −1 (not bought cells), Hold 0, Let in +1. |
+| 4. campaigns | Farms on the line that follow move one level (§ 4). |
+| 5. wells | Each well takes one level from its cell and each side neighbour (not Parched or bought cells). When a cell cannot give every well a level, it **shares what it has equally** (fractions of a level are allowed in the delivery). Delivered = levels pumped × 3 at a well site, × 1 elsewhere. |
+| 6. loss | Nature that is Parched now is lost for good. |
+
+**Example** (the test board in `packages/shared/test/game.test.ts`): A1 and B1 are farms at 5, A2 a farm at 3. The water board sets NW to Drain while A1 gets wetter and A2 drier. A1: 5 → wetter 5 (already at the top) → drain 4. A2: 3 → drier 2 → drain 1. B1: 5 → drain 4. Next round the rule still stands: B1 4 → 3, recorded with the seq of the decision that set it.
+
+**Sharing:** two wells at A6 and C6 both reach B6, which is at 2 and can give one level. B6 goes to 1 and each well gets half a level: the A6 well pumps A6 1 + A5 1 + B6 ½ = 2.5 levels.
+
+## 7. Scores and the collapse line
+
+- **The three bars** (0–100 %), recomputed from the map after every round:
+  - **Groundwater:** total water on the map ÷ the most it can hold (every cell Flooded). *(implementation choice: derived from the map, no separate stock)*
+  - **Farms:** farms at a good level (2–3) ÷ all farms (bought farms have turned into nature).
+  - **Nature:** nature that is alive ÷ all nature.
+  - An empty share (no farms at all, or no nature) counts as 100 %.
+- **System health** is the lowest bar (AR-22). Because the weakest bar keeps changing, the same use can help in one round and hurt in the next.
+- **Collapse line: 50 %.** It is shown on every bar, and checked **once, at the end of each stage** (AR-14): if health ends below it, everyone loses that setup, whatever their private score (AR-13). All rounds are always played.
+- **Private score:** each round every seat earns its power's points (§ 4); the stage's score is the sum over its rounds (AR-12, AR-25). It never reads the shared score. A player sees their own score live and everyone's at the end of the stage (S8/D-4). The water board's points also move with the others' uses: an accepted limitation (AR-25).
+- **The let-in boards start with health just below the line** (44.4 %: one farm short of half the farms at a good level), and three rounds of nobody acting still end below it (AR-29). Doing nothing loses.
+
+## 8. What players see
+
+| | Player | Facilitator |
+| --- | --- | --- |
+| The map (land, water, lost, bought), province rules, the round's weather | ✓ | ✓ |
+| Bars, system health, the collapse line | ✓ | ✓ |
+| Their own knowledge layer, drawn on the map | ✓ | ✓ all four, chosen per layer |
+| The other three layers | ✗ never sent | ✓ |
+| Every seat's power (its role) | ✓ | ✓ |
+| Other seats' layers | only with `showOtherLabelsToPlayers` | ✓ |
+| Proposals (and who made them) | ✓ (proposer with `showActorToPlayers`) | ✓ |
+| Their own plan | ✓ | ✓ every seat's |
+| Whether a seat has locked in | ✓ | ✓ |
+| Every use after the round resolved | ✓ (round summary) | ✓ |
+| What a use did (e.g. "delivered 12 (well site)") | only for their own uses | ✓ |
+| Private scores | their own live; all at the end of a stage | ✓ live |
+
+The server builds each player's view (`playerView`, `packages/shared/src/projections.ts`) and never sends what a player may not see. The round summary shows other seats' uses and the net change of each cell, but not the effect of another seat's use, because "delivered 12 (well site)" would give the water company's layer and score away (requirement K7).
 
 ## 9. Rule sets and versions
 
 <!-- BEGIN GENERATED: game-rules -->
 <!-- Generated by `npm run docs:generate` from packages/shared — do not edit by hand. -->
 
-| Rules (`rules`) | Version | Name | Score range | What it does |
-| --- | --- | --- | --- | --- |
-| `standard` (default) | 1 | Standard | 0–10 | A player acts on the sub-square of their power type (Pa → Ka, Pb → Kb, …) in the square they pick. A decision adds 4 to that sub-square and takes 1 from each of the other three sub-squares of the square; a proposal changes no scores. Scores stay between 0 and 10. The map score is the average of all sub-square scores. |
+| Rules (`rules`) | Version | Name | What it does |
+| --- | --- | --- | --- |
+| `let-in` (default) | 1 | Water game (let-in branch, AR-31) | Four seats manage water on a shared 6 × 6 map of farms and nature. The water board sets standing province rules (Drain, Hold, Let in), the water company drills wells, the nature fund buys parcels and the farm advisory runs campaigns along rows or columns. Each round every seat plans and locks in its uses, and they all resolve at once after the round's random weather. System health is the lowest of three bars (groundwater, farms at a good level, nature alive); below the collapse line at the end of a setup, everyone loses. |
 
-**`standard` numbers** (`packages/shared/src/game/rules.ts`):
+**`let-in` numbers** (`packages/shared/src/game/model.ts`, `LET_IN`):
 
 | Parameter | Value |
 | --- | --- |
-| scoreRange | `0–10` |
-| decide: decided sub-square | `4` |
-| decide: other sub-squares of the square | `-1` |
-| propose: proposed sub-square | `0` |
-| propose: other sub-squares of the square | `0` |
-| target | `sub-square of the actor's power type` |
-| mapScore | `average of all sub-squares` |
+| water levels | 1 Parched … 5 Flooded |
+| good level: farm | 2–3 |
+| good level: nature | 3–4 (nature at 1 is lost for good) |
+| ground ideal: peat / clay / sand | 4 / 3 / 2 |
+| province rule per round: drain / hold / let in | -1 / 0 / +1 per cell (drain skips bought cells) |
+| starting rule | hold |
+| well: pumped per cell | 1 level from the well cell and each side neighbour (not Parched or bought cells) |
+| well: water delivered per level | 3 at a well site, 1 elsewhere |
+| campaign: change of a farm that follows | irrigate +1, drain ditches -1 |
+| campaign: who follows | trust High always; Medium if it takes the farm no further from 2–3; Low never |
+| parcel | two side-by-side cells, not bought before; a bought farm turns into nature |
+| weather each round | 33 % of cells +1, 33 % −1 (seeded per board and round) |
+| resolution order | parcels → weather → province rules → campaigns → wells → nature at 1 is lost |
+| bars | groundwater = total water ÷ (cells × 5); farms = farms at 2–3 ÷ farms; nature = live nature ÷ nature |
+| system health | the lowest bar |
+| collapse line | 50 %, checked once at the end of each setup |
+| private points per round | water board: cells at their ground's ideal; water company: water delivered; nature fund: habitat value of live bought cells; farm advisory: farms that followed |
 
 <!-- END GENERATED: game-rules -->
 
-- Every session records the id and version of its rule set in `SessionCreated.rules`. The rule set is chosen in setup step 01 (the choice is disabled while there is only one).
-- **Bump `version`** whenever a rule set's behaviour changes, even if only one number changes. **Add a new rule set** (a new `id`) for a different game variant that should stay selectable next to the old one.
-- When a stored session is opened with a different version, the server logs a warning: recorded scores stay as they were, and any new actions use the current rules.
-- Do not remove a rule set that stored sessions used. Their map score and setup summary look it up by id.
+- Every session records the id and version of its rule set in `SessionCreated.rules`, chosen in setup step 01 (disabled while there is only one).
+- **Bump `version`** whenever the behaviour changes, even if only one number in `LET_IN` changes. **Add a rule set** (a new `id`) for a variant that should stay selectable next to this one.
+- A stored session opened with a different version logs a warning: its recorded rounds stay as they were, and any new rounds use the current rules.
 
-## 10. Changing the rules
+## 10. Board files and scenarios
 
-All game behaviour is in `packages/shared/src/game/rules.ts`.
-
-1. **Numbers** (score range, +4, −1, proposal effect): edit `STANDARD` at the top of the file.
-2. **Behaviour**: edit `standardRules`:
-   - `targetOf(actor, kind)`: which sub-square an actor's action lands on (null = cannot act).
-   - `deltas(action, board, scores)`: score change per sub-square for one accepted action, before the range is applied. It must be pure (no clock, no randomness), because the server and the tests must get the same answer.
-   - `mapScore(scores, board)`: the single score of the map.
-   - `validators`: extra restrictions, e.g. "decide only on proposed sub-squares". Return `{ ok: false, reason: "rule", detail }` to reject.
-3. Bump `version`, update `summary` and `params` (they feed the table in § 9 and the setup summary).
-4. Update the tests in `packages/shared/test/gameRules.test.ts`, then run `npm test` and `npm run docs:generate`.
-5. Update this document, sections 3–7.
-
-**A variant** next to the standard game: write another `GameRules` object (like `standardRules`) and add it to `GAME_RULES`. It shows up in setup step 01 and in § 9. The first entry of `GAME_RULES` is the default.
-
-## 11. Starting scores and scenarios
-
-A scenario folder `scenarios/<id>/` holds:
+A **scenario** is the set of boards one group plays: a practice board and two matched boards, A and B (requirement M4).
 
 ```
-scenario.json   { id, title, version, description,
-                  board: { cols, rows },
-                  views: { "Ka": { name, description }, "Kb": …, "Kc": …, "Kd": … },
-                  scores: "scores.json" }          (or the matrices inline)
-scores.json     { "Ka": [[3, 5, …], …], "Kb": …, "Kc": …, "Kd": … }
+scenarios/<id>/scenario.json   { id, title, version, description,
+                                 boards: { practice: "practice.json", a: "board-a.json", b: "board-b.json" } }
+scenarios/<id>/<board>.json    one board file
 ```
 
-- `views` names the four knowledge types (shown to players, e.g. *Hydrology*). Every K label needs one.
-- `scores` holds one matrix per knowledge type: `rows` arrays of `cols` numbers, top row first, column A first. Each number is the starting score of that knowledge type's sub-square in that square.
-- The server checks the sizes when it loads the scenario; a broken scenario is listed with its error in setup step 01 and cannot be chosen. When a session is created, the server also checks that every starting score is inside the chosen rule set's range.
-- The demo scores are a fixed-seed pattern: `node scripts/demo-scores.mjs` rewrites `scenarios/demo/scores.json` and `scenarios/demo-small/scores.json`, always with the same values.
-- Starting scores are stored with the session (`SessionCreated.initialScores`), together with the board size and a hash of the scenario. A session replays the same, even if the scenario files change later.
+A **board file** (`BoardFile`, `packages/shared/src/game/boardFile.ts`) holds the starting map and all four layers as rows of characters, top row first, column A first, so it can be read and edited by hand:
 
-## 12. Where the rules show up in the data
+```jsonc
+{
+  "id": "board-a", "title": "Board A", "version": "1", "description": "…",
+  "size": { "cols": 6, "rows": 6 },
+  "land":    ["NFFFFN", "…"],          // F = farm, N = nature
+  "water":   ["454222", "…"],          // 1–5
+  "ground":  ["SSSSCS", "…"],          // P = peat, C = clay, S = sand   (Ka)
+  "habitat": ["211002", "…"],          // 0–3                            (Kc)
+  "trust":   ["MLH", "LML", "MHH"],    // L / M / H per 2 × 2 block      (Kd)
+  "wellSites": ["B2", "D3", "C5", "E4"],                              // (Kb)
+  "weatherSeed": "board-a-weather",
+  "startRules": {}                     // optional: a starting rule per province (default Hold)
+}
+```
+
+- The server checks every board when it loads a scenario (sizes, characters, well sites on the map, no nature starting Parched; the size must be even both ways); a broken scenario is listed with its error in setup step 01.
+- The three board files are stored whole in `SessionCreated.boards`, with a hash of the scenario: a session replays the same even if the files change later.
+- **The let-in boards** (`scenarios/let-in/`) are generated by `npx tsx scripts/boards.ts` from fixed seeds (`--check` fails if the files differ). Board A starts with NW and SE wet or flooded and NE and SW dry; board B is its mirror. Sand bands run through the wet provinces (AR-28); health starts just below the collapse line and three idle rounds stay below it (AR-29); A and B start with nearly the same bars and layer totals. **They meet only these constraints: the balance checks of the design (V1–V10: equal value of layers, equal weight of powers, floor and ceiling) still need agent runs.**
+- Board files are excluded from the formatter (`biome.json`), so the rows stay one per line.
+
+## 11. Skins
+
+A **skin** (`config/skins/<id>.json`, schema `SkinSchema` in `packages/shared/src/game/skin.ts`) holds every name a player sees and nothing else: the powers (name, what one use is called, one or two sentences), the layers, land uses, levels, provinces, rules, advice, ground types, trust levels, bars, stage names and a few words. No numbers, no rules (requirements T1–T5).
+
+| Skin | Use |
+| --- | --- |
+| `water` | the themed version: water board, water company, nature fund, farm advisory; farms and nature |
+| `abstract` | the reference version: Player A–D, zone rules, pumps, claims, line signals; F and N cells |
+
+The facilitator picks the skin in setup step 01; the whole skin is recorded in `SessionCreated.skin`. Cell, province and line ids and every number are the same in every skin. The **briefing** (`config/briefing.md`) is written with placeholders that the skin and the rules fill in when a session is created, e.g. `{{skin.powers.Pa.name}}` or `{{numbers.collapseLine}}`; the hash recorded with `BriefingAcknowledged` is that of the composed text.
+
+## 12. How the rules are applied, and how to change them
+
+The server resolves a round **once**, when it ends, and records the whole result in `RoundResolved`: every change to every cell (step, before, after, and the decisions that caused it), the province rules set, every well's delivery, every farm that followed, every purchase, the losses, the map after the round, the bars, health and every seat's points. The reducer only applies what was recorded, so a past session never changes when the rules change.
+
+| Piece | File | Job |
+| --- | --- | --- |
+| Geometry | `packages/shared/src/game/geometry.ts` | cells, provinces, blocks, lines, side neighbours |
+| Model and numbers | `packages/shared/src/game/model.ts` | land, levels, ground types, trust, rules, powers ↔ layers; every number in `LET_IN` |
+| Board files | `packages/shared/src/game/boardFile.ts` | reading and checking a board; the starting map |
+| Uses | `packages/shared/src/game/uses.ts` | the four uses, their targets, which uses are allowed (`checkUse`), every possible use (`possibleUses`) |
+| Weather | `packages/shared/src/game/weather.ts` | the seeded draw per board and round |
+| Resolution | `packages/shared/src/game/resolve.ts` | `resolveRound`: the six steps, bars, health, points; `effectOf` |
+| Flow | `packages/shared/src/game/flow.ts` | the payloads of the game's events, shared by the server and the tests |
+| Registry | `packages/shared/src/game/rules.ts` | `GAME_RULES`, versions, the docs table |
+| Skins | `packages/shared/src/game/skin.ts` | the skin schema; composing the briefing |
+| Intents | `packages/shared/src/rules/validators.ts` | propose / plan / lock checks, then `checkUse` |
+| Server | `apps/server/src/session/SessionManager.ts` | stages, lock-ins, the time limit, resolution, the end of a stage |
+| Replay | `packages/shared/src/rules/reducer.ts` | applies recorded events; never runs the rules |
+
+**To change a number:** edit `LET_IN` in `model.ts`, bump `version` in `rules.ts`, update the tests in `packages/shared/test/game.test.ts`, run `npm test` and `npm run docs:generate`, and update §§ 4–7 of this document. **To change a behaviour:** edit the step in `resolve.ts` (or `checkUse` in `uses.ts`), keeping it pure (no clock, no randomness: the server and the tests must get the same answer), then as above. Agents for the design checks (floor, ceiling, observer) are written as policies (`packages/shared/src/simulation/policies.ts`); `possibleUses` lists every valid use of a power for them.
+
+## 13. Where the game shows up in the data
 
 | Where | What | Reference |
 | --- | --- | --- |
-| `SessionCreated` | `board`, `initialScores`, `rules { id, version }` | [DATA-TYPES.md](DATA-TYPES.md) |
-| `ProposalMade`, `DecisionMade` | `regionId` (the sub-square), `scoreChanges` | [DATA-TYPES.md](DATA-TYPES.md) |
-| `ActionRevoked` | `scoreChanges` that undo the action | [DATA-TYPES.md](DATA-TYPES.md) |
-| `IntentRejected` | reason `rule` for a sub-square outside the player's power type | [DATA-TYPES.md](DATA-TYPES.md) |
-| `actions.csv` export | `square_id`, `target_k`, `score_changes`, `map_score_after` | [DATA-TYPES.md](DATA-TYPES.md) |
+| `SessionCreated` | `boards` (the three board files), `skin`, `rules { id, version }`, `config.game` | [DATA-TYPES.md](DATA-TYPES.md) |
+| `StageStarted` / `StageCompleted` | each stage's condition, board and pairing; the collapse check and every private score | [DATA-TYPES.md](DATA-TYPES.md) |
+| `RoundStarted` | the stage, the round within it, the weather | [DATA-TYPES.md](DATA-TYPES.md) |
+| `ProposalMade` / `UsePlanned` / `DecisionMade` / `SeatLockedIn` | proposals (the power and the seat they are aimed at), plans, locked-in uses and lock-ins | [DATA-TYPES.md](DATA-TYPES.md) |
+| `RoundResolved` | the whole resolution of a round | [DATA-TYPES.md](DATA-TYPES.md) |
+| `actions.csv` | every proposal and locked-in use: stage, condition, power, `for_seat`, target, option, effect, health after | [DATA-TYPES.md](DATA-TYPES.md) |
+| `stages.csv`, `rounds.csv`, `scores.csv`, `cells.csv`, `boards.json` | the stages and their results; the bars and health per round; every seat's points per round; the map cell by cell with all four layers; the board files | [DATA-TYPES.md](DATA-TYPES.md) |
+| `events.csv`, `telemetry.csv`, `speech_segments.csv` | a `stage` and `condition` column next to `round` | [DATA-TYPES.md](DATA-TYPES.md) |
 
-Scores and the map score are game data, not personal data. They are pseudonymous only in the sense that every action is tied to a seat ([DATA-MANAGEMENT.md](DATA-MANAGEMENT.md)).
+Game data is not personal data. It is pseudonymous only in the sense that every action is tied to a seat ([DATA-MANAGEMENT.md](DATA-MANAGEMENT.md)).

@@ -113,13 +113,19 @@ export function describeUse(skin: Skin, use: Use): string {
 }
 
 /**
- * Fill a briefing text with the skin's names and the rules' numbers: `{{skin.powers.Pa.name}}`,
- * `{{skin.rules.drain}}`, `{{numbers.collapseLine}}`, `{{numbers.groundIdeal.peat}}`, … Pure, so the
- * hash of the composed text identifies exactly what a participant read. Throws on a placeholder that
- * names nothing, so a typo never reaches a participant.
+ * Fill a briefing text with the skin's names, the rules' numbers and the session's settings:
+ * `{{skin.powers.Pa.name}}`, `{{numbers.collapseLine}}`, `{{config.game.roundsPerCondition}}`,
+ * `{{config.defaultRound.quota.decide}}`, … Pure, so the hash of the composed text identifies
+ * exactly what a participant read. Throws on a placeholder that names nothing, so a typo never
+ * reaches a participant.
  */
-export function composeBriefing(markdown: string, skin: Skin, numbers: object = LET_IN): string {
-  const root: Record<string, unknown> = { skin, numbers };
+export function composeBriefing(
+  markdown: string,
+  skin: Skin,
+  numbers: object = LET_IN,
+  config: object = {},
+): string {
+  const root: Record<string, unknown> = { skin, numbers, config };
   return markdown.replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g, (whole, key: string) => {
     let v: unknown = root;
     for (const part of key.split("."))
