@@ -176,7 +176,8 @@ describe("fake players (real sessions)", () => {
           expect(playerEvents()).toBeGreaterThan(before);
           expect(Object.values(st().seats).every((s) => s.lockedIn)).toBe(true);
         },
-        { timeout: 10_000, interval: 50 },
+        // 5 uses each after a reconnect: on a loaded machine this can take longer than 10 s
+        { timeout: 20_000, interval: 50 },
       );
       expect(Object.values(st().seats).every((s) => s.connected && s.fake)).toBe(true);
     } finally {

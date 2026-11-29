@@ -2,6 +2,7 @@ import {
   type Advice,
   describeUse,
   EXAMPLE_SKIN,
+  type GroundType,
   type KLabel,
   type Level,
   lineName,
@@ -40,6 +41,13 @@ export const lineText = (skin: Skin | null | undefined, line: Parameters<typeof 
 /** First letter of a land use's name in the skin (written in every cell: colour is never the only cue). */
 export const landLetter = (skin: Skin | null | undefined, land: "farm" | "nature"): string =>
   skinOr(skin).land[land].charAt(0).toUpperCase();
+
+/**
+ * Letter of a ground type on the map: the first letter of the last word of its name in the skin,
+ * so "Peat" gives P and "Type P" gives P (the letters stay distinct in both skins).
+ */
+export const groundLetter = (skin: Skin | null | undefined, ground: GroundType): string =>
+  (skinOr(skin).ground[ground].trim().split(/\s+/).pop() ?? "").charAt(0).toUpperCase();
 
 /** Glyph of a province rule on the map: ▼ drain, ■ hold, ▲ let in. */
 export const RULE_GLYPH: Record<ProvinceRule, string> = { drain: "▼", hold: "■", letin: "▲" };

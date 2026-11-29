@@ -177,7 +177,7 @@ export function loadOnboardingContent(
   consentSections(consent.markdown, consent.items);
   // the briefing names the skin's powers and layers ({{skin.powers.Pa.name}}, …) and the rules' numbers ({{numbers.collapseLine}}, …)
   const briefingMd = opts.skin
-    ? composeBriefing(read(study.briefingMarkdownFile), opts.skin, opts.numbers)
+    ? composeBriefing(read(study.briefingMarkdownFile), opts.skin, opts.numbers, opts.config)
     : read(study.briefingMarkdownFile);
   return {
     study,

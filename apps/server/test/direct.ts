@@ -6,6 +6,7 @@ import path from "node:path";
 import {
   AUDIO_CONSENT_ITEM,
   type PLabel,
+  parseSessionConfig,
   proposalPowerOf,
   type SessionConfigInput,
   type StoredEvent,
@@ -44,23 +45,29 @@ export function direct(
   const t = tempStore({ audio: !opts.sim });
   const events: StoredEvent[] = [];
   const audio = config.players !== "simulated" && config.audio?.enabled === true;
+  const sessionConfig = {
+    seatCount: 2,
+    game: { practice: false, roundsPerCondition: 1 },
+    defaultRound: ROUND,
+    ...config,
+  };
   const deps = {
     store: t.store,
     scenario: SCENARIOS.load("let-in"),
     skin: SKINS.load("water"),
-    onboarding: loadOnboardingContent(CONFIG_DIR, { audio, skin: SKINS.load("water") }),
+    // composed as the hub composes it: the briefing names the session's settings ({{config.…}})
+    onboarding: loadOnboardingContent(CONFIG_DIR, {
+      audio,
+      skin: SKINS.load("water"),
+      config: parseSessionConfig(sessionConfig),
+    }),
     serverSecret: "test-secret",
     log: pino({ level: "silent" }),
     clock: opts.clock,
   };
   const m = SessionManager.create(
     { ...deps, onEvents: (e) => events.push(...e) },
-    {
-      seatCount: 2,
-      game: { practice: false, roundsPerCondition: 1 },
-      defaultRound: ROUND,
-      ...config,
-    } as never,
+    sessionConfig as never,
     "live audio test",
   );
   const loaded: SessionManager[] = [];

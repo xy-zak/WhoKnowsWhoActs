@@ -29,8 +29,17 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button, kColour, seatColour } from "../ui/components";
-import { landLetter, layerName, levelName, provinceName, RULE_GLYPH, ruleName, skinOr } from "./names";
+import { Button, kColour, kOnColour, seatColour } from "../ui/components";
+import {
+  groundLetter,
+  landLetter,
+  layerName,
+  levelName,
+  provinceName,
+  RULE_GLYPH,
+  ruleName,
+  skinOr,
+} from "./names";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * THE MAP — the shared 6 × 6 grid of the water game, drawn as a TUI tile map.
@@ -360,7 +369,7 @@ export function MapView(props: MapViewProps) {
               style={{
                 fontSize: fontSize(15),
                 fill:
-                  u.style === "proposal" ? (u.seat ? seatColour(u.seat) : "var(--text)") : "var(--on-accent)",
+                  u.style === "proposal" ? (u.seat ? seatColour(u.seat) : "var(--text)") : kOnColour(u.power),
               }}
             >
               {u.label}
@@ -500,7 +509,7 @@ export function MapView(props: MapViewProps) {
                   y={y + S - 9}
                   style={{ fontSize: fontSize(16), fill: kColour(ground.k) }}
                 >
-                  {sk.ground[ground.ground[id]!].charAt(0).toUpperCase()}
+                  {groundLetter(skin, ground.ground[id]!)}
                   {!compact && `→${ground.ideals[ground.ground[id]!]}`}
                 </text>
               )}
