@@ -1,21 +1,14 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button, Field, stepNum } from "./components";
+import { Button, Field, rem, stepNum } from "./components";
 import { Icon } from "./Icon";
 import type { IconName } from "./icons";
+import { motionAllowed } from "./prefs";
 
 /* Global popup registry: at most one popup is open, and global shortcuts pause while it is. */
 let openCount = 0;
 export function isPopupOpen(): boolean {
   return openCount > 0;
-}
-
-function motionAllowed(): boolean {
-  if (typeof window === "undefined") return false;
-  return (
-    document.documentElement.dataset.crt === "on" &&
-    !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
 }
 
 const FOCUSABLE =
@@ -28,7 +21,7 @@ const BODY_FOCUSABLE = FOCUSABLE.split(", ")
 export interface PopupProps {
   title: string;
   icon?: IconName;
-  /** e.g. { index: 2, total: 10 } → "STEP 03/10" */
+  /** e.g. { index: 2, total: 10 } → "Step 03/10" (set in capitals) */
   step?: { index: number; total: number };
   /** Wayfinding strip shown under the title bar. */
   stepper?: ReactNode;
@@ -40,6 +33,7 @@ export interface PopupProps {
   onClose?: () => void;
   /** Called on Enter (not from textareas/buttons). Omit for destructive popups. */
   onPrimary?: () => void;
+  /** Width in px at a 16 px root; applied in rem, so it grows with the harness's fluid text size. */
   width?: number;
   tone?: "default" | "danger";
   /** Allow closing with Esc / ✕ (default true). */
@@ -54,9 +48,10 @@ export interface PopupProps {
 const ConfirmPendingContext = createContext(false);
 
 /**
- * Modal popup: title bar (icon, UPPERCASE title, step counter, ✕), optional
+ * Modal popup: title bar (icon, title, step counter, ✕), optional
  * stepper, scrollable body, footer. Focus is trapped inside; Esc closes;
- * Enter triggers the primary action. CRT power-on/off animation when enabled.
+ * Enter triggers the primary action. Opens and closes with an animation when enabled
+ * (CRT power-on/off on the play screen, a fade in the harness look).
  */
 export function Popup({
   title,
@@ -149,7 +144,7 @@ export function Popup({
       <div
         ref={ref}
         className={`popup tone-${tone}${closing ? " closing" : ""}`}
-        style={{ "--popup-w": `${width}px` } as React.CSSProperties}
+        style={{ "--popup-w": rem(width) } as React.CSSProperties}
         role="dialog"
         tabIndex={-1}
         aria-modal="true"
@@ -165,7 +160,7 @@ export function Popup({
           <span className="spacer" />
           {step && (
             <span className="popup-step">
-              STEP {stepNum(step.index)}/{stepNum(step.total - 1)}
+              Step {stepNum(step.index)}/{stepNum(step.total - 1)}
             </span>
           )}
           {closable && onClose && (
@@ -180,7 +175,7 @@ export function Popup({
             {done && (
               <>
                 <span className="spacer" />
-                <Button icon="close" kbd="Esc" onClick={onClose}>
+                <Button variant="quiet" icon="close" kbd="Esc" onClick={onClose}>
                   Done
                 </Button>
               </>
@@ -276,7 +271,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           onPrimary={req.danger ? undefined : () => canConfirm && finish(true)}
           footer={
             <>
-              <Button icon="close" kbd="Esc" onClick={() => finish(false)}>
+              <Button variant="quiet" icon="close" kbd="Esc" onClick={() => finish(false)}>
                 Cancel
               </Button>
               <span className="spacer" />

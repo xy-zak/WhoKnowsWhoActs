@@ -24,15 +24,16 @@ A **research game harness** for a four-player, map-based serious game played on 
 - **Labels.** Each seat gets a power (`Pa`–`Pd`) for the whole session, in setup step 09 (in seat order, shuffled with the seed logged, or per seat). Each stage then gives the seat a knowledge layer (`Ka`–`Kd`): in the aligned condition the layer of its own power, in the separated condition one that fits another seat's power (one of the six 4-cycles D1–D6, chosen in setup step 01, the same for every group). Step 09 shows each seat's layer per stage.
 - **Microphone audio, optional.** In a session with audio (setup step 05, off by default) every participant's browser records its own microphone, after a separate required consent section and a mic check. The mic checks wait until every real seat has finished the briefing, so the questionnaire and the briefing are not recorded. A short calibration, which starts by itself once every player has clicked *I'm ready for the calibration*, and the recordings let the server work out **who spoke when** although all four players sit in one room, by comparing loudness across the mics (no voiceprints). Audio is stored in encrypted files (one key per file, erased by deleting the key), and leaves the store only through a registered *Export audio* action. Automatic transcription is researched only. See [docs/AUDIO.md](docs/AUDIO.md) and [docs/AUDIO-TRANSCRIPTION.md](docs/AUDIO-TRANSCRIPTION.md).
 - **Every interaction is recorded** in an append-only, event-sourced log with server and clock-corrected client timestamps. Fine-grained UI telemetry is recorded too: hover, inspect, pan/zoom, tool choice, confirm/cancel, focus, idle, and state acknowledgements for exact reaction times.
-- **Facilitator manager**, organised in order of use: **[1] SETUP | LIVE · [2] REPLAY · [3] DATABASE**.
-  - **SETUP** is 11 steps stacked as a vertical accordion (scenario → rounds → who plays → seats & visibility → onboarding → tags → create session → connect clients → labels → key sheet → start). The current step is expanded; finished steps collapse into a one-line summary, and a blue wayfinder bar stays pinned to the top while you scroll, so you always see where you are. Create session and start onboarding have their own colour.
-  - After *Start onboarding* the tab flips to **LIVE**, and a green **● LIVE** indicator appears. LIVE has a lifecycle stepper with every stage round, a NEXT panel with the next action, the seats with their power, layer and lock-in state (and **Unlock**), the result of the latest round or stage, a composite map, player views, a timeline, the event log, live telemetry, and wrap-up popups (takedown cards → export → close).
-  - **REPLAY** plays any session back at 1 s per proposal, planned use and lock-in, pausing at each round end (about 2 minutes for a default session), or lets you step and scrub; **DATABASE** holds exports, printables and takedown.
-- **Intentional TUI aesthetic:**
-  - Catppuccin **Latte** and **Mocha** plus a **High contrast** theme (WCAG AAA text), with contrast-tested tokens, **JetBrains Mono**, **Iconoir** icons, box-drawn panels and keyboard shortcuts.
-  - CRT-style **animations** only (tab/screen switches, popups, connect/disconnect), no scanlines or glow; off under reduced motion.
-  - **Display settings on every screen** (accessibility, never recorded): colours (Latte / Mocha / High contrast), font (JetBrains Mono / **OpenDyslexic** / system font), text size (Small / Large), animations on/off.
-  - The rules every screen follows are in [AESTHETIC-RULES.md](docs/AESTHETIC-RULES.md).
+- **Facilitator manager**, organised in order of use: **Setup | Live · Replay · Database** (keys `1`–`3`).
+  - **Setup** is 11 steps stacked as a vertical accordion (scenario → rounds → who plays → seats & visibility → onboarding → tags → create session → connect clients → labels → key sheet → start). The current step is expanded; finished steps collapse into a one-line summary, and a wayfinder strip stays pinned under the top bar while you scroll, so you always see where you are. Create session and start onboarding have their own colour.
+  - After *Start onboarding* the tab flips to **Live**, and a green **● LIVE** indicator appears. Live has a lifecycle stepper with every stage round, a Next section with the next action, the seats with their power, layer and lock-in state (and **Unlock**), the result of the latest round or stage, a composite map, player views, a timeline, the event log, live telemetry, and wrap-up popups (takedown cards → export → close).
+  - **Replay** plays any session back at 1 s per proposal, planned use and lock-in, pausing at each round end (about 2 minutes for a default session), or lets you step and scrub; **Database** holds exports, printables and takedown.
+- **Two intentional looks:**
+  - **The harness** (the facilitator manager, the welcome page and every participant screen around the game) has the look of the [design log](design-log/): a white page with near-black ink and hairlines, the variable font **Allo** (its roundness is the only motion), `[ quiet ]` controls and ruled action boxes (teal `+` adds, red `−` takes out), and Allo's own glyphs as icons.
+  - **The play screen** keeps its calm terminal (TUI) look: Catppuccin **Latte** and **Mocha**, **JetBrains Mono**, **Iconoir** icons, box-drawn panels and CRT-style animations; the player's game screen is laid out as a game table inside it. The map is drawn the same in both.
+  - Light, dark and **high contrast** (WCAG AAA text) in each look, with contrast-tested tokens and keyboard shortcuts; no animation under reduced motion.
+  - **Display settings on every screen** (accessibility, never recorded): colours (light / dark / high contrast), font (the look's own / **OpenDyslexic** / system font), text size (Small / Large), animations on/off.
+  - The rules every screen follows are in [AESTHETIC-RULES.md](docs/AESTHETIC-RULES.md); the harness look in detail is in [UI-RULES.md](docs/UI-RULES.md).
 - **GDPR by design:**
   - in-game versioned consent, with the hash of the exact text shown, one fold-out section per part of the information letter, each confirmed by its own statement
   - **no telemetry before consent**
@@ -94,10 +95,13 @@ CI (`.github/workflows/ci.yml`) runs `typecheck`, `lint`, `docs:check` and `npm 
 | [DATA-TYPES.md](docs/DATA-TYPES.md) | Field-level catalogue of everything that is logged and exported |
 | [SESSION-RUNBOOK.md](docs/SESSION-RUNBOOK.md) | Step by step for running a session (setup wizard, LIVE, wrap-up), plus troubleshooting |
 | [AESTHETIC-RULES.md](docs/AESTHETIC-RULES.md) | Colour tokens and reserved meanings, typography, icons, panels, popups, wayfinding, CRT/motion, keyboard, checklist for new UI |
+| [UI-RULES.md](docs/UI-RULES.md) | The harness look in detail (every screen but the play screen): Allo type scale and weights, colour use, layout and spacing, hierarchy of information, glyphs, buttons, dropdowns and fields, tabs, accordions and steppers, popups, toasts and tooltips, scrolling, motion, writing, checklist |
 | [AUDIO.md](docs/AUDIO.md) | Microphone recording: capture pipeline, timing model, encrypted storage, the hold before the mic checks and the recording lifecycle, calibration, speaker attribution (who spoke when), export and deletion, known limits |
 | [AUDIO-TRANSCRIPTION.md](docs/AUDIO-TRANSCRIPTION.md) | **Research, not implemented.** Local transcription engines compared (accuracy on accented speech, timestamps, speed, licence, Node integration), pitfalls, proposed pipeline and data model, per-user and composite document mock-ups, GDPR notes, evaluation plan, recommendation |
 
 Each document has a change log (date, commit, change, reason) in [docs/changelog/](docs/changelog/README.md), maintained with the `/update-docs` skill.
+
+The **game design log** is separate from these: every design change to the game as a rapid Action Research step (Plan, Act, Observe, Reflect), drawn as a tree of branches, with the research variables and the game as it stands. It lives in [design-log/](design-log/Guide.md), a self-contained page (Python 3, no packages) published to GitHub Pages from `main`; double-click its `Edit Design Log` launcher to edit it on the page, or use the `/design-log` skill.
 
 ## Repository layout
 
@@ -111,6 +115,7 @@ config/            study info, consent, demographics, briefing (filled in per sk
 scenarios/         the boards of the water game: let-in (a practice board and the matched boards A and B)
 scripts/           doc generator, board generator (boards.ts), dev, e2e and screenshot helpers
 docs/              design documentation
+design-log/        the game design log: Action Research steps, design tree page and its editor (self-contained, Python)
 e2e/               Playwright tests
 ```
 

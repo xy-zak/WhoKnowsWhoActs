@@ -29,6 +29,7 @@ import {
   GridTable,
   Icon,
   type IconName,
+  motionAllowed,
   StatusTag,
   type StepDef,
   stepGlyph,
@@ -81,9 +82,7 @@ function TlsNote({ tls }: { tls: ServerInfo["tls"] }) {
         "HTTPS with your own certificate (TLS_CERT). "
       )}
       Certificate SHA-256 fingerprint, to compare with the browser's:{" "}
-      <strong className="mono" style={{ overflowWrap: "anywhere" }}>
-        {tls.fingerprintSha256}
-      </strong>
+      <strong className="mono break-any">{tls.fingerprintSha256}</strong>
     </p>
   );
 }
@@ -151,7 +150,7 @@ function Checklist({ rows }: { rows: ChecklistRow[] }) {
     <GridTable>
       {rows.map(([k, ok, v]) => (
         <tr key={k}>
-          <td style={{ width: 30 }}>{ok ? <Icon name="ok" /> : <Icon name="warning" />}</td>
+          <td style={{ width: "2rem" }}>{ok ? <Icon name="ok" /> : <Icon name="warning" />}</td>
           <td className={ok ? "" : "t-warn"}>{k}</td>
           <td className="mono small">{v}</td>
         </tr>
@@ -202,6 +201,14 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // …and the page's scroll padding, so keyboard focus never lands under it either (docs/UI-RULES.md § 13)
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--wayfinder-h", `${wayH}px`);
+    return () => {
+      root.style.removeProperty("--wayfinder-h");
+    };
+  }, [wayH]);
 
   const upd = useCallback((patch: Partial<Draft>) => {
     setDraftState((cur) => {
@@ -311,8 +318,7 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
     }
     const el = stepRefs.current[step];
     if (!el) return;
-    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({ block: "nearest", behavior: smooth ? "smooth" : "auto" });
+    el.scrollIntoView({ block: "nearest", behavior: motionAllowed() ? "smooth" : "auto" });
     el.querySelector<HTMLElement>(
       ".acc-body input, .acc-body select, .acc-body textarea, .acc-foot .btn-primary",
     )?.focus({ preventScroll: true });
@@ -335,8 +341,8 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
   const startOnboarding = () =>
     run(() =>
       simulated
-        ? conn.cmd("simulation:start", {}, "Simulation started — now LIVE")
-        : conn.cmd("onboarding:start", {}, "Onboarding started — now LIVE"),
+        ? conn.cmd("simulation:start", {}, "Simulation started: now live")
+        : conn.cmd("onboarding:start", {}, "Onboarding started: now live"),
     );
 
   const next = () => {
@@ -422,7 +428,7 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
       case KEYSHEET:
         return keySheet ? "printed ✓" : "print, fill in names by hand, store separately";
       case START:
-        return "locks the seats and flips this tab to LIVE";
+        return "locks the seats and flips this tab to Live";
       default:
         return "";
     }
@@ -445,7 +451,7 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
       case KEYSHEET:
         return "skipped: no participants, so no names or codes";
       case START:
-        return "locks the seats, starts round 1 with the agents and flips this tab to LIVE";
+        return "locks the seats, starts round 1 with the agents and flips this tab to Live";
       default:
         return null;
     }
@@ -518,11 +524,13 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
             {fakes.length > 0 && (
               <Callout icon="fake">
                 Seat {fakes.join(", ")} {fakes.length === 1 ? "is a" : "are"} fake player
-                {fakes.length === 1 ? "" : "s"}: listed as FAKE PLAYER on the sheet, with no code and no name.
+                {fakes.length === 1 ? "" : "s"}: listed as “FAKE PLAYER” on the sheet, with no code and no
+                name.
               </Callout>
             )}
             <div className="row">
               <Button
+                variant="quiet"
                 icon="print"
                 tip="Open the printable sheet of seats and participant codes; names are written on it by hand, never typed"
                 onClick={() => conn.openPrintable(`/api/sessions/${sessionId}/print/keysheet`)}
@@ -566,7 +574,7 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
               player to{" "}
               {onboardingStepsText(ls.config, { mic_check: "the mic check", briefing: "the briefing" }) ||
                 "the waiting screen"}
-              . The tab then switches to <span className="t-live strong">LIVE</span>.
+              . The tab then switches to <span className="t-live strong">Live</span>.
               {fakes.length > 0 && " Fake players skip onboarding and are ready at once."}
             </Callout>
           </div>
@@ -616,8 +624,8 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
               <span className="mono">{ls.config.simulation.seed}</span>). Rounds after the first start{" "}
               {ls.config.roundAdvance === "auto"
                 ? `automatically after ${ls.config.autoAdvanceDelaySec} s`
-                : "when you start them in LIVE"}
-              . The tab switches to <span className="t-live strong">LIVE</span>.
+                : "when you start them in Live"}
+              . The tab switches to <span className="t-live strong">Live</span>.
             </Callout>
           </div>
         );
@@ -653,9 +661,9 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
       <nav ref={wayRef} className="wayfinder" aria-label="Session setup steps">
         <div className="row">
           <Icon name="setup" />
-          <span className="strong upper">Session setup</span>
-          <span className="strong">
-            ▶ STEP {stepNum(step)}/{STEP_COUNT} · {steps[step]!.title.toUpperCase()}
+          <span className="strong">Session setup</span>
+          <span>
+            ▶ Step {stepNum(step)}/{STEP_COUNT} · {steps[step]!.title}
           </span>
           {simulated && <StatusTag icon="simulation">simulated players</StatusTag>}
           <span className="spacer" />
@@ -694,7 +702,7 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
                 aria-current={i === step ? "step" : undefined}
                 disabled={i === step || !reachable(i)}
                 onClick={() => goTo(i)}
-                title={`${stepNum(i)} ${def.title}${locked(i) ? " (locked)" : skipped(i) ? " (skipped)" : ""}`}
+                data-tip={`${stepNum(i)} ${def.title}${locked(i) ? " (locked)" : skipped(i) ? " (skipped)" : ""}`}
               >
                 {glyphOf(i)} {stepNum(i)} {def.label}
               </button>
@@ -703,8 +711,8 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
         </div>
       </nav>
       {!lobby && st && isFinalPhase(st.phase) && (
-        <p className="small muted" style={{ margin: 0 }}>
-          Previous session {st.sessionId} is {st.phase}. Its data is in DATABASE; configure the next one
+        <p className="small muted m-0">
+          Previous session {st.sessionId} is {st.phase}. Its data is in Database; configure the next one
           below.
         </p>
       )}
@@ -732,7 +740,7 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
                 aria-expanded={isCurrent}
                 disabled={isCurrent || !reachable(i)}
                 onClick={() => goTo(i)}
-                title={isLocked ? "Locked: the session has been created" : undefined}
+                data-tip={isLocked ? "Locked: the session has been created" : undefined}
               >
                 <span className="glyph">{glyph}</span>
                 <span className="num">{stepNum(i)}</span>
@@ -750,7 +758,12 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
                 <div className="acc-body" onKeyDown={onBodyKey}>
                   {body(i)}
                   <div className="acc-foot">
-                    <Button icon="back" disabled={i === 0 || (lobby && i === CONNECT)} onClick={back}>
+                    <Button
+                      variant="quiet"
+                      icon="back"
+                      disabled={i === 0 || (lobby && i === CONNECT)}
+                      onClick={back}
+                    >
                       Back
                     </Button>
                     <span className="spacer" />

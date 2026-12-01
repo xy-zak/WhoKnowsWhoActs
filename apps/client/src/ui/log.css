@@ -1,0 +1,1506 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+ * Who Knows, Who Acts? — the harness look (docs/UI-RULES.md).
+ *
+ * Every screen except the play screen: the landing page, the participant's
+ * onboarding and end screens, and the whole facilitator. It is the design
+ * log's look (design-log/assets/changelog.css): a white page, near-black ink,
+ * hairlines, warm paper for bars, Allo (a variable font whose roundness is the
+ * only motion), [ quiet ] controls and ruled action boxes, Allo's own glyphs as
+ * icons.
+ *
+ * How this file works
+ *  - Scope: every rule sits inside the one :root[data-ui="log"] block below. The
+ *    play screen sets data-ui="game" and keeps theme.css and crt.css (the
+ *    terminal look, docs/AESTHETIC-RULES.md).
+ *  - Cascade: theme.css and crt.css are the base for both looks and sit in the
+ *    "game" cascade layer (ui/styles.css). This file is unlayered, so any rule
+ *    here beats them whatever their specificity: a selector here only needs to
+ *    be as specific as the other rules in this file.
+ *  - Values: colours come ONLY from the tokens in ui/tokens.ts (LOG_THEMES);
+ *    sizes, weights, tracking, spacing, strokes and timings ONLY from the
+ *    tokens at the top of the block. Never write a raw value twice: add a token.
+ *  - Recipes: what several components share (the label and title type, the
+ *    tones, roundness on hover, the tab underline, ink boxes, floating cards,
+ *    paper bars) is written once, in "recipes", before the components; a
+ *    component's own rule then only says what is its own.
+ *  - Class names are the same in both looks, so components and tests do not
+ *    change with the look.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+@font-face {
+  font-family: "Allo";
+  src: url("./fonts/AlloVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* roundness: registered so it animates; hovered or current things round off (never shifts the layout) */
+@property --rond {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 30;
+}
+/* a component's one colour (ink, + teal, − red, a status): set by its tone class, never inherited */
+@property --tone {
+  syntax: "*";
+  inherits: false;
+}
+
+/* what each look shows: glyph icons (.gicon) and .only-log only in this look, .only-game only in the game */
+:root:not([data-ui="log"]) .only-log,
+:root:not([data-ui="log"]) .gicon,
+.brand-short {
+  display: none;
+}
+
+:root[data-ui="log"] {
+  /* ═══ tokens ═══ */
+  --font: "Allo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* the design log's root size: 16 px, growing with the screen (1920 × 1080: ×1.12 · 2560 × 1440: ×1.36) */
+  --root: max(16px, min(calc(6.4px + 0.6vw), calc(6.4px + 1.0667vh)));
+  font-size: var(--root);
+  /* type scale (docs/UI-RULES.md § 2.1) */
+  --fs-key: 0.6875rem;
+  --fs-micro: 0.75rem;
+  --fs-meta: 0.8125rem;
+  --fs-small: 0.875rem;
+  --fs-body: 1rem;
+  --fs-title: 1.1875rem;
+  --fs-heading: 1.625rem;
+  /* weights (§ 2.2): the only five */
+  --fw-regular: 400; /* text, titles */
+  --fw-label: 450; /* small uppercase labels, buttons, page headings */
+  --fw-medium: 500; /* status tags, inline code */
+  --fw-strong: 600; /* emphasis, key values, h3, the current step, popup titles */
+  --fw-display: 900; /* the welcome title and the client number only */
+  /* tracking: small uppercase labels open up, titles close in */
+  --ls-label: 0.02em;
+  --ls-title: -0.01em;
+  /* spacing grid */
+  --s1: 0.25rem;
+  --s2: 0.5rem;
+  --s3: 0.75rem;
+  --s4: 1rem;
+  --s5: 1.5rem;
+  /* shape: square corners, hairlines; --stroke draws marks (checkboxes, dots, the focus ring) */
+  --radius: 0;
+  --stroke: 0.09375rem;
+  --target: 1.5rem; /* the smallest click target (§ 16) */
+  --statusbar-h: 2rem;
+  --top-h: 3.5rem;
+  --gutter: 1.0625rem;
+  --shadow: 0 1.375rem 3.75rem -28px rgb(0 0 0 / 0.3), 0 0.5rem 1.5rem -1rem rgb(0 0 0 / 0.18);
+  /* motion (§ 14) */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t-color: 0.2s; /* a control's colours on hover */
+  --t-fade: 0.25s; /* a word's colour, a bracket opening */
+  --t-rond: 0.35s; /* roundness */
+  --t-line: 0.5s; /* an underline growing */
+  /* biome-ignore lint/correctness/noMissingVarFunction: this names the --rond property, for transition lists */
+  --round-off: --rond var(--t-rond) var(--ease);
+  /* the hairline rules (.rule-top, .rule-bottom) are solid here */
+  --rule-style: solid;
+  /* the page keeps room for its scrollbar, so nothing shifts when it appears or a popup stills the page */
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent;
+
+  /* Large: the whole page one step up (every size is in rem) */
+  &[data-scale="large"] {
+    font-size: calc(var(--root) * 1.25);
+  }
+  &[data-font="dyslexic"] {
+    --font: "OpenDyslexic", "Comic Sans MS", sans-serif;
+  }
+  &[data-font="system"] {
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  & *,
+  & *::before,
+  & *::after {
+    font-variation-settings: "ROND" var(--rond);
+  }
+
+  /* ═══ what shows: glyphs, not line icons (the map's own controls keep theirs). A state glyph (● ○)
+     marks a state, never an action; section titles and step heads are words alone ═══ */
+  .only-game,
+  svg.icon,
+  .map-controls .gicon,
+  .btn .gicon-state,
+  .panel-title .gicon,
+  .acc-head .gicon {
+    display: none;
+  }
+  .map-controls svg.icon,
+  .btn-icon:not(:has(.gicon:not(.gicon-state))) svg.icon {
+    display: inline-block;
+  }
+  .gicon {
+    display: inline-block;
+    min-width: 1em;
+    text-align: center;
+    line-height: 1;
+    font-style: normal;
+  }
+
+  /* ═══ base ═══ */
+  & body {
+    font-family: var(--font);
+    font-size: var(--fs-body);
+    line-height: 1.5;
+    color: var(--text);
+    background: var(--bg);
+    caret-color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  & a:not(.btn) {
+    color: inherit;
+    text-decoration: none;
+    border-bottom: 1px solid var(--frame);
+    transition: border-color var(--t-color);
+  }
+  & a:not(.btn):hover {
+    border-bottom-color: var(--text);
+  }
+  /* codes and ids (WK-…, S-…): tabular figures and a slashed zero, never a second font */
+  & code,
+  .mono {
+    font-family: var(--font);
+    font-feature-settings: "tnum", "zero";
+  }
+  & code {
+    padding: 0.05em 0.3em;
+    background: var(--sunken);
+    font-size: 0.92em;
+    font-weight: var(--fw-medium);
+  }
+  ::selection {
+    background: var(--text);
+    color: var(--bg);
+  }
+  :focus-visible {
+    outline: var(--stroke) solid var(--focus);
+    outline-offset: 0.1875rem;
+  }
+  ::placeholder {
+    color: var(--faint);
+    opacity: 1;
+  }
+
+  /* ═══ scrolling (§ 13): one scroll per page, nothing hides under the sticky bars ═══ */
+  &:has(.topbar) {
+    scroll-padding-top: calc(var(--top-h) + var(--wayfinder-h, 0px) + var(--s2));
+  }
+  /* the page under a popup stays still */
+  &:has(body > .backdrop) {
+    overflow: hidden;
+  }
+  /* inner scroll areas stop at their ends instead of moving the page on */
+  .scroll-area,
+  .popup-body,
+  .backdrop {
+    overscroll-behavior: contain;
+  }
+  /* a wide table scrolls inside its own box, never the page */
+  .scroll-x {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  /* ═══ recipes: written once, shared by every component listed ═══ */
+
+  /* Title type (§ 2.1 Title): large, regular, closed up, sentence case */
+  & h2,
+  .panel-title,
+  .tab,
+  .acc-head,
+  .next-action .prompt,
+  .popup-title {
+    font-size: var(--fs-title);
+  }
+  & h1,
+  & h2,
+  & h3,
+  .brand,
+  .panel-title,
+  .tab,
+  .acc-head,
+  .acc-head .title,
+  .next-action .prompt,
+  .popup-title {
+    font-weight: var(--fw-regular);
+    letter-spacing: var(--ls-title);
+    text-transform: none;
+  }
+
+  /* Emphasis (§ 2.2): weight 600 at the size around it. Before the label type, which a label keeps
+     even when it is also .strong */
+  .strong,
+  & strong,
+  & b {
+    font-weight: var(--fw-strong);
+  }
+
+  /* Label type (§ 2.1 Micro and Meta): small, uppercase, a little heavier, opened up, faint.
+     Each label sets only its size. */
+  .label,
+  .panel.nested .panel-title,
+  .popup-step,
+  .segmented legend,
+  table.grid th,
+  .acc-head .num {
+    font-weight: var(--fw-label);
+    letter-spacing: var(--ls-label);
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+  .upper {
+    text-transform: uppercase;
+    letter-spacing: var(--ls-label);
+  }
+
+  /* Tones (§ 3.3): a status class sets the one colour its component draws in (text, dot or rule) */
+  .tag.live,
+  .tag.ok,
+  .callout.live,
+  .rec-banner.live,
+  .read-aloud.live {
+    --tone: var(--live);
+  }
+  .tag.warn,
+  .callout.warn,
+  .rec-banner.warn {
+    --tone: var(--warn);
+  }
+  .tag.danger,
+  .callout.danger,
+  .rec-banner.danger {
+    --tone: var(--danger);
+  }
+
+  /* Roundness (§ 14): what is hovered, focused or current rounds off. Each of these lists
+     var(--round-off) in its transition. */
+  .btn:hover:not(:disabled),
+  .btn:focus-visible:not(:disabled),
+  .tab:hover,
+  .tab.active,
+  .segmented-opt:hover,
+  .segmented-opt.on,
+  .acc-head:hover:not(:disabled),
+  .stepper li.current button,
+  .stepper li.done.clickable button:hover,
+  .wayfinder-strip button.current,
+  .wayfinder-strip button:hover:not(:disabled),
+  .statusbar button.seg:hover,
+  .live-indicator:hover,
+  & summary:hover {
+    --rond: 100;
+  }
+
+  /* Choices set like tabs (top-bar tabs, sub-tabs, display options): faint words, ink when hovered
+     or chosen, the chosen one underlined by a hairline that grows from the left */
+  .tab,
+  .segmented-opt {
+    position: relative;
+    color: var(--faint);
+    background: none;
+    border: 0;
+    transition:
+      color var(--t-fade),
+      var(--round-off);
+  }
+  .tab:hover,
+  .tab.active,
+  .segmented-opt:hover,
+  .segmented-opt.on {
+    color: var(--text);
+    background: none;
+  }
+  .tab::after,
+  .segmented-opt::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: var(--text);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform var(--t-line) var(--ease);
+  }
+  .tab.active::after,
+  .segmented-opt.on::after {
+    transform: none;
+  }
+
+  /* Ink boxes (toasts, tooltips): small, the page's colours inverted */
+  .toast,
+  .tooltip {
+    color: var(--bg);
+    background: var(--text);
+    border: 0;
+  }
+
+  /* Floating cards (popups, the participant's Display panel): the page's white, framed in ink, lifted */
+  .popup,
+  .display-panel {
+    background: var(--panel);
+    border: 1px solid var(--text);
+    box-shadow: var(--shadow);
+  }
+
+  /* Paper bars (the top bar, the setup wayfinder): full bleed, frosted, no frame */
+  .topbar,
+  .wayfinder {
+    margin: 0 calc(-1 * var(--gutter));
+    backdrop-filter: blur(0.5rem);
+    border: 0;
+  }
+
+  /* Ruled notes (callouts, the recording banner, a sentence to read aloud): paper with a rule in the
+     tone at the left */
+  .callout,
+  .rec-banner,
+  .read-aloud {
+    font-size: var(--fs-small);
+    background: var(--sunken);
+    border: 0;
+    border-left: 2px solid var(--tone);
+  }
+
+  /* Display type: the two big things, heavy and round (the welcome title, the client number) */
+  .display-title,
+  .client-number {
+    font-weight: var(--fw-display);
+    font-variation-settings:
+      "ROND" 100,
+      "opsz" 32;
+  }
+
+  /* ═══ headings (after the title recipe, which they adjust) ═══ */
+  & h1,
+  & h2,
+  & h3 {
+    line-height: 1.25;
+  }
+  & h1 {
+    font-size: var(--fs-heading);
+    font-weight: var(--fw-label);
+  }
+  & h3 {
+    font-size: var(--fs-body);
+    font-weight: var(--fw-strong);
+    letter-spacing: 0;
+  }
+
+  /* ═══ layout ═══ */
+  .grid-2 {
+    gap: 0 2rem;
+  }
+  .split-3-2 {
+    gap: 0 2.5rem;
+  }
+  /* the welcome title (display type) */
+  .display-title {
+    margin: 0;
+    font-size: clamp(2.75rem, min(7vw, 12vh), 6rem);
+    line-height: 0.92;
+    letter-spacing: 0;
+  }
+
+  /* ═══ sections (Panel): a title over a hairline, no box ═══ */
+  .panel {
+    position: relative;
+    display: flow-root;
+    background: none;
+    border: 0;
+    border-top: 1px solid var(--frame);
+    padding: 0 0 var(--s3);
+    margin-top: 1.25rem;
+  }
+  .panel-title,
+  .panel-actions {
+    background: none;
+    transform: none;
+    padding: 0;
+    line-height: 1.3;
+  }
+  .panel-title {
+    position: static;
+    display: flex;
+    min-height: 3rem;
+    gap: 0.4em;
+    color: var(--text);
+  }
+  .panel-title::before {
+    content: none;
+  }
+  .panel-actions {
+    top: 0;
+    right: 0;
+    height: 3rem;
+    gap: var(--s3);
+    font-size: var(--fs-meta);
+  }
+  /* one level down: a small label over a hairline */
+  .panel.nested {
+    margin-top: var(--s3);
+  }
+  .panel.nested .panel-title,
+  .panel.nested .panel-actions {
+    min-height: 2.25rem;
+    height: auto;
+  }
+  .panel.nested .panel-title {
+    font-size: var(--fs-meta);
+  }
+  .panel.nested .panel-actions {
+    top: var(--s1);
+  }
+  .panel.flush {
+    padding: 0;
+  }
+
+  /* ═══ controls. One look per kind of control, everywhere (§ 7):
+   *  1. quiet    [ Label ]  moves, shows or closes; never changes data (.btn-quiet)
+   *  2. action   a ruled box in its tone that fills on hover: changes something (.btn, the default);
+   *              teal + adds something (.btn-add), red − deletes (.btn-danger, last in its row, asks first)
+   *  3. solid    the box filled: the view's one most likely next action (.btn-primary), or a red
+   *              irreversible confirm (.btn-danger-solid)
+   *  4. dropdown VALUE ⌄ (select) · 5. field: a line under it, ink when focused ═══ */
+  .btn {
+    --tone: var(--text);
+    min-height: var(--target);
+    gap: 0.4em;
+    font-size: var(--fs-meta);
+    font-weight: var(--fw-label);
+    text-transform: uppercase;
+    letter-spacing: var(--ls-label);
+    line-height: 1.4;
+    color: var(--tone);
+    background: var(--panel);
+    border: 1px solid var(--tone);
+    padding: 0.1875rem var(--s2);
+    transition:
+      background var(--t-color),
+      color var(--t-color),
+      border-color var(--t-color),
+      var(--round-off);
+  }
+  .btn-add {
+    --tone: var(--add);
+  }
+  .btn-danger,
+  .btn-danger-solid {
+    --tone: var(--danger);
+  }
+  .btn-primary {
+    --tone: var(--primary);
+  }
+  .btn-live {
+    --tone: var(--live);
+  }
+  .btn::before,
+  .btn::after {
+    content: none;
+  }
+  .btn:hover:not(:disabled),
+  .btn:focus-visible:not(:disabled) {
+    background: var(--tone);
+    border-color: var(--tone);
+    color: var(--on-accent);
+    filter: none;
+  }
+  /* solid: filled at rest, a shade lighter on hover */
+  .btn-primary,
+  .btn-live,
+  .btn-danger-solid {
+    background: var(--tone);
+    color: var(--on-accent);
+  }
+  .btn-primary:hover:not(:disabled),
+  .btn-live:hover:not(:disabled),
+  .btn-danger-solid:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--tone) 84%, var(--panel));
+  }
+  .btn:disabled {
+    opacity: 1;
+    color: var(--faint);
+    border-color: var(--frame);
+    background: var(--panel);
+    cursor: default;
+  }
+  .btn-primary:disabled {
+    background: var(--frame);
+  }
+  /* the sign that says what an action box does, when it has no glyph of its own */
+  .btn-add:not(:has(.gicon:not(.gicon-state)))::before {
+    content: "+" / "";
+  }
+  .btn-danger:not(:has(.gicon:not(.gicon-state)))::before,
+  .btn-danger-solid:not(:has(.gicon:not(.gicon-state)))::before {
+    content: "\2212" / "";
+  }
+  .btn.lg {
+    font-size: var(--fs-body);
+    text-transform: none;
+    letter-spacing: 0;
+    padding: 0.4375rem var(--s4);
+  }
+  .btn.sm {
+    font-size: var(--fs-micro);
+    padding: 0.0625rem 0.375rem;
+    gap: 0.3em;
+  }
+  /* quiet: [ Label ], the brackets open up on hover (the Button gives "ghost" this class too) */
+  .btn-quiet {
+    border: 0;
+    background: none;
+    padding: 0.1875rem 0;
+  }
+  .btn-quiet:hover:not(:disabled),
+  .btn-quiet:focus-visible:not(:disabled) {
+    background: none;
+    color: var(--text);
+  }
+  .btn-quiet:not(.btn-icon)::before {
+    content: "[" / "";
+    margin-right: 0.15em;
+  }
+  .btn-quiet:not(.btn-icon)::after {
+    content: "]" / "";
+    margin-left: 0.15em;
+  }
+  .btn-quiet::before,
+  .btn-quiet::after {
+    color: var(--faint);
+    font-weight: var(--fw-label);
+    transition:
+      margin var(--t-fade) var(--ease),
+      color var(--t-fade);
+  }
+  .btn-quiet:hover:not(:disabled)::before {
+    margin-right: 0.45em;
+    color: var(--text);
+  }
+  .btn-quiet:hover:not(:disabled)::after {
+    margin-left: 0.45em;
+    color: var(--text);
+  }
+  .btn-quiet:disabled {
+    background: none;
+    color: var(--frame);
+  }
+  /* icon-only: the glyph alone (✕, ←, →) */
+  .btn-icon {
+    min-width: var(--target);
+    justify-content: center;
+    border-color: transparent;
+    background: none;
+    color: var(--muted);
+    padding: 0.125rem 0.3125rem;
+  }
+  .btn-icon:hover:not(:disabled),
+  .btn-icon:focus-visible:not(:disabled) {
+    background: none;
+    border-color: transparent;
+    color: var(--text);
+  }
+  .btn-icon.btn-primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--on-accent);
+  }
+  /* a toggle that is on (e.g. a chosen filter) */
+  .btn.active {
+    background: var(--sunken);
+    border-color: var(--text);
+    color: var(--text);
+    font-weight: var(--fw-strong);
+  }
+  /* the map keeps its own controls: small ruled boxes with the line icons */
+  .map-controls .btn {
+    padding: var(--s1);
+    border: 1px solid var(--control);
+    background: var(--panel);
+    color: var(--text);
+  }
+  .map-controls .btn:hover:not(:disabled) {
+    border-color: var(--text);
+    background: var(--panel);
+    color: var(--text);
+  }
+
+  & kbd {
+    font-size: var(--fs-key);
+    font-weight: var(--fw-label);
+    line-height: 1.35;
+    padding: 0 0.35em;
+    border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+    opacity: 1;
+    font-feature-settings: "tnum";
+  }
+
+  /* ═══ fields: typed in place, a line under each (a box for a textarea) ═══ */
+  & input[type="text"],
+  & input[type="number"],
+  & input[type="password"],
+  & input[type="search"],
+  & input:not([type]),
+  & select,
+  & textarea {
+    font-size: var(--fs-body);
+    color: var(--text);
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--control);
+    padding: var(--s1) 0;
+    transition:
+      border-color var(--t-color),
+      box-shadow var(--t-color);
+  }
+  & textarea {
+    border: 1px solid var(--control);
+    padding: var(--s2) 0.625rem;
+  }
+  & input:hover:not(:disabled),
+  & select:hover:not(:disabled),
+  & textarea:hover:not(:disabled) {
+    border-color: var(--text);
+  }
+  & input[type="text"]:focus,
+  & input[type="number"]:focus,
+  & input[type="password"]:focus,
+  & input[type="search"]:focus,
+  & input:not([type]):focus,
+  & select:focus {
+    outline: none;
+    border-bottom-color: var(--text);
+    box-shadow: 0 1px 0 var(--text);
+  }
+  & textarea:focus {
+    outline: none;
+    border-color: var(--text);
+    box-shadow: 0 0 0 1px var(--text);
+  }
+  & input:disabled,
+  & select:disabled,
+  & textarea:disabled {
+    color: var(--faint);
+    border-color: var(--frame);
+  }
+  /* dropdown: VALUE ⌄ (the browser's own list keeps its keyboard and screen-reader behaviour) */
+  & select {
+    appearance: none;
+    padding-right: 1.4em;
+    background:
+      no-repeat right 0.1em center / 0.7em
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23858585' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    cursor: pointer;
+  }
+  & option {
+    background: var(--panel);
+    color: var(--text);
+  }
+  /* checkbox □ → ■ ✓ and radio ○ → ●, drawn like the design tree's open and closed points */
+  & input[type="checkbox"],
+  & input[type="radio"] {
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    flex: none;
+    width: 1em;
+    height: 1em;
+    margin: 0.2em 0 0;
+    border: var(--stroke) solid var(--text);
+    border-radius: 0;
+    background: var(--panel);
+    cursor: pointer;
+    transition: background var(--t-color);
+  }
+  & input[type="radio"] {
+    border-radius: 50%;
+  }
+  & input[type="checkbox"]::before {
+    content: "";
+    width: 0.55em;
+    height: 0.3em;
+    margin-top: -0.12em;
+    border: solid var(--on-accent);
+    border-width: 0 0 0.12em 0.12em;
+    transform: rotate(-45deg);
+    opacity: 0;
+  }
+  & input[type="radio"]::before {
+    content: "";
+    width: 0.45em;
+    height: 0.45em;
+    border-radius: 50%;
+    background: var(--on-accent);
+    opacity: 0;
+  }
+  & input[type="checkbox"]:checked,
+  & input[type="radio"]:checked {
+    background: var(--text);
+  }
+  & input[type="checkbox"]:checked::before,
+  & input[type="radio"]:checked::before {
+    opacity: 1;
+  }
+  & input[type="checkbox"]:disabled,
+  & input[type="radio"]:disabled {
+    border-color: var(--faint);
+    cursor: default;
+  }
+  & input[type="checkbox"]:disabled:checked,
+  & input[type="radio"]:disabled:checked {
+    background: var(--faint);
+  }
+  & input[type="range"] {
+    accent-color: var(--text);
+  }
+  /* forced colours drop author backgrounds: give the browser its own boxes back */
+  @media (forced-colors: active) {
+    & input[type="checkbox"],
+    & input[type="radio"],
+    & select {
+      appearance: auto;
+    }
+  }
+  /* a disclosure (details): its summary is a .label, with room to click; ink on hover */
+  & summary {
+    padding: var(--s1) 0;
+    cursor: pointer;
+    transition: var(--round-off);
+  }
+  & summary:hover {
+    color: var(--text);
+  }
+  .field {
+    gap: 0.125rem;
+  }
+  .label {
+    font-size: var(--fs-meta);
+  }
+  .hint {
+    color: var(--muted);
+  }
+  .check {
+    gap: 0.625rem;
+  }
+  .check input {
+    margin-top: 0.25em;
+  }
+
+  /* ═══ tables: ruled rows, small uppercase heads ═══ */
+  table.grid {
+    font-size: var(--fs-small);
+  }
+  table.grid th,
+  table.grid td {
+    border-bottom: 1px solid var(--frame);
+    padding: 0.4375rem var(--s3) 0.4375rem 0;
+  }
+  table.grid th {
+    font-size: var(--fs-micro);
+    background: var(--panel);
+    padding-top: var(--s1);
+  }
+  table.grid tbody tr:hover {
+    background: var(--sunken);
+  }
+  table.grid tr.selected {
+    background: var(--sunken);
+    box-shadow: inset 2px 0 0 var(--text);
+  }
+  table.grid tr.selected td:first-child {
+    padding-left: var(--s2);
+  }
+
+  /* ═══ status: a dot (filled = running or done, outlined = waiting) or a glyph, then a small label.
+   *  No brackets: brackets belong to quiet controls only ═══ */
+  .tag {
+    --tone: var(--muted);
+    gap: 0.4em;
+    font-size: var(--fs-micro);
+    font-weight: var(--fw-medium);
+    letter-spacing: var(--ls-label);
+    color: var(--tone);
+  }
+  .tag.primary {
+    --tone: var(--text);
+  }
+  .tag::before {
+    content: "" / "";
+    display: inline-block;
+    flex: none;
+    width: 0.5em;
+    height: 0.5em;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 var(--stroke) currentColor;
+  }
+  .tag::after {
+    content: none;
+  }
+  .tag.live::before,
+  .tag.ok::before,
+  .tag.primary::before,
+  .tag.danger::before {
+    background: currentColor;
+  }
+  .tag:has(.gicon)::before {
+    content: none;
+  }
+  .rec-banner .tag {
+    font-size: var(--fs-meta);
+  }
+  .tag.solid-live {
+    padding: 0.0625rem 0.4em;
+    color: var(--on-accent);
+    background: var(--live);
+  }
+  .tag.solid-live::before {
+    content: "" / "";
+    background: currentColor;
+  }
+  .chip {
+    gap: 0.25em;
+    padding: 0 0.4em;
+    border: 1px solid var(--frame);
+    background: none;
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .seat-dot {
+    width: 0.6em;
+    height: 0.6em;
+  }
+  /* quotas: filled and outlined dots, the numbers always written */
+  .ascii-progress {
+    letter-spacing: 0;
+  }
+  .ascii-progress i {
+    display: inline-block;
+    font-style: normal;
+    width: 0.45rem;
+    height: 0.45rem;
+    margin-right: 0.18rem;
+    border-radius: 50%;
+    font-size: 0;
+    vertical-align: 0.06em;
+  }
+  .ascii-progress .on {
+    color: var(--text);
+  }
+  .ascii-progress .on i {
+    background: currentColor;
+  }
+  .ascii-progress .off i {
+    box-shadow: inset 0 0 0 1.25px var(--faint);
+  }
+  .ascii-progress.full .on {
+    color: var(--live);
+  }
+
+  /* ═══ steppers: words joined by a hairline; the current one ink and underlined ═══ */
+  .stepper {
+    row-gap: var(--s1);
+  }
+  .stepper li + li::before {
+    content: "" / "";
+    display: inline-block;
+    width: 1.25rem;
+    height: 1px;
+    margin: 0 var(--s2);
+    background: var(--frame);
+  }
+  .stepper button {
+    gap: 0.35em;
+    padding: 0.125rem 0;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--faint);
+    transition:
+      color var(--t-fade),
+      var(--round-off);
+  }
+  .stepper li.done button {
+    color: var(--muted);
+  }
+  .stepper li.done .glyph {
+    color: var(--live);
+  }
+  .stepper li.done.clickable button:hover {
+    color: var(--text);
+    text-decoration: none;
+  }
+  .stepper li.current button {
+    color: var(--text);
+    font-weight: var(--fw-strong);
+    box-shadow: inset 0 -1px 0 var(--text);
+  }
+  .stepper .glyph {
+    width: 1em;
+    text-align: center;
+  }
+
+  /* ═══ popups: a floating card over the veiled page ═══ */
+  .backdrop {
+    background: color-mix(in srgb, var(--bg) 72%, transparent);
+    backdrop-filter: blur(var(--s1));
+  }
+  .popup {
+    /* in rem (Popup), so a popup grows with the page; a little wider for the harness's larger type */
+    width: min(calc(var(--popup-w, 47.5rem) * 1.15), 100%);
+  }
+  .popup-head {
+    gap: var(--s3);
+    padding: var(--s4) 1.375rem var(--s1);
+    background: none;
+    border-bottom: 0;
+  }
+  .popup-title {
+    gap: 0.4em;
+    font-weight: var(--fw-strong);
+  }
+  .popup-step {
+    font-size: var(--fs-micro);
+  }
+  .popup-stepper {
+    padding: var(--s1) 1.375rem 0.625rem;
+    border-bottom: 1px solid var(--frame);
+  }
+  .popup-body {
+    gap: 0.875rem;
+    padding: var(--s3) 1.375rem 1.125rem;
+  }
+  .popup-foot {
+    gap: var(--s3);
+    padding: var(--s3) 1.375rem;
+    background: none;
+    border-top: 1px solid var(--frame);
+  }
+  .popup.tone-danger {
+    border-color: var(--danger);
+  }
+
+  /* ═══ the page: paper top bar, sections, paper status bar ═══ */
+  .app-shell {
+    padding: 0 var(--gutter) calc(var(--statusbar-h) + 2.5rem);
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    height: var(--top-h);
+    padding: 0 var(--gutter);
+    gap: 0.875rem;
+    font-size: var(--fs-title);
+    background: color-mix(in srgb, var(--sunken) 92%, transparent);
+  }
+  .brand {
+    white-space: nowrap;
+  }
+  .brand .faint {
+    margin-left: 0.3em;
+  }
+  .tabs {
+    align-self: stretch;
+    gap: var(--s5);
+  }
+  .tab {
+    gap: 0.35em;
+    padding: 0;
+  }
+  .tab kbd {
+    display: none;
+  }
+  .subtabs {
+    display: flex;
+    align-items: stretch;
+    gap: var(--s5);
+    min-height: 3rem;
+  }
+  .subtabs .tab {
+    font-size: var(--fs-body);
+  }
+  .live-indicator {
+    min-height: var(--target);
+    gap: 0.45em;
+    font-size: var(--fs-micro);
+    font-weight: var(--fw-medium);
+    letter-spacing: var(--ls-label);
+    text-transform: uppercase;
+    padding: 0.125rem var(--s2);
+    transition: var(--round-off);
+  }
+  .live-dot {
+    width: 0.45em;
+    height: 0.45em;
+  }
+  .statusbar {
+    padding: 0 calc(var(--gutter) - 0.625rem);
+    font-size: var(--fs-meta);
+    background: var(--sunken);
+    border-top: 1px solid var(--frame);
+  }
+  .statusbar .seg {
+    gap: 0.35em;
+    padding: 0 0.625rem;
+  }
+  .statusbar button.seg {
+    align-self: stretch;
+    transition:
+      color var(--t-color),
+      var(--round-off);
+  }
+  .statusbar button.seg:hover {
+    background: var(--hover);
+  }
+
+  /* ═══ toasts and tooltips: ink boxes ═══ */
+  .toasts {
+    left: var(--gutter);
+    right: auto;
+    bottom: calc(var(--statusbar-h) + var(--gutter));
+  }
+  .toast {
+    max-width: min(32rem, calc(100vw - 2 * var(--gutter)));
+    padding: 0.4375rem var(--s3);
+    font-size: var(--fs-body);
+    box-shadow: var(--shadow);
+  }
+  .toast.error {
+    color: var(--on-accent);
+    background: var(--danger);
+  }
+  .toast .lvl {
+    margin-right: 0.5em;
+    font-weight: var(--fw-strong);
+    color: inherit;
+  }
+  .tooltip {
+    max-width: min(22.5rem, calc(100vw - var(--s4)));
+    padding: var(--s1) var(--s2);
+    font-size: var(--fs-micro);
+    line-height: 1.45;
+    box-shadow: none;
+  }
+
+  /* ═══ callouts and banners: ruled notes ═══ */
+  .callout {
+    --tone: var(--text);
+    padding: 0.625rem 0.875rem;
+  }
+  .callout .gicon {
+    margin-top: 0.1em;
+  }
+  .rec-banner {
+    --tone: var(--control);
+    padding: 0.375rem 0.875rem;
+  }
+  .read-aloud {
+    --tone: var(--text);
+    font-size: var(--fs-title);
+    font-weight: var(--fw-strong);
+  }
+
+  /* ═══ the NEXT panel ═══ */
+  .next-action {
+    gap: var(--s3) 1.25rem;
+  }
+  .next-action .prompt {
+    color: var(--text);
+  }
+  .next-action .prompt::before {
+    content: none;
+  }
+
+  /* ═══ reading text (consent, briefing): the design log's notes ═══ */
+  .markdown {
+    line-height: 1.55;
+  }
+  .markdown h1,
+  .markdown h2,
+  .markdown h3 {
+    margin: 1.4em 0 0.5em;
+    line-height: 1.3;
+    letter-spacing: normal;
+  }
+  .markdown h1 {
+    margin-top: 0.4em;
+    font-size: var(--fs-heading);
+    font-weight: var(--fw-label);
+  }
+  .markdown h2 {
+    font-size: 1.25rem;
+    font-weight: var(--fw-label);
+  }
+  .markdown h3 {
+    font-size: 1.0625rem;
+    font-weight: var(--fw-strong);
+  }
+  .markdown blockquote {
+    margin: 0 0 1em;
+    padding: 0.125rem 0 0.125rem 0.875rem;
+    background: none;
+    border-left: 1px solid var(--text);
+    color: var(--muted);
+  }
+  .markdown ul {
+    padding-left: 1.2em;
+  }
+  .markdown li::marker {
+    content: normal;
+    color: var(--faint);
+  }
+
+  /* ═══ the map: drawn as in the game (same shapes, colours and figures); only its frame follows the page ═══ */
+  .map-wrap {
+    border: 1px solid var(--frame);
+  }
+  &:not([data-font="dyslexic"]):not([data-font="system"]) .map-wrap {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-variant-numeric: normal;
+  }
+  .map-wrap * {
+    font-variation-settings: normal;
+  }
+  .legend {
+    gap: 0.375rem var(--s4);
+  }
+  .ktag {
+    font-weight: var(--fw-strong);
+  }
+
+  /* ═══ participant screens: a centred column on the white page ═══ */
+  .screen-center {
+    padding: 2rem var(--gutter);
+  }
+  .screen-center > .panel > .panel-title {
+    justify-content: center;
+  }
+  .participant-code {
+    padding: var(--s2) var(--s4);
+    font-size: var(--fs-heading);
+    font-weight: var(--fw-strong);
+    line-height: 1.25;
+    color: var(--text);
+    background: var(--sunken);
+  }
+  .client-number {
+    font-size: clamp(5rem, 18vw, 10rem);
+    line-height: 0.9;
+    color: var(--text);
+  }
+
+  /* ═══ accordions (setup steps, consent sections): bars over hairlines, one open ═══ */
+  .accordion {
+    gap: 0;
+  }
+  .acc-step {
+    background: none;
+    border: 0;
+    border-top: 1px solid var(--frame);
+    scroll-margin-top: calc(var(--top-h) + var(--wayfinder-h, 6rem) + var(--s2));
+  }
+  .accordion > .acc-step:last-child {
+    border-bottom: 1px solid var(--frame);
+  }
+  .acc-step.current {
+    border-top-color: var(--text);
+    box-shadow: none;
+  }
+  .acc-head {
+    gap: var(--s3);
+    padding: 0.875rem 0;
+    color: var(--text);
+    transition: var(--round-off);
+  }
+  .acc-head:hover:not(:disabled) {
+    background: none;
+  }
+  .acc-head .glyph {
+    width: 1em;
+    text-align: center;
+    font-size: var(--fs-body);
+    color: var(--faint);
+  }
+  .acc-head .num {
+    font-size: var(--fs-meta);
+  }
+  .acc-head .summary {
+    font-size: var(--fs-small);
+    letter-spacing: 0;
+    color: var(--faint);
+  }
+  .acc-step.current .acc-head {
+    border-bottom: 0;
+  }
+  .acc-step.current .acc-head .glyph,
+  .acc-step.current .acc-head .num,
+  .acc-step.current .acc-head .title {
+    color: var(--text);
+  }
+  .acc-step.upcoming .acc-head .title,
+  .acc-step.upcoming .acc-head .num {
+    color: var(--faint);
+  }
+  .acc-step.done .acc-head .glyph {
+    color: var(--live);
+  }
+  .acc-body {
+    gap: var(--s4);
+    padding: var(--s1) 0 var(--s5);
+  }
+  .acc-foot {
+    gap: var(--s3);
+    padding-top: 0.875rem;
+    border-top: 1px solid var(--frame);
+  }
+  /* the two commit points (07 create session, 11 start onboarding): violet, whatever their state */
+  .acc-step.accent {
+    border-top-color: var(--review);
+  }
+  .acc-step.accent.current {
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 0 var(--gutter);
+    background: var(--review-bg);
+    box-shadow: none;
+  }
+  .acc-step.accent .acc-head .title,
+  .acc-step.accent .acc-head .num,
+  .acc-step.accent .acc-head .glyph {
+    color: var(--review);
+  }
+  .acc-step.accent .callout {
+    --tone: var(--review);
+  }
+  .acc-step.locked .acc-head .glyph {
+    color: var(--muted);
+  }
+  .acc-step.done.skipped .acc-head .glyph,
+  .acc-step.done.skipped .acc-head .title {
+    color: var(--muted);
+  }
+
+  /* ═══ display settings: options set like tabs (recipe above) ═══ */
+  .segmented legend {
+    margin-bottom: var(--s1);
+    font-size: var(--fs-micro);
+  }
+  .segmented-opts {
+    gap: var(--s1) 1.25rem;
+  }
+  .segmented-opt {
+    padding: 0.125rem 0;
+    font-size: var(--fs-body);
+    cursor: pointer;
+  }
+  .segmented-opt::after {
+    bottom: -1px;
+  }
+  .segmented-opt:hover,
+  .segmented-opt.on {
+    font-weight: var(--fw-regular);
+  }
+  .segmented-opt:has(input:focus-visible) {
+    outline: var(--stroke) solid var(--focus);
+    outline-offset: 0.1875rem;
+  }
+
+  /* ═══ participant: the Display button and its panel (a floating card), bottom right ═══ */
+  .display-menu {
+    right: var(--gutter);
+    bottom: var(--gutter);
+  }
+  .display-panel {
+    width: min(28rem, calc(100vw - 2 * var(--gutter)));
+    margin: 0;
+    padding: 0 1.25rem var(--s4);
+  }
+
+  /* ═══ setup wayfinder: a paper bar under the top bar; done steps ruled, the current one in ink ═══ */
+  .wayfinder {
+    top: var(--top-h);
+    gap: var(--s2);
+    padding: var(--s2) var(--gutter) var(--s3);
+    color: var(--text);
+    background: color-mix(in srgb, var(--sunken) 96%, transparent);
+    border-bottom: 1px solid var(--frame);
+    box-shadow: none;
+  }
+  .wayfinder .muted {
+    color: var(--muted);
+  }
+  .wayfinder kbd {
+    color: inherit;
+    background: transparent;
+  }
+  .wayfinder-strip {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0 var(--s3);
+  }
+  .wayfinder-strip button {
+    padding: 0.3125rem 0 0;
+    font-size: var(--fs-meta);
+    color: var(--faint);
+    background: none;
+    border: 0;
+    border-top: 2px solid var(--frame);
+    transition:
+      color var(--t-fade),
+      border-color var(--t-fade),
+      var(--round-off);
+  }
+  .wayfinder-strip button.done,
+  .wayfinder-strip button.locked {
+    color: var(--muted);
+    border-top-color: var(--muted);
+  }
+  .wayfinder-strip button.done.skipped {
+    border-top-style: dotted;
+  }
+  .wayfinder-strip button.current {
+    color: var(--text);
+    background: none;
+    border-top-color: var(--text);
+    font-weight: var(--fw-strong);
+  }
+  .wayfinder-strip button:hover:not(:disabled) {
+    color: var(--text);
+    background: none;
+  }
+
+  /* ═══ audio: level meter (instant, never red) ═══ */
+  .lm-cells {
+    gap: 0.125rem;
+  }
+  .lm-cell {
+    width: 0.3em;
+    height: 0.9em;
+  }
+  .lm-cell.peak {
+    border-width: var(--stroke);
+  }
+
+  /* ═══ narrow screens (§ 4.1): columns stack, bars shorten, the page never scrolls sideways ═══ */
+  @media (max-width: 760px) {
+    .grid-2,
+    .split-3-2 {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .topbar {
+      gap: var(--s3);
+      font-size: 1.0625rem;
+    }
+    /* the name shortens, as in the design log: "Who Knows, Who Acts?" won't fit beside the tabs */
+    .topbar .brand .faint,
+    .topbar .brand-long {
+      display: none;
+    }
+    .topbar .brand-short {
+      display: inline;
+    }
+    .tabs {
+      gap: var(--s4);
+    }
+    .tab {
+      font-size: 1.0625rem;
+    }
+    .subtabs {
+      flex-wrap: wrap;
+      row-gap: 0;
+    }
+    .statusbar {
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+  }
+
+  /* ═══ motion (§ 14): roundness (recipe above), and things that fade and slide in. No CRT effects here ═══ */
+  .screen-switch,
+  .popup,
+  .popup.closing,
+  .typed,
+  .signal-back,
+  .conn-flicker,
+  .acc-body {
+    animation: none;
+  }
+  &[data-crt="on"] {
+    .screen-switch {
+      animation: log-in 0.3s var(--ease) both;
+    }
+    .popup {
+      animation: log-pop var(--t-fade) var(--ease) both;
+    }
+    .popup.closing {
+      animation: log-out 0.13s ease-in both;
+    }
+    .acc-body {
+      animation: log-in var(--t-fade) var(--ease) both;
+    }
+    .signal-back {
+      animation: log-in 0.26s var(--ease) both;
+    }
+  }
+  /* connection lost: the page greys out and stays so, without a flicker */
+  .signal-lost {
+    filter: grayscale(1);
+    opacity: 0.5;
+    animation: none;
+  }
+  /* no block cursor in this look */
+  .cursor::after {
+    content: none;
+  }
+  /* Animations off, or reduced motion: nothing moves, not even the roundness */
+  &[data-crt="off"] *,
+  &[data-crt="off"] *::before,
+  &[data-crt="off"] *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: the switch must beat every component's transition */
+    transition: none !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & *,
+    & *::before,
+    & *::after {
+      /* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat every component's motion */
+      transition: none !important;
+      /* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat every component's motion */
+      animation: none !important;
+    }
+  }
+}
+
+@keyframes log-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.375rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes log-pop {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes log-out {
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}

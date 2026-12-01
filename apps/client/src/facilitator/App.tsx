@@ -34,18 +34,19 @@ import { PHASE_LABEL, stageOf } from "./stage";
 type Tab = "main" | "replay" | "database";
 
 const setPrefs = facilitatorPrefs.set;
+const TAB_LABEL = { setup: "Setup", live: "Live", replay: "Replay", database: "Database" } as const;
 
 const SHORTCUTS_HELP: Array<[string, string]> = [
-  ["1", "SETUP / LIVE tab"],
-  ["2", "REPLAY tab"],
-  ["3", "DATABASE tab"],
-  ["N", "Next action (setup: resume the current step · live: the NEXT panel's action)"],
+  ["1", "Setup / Live tab"],
+  ["2", "Replay tab"],
+  ["3", "Database tab"],
+  ["N", "Next action (setup: resume the current step · live: the Next panel's action)"],
   ["P", "Pause / resume the round (live)"],
   ["D", "Display settings (colours, font, text size, animations)"],
-  ["T", "Next colour theme: Latte → Mocha → High contrast"],
-  ["F", "Next font: JetBrains Mono → OpenDyslexic → System font"],
+  ["T", "Next colour theme: Light → Dark → High contrast"],
+  ["F", "Next font: Allo → OpenDyslexic → System font"],
   ["S", "Text size: Small ↔ Large"],
-  ["A", "Animations on/off (tab switches, popups, connect/disconnect)"],
+  ["A", "Animations on/off (tab switches, popups, roundness on hover)"],
   ["?", "This help"],
   ["Enter", "Primary action in a popup"],
   ["Esc", "Close a popup (setup progress is kept)"],
@@ -65,9 +66,9 @@ export function App({ conn }: { conn: FacilitatorConnection }) {
   const signal = useSignalClass(fs.connected);
 
   useShortcuts([
-    { key: "1", label: "SETUP/LIVE", run: () => setTab("main") },
-    { key: "2", label: "REPLAY", run: () => setTab("replay") },
-    { key: "3", label: "DATABASE", run: () => setTab("database") },
+    { key: "1", label: "Setup/Live", run: () => setTab("main") },
+    { key: "2", label: "Replay", run: () => setTab("replay") },
+    { key: "3", label: "Database", run: () => setTab("database") },
     { key: "t", label: "theme", run: () => setPrefs({ theme: nextTheme(prefs.theme) }) },
     { key: "f", label: "font", run: () => setPrefs({ font: nextFont(prefs.font) }) },
     { key: "s", label: "text size", run: () => setPrefs({ scale: nextScale(prefs.scale) }) },
@@ -79,9 +80,9 @@ export function App({ conn }: { conn: FacilitatorConnection }) {
   if (fs.authError) {
     return (
       <div className="screen-center">
-        <div className="panel col" style={{ maxWidth: 640 }}>
+        <div className="panel col" style={{ maxWidth: "40rem" }}>
           <span className="panel-title">
-            <Icon name="warning" /> ACCESS DENIED
+            <Icon name="warning" /> Access denied
           </span>
           <p>
             The facilitator manager only opens on the server computer itself (
@@ -104,9 +105,13 @@ export function App({ conn }: { conn: FacilitatorConnection }) {
   return (
     <div className="app-shell col">
       <header className="topbar">
-        <span className="brand">Who Knows, Who Acts?</span>
-        <span className="faint">│</span>
-        <span className="muted small upper">Facilitator</span>
+        <span className="brand">
+          <span className="brand-long">Who Knows, Who Acts?</span>
+          <span className="brand-short" aria-hidden="true">
+            WKWA
+          </span>
+          <span className="faint"> Facilitator</span>
+        </span>
         {isLive && st && (
           <button
             type="button"
@@ -114,7 +119,7 @@ export function App({ conn }: { conn: FacilitatorConnection }) {
             onClick={() => setTab("main")}
             data-tip="Go to the live session"
           >
-            <span className="live-dot" /> LIVE <span className="mono">{st.sessionId}</span>
+            <span className="live-dot" /> Live <span className="mono">{st.sessionId}</span>
           </button>
         )}
         {simulated && (
@@ -122,7 +127,7 @@ export function App({ conn }: { conn: FacilitatorConnection }) {
             icon="simulation"
             title="Simulated players: agents play every seat (simulation database)"
           >
-            SIMULATION
+            Simulation
           </StatusTag>
         )}
         {fakes > 0 && st && !isFinalPhase(st.phase) && (
@@ -130,7 +135,7 @@ export function App({ conn }: { conn: FacilitatorConnection }) {
             icon="fake"
             title="This session has fake players: test clients the server created (marked fake in the log and exports)"
           >
-            FAKE PLAYERS ×{fakes}
+            Fake players ×{fakes}
           </StatusTag>
         )}
         <span className="spacer" />
@@ -151,7 +156,7 @@ export function App({ conn }: { conn: FacilitatorConnection }) {
             >
               <kbd>{i + 1}</kbd>
               <Icon name={icon} />
-              {icon.toUpperCase()}
+              {TAB_LABEL[icon]}
             </button>
           ))}
         </nav>
@@ -179,19 +184,19 @@ export function App({ conn }: { conn: FacilitatorConnection }) {
 
       <footer className="statusbar">
         <span className="seg conn-flicker" key={fs.connected ? "on" : "off"}>
-          <Icon name={fs.connected ? "connected" : "disconnected"} />
           <strong className={fs.connected ? "t-live" : "t-danger"}>
-            {fs.connected ? "ONLINE" : "OFFLINE — reconnecting"}
+            <Icon name={fs.connected ? "connected" : "disconnected"} />{" "}
+            {fs.connected ? "Online" : "Offline, reconnecting"}
           </strong>
         </span>
         <span className="seg">
-          SESSION <strong>{st?.sessionId ?? "—"}</strong>
+          Session <strong className="mono">{st?.sessionId ?? "—"}</strong>
         </span>
         {st && (
           <span className="seg">
             <strong>{PHASE_LABEL[st.phase]}</strong>
             {st.round > 0 && ` ${st.round}/${roundCountOf(st.config)}`}
-            {st.paused && <strong className="t-warn"> PAUSED</strong>}
+            {st.paused && <strong className="t-warn"> paused</strong>}
           </span>
         )}
         {st?.createdTs && (
@@ -212,8 +217,8 @@ export function App({ conn }: { conn: FacilitatorConnection }) {
         )}
         {mics?.show &&
           (mics.paused ? (
-            <span className="seg" data-tip="Recording is paused for every seat (TOOLS → Resume recording)">
-              <Icon name="microphoneOff" /> <span className="strong t-warn">RECORDING PAUSED</span>
+            <span className="seg" data-tip="Recording is paused for every seat (Tools → Resume recording)">
+              <Icon name="microphoneOff" /> <span className="strong t-warn">Recording paused</span>
             </span>
           ) : mics.expected > 0 ? (
             <span
@@ -242,12 +247,12 @@ export function App({ conn }: { conn: FacilitatorConnection }) {
           onClick={() => setDisplay(true)}
           data-tip="Display settings (D): colours T · font F · text size S · animations A"
         >
-          <Icon name="display" /> <kbd>D</kbd> {THEME_LABEL[prefs.theme].toUpperCase()} ·{" "}
-          {FONT_LABEL[prefs.font].toUpperCase()} · {SCALE_LABEL[prefs.scale].toUpperCase()}
-          {prefs.animations ? "" : " · NO ANIM"}
+          <Icon name="display" /> <kbd>D</kbd> {THEME_LABEL[prefs.theme]} · {FONT_LABEL[prefs.font]} ·{" "}
+          {SCALE_LABEL[prefs.scale]}
+          {prefs.animations ? "" : " · no animations"}
         </button>
         <button type="button" className="seg" onClick={() => setHelp(true)} data-tip="Keyboard shortcuts (?)">
-          <Icon name="help" /> <kbd>?</kbd> HELP
+          <Icon name="help" /> <kbd>?</kbd> Help
         </button>
       </footer>
 
@@ -260,8 +265,8 @@ export function App({ conn }: { conn: FacilitatorConnection }) {
           footer={
             <>
               <span className="spacer" />
-              <Button variant="primary" kbd="Enter" onClick={() => setHelp(false)}>
-                Close
+              <Button variant="quiet" kbd="Esc" onClick={() => setHelp(false)}>
+                Done
               </Button>
             </>
           }
@@ -270,7 +275,7 @@ export function App({ conn }: { conn: FacilitatorConnection }) {
           <GridTable>
             {SHORTCUTS_HELP.map(([k, d]) => (
               <tr key={k}>
-                <td style={{ width: 80 }}>
+                <td style={{ width: "5rem" }}>
                   <kbd>{k}</kbd>
                 </td>
                 <td>{d}</td>
@@ -292,7 +297,7 @@ export function App({ conn }: { conn: FacilitatorConnection }) {
             <>
               <span className="hint">Only in this browser. Shortcuts: T · F · S · A</span>
               <span className="spacer" />
-              <Button variant="primary" kbd="Enter" onClick={() => setDisplay(false)}>
+              <Button variant="quiet" kbd="Esc" onClick={() => setDisplay(false)}>
                 Done
               </Button>
             </>
@@ -301,7 +306,7 @@ export function App({ conn }: { conn: FacilitatorConnection }) {
         >
           <DisplaySettings prefs={prefs} onChange={setPrefs} />
           <p className="small muted">
-            Each player chooses their own display settings on their screen (the <strong>DISPLAY</strong>{" "}
+            Each player chooses their own display settings on their screen (the <strong>Display</strong>{" "}
             button, bottom right). They are never sent to the server or recorded.
           </p>
         </Popup>

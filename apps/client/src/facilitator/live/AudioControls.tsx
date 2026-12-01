@@ -85,12 +85,9 @@ export function AudioNext({ conn, st }: { conn: FacilitatorConnection; st: Reado
   const readers = waitsHere && waiting.length === 0 ? calibrationSeats(st) : [];
 
   return (
-    <div
-      className="col"
-      style={{ gap: "var(--s2)", borderTop: "1px dashed var(--frame)", paddingTop: "var(--s2)" }}
-    >
+    <div className="col rule-top">
       <div className="row">
-        <span className="small upper muted">
+        <span className="label">
           <Icon name="voice" /> Calibration
         </span>
         <CalibrationTag st={st} />

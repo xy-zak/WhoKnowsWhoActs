@@ -153,14 +153,19 @@ export function Replay({
           </span>
           <GridTable empty={sessions.length === 0 && "No sessions recorded yet."}>
             {sessions.map((s) => (
-              <tr key={s.id} onClick={() => onPick(s.id)} style={{ cursor: "pointer" }}>
+              <tr key={s.id} onClick={() => onPick(s.id)} className="clickable">
                 <td className="mono">{s.id}</td>
                 <td>
                   <StatusTag>{s.status.replace("_", " ")}</StatusTag>
                 </td>
                 <td className="small">{s.createdWall.slice(0, 16).replace("T", " ")}</td>
-                <td style={{ textAlign: "right" }}>
-                  <Button size="sm" icon="start" tip="Step through this session's events from the start">
+                <td className="num">
+                  <Button
+                    variant="quiet"
+                    size="sm"
+                    icon="start"
+                    tip="Step through this session's events from the start"
+                  >
                     Replay
                   </Button>
                 </td>
@@ -201,7 +206,13 @@ export function Replay({
         title={`Replay · ${data.sessionId}`}
         icon="replay"
         actions={
-          <Button size="sm" icon="back" onClick={() => onPick("")} tip="Back to the list of sessions">
+          <Button
+            variant="quiet"
+            size="sm"
+            icon="back"
+            onClick={() => onPick("")}
+            tip="Back to the list of sessions"
+          >
             Other session
           </Button>
         }
@@ -228,10 +239,15 @@ export function Replay({
           </div>
           <div className="row nowrap">
             <Button iconOnly icon="back" title="Previous action" onClick={() => stepTo(-1)} />
+            {/* words, not icons: Allo has no pause glyph (docs/UI-RULES.md § 6) */}
             {playing ? (
-              <Button iconOnly icon="pause" title="Pause playback" onClick={() => setPlaying(false)} />
+              <Button icon="pause" tip="Pause playback" onClick={() => setPlaying(false)}>
+                Pause
+              </Button>
             ) : (
-              <Button iconOnly variant="primary" icon="start" title="Play (1 s per action)" onClick={play} />
+              <Button variant="primary" icon="start" tip="Play (1 s per action)" onClick={play}>
+                Play
+              </Button>
             )}
             <Button iconOnly icon="next" title="Next action" onClick={() => stepTo(1)} />
             <input
@@ -245,7 +261,7 @@ export function Replay({
                 setPlaying(false);
                 setCursor(Number(e.target.value));
               }}
-              style={{ flex: 1 }}
+              className="grow"
             />
             <span className="mono small">
               action {actionsShown}/{totalActions} · {fmtDuration(actionsShown * MS_PER_ACTION)} /{" "}

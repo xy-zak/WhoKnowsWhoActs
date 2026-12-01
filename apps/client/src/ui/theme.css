@@ -22,6 +22,8 @@
   --statusbar-h: 26px;
   --icon-scale: 1;
   --map-text: 1;
+  /* hairline rules (.rule-top, .rule-bottom): dashed here, solid in the harness look */
+  --rule-style: dashed;
 }
 
 /* ─── display settings (accessibility, per browser — see ui/prefs.ts) ─── */
@@ -173,16 +175,6 @@ code,
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: var(--s3);
   align-items: start;
-}
-/* gap overrides for .row / .col (default --s2; after them, so they win) */
-.gap-1 {
-  gap: var(--s1);
-}
-.gap-3 {
-  gap: var(--s3);
-}
-.gap-4 {
-  gap: var(--s4);
 }
 .icon {
   flex: none;
@@ -397,7 +389,8 @@ label {
   flex-direction: column;
   gap: var(--s1);
 }
-.field > .label {
+/* a label above its value (a Field, or a part of a panel): small uppercase */
+.label {
   font-size: var(--fs-meta);
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -516,6 +509,10 @@ table.grid tr.selected {
   white-space: nowrap;
   letter-spacing: 0.02em;
 }
+/* one <i> per cell (so the harness can draw dots): upright text glyphs here */
+.ascii-progress i {
+  font-style: normal;
+}
 .ascii-progress .on {
   color: var(--primary);
 }
@@ -617,9 +614,11 @@ table.grid tr.selected {
   align-items: center;
   gap: var(--s2);
 }
+/* "Step 03/10": written in sentence case, set in capitals */
 .popup-step {
   font-size: var(--fs-meta);
   color: var(--muted);
+  text-transform: uppercase;
 }
 .popup-stepper {
   padding: var(--s2) var(--s3);
@@ -736,6 +735,10 @@ table.grid tr.selected {
 .tab.active {
   color: var(--primary);
   border-bottom-color: var(--primary);
+}
+/* a second row of tabs inside a page (DATABASE: participants | simulations) */
+.subtabs {
+  border-bottom: 1px solid var(--frame);
 }
 .live-indicator {
   display: inline-flex;
@@ -1221,6 +1224,9 @@ table.grid tr.selected {
   border: 1px solid var(--frame);
   border-radius: var(--radius);
   min-width: 0;
+  /* keep a step's head clear of the pinned wayfinder and the status bar when scrolled to */
+  scroll-margin-top: calc(var(--wayfinder-h, 90px) + var(--s2));
+  scroll-margin-bottom: calc(var(--statusbar-h) + var(--s2));
 }
 .acc-step.current {
   border-color: var(--primary);
@@ -1488,10 +1494,6 @@ table.grid tr.selected {
 .wayfinder-strip button.done.skipped {
   border-style: dotted;
 }
-/* a second row of tabs inside a page (DATABASE: participants | simulations) */
-.subtabs {
-  border-bottom: 1px solid var(--frame);
-}
 .wayfinder-strip button.current {
   background: var(--on-accent);
   color: var(--primary);
@@ -1503,11 +1505,6 @@ table.grid tr.selected {
 }
 .wayfinder-strip button:hover:not(:disabled) {
   background: color-mix(in srgb, var(--on-accent) 15%, transparent);
-}
-/* keep a step's head clear of the pinned wayfinder and the status bar when scrolled to */
-.acc-step {
-  scroll-margin-top: calc(var(--wayfinder-h, 90px) + var(--s2));
-  scroll-margin-bottom: calc(var(--statusbar-h) + var(--s2));
 }
 
 /* ─── audio indicators (§ 8.1): level meter, recording tag, recording banner ───
@@ -1605,4 +1602,146 @@ table.grid tr.selected {
 .rec-banner-text {
   flex: 1 1 24ch;
   min-width: 0;
+}
+
+/* ─── read-aloud sentence (mic check, calibration): a ruled note in large type ─── */
+.read-aloud {
+  width: 100%;
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  background: var(--sunken);
+  border-left: 3px solid var(--primary);
+  font-size: var(--fs-title);
+  font-weight: 700;
+}
+.read-aloud.live {
+  border-left-color: var(--live);
+}
+
+/* ─── replay timeline (facilitator/Timeline.tsx): SVG marks in tokens ─── */
+.tl-svg {
+  display: block;
+  max-width: 100%;
+}
+.tl-swatch {
+  vertical-align: middle;
+}
+.tl-label {
+  fill: var(--muted);
+  font-size: var(--fs-micro);
+}
+.tl-axis {
+  fill: var(--faint);
+  font-size: var(--fs-micro);
+}
+.tl-seat {
+  fill: var(--text);
+  font-size: var(--fs-meta);
+}
+.tl-lane {
+  stroke: var(--frame);
+}
+.tl-round {
+  fill: var(--hover);
+}
+.tl-round.odd {
+  fill: var(--sunken);
+}
+.tl-pause {
+  fill: var(--warn);
+  opacity: 0.18;
+}
+.tl-stripe {
+  fill: var(--warn);
+  opacity: 0.55;
+}
+.tl-paper {
+  fill: var(--panel);
+}
+.tl-rec {
+  fill: var(--live);
+}
+.tl-cal {
+  fill: none;
+  stroke: var(--muted);
+}
+.tl-turn {
+  fill: none;
+  stroke: var(--text);
+}
+.tl-cursor {
+  stroke: var(--focus);
+}
+
+/* ─── speech timeline (database audio popup): one lane per seat, segments placed by the component ─── */
+.speech-lane {
+  position: relative;
+  flex: 1;
+  height: 1em;
+  border-bottom: 1px var(--rule-style) var(--frame);
+}
+.speech-seg {
+  position: absolute;
+  top: 15%;
+  bottom: 15%;
+}
+
+/* ─── utilities: last, so they win over a component rule of the same specificity.
+ *  (In the harness look, log.css is unlayered and beats these wherever it sets the same property.)
+ *  Layout only (no colour, no type): those come from the components and the text utilities. ─── */
+/* gap overrides for .row / .col (default --s2) */
+.gap-0 {
+  gap: 0;
+}
+.gap-1 {
+  gap: var(--s1);
+}
+.gap-3 {
+  gap: var(--s3);
+}
+.gap-4 {
+  gap: var(--s4);
+}
+/* a short bulleted list inside a callout, a cell or a panel */
+.list {
+  margin: var(--s1) 0 0;
+  padding-left: 1.2em;
+}
+.grow {
+  flex: 1;
+}
+/* after .list, so "list m-0" has no margin */
+.m-0 {
+  margin: 0;
+}
+.items-start {
+  align-items: start;
+}
+.items-center {
+  align-items: center;
+}
+.clickable {
+  cursor: pointer;
+}
+.scroll-area {
+  overflow: auto;
+}
+/* long codes and paths wrap anywhere instead of widening the page */
+.break-any {
+  overflow-wrap: anywhere;
+}
+/* a hairline above or below a block (a footer row, a lane) */
+.rule-top {
+  border-top: 1px var(--rule-style) var(--frame);
+  padding-top: var(--s3);
+}
+.rule-bottom {
+  border-bottom: 1px var(--rule-style) var(--frame);
+}
+/* table cells: numbers right-aligned, marks centred (beats table.grid's left alignment) */
+table.grid .num {
+  text-align: right;
+}
+table.grid .mid {
+  text-align: center;
 }

@@ -2,6 +2,17 @@
 
 History of [AESTHETIC-RULES.md](../AESTHETIC-RULES.md). Newest first. How entries are written: [README.md](README.md).
 
+### 2026-12-01 · `ui/log-style-merge` (not yet committed) · Harness restyle merged with the water game
+
+- **Type:** Risk mitigation
+- **Change:** The two looks and the water game in one document: principles 1 and 7 keep the game table (§ 12) and the droplets and power colours; § 2.2's table has the harness's ink, `--add` and sign rules beside the game's map uses of `--danger`, `--focus`, `--k-a…d`, `--land-*` and `--water*`, and the seat colours of both looks; the map's "never by colour alone" table stays; § 8 names the game's stage rounds (`Onboarding → Practice → S1 R1 → … → Wrap-up`) and round track in sentence case; the keyboard table keeps **Propose for …** and **Plan here**; the generated icon table now lists the game's icons with their harness glyph (none: they show only on the play screen and the map).
+- **Reason:** The restyle and the water game were made on separate branches from the same base; merging them would otherwise have left the rules describing the old placeholder game in one half and the old single look in the other.
+
+### 2026-12-01 · `0da7fa5` · Harness restyle in the design log's look; UI rules
+
+- **Type:** Feature
+- **Change:** The document now describes two looks: the harness (`data-ui="log"`: the design log's white page, ink and hairlines, Allo, `[ quiet ]` controls and ruled action boxes, Allo's glyphs, Light / Dark / High contrast) and the play screen (the terminal look, unchanged). Every section gains its harness part, with generated token and contrast tables for the harness palette, a *Glyph (harness)* column in the icon table and § 6.1 on the kinds of controls. The harness look in detail moved to the new [UI-RULES.md](../UI-RULES.md), which this document links from each section.
+- **Reason:** Every screen except the play screen took on the design log's look, so that the harness has one look and the play screen, the research instrument, stays as it was.
 ### 2026-11-29 · `c9be1c6` · Game UI as a table: board with droplets, forecast and power chips; cell card; round track; shared health; player mat
 
 - **Type:** Feature

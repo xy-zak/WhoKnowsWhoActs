@@ -35,3 +35,6 @@ test-results/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# ─── Python (design-log/) ───
+__pycache__/

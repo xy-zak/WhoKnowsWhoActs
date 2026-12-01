@@ -17,13 +17,14 @@ test("facilitator: shortcuts and the DISPLAY popup change font, size, colours; k
 }) => {
   await page.goto("/facilitator");
   await page.waitForSelector(".acc-step.current");
-  expect(await bodyStyle(page)).toMatchObject({ size: "13px" });
-  expect((await bodyStyle(page)).family).toContain("JetBrains Mono");
+  // the harness look: Allo on the design log's root size (16 px at this window size)
+  expect(await bodyStyle(page)).toMatchObject({ size: "16px" });
+  expect((await bodyStyle(page)).family).toContain("Allo");
 
   await page.keyboard.press("s"); // text size → Large
   await page.keyboard.press("f"); // font → OpenDyslexic
   expect(await root(page)).toMatchObject({ scale: "large", font: "dyslexic" });
-  expect(await bodyStyle(page)).toMatchObject({ size: "16px" });
+  expect(await bodyStyle(page)).toMatchObject({ size: "20px" });
   expect((await bodyStyle(page)).family).toContain("OpenDyslexic");
 
   await page.keyboard.press("d");
@@ -38,7 +39,7 @@ test("facilitator: shortcuts and the DISPLAY popup change font, size, colours; k
   await page.reload();
   await page.waitForSelector(".acc-step.current");
   expect(await root(page)).toMatchObject({ font: "system", theme: "contrast", scale: "large", crt: "off" });
-  await expect(page.locator(".statusbar")).toContainText("SYSTEM FONT");
+  await expect(page.locator(".statusbar")).toContainText("System font");
 });
 
 test("player: the DISPLAY panel sets the participant's own display; kept after reload", async ({ page }) => {
@@ -50,7 +51,7 @@ test("player: the DISPLAY panel sets the participant's own display; kept after r
   await expect(panel).toBeVisible();
   await panel.getByText("OpenDyslexic", { exact: true }).click();
   await panel.getByText("Large", { exact: true }).click();
-  await panel.getByText(/^Latte/).click();
+  await panel.getByText("Light", { exact: true }).click();
   expect(await root(page)).toMatchObject({ font: "dyslexic", scale: "large", theme: "latte" });
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
@@ -58,5 +59,5 @@ test("player: the DISPLAY panel sets the participant's own display; kept after r
   await page.reload();
   await expect(page.getByText("Waiting for the facilitator to assign a seat")).toBeVisible();
   expect(await root(page)).toMatchObject({ font: "dyslexic", scale: "large", theme: "latte", crt: "on" });
-  expect(await bodyStyle(page)).toMatchObject({ size: "16px" });
+  expect(await bodyStyle(page)).toMatchObject({ size: "20px" });
 });

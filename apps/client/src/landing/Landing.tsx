@@ -47,8 +47,8 @@ export function Landing() {
   return (
     <>
       <Centered title="Welcome" icon="info" width={720}>
-        <h1 style={{ margin: 0 }}>Who Knows, Who Acts?</h1>
-        <p style={{ margin: 0 }}>
+        <h1 className="display-title">Who Knows, Who Acts?</h1>
+        <p className="m-0">
           Welcome, and thank you for coming. On this computer you will play a short map game together with the
           other participants in the room. Before the game starts you will read the information about the study
           and decide whether you want to take part.
@@ -104,9 +104,7 @@ function CertificateNote({ status }: { status: LandingStatus }) {
         {status.fingerprintSha256 && (
           <details className="small muted">
             <summary>Certificate fingerprint (SHA-256), to compare with the one the browser shows</summary>
-            <span className="mono" style={{ overflowWrap: "anywhere" }}>
-              {status.fingerprintSha256}
-            </span>
+            <span className="mono break-any">{status.fingerprintSha256}</span>
           </details>
         )}
       </div>

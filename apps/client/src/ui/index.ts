@@ -2,8 +2,7 @@ import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/700.css";
 import "@fontsource/opendyslexic/400.css";
 import "@fontsource/opendyslexic/700.css";
-import "./theme.css";
-import "./crt.css";
+import "./styles.css";
 
 export { formatDb } from "../common/format";
 export { LevelMeter, RecordingBanner, RecTag } from "./audio";
@@ -18,11 +17,16 @@ export {
   applyAppearance,
   FONT_LABEL,
   facilitatorPrefs,
+  fontLabel,
+  motionAllowed,
   nextFont,
   nextScale,
   nextTheme,
   playerPrefs,
   SCALE_LABEL,
+  setUiLook,
+  type UiLook,
+  uiLook,
   useDisplayPrefs,
 } from "./prefs";
 export { useShortcuts } from "./shortcuts";

@@ -33,14 +33,12 @@ export function Page({
   footer: ReactNode;
 }) {
   return (
-    <div style={{ maxWidth: 860, margin: "0 auto", padding: "var(--s5) var(--s4)" }} className="col">
+    <div style={{ maxWidth: "48rem", margin: "0 auto", padding: "var(--s5) var(--s4)" }} className="col">
       <OnboardingStepper v={view} current={step} />
       <Panel title={title} icon={icon}>
         <div className="col gap-3">
           {children}
-          <div className="row" style={{ borderTop: "1px dashed var(--frame)", paddingTop: "var(--s3)" }}>
-            {footer}
-          </div>
+          <div className="row rule-top">{footer}</div>
         </div>
       </Panel>
     </div>
@@ -157,7 +155,7 @@ export function ConsentScreen({ conn, view }: { conn: PlayerConnection; view: Pl
               >
                 Yes, I decline
               </Button>
-              <Button disabled={busy} onClick={() => setConfirmDecline(false)}>
+              <Button variant="quiet" disabled={busy} onClick={() => setConfirmDecline(false)}>
                 Back
               </Button>
             </span>
@@ -322,7 +320,7 @@ export function DemographicsScreen({ conn, view }: { conn: PlayerConnection; vie
             </legend>
             <div className="row" style={{ gap: "var(--s1) var(--s4)" }}>
               {q.options.map((o) => (
-                <label key={o.value} className="check" style={{ alignItems: "center" }}>
+                <label key={o.value} className="check items-center">
                   <input
                     type="radio"
                     name={q.id}
@@ -381,7 +379,7 @@ export function BriefingScreen({ conn, view }: { conn: PlayerConnection; view: P
       <Markdown text={b.markdown} />
       {view.me.power && (
         <Callout icon="labels">
-          <span className="row" style={{ gap: 6 }}>
+          <span className="row gap-1">
             Your role: <LabelTag label={view.me.power} filled tip="Your power, for the whole session" />
             <strong>{powerName(view.skin, view.me.power)}</strong> · {powerAction(view.skin, view.me.power)}.
             Each part of the game also gives you one knowledge layer; you see it on the map when the game
@@ -389,7 +387,7 @@ export function BriefingScreen({ conn, view }: { conn: PlayerConnection; view: P
           </span>
         </Callout>
       )}
-      <p className="hint row" style={{ gap: 6 }}>
+      <p className="hint row gap-1">
         Each round: talk, propose, plan your uses, then <strong>lock in</strong>. Every locked-in use takes
         effect at once when the round ends · keys <kbd>P</kbd> <kbd>D</kbd> <kbd>Enter</kbd> <kbd>Esc</kbd>
       </p>

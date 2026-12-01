@@ -1,0 +1,110 @@
+---
+title: Design overview
+generated: by build.py from the changelog; edit the steps there, not this file
+---
+
+# Design overview
+
+Written by `build.py` from [[Game Design Changelog]] on every build, so any edit here is lost. Where everything lives: [Guide](Guide.md).
+
+## Tree
+
+```mermaid
+%%{init: {'gitGraph': {'mainBranchName': 'main', 'showCommitLabel': true}} }%%
+gitGraph TB:
+  commit id: "AR-00 Base game" type: NORMAL tag: "MAJOR"
+  commit id: "AR-01 Requirements" type: HIGHLIGHT
+  branch from-scratch
+  commit id: "AR-02 Base game" type: HIGHLIGHT tag: "MAJOR"
+  commit id: "AR-03 Theme" type: HIGHLIGHT
+  checkout main
+  merge from-scratch id: "merge-from-scratch"
+  branch effect-layers
+  commit id: "AR-04 Knowledge form" type: NORMAL tag: "MAJOR"
+  commit id: "AR-05 Map size" type: HIGHLIGHT
+  commit id: "AR-06 Cell state" type: NORMAL
+  commit id: "AR-07 Shared score" type: NORMAL
+  checkout main
+  merge effect-layers id: "merge-effect-layers"
+  branch hood-tools
+  commit id: "AR-08 Power set" type: NORMAL tag: "MAJOR"
+  commit id: "AR-09 Private score basis" type: REVERSE
+  commit id: "AR-10 Uses per round" type: HIGHLIGHT
+  commit id: "AR-11 Round sequence" type: HIGHLIGHT
+  commit id: "AR-12 Private score basis" type: HIGHLIGHT
+  commit id: "AR-13 Loss condition" type: HIGHLIGHT
+  commit id: "AR-14 Collapse check" type: HIGHLIGHT
+  checkout main
+  merge hood-tools id: "merge-hood-tools"
+  branch two-modes
+  checkout main
+  branch single-action
+  checkout two-modes
+  commit id: "AR-15 Action modes" type: REVERSE tag: "MAJOR"
+  branch payoff-layers
+  commit id: "AR-16 Knowledge form" type: REVERSE tag: "MAJOR"
+  branch treasure-budget
+  commit id: "AR-17 Treasure budget" type: REVERSE tag: "MAJOR"
+  checkout single-action
+  commit id: "AR-18 Action modes" type: HIGHLIGHT tag: "MAJOR"
+  commit id: "AR-19 Map grouping" type: HIGHLIGHT
+  commit id: "AR-20 Cell state" type: HIGHLIGHT
+  commit id: "AR-21 Weather" type: HIGHLIGHT
+  commit id: "AR-22 Shared score" type: HIGHLIGHT
+  checkout main
+  merge single-action id: "merge-single-action"
+  branch power-scales
+  commit id: "AR-23 Power set" type: HIGHLIGHT tag: "MAJOR"
+  checkout main
+  merge power-scales id: "merge-power-scales"
+  branch map-views
+  commit id: "AR-24 Knowledge form" type: HIGHLIGHT tag: "MAJOR"
+  commit id: "AR-25 Private score measures" type: HIGHLIGHT
+  commit id: "AR-26 Weather" type: REVERSE
+  checkout main
+  merge map-views id: "merge-map-views"
+  branch let-in
+  commit id: "AR-27 Power set" type: NORMAL tag: "MAJOR · open"
+  commit id: "AR-28 Starting board" type: NORMAL tag: "open"
+  commit id: "AR-29 Starting health" type: NORMAL tag: "open"
+  commit id: "AR-30 Shared score" type: REVERSE
+  commit id: "AR-31 Weather" type: NORMAL tag: "open"
+  commit id: "AR-32 Action input" type: NORMAL tag: "open"
+  commit id: "AR-33 Round forecast" type: NORMAL tag: "open"
+  commit id: "AR-34 Others' badges" type: NORMAL tag: "open"
+  commit id: "AR-35 Player identity" type: NORMAL tag: "open"
+  commit id: "AR-36 Proposal adoption" type: NORMAL tag: "open"
+  branch share-prompt
+  commit id: "AR-37 Sharing prompt" type: NORMAL tag: "MAJOR · open"
+```
+
+## Current design
+
+| Variable | Current design | Step | Under test |
+| --- | --- | --- | --- |
+| Base game | Design from scratch | [[Game Design Changelog#AR-02 · Base game · Design from scratch\|AR-02]] | — |
+| Requirements | Minimum requirements before any rule | [[Game Design Changelog#AR-01 · Requirements · Minimum requirements before any rule\|AR-01]] | — |
+| Theme | Water management in a fictional place | [[Game Design Changelog#AR-03 · Theme · Water management in a fictional place\|AR-03]] | — |
+| Knowledge form | Each layer is a different view of the map | [[Game Design Changelog#AR-24 · Knowledge form · Each layer is a different view of the map\|AR-24]] | — |
+| Map size | 6 × 6 cells | [[Game Design Changelog#AR-05 · Map size · 6 × 6 cells\|AR-05]] | — |
+| Cell state | Land use with five water levels | [[Game Design Changelog#AR-20 · Cell state · Land use with five water levels\|AR-20]] | — |
+| Shared score | System health is the weakest of three bars | [[Game Design Changelog#AR-22 · Shared score · System health is the weakest of three bars\|AR-22]] | — |
+| Power set | Each power acts at its own scale | [[Game Design Changelog#AR-23 · Power set · Each power acts at its own scale\|AR-23]] | [[Game Design Changelog#AR-27 · Power set · Water board rule becomes Drain, Hold or Let in\|AR-27]] Water board rule becomes Drain, Hold or Let in |
+| Private score basis | Only the effectiveness of one's own power | [[Game Design Changelog#AR-12 · Private score basis · Only the effectiveness of one's own power\|AR-12]] | — |
+| Uses per round | Two actions per player per round | [[Game Design Changelog#AR-10 · Uses per round · Two actions per player per round\|AR-10]] | — |
+| Round sequence | Talk, lock in, resolve together | [[Game Design Changelog#AR-11 · Round sequence · Talk, lock in, resolve together\|AR-11]] | — |
+| Loss condition | Collapse line on the shared score | [[Game Design Changelog#AR-13 · Loss condition · Collapse line on the shared score\|AR-13]] | — |
+| Collapse check | Once, at the end of the condition | [[Game Design Changelog#AR-14 · Collapse check · Once, at the end of the condition\|AR-14]] | — |
+| Action modes | One action per power, effect set by context | [[Game Design Changelog#AR-18 · Action modes · One action per power, effect set by context\|AR-18]] | — |
+| Treasure budget | *(dropped)* | — | — |
+| Map grouping | Four provinces of 3 × 3 | [[Game Design Changelog#AR-19 · Map grouping · Four provinces of 3 × 3\|AR-19]] | — |
+| Weather | Per province per round, forecast a round ahead | [[Game Design Changelog#AR-21 · Weather · Per province per round, forecast a round ahead\|AR-21]] | [[Game Design Changelog#AR-31 · Weather · A random third wetter, a third drier each round\|AR-31]] A random third wetter, a third drier each round |
+| Private score measures | One measure per power, in its own terms | [[Game Design Changelog#AR-25 · Private score measures · One measure per power, in its own terms\|AR-25]] | — |
+| Starting board | *(new, under test)* | — | [[Game Design Changelog#AR-28 · Starting board · Wet and dry provinces at the start\|AR-28]] Wet and dry provinces at the start |
+| Starting health | *(new, under test)* | — | [[Game Design Changelog#AR-29 · Starting health · Just below the collapse line\|AR-29]] Just below the collapse line |
+| Action input | *(new, under test)* | — | [[Game Design Changelog#AR-32 · Action input · Act from a cell card\|AR-32]] Act from a cell card |
+| Round forecast | *(new, under test)* | — | [[Game Design Changelog#AR-33 · Round forecast · Next round as a sum, with the other players unknown\|AR-33]] Next round as a sum, with the other players unknown |
+| Others' badges | *(new, under test)* | — | [[Game Design Changelog#AR-34 · Others' badges · A "?" only where a power can still change the cell\|AR-34]] A "?" only where a power can still change the cell |
+| Player identity | *(new, under test)* | — | [[Game Design Changelog#AR-35 · Player identity · Players shown by their power's colour and icon\|AR-35]] Players shown by their power's colour and icon |
+| Proposal adoption | *(new, under test)* | — | [[Game Design Changelog#AR-36 · Proposal adoption · One click to plan a proposal made for you\|AR-36]] One click to plan a proposal made for you |
+| Sharing prompt | *(new, under test)* | — | [[Game Design Changelog#AR-37 · Sharing prompt · Separated players told to share what they know\|AR-37]] Separated players told to share what they know |

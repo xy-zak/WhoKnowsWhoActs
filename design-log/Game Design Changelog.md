@@ -1,0 +1,365 @@
+---
+title: Game Design Changelog
+project: Who Knows, Who Acts?
+short: WKWA
+heading: "GAME DESIGN LOG : Who Knows, Who Acts? : Design Changelog"
+intro: action research log of the game design, one variable per step, one branch per major change
+html: index.html
+variables: Research Variables.md
+description: Game Description.md
+major: changes how the independent variable (knowledge-lever pairing) shows up in play; opens a branch
+minor: any other change; stays on its branch
+---
+
+# Game Design Changelog
+
+Every change to the game design is one step that changes **one variable**, told as an action research loop: **Plan** (what to change and why), **Act** (what was changed), **Observe** (what the evidence showed), **Reflect** (what it means for the design). Every step stays in the log, whether it was kept, replaced or rejected.
+
+A step is **major** when it changes how the thesis's independent variable, the knowledge-lever pairing (who knows what, and who can act), shows up in the game. Anything else is **minor**: map, scores, rounds, theme, interface. The variables are in [Research Variables](Research%20Variables.md), and the game as it stands in [Game Description](Game%20Description.md), rewritten with every step.
+
+- How to write a step, and every other rule: [Guide](Guide.md) (also the page's Guide tab).
+- The tree and the current design, rebuilt from these steps by `build.py`: [Overview](Overview.md).
+- The page: `index.html`. To edit on it, double-click the `Edit Design Log` launcher for your system in this folder.
+
+Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) on 2026-12-01; this folder is the source of truth from then on.
+
+## Steps
+
+<!-- To add a step, copy this block below the last step and fill it in (the Guide has every rule), then run `python3 build.py`.
+     ID: next number. Variable: the one thing that changes (reuse the same name for later changes to it).
+     branch: a minor step uses its parent's branch; a major step names a new branch.
+     parents: the step it follows (usually the one above). status: kept | open | superseded by AR-xx | discarded.
+     evidence: desk analysis | feedback | agent run | pilot | playtest.
+     Images go in images/ and are listed under the step as ![caption](images/file.png).
+
+### AR-01 · Variable · The change in a few words
+> branch: main · scale: minor · parents: AR-00 · date: 2026-12-01 · evidence: desk analysis · status: open
+
+- **Plan:** What to change and why.
+- **Act:** What was changed.
+- **Observe:** What the evidence showed.
+- **Reflect:** What it means for the design.
+
+     To merge a settled branch back into the branch it came from, add a merge entry below its last step:
+
+### Merge · branch-name · What the confirmed design brings back
+> date: 2026-12-01
+-->
+
+### AR-00 · Base game · Harness test game as the starting point
+> branch: main · scale: major · parents: — · date: 2026-11-18 · evidence: desk analysis · status: superseded by AR-02
+
+- **Plan:** Start from the test game already built into the research harness and see what it offers the thesis game.
+- **Act:** Took the harness game as it is: a grid of squares with one sub-square per knowledge type, propose and decide actions, and aligned or dissociated K/P labels per seat.
+- **Observe:** Every seat has the same action (+4 on one sub-square, −1 on the other three of that square), and each decision changes the knowledge scores at once.
+- **Reflect:** The game exercises the harness well, but no power differs from another, so it cannot carry a polycentric design.
+
+![Test game map (5 × 5): each square holds four knowledge sub-squares; numbers are the seat's own type, hatched = proposed, filled = decided.](images/harness-test-game.png)
+
+### AR-01 · Requirements · Minimum requirements before any rule
+> branch: main · scale: minor · parents: AR-00 · date: 2026-11-27 · evidence: desk analysis · status: kept
+
+- **Plan:** Turn the thesis, its sub-questions and the data requirements into a checklist the game must pass before any rule is chosen.
+- **Act:** Wrote Game Requirements v1 with 55 functional and 26 non-functional requirements, each linked to a source and marked Must or Should.
+- **Observe:** Checking the test game against the list showed three conflicts: knowledge changes during play, all seats share one action, and actions resolve one by one.
+- **Reflect:** Every later variant is checked against the Must list, so each design choice stays tied to the research question.
+
+### AR-02 · Base game · Design from scratch
+> branch: from-scratch · scale: major · parents: AR-01 · date: 2026-11-27 · evidence: feedback · status: kept
+
+- **Plan:** Decide whether the thesis game should grow out of the harness test game.
+- **Act:** Removed every reference to the test game from the requirements and kept only the harness infrastructure: knowledge filtering, K/P labels and the event log.
+- **Observe:** Design review confirmed the test game was built only to exercise the harness.
+- **Reflect:** The design now starts from the requirements alone, so the map, powers and scores are free to take any form.
+
+### AR-03 · Theme · Water management in a fictional place
+> branch: from-scratch · scale: minor · parents: AR-02 · date: 2026-11-27 · evidence: desk analysis · status: kept
+
+- **Plan:** Pick a removable theme that fits Hood's four tools and keeps the thesis apart from the Ecopoly project.
+- **Act:** Chose a water skin set in a fictional place, carrying only names, art and colours, with no numbers or rules in the theme.
+- **Observe:** Water management has a real actor for each of the four tools, while forestry would overlap with Ecopoly.
+- **Reflect:** The abstract version stays the reference, and the A/B map pilot tests whether the skin changes play.
+
+### AR-04 · Knowledge form · One tool's effectiveness per cell
+> branch: effect-layers · scale: major · parents: AR-03 · date: 2026-11-27 · evidence: desk analysis · status: superseded by AR-24
+
+- **Plan:** Find one rule for all four knowledge layers that ties each layer tightly to one power.
+- **Act:** Made every layer a Low/Mid/High map of how well one tool works in each cell, so aligned players see their own tool and separated players see another's.
+- **Observe:** The rule fits in one sentence and lets a script score every proposal against the knowledge map.
+- **Reflect:** All four layers share one form, so knowledge differs only in content and never in shape or resolution.
+
+### AR-05 · Map size · 6 × 6 cells
+> branch: effect-layers · scale: minor · parents: AR-04 · date: 2026-11-27 · evidence: desk analysis · status: kept
+
+- **Plan:** Choose a grid small enough to brief quickly and large enough that no one can cover it alone.
+- **Act:** Set the map to 6 × 6, 36 cells in all.
+- **Observe:** With about six uses per player per condition, one player touches under a fifth of the map, so hidden knowledge keeps its value.
+- **Reflect:** Kept; 36 cells also divide evenly into four 3 × 3 blocks if a coarser unit is needed.
+
+### AR-06 · Cell state · Water 0–10 with refill and permanent drying
+> branch: effect-layers · scale: minor · parents: AR-05 · date: 2026-11-27 · evidence: desk analysis · status: superseded by AR-20
+
+- **Plan:** Give the shared map a resource that can be overused and can recover.
+- **Act:** Gave each cell 0–10 water that refills by 1 each round and dries out for good at 0.
+- **Observe:** Permanent drying makes overuse cost something lasting, but water is the only thing on the map.
+- **Reflect:** A single stock makes every action either a take or a give, which gives the game an obvious right answer.
+
+### AR-07 · Shared score · Total water as a share of the maximum
+> branch: effect-layers · scale: minor · parents: AR-06 · date: 2026-11-27 · evidence: desk analysis · status: superseded by AR-22
+
+- **Plan:** Give the group one visible number for the state of the map.
+- **Act:** Defined map health as total water on the map as a percentage of the maximum, shown to everyone.
+- **Observe:** Each power always moves the number in the same direction, so every action's effect on the group is plain to see.
+- **Reflect:** A fixed sign per action removes the judgement the game is meant to ask for.
+
+### AR-08 · Power set · Four Hood tools on single cells
+> branch: hood-tools · scale: major · parents: AR-07 · date: 2026-11-27 · evidence: desk analysis · status: superseded by AR-23
+
+- **Plan:** Give each seat one Hood tool as a different kind of action on the same cells.
+- **Act:** Organisation pumps a cell, authority grants standing licences, nodality promotes or warns, and treasure funds water from a budget.
+- **Observe:** The actions differ in timing (one-off, standing, through people, from a budget), yet promote and pump play almost alike.
+- **Reflect:** All four act on one cell at a time, so they differ less than the Hood tools they stand for.
+
+### AR-09 · Private score basis · Own points plus a share of map health
+> branch: hood-tools · scale: minor · parents: AR-08 · date: 2026-11-27 · evidence: feedback · status: discarded
+
+- **Plan:** Tie private interest to the map so the resource matters to each player.
+- **Act:** Set the private score to points from one's own tool plus a weight w times final map health, with treasure income rising with health.
+- **Observe:** Design review rejected it, because the private score should show only how well a player used their own power.
+- **Reflect:** Mixing the shared score into the private one hides the trade-off the game should make visible.
+
+### AR-10 · Uses per round · Two actions per player per round
+> branch: hood-tools · scale: minor · parents: AR-09 · date: 2026-11-27 · evidence: desk analysis · status: kept
+
+- **Plan:** Set how often each player acts so a condition yields enough decisions to analyse.
+- **Act:** Gave every player 2 uses of their power per round, 6 per three-round condition.
+- **Observe:** Six uses leave most cells untouched by any one player, but two province-wide rules in one round may be too strong.
+- **Reflect:** Kept; the paper test checks whether two uses of a blunt power per round is too much.
+
+### AR-11 · Round sequence · Talk, lock in, resolve together
+> branch: hood-tools · scale: minor · parents: AR-10 · date: 2026-11-27 · evidence: desk analysis · status: kept
+
+- **Plan:** Stop whoever acts first or last from gaining an advantage.
+- **Act:** Each round, players talk and propose, then lock in their actions, which all resolve at once in a fixed order with shortfalls shared equally.
+- **Observe:** Turn order no longer matters, and a summary screen between rounds gives a clean point to record the map.
+- **Reflect:** Kept; the round summary is the unit of the longitudinal record.
+
+### AR-12 · Private score basis · Only the effectiveness of one's own power
+> branch: hood-tools · scale: minor · parents: AR-11 · date: 2026-11-27 · evidence: feedback · status: kept
+
+- **Plan:** Make the private score independent of the shared score, so a player can win personally at the group's expense.
+- **Act:** Set the private score to the points earned through one's own power and nothing else, with no shared bonus or health-linked income (S9).
+- **Observe:** The only links left between the two scores are the loss condition and cells that can no longer be used.
+- **Reflect:** Players must now weigh their own score against the map's survival over several rounds, which is the intended dilemma.
+
+### AR-13 · Loss condition · Collapse line on the shared score
+> branch: hood-tools · scale: minor · parents: AR-12 · date: 2026-11-27 · evidence: feedback · status: kept
+
+- **Plan:** Give the shared score real stakes without feeding it into private scores.
+- **Act:** Drew a collapse line on the health bar: if health ends below it, everyone loses whatever their private score (S4, V10).
+- **Observe:** A player who knows they are behind may prefer a collapse, unless the others' private scores stay hidden during play.
+- **Reflect:** Kept, with private scores hidden until the end of each condition.
+
+### AR-14 · Collapse check · Once, at the end of the condition
+> branch: hood-tools · scale: minor · parents: AR-13 · date: 2026-11-27 · evidence: desk analysis · status: kept
+
+- **Plan:** Decide when the collapse line is checked.
+- **Act:** Check the line once at the end of each condition rather than after every round.
+- **Observe:** All three rounds are always played, so every group yields full data, while permanent damage still makes early mistakes count.
+- **Reflect:** Kept; the last round may turn into "how much can we still take", which applies equally to both conditions.
+
+### AR-15 · Action modes · A "for yourself" and a "for the map" mode
+> branch: two-modes · scale: major · parents: AR-14 · date: 2026-11-27 · evidence: feedback · status: discarded
+
+- **Plan:** Make every use of a power a direct choice between one's own score and the map.
+- **Act:** Gave each power two modes: one earns points and costs water, the other earns nothing and protects or adds water.
+- **Observe:** Design review rejected it for drawing too clear a line between helping and hurting the shared score.
+- **Reflect:** The dilemma should come from where and when a single action lands, not from a labelled choice.
+
+### AR-16 · Knowledge form · Payoff of a "for yourself" use
+> branch: payoff-layers · scale: major · parents: AR-15 · date: 2026-11-27 · evidence: desk analysis · status: discarded
+
+- **Plan:** Make each knowledge layer measure exactly how effective its power is.
+- **Act:** Redefined each layer as how much a "for yourself" use pays in each cell, with "for the map" effects fixed and public.
+- **Observe:** Telling a separated player where their power pays now helps a rival's score and the map at once, a built-in choice to share or withhold.
+- **Reflect:** Dropped with the two-mode branch, since this meaning only exists when the modes do.
+
+### AR-17 · Treasure budget · Six coins per condition
+> branch: treasure-budget · scale: major · parents: AR-16 · date: 2026-11-27 · evidence: desk analysis · status: discarded
+
+- **Plan:** Give the treasure seat a power shaped by budgeting rather than by place.
+- **Act:** Gave treasure 6 coins per condition, up to 3 a round, to spend on investing or restoring.
+- **Observe:** Investing played like pumping, and a flexible budget broke the rule of equal uses per round (P6).
+- **Reflect:** Dropped with the two-mode branch; treasure needs an action with a shape of its own.
+
+### AR-18 · Action modes · One action per power, effect set by context
+> branch: single-action · scale: major · parents: AR-14 · date: 2026-11-27 · evidence: feedback · status: kept
+
+- **Plan:** Remove any fixed split between actions that help and actions that hurt the shared score.
+- **Act:** Gave each player a single action whose effect depends on where it lands, on the state of the map and on what the others do.
+- **Observe:** In desk analysis every action helps the system in some states and harms it in others, e.g. draining saves flooded farms but dries out nature.
+- **Reflect:** Kept; judging whether an action is good now needs other players' knowledge, which is what the study measures.
+
+### AR-19 · Map grouping · Four provinces of 3 × 3
+> branch: single-action · scale: minor · parents: AR-18 · date: 2026-11-27 · evidence: feedback · status: kept
+
+- **Plan:** Give the map a coarse unit that a blunt power can act on.
+- **Act:** Grouped the 36 cells into four provinces of 3 × 3.
+- **Observe:** Provinces give the authority seat a natural scale, and knowledge zones can cut across their borders.
+- **Reflect:** Kept; a rule that covers a whole province can never fit every cell in it, which is the point.
+
+### AR-20 · Cell state · Land use with five water levels
+> branch: single-action · scale: minor · parents: AR-19 · date: 2026-11-27 · evidence: desk analysis · status: kept
+
+- **Plan:** Make the land itself pull in two directions, so no water level is simply good.
+- **Act:** Gave each cell a land use (Farm or Nature) and a water level from Parched (1) to Flooded (5); farms thrive at 2–3, nature at 3–4, and nature at Parched is lost for good.
+- **Observe:** Only Moist (3) suits both uses, so most changes help one land use and hurt the other.
+- **Reflect:** Kept; lost nature carries damage from round to round.
+
+### AR-21 · Weather · Per province per round, forecast a round ahead
+> branch: single-action · scale: minor · parents: AR-20 · date: 2026-11-27 · evidence: desk analysis · status: kept
+
+- **Plan:** Add an outside driver so the map changes even when nobody acts.
+- **Act:** Set wetter, normal or drier weather per province per round in the board file, shown to everyone one round ahead.
+- **Observe:** Weather gives draining and retaining a purpose and keeps pressure on the map, but adds a concept to a five-minute briefing.
+- **Reflect:** Kept for now, and the first thing to cut if the paper test shows overload.
+
+### AR-22 · Shared score · System health is the weakest of three bars
+> branch: single-action · scale: minor · parents: AR-21 · date: 2026-11-27 · evidence: desk analysis · status: kept
+
+- **Plan:** Make the shared score reflect the health of the whole system rather than one stock.
+- **Act:** Defined system health as the lowest of three bars: the groundwater reserve, the share of farms at a good level, and the share of nature alive.
+- **Observe:** The weakest bar keeps changing as players act, so the same action helps in one round and hurts in the next.
+- **Reflect:** Kept; taking the minimum is what removes the fixed help-or-hurt sign of each action.
+
+### AR-23 · Power set · Each power acts at its own scale
+> branch: power-scales · scale: major · parents: AR-22 · date: 2026-11-27 · evidence: feedback · status: kept
+
+- **Plan:** Let powers differ in scale as well as kind, with authority as a powerful but blunt instrument.
+- **Act:** Gave the water board a standing province rule (Drain, Hold, Retain), the water company a well with spill-over, the nature fund a two-cell parcel and the farm advisory a row or column campaign (P2, P6).
+- **Observe:** The four powers now differ in reach and in how long they last: standing, one-off, irreversible, and dependent on people following advice.
+- **Reflect:** Kept; agent runs must still show that one use of each power carries comparable weight (V2).
+
+### AR-24 · Knowledge form · Each layer is a different view of the map
+> branch: map-views · scale: major · parents: AR-23 · date: 2026-11-27 · evidence: feedback · status: kept
+
+- **Plan:** Make each knowledge layer a different kind of map, at a different resolution.
+- **Act:** Gave the water board ground-type zones, the water company sparse well sites, the nature fund habitat values per cell and the farm advisory trust per 2 × 2 block (K5).
+- **Observe:** A separated player must translate what they know before it helps anyone, e.g. turning ground zones into "drain this province".
+- **Reflect:** Kept; that translation is the talk the study measures, and agent runs must show the layers are worth the same (V1).
+
+### AR-25 · Private score measures · One measure per power, in its own terms
+> branch: map-views · scale: minor · parents: AR-24 · date: 2026-11-27 · evidence: desk analysis · status: kept
+
+- **Plan:** Tie each private score to how well that seat's own power worked.
+- **Act:** Scored the water board on cells matching their ground ideal, the company on water delivered, the fund on bought habitat still alive and the advisory on farms that followed.
+- **Observe:** The water board's measure captures institutional fit, but standing effects mean some scores also move with other players' actions.
+- **Reflect:** Kept; shared attribution for standing powers is accepted and reported as a limitation.
+
+### AR-26 · Weather · Remove weather
+> branch: map-views · scale: minor · parents: AR-25 · date: 2026-11-27 · evidence: desk analysis · status: discarded
+
+- **Plan:** Make players' actions the only cause of the next round's map.
+- **Act:** Removed weather, so water enters or leaves the map only through player actions.
+- **Observe:** Every change in the bars can now be traced to a player, but water can only fall and a group that does nothing keeps its map.
+- **Reflect:** The removal only works together with steps AR-27 to AR-30, and stays open until they are tested.
+
+### AR-27 · Power set · Water board rule becomes Drain, Hold or Let in
+> branch: let-in · scale: major · parents: AR-26 · date: 2026-11-27 · evidence: desk analysis · status: open
+
+- **Plan:** Give the system a source of water once weather is gone.
+- **Act:** Replaced Retain with Let in, which brings river water into a province.
+- **Observe:** The water board now controls the only tap, which may make it the hub of play by design (V5).
+- **Reflect:** Open; if agent runs show the board is central, nature parcels that hold water become a second source.
+
+### AR-28 · Starting board · Wet and dry provinces at the start
+> branch: let-in · scale: minor · parents: AR-27 · date: 2026-11-27 · evidence: desk analysis · status: open
+
+- **Plan:** Give draining a purpose without weather to cause floods.
+- **Act:** Set some provinces to start wet or flooded and others dry, with dry-ground zones running through the wet ones.
+- **Observe:** The board now carries all the variety between provinces, which also makes boards easier to match across groups (V7).
+- **Reflect:** Open; the board must be solvable only with other players' knowledge.
+
+### AR-29 · Starting health · Just below the collapse line
+> branch: let-in · scale: minor · parents: AR-28 · date: 2026-11-27 · evidence: desk analysis · status: open
+
+- **Plan:** Make doing nothing a losing strategy.
+- **Act:** Set system health at the start just below the collapse line, so the group must act to survive (V10).
+- **Observe:** Every action can now help as well as hurt, but a fully predictable map lets one player plan everyone's moves.
+- **Reflect:** Open; the paper tests watch for one player taking over.
+
+### AR-30 · Shared score · Health is the lower of Food and Nature
+> branch: let-in · scale: minor · parents: AR-29 · date: 2026-11-27 · evidence: desk analysis · status: discarded
+
+- **Plan:** Remove a bar that would only move one way once weather is gone.
+- **Act:** Dropped the Water bar, so system health is the lower of Food and Nature.
+- **Observe:** Water now matters only through the levels farms and nature need, so pumping helps a flooded area and hurts a dry one.
+- **Reflect:** Open; it also takes one concept out of the briefing.
+
+### AR-31 · Weather · A random third wetter, a third drier each round
+> branch: let-in · scale: minor · parents: AR-30 · date: 2026-11-29 · evidence: desk analysis · status: open
+
+- **Plan:** Bring back an outside source of water, so the water board no longer controls the only tap and is not the hub of play by design (V5).
+- **Act:** Each round, a new random draw makes 12 of the 36 cells wetter, 12 drier and leaves 12 the same, on top of the wet and dry provinces at the start (AR-28).
+- **Observe:** Water now reaches the map without any player, so Let in becomes one source among several and draining and holding matter again.
+- **Reflect:** Open; the paper tests check whether random weather still gives every group comparable rounds (V7) and fits the briefing.
+
+### AR-32 · Action input · Act from a cell card
+> branch: let-in · scale: minor · parents: AR-31 · date: 2026-11-29 · evidence: desk analysis · status: open
+
+- **Plan:** Make it clear what a player is about to do by starting every action from the cell where it lands, not from a tool chosen first.
+- **Act:** Replaced the Plan use and Propose tool buttons with a card that opens on a clicked cell and offers "Plan here" (D) or "Propose for the [power]" (P), then the power's options and a confirm button.
+- **Observe:** Every action now starts from a cell, so the click that used to pick a tool (`tool_select`) is now a choice made inside the card, which changes what that event means in the data.
+- **Reflect:** Open; the analysis must read `tool_select` as a choice in the card from this step on, not as a mode switch.
+
+![Before: a tool is chosen first from the bar above the map (Plan use, Propose).](images/tool-modes-before.png)
+
+![After: clicking a cell opens its card, with "Plan here" and "Propose for the Water board".](images/cell-card.png)
+
+### AR-33 · Round forecast · Next round as a sum, with the other players unknown
+> branch: let-in · scale: minor · parents: AR-32 · date: 2026-11-29 · evidence: desk analysis · status: open
+
+- **Plan:** Let players work out how a cell will change next round from what they know, while leaving the other players' moves unknown.
+- **Act:** The cell card adds up next round's water as badges (now, weather, standing rule, your own plan, and an unknown for the other three), worked out by the real round rules from the player's own uses only.
+- **Observe:** Weather and the standing rule now show as separate causes, the sum is the same in both conditions and is never recorded, and a campaign's effect stays uncertain ("−1?") for anyone without the trust layer.
+- **Reflect:** Open; the paper tests check whether players plan with the sum, and whether it makes it easier for one player to plan everyone's moves (AR-29).
+
+![The card for B2: 3 now − 1 weather − 1 for the drain being planned ± ? for the other three powers, heading for 1 ± ?.](images/cell-card-forecast.png)
+
+### AR-34 · Others' badges · A "?" only where a power can still change the cell
+> branch: let-in · scale: minor · parents: AR-33 · date: 2026-11-29 · evidence: desk analysis · status: open
+
+- **Plan:** Show on each cell which other players could still change it, without showing what they will do.
+- **Act:** Each cell carries one badge per power: the player's own effect, and a "?" for each other power that can still reach it (campaigns skip nature, pumps and purchases skip bought land), hatched where that power has a proposal.
+- **Observe:** The board now shows which roles matter for each cell, which players previously had to work out from the rules.
+- **Reflect:** Open; the hint is public and the same in both conditions, but it may make it easier to know whom to talk to.
+
+![Badges under each cell: "?" per other power that can still reach it, hatched where a proposal lands (B4, C4, D4).](images/others-badges.png)
+
+### AR-35 · Player identity · Players shown by their power's colour and icon
+> branch: let-in · scale: minor · parents: AR-34 · date: 2026-11-29 · evidence: desk analysis · status: open
+
+- **Plan:** Give each player one visual identity on the player screen instead of two competing ones.
+- **Act:** Removed seat colours from the player screen, so every player, proposal and piece on the board is marked by its power's colour and icon (letters in the abstract skin), with the seat number in small text.
+- **Observe:** The old screen showed a seat dot and a power swatch in different colours side by side, while one colour now links a player in Around the table to their pieces on the map and their uses in the results.
+- **Reflect:** Open; players are now known by their role first, which suits a study about who can act.
+
+![Between rounds: each player, piece and use in the results carries its power's colour and icon.](images/role-colours-and-icons.png)
+
+### AR-36 · Proposal adoption · One click to plan a proposal made for you
+> branch: let-in · scale: minor · parents: AR-35 · date: 2026-11-29 · evidence: desk analysis · status: open
+
+- **Plan:** Make it easy to act on a proposal someone made for your power.
+- **Act:** Added a "Plan this" button next to each proposal made for you, which puts that use into the player's next empty use in one click.
+- **Observe:** Acting on someone else's proposal now takes one click while planning by hand takes several, so the button may raise how often proposals are adopted.
+- **Reflect:** Open; the analysis of how proposals turn into uses must allow for this lower cost, and the button can be removed if it biases adoption.
+
+!["Proposed for you" under the player's uses, with the Plan this button.](images/plan-this-button.png)
+
+### AR-37 · Sharing prompt · Separated players told to share what they know
+> branch: share-prompt · scale: major · parents: AR-36 · date: 2026-11-29 · evidence: desk analysis · status: open
+
+- **Plan:** Make sure a separated player knows their knowledge layer is useful to someone else.
+- **Act:** When a player's layer fits another role, the role card and the popup at the start of a setup say "tell them, and propose uses for them", which happens only in the separated condition.
+- **Observe:** Only one condition gets an instruction to communicate, so the prompt alone may raise talk and proposals in the separated condition.
+- **Reflect:** Open; to decide whether it stays, is worded neutrally, or gets an equal instruction in the aligned condition.

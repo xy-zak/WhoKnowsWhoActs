@@ -1,0 +1,6 @@
+/* The two looks (docs/AESTHETIC-RULES.md). theme.css and crt.css are the play screen's terminal look and sit
+   in the "game" cascade layer; log.css is the harness look (docs/UI-RULES.md), unlayered, so its rules win wherever
+   <html data-ui="log"> lets them apply. */
+@import "./theme.css" layer(game);
+@import "./crt.css" layer(game);
+@import "./log.css";

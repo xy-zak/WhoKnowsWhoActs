@@ -2,6 +2,9 @@ import type { ButtonHTMLAttributes, CSSProperties, InputHTMLAttributes, ReactNod
 import { Icon } from "./Icon";
 import type { IconName } from "./icons";
 
+/** A length given in px at a 16 px root, as rem, so it grows with the harness's fluid text size. */
+export const rem = (px: number) => `${px / 16}rem`;
+
 /* ─────────────────────────── Panel ─────────────────────────── */
 
 export function Panel({
@@ -37,7 +40,33 @@ export function Panel({
 
 /* ─────────────────────────── Button ─────────────────────────── */
 
-export type ButtonVariant = "primary" | "secondary" | "live" | "danger" | "danger-solid" | "ghost";
+/**
+ * Button kinds (docs/UI-RULES.md § 7, docs/AESTHETIC-RULES.md § 6.1). In the harness look: `secondary` (the default) is an
+ * action box, a change; `quiet` is `[ Label ]`, which only moves, shows or closes; `add` (teal +)
+ * puts something in; `danger` (red −) takes something out or ends it; `primary` is the view's one
+ * filled box. `ghost` is drawn as `quiet` in the harness and as a borderless box on the play
+ * screen. The play screen's terminal look draws them all as `[ LABEL ]`.
+ */
+export type ButtonVariant =
+  | "primary"
+  | "secondary"
+  | "quiet"
+  | "add"
+  | "live"
+  | "danger"
+  | "danger-solid"
+  | "ghost";
+
+const VARIANT_CLASS: Record<ButtonVariant, string> = {
+  primary: "btn-primary",
+  secondary: "",
+  quiet: "btn-quiet",
+  add: "btn-add",
+  live: "btn-live",
+  danger: "btn-danger",
+  "danger-solid": "btn-danger-solid",
+  ghost: "btn-ghost btn-quiet",
+};
 
 export function Button({
   variant = "secondary",
@@ -69,7 +98,7 @@ export function Button({
   const label = iconOnly ? title : undefined;
   const cls = [
     "btn",
-    variant !== "secondary" ? `btn-${variant}` : "",
+    VARIANT_CLASS[variant],
     size ?? "",
     active ? "active" : "",
     iconOnly ? "btn-icon" : "",
@@ -185,10 +214,19 @@ export function AsciiProgress({
       : {};
   return (
     <span className={`ascii-progress${used >= limit ? " full" : ""} ${className}`.trim()} {...a11y}>
+      {/* one element per cell: text cells in the terminal look, dots in the harness look */}
       <span className="on" style={color ? { color } : undefined}>
-        {"▰".repeat(on)}
+        {Array.from({ length: on }, (_, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: identical cells
+          <i key={i}>▰</i>
+        ))}
       </span>
-      <span className="off">{"▱".repeat(n - on)}</span>
+      <span className="off">
+        {Array.from({ length: n - on }, (_, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: identical cells
+          <i key={i}>▱</i>
+        ))}
+      </span>
       {shown !== null && <> {shown}</>}
     </span>
   );
@@ -289,8 +327,14 @@ export function GridTable({
       </tbody>
     </table>
   );
-  if (!scroll) return table;
-  return <div style={{ maxHeight: scroll === true ? undefined : scroll, overflow: "auto" }}>{table}</div>;
+  // a table wider than its section scrolls sideways in its own box, never the page
+  if (!scroll) return <div className="scroll-x">{table}</div>;
+  // an inner scroll area (docs/UI-RULES.md § 13): sized in rem, stops at its ends
+  return (
+    <div className="scroll-area" style={{ maxHeight: typeof scroll === "number" ? rem(scroll) : undefined }}>
+      {table}
+    </div>
+  );
 }
 
 /* ─────────────────────────── Stepper (wayfinding) ─────────────────────────── */
@@ -372,12 +416,15 @@ export function TextSubmit({
   tip,
   disabled,
   onSubmit,
+  variant,
   children,
   ...input
 }: Omit<InputHTMLAttributes<HTMLInputElement>, "onSubmit"> & {
   icon: IconName;
   tip: string;
   onSubmit: () => void;
+  /** The button's kind (default: an action box); `add` when it puts something in, e.g. a note. */
+  variant?: ButtonVariant;
 }) {
   return (
     <form
@@ -387,8 +434,8 @@ export function TextSubmit({
         if (!disabled) onSubmit();
       }}
     >
-      <input type="text" style={{ flex: 1 }} {...input} />
-      <Button type="submit" icon={icon} disabled={disabled} tip={tip}>
+      <input type="text" className="grow" {...input} />
+      <Button type="submit" variant={variant} icon={icon} disabled={disabled} tip={tip}>
         {children}
       </Button>
     </form>

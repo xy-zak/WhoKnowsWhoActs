@@ -315,10 +315,177 @@ export const THEMES: Record<ThemeName, Record<string, string>> = {
 };
 
 export const THEME_LABEL: Record<ThemeName, string> = {
-  latte: "Latte (light)",
-  mocha: "Mocha (dark)",
+  latte: "Light",
+  mocha: "Dark",
   contrast: "High contrast",
 };
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * THE HARNESS LOOK (data-ui="log" on <html>): the design log's palette.
+ *
+ * Every screen except the play screen: the landing page, the participant's
+ * onboarding and end screens, and the whole facilitator. White page and
+ * near-black ink, hairlines, warm paper for bars and highlights, and the six
+ * flat colours of design-log/assets/changelog.css (violet, green, pink, cyan,
+ * orange, blue) plus its teal "+ adds" and red "− deletes". Each colour keeps
+ * one meaning (docs/AESTHETIC-RULES.md § 2, docs/UI-RULES.md § 3). The palette was made for
+ * lines on white; as text most of it is below WCAG AA, so each role takes the
+ * palette colour darkened (light) or lightened (dark) by the smallest step of
+ * 0.05 that reaches its minimum on the panel and the paper. The knowledge-type
+ * colours stay the validated values above: the map is drawn the same in both
+ * looks. Same token names as the game's themes, plus --add.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+export const LOG_PALETTE = {
+  violet: "#8a3ffc",
+  green: "#2fb800",
+  pink: "#ff1f8e",
+  cyan: "#00a3d6",
+  orange: "#ff6a00",
+  blue: "#2962ff",
+  add: "#00a67e",
+  del: "#e0242b",
+} as const;
+type LogHue = keyof typeof LOG_PALETTE;
+
+/** `hex` mixed towards `toward` by the smallest step of 0.05 that reaches `min` on every background. */
+function reach(hex: string, toward: string, backgrounds: string[], min: number): string {
+  for (let t = 0; t <= 1.0001; t += 0.05) {
+    const c = mix(hex, toward, t);
+    if (backgrounds.every((b) => contrast(c, b) >= min)) return c;
+  }
+  return toward;
+}
+
+/** Light: white page, near-black ink, warm paper (design log --bg, --ink, --ink-2, --faint, --fill). */
+const LOG_LIGHT_BASE = {
+  bg: "#ffffff",
+  panel: "#ffffff",
+  sunken: "#f8f7f4",
+  hover: "#f1efea",
+  frame: mix("#ffffff", "#171717", 0.09),
+  control: "#858585",
+  text: "#171717",
+  muted: "#4d4d4d",
+  faint: "#858585",
+  "on-accent": "#ffffff",
+  "map-stroke": "#8f8f8f",
+};
+/** Dark: the same page inverted, light ink on near-black. */
+const LOG_DARK_BASE = {
+  bg: "#121212",
+  panel: "#121212",
+  sunken: "#1b1b1a",
+  hover: "#262624",
+  frame: mix("#121212", "#ececec", 0.13),
+  control: "#8a8a8a",
+  text: "#ececec",
+  muted: "#b3b3b3",
+  faint: "#8a8a8a",
+  "on-accent": "#121212",
+  "map-stroke": "#6e6e6e",
+};
+
+/** Map tokens the harness takes unchanged from the game (land use and water). */
+export const MAP_TOKENS = ["land-farm", "land-nature", "water", "water-drop"] as const;
+
+function logTheme(t: CatTheme): Record<string, string> {
+  const base = t === "latte" ? LOG_LIGHT_BASE : LOG_DARK_BASE;
+  const toward = t === "latte" ? "#000000" : "#ffffff";
+  const surfaces = [base.panel, base.sunken];
+  const role = (hue: LogHue, min: number, extra: string[] = []) =>
+    reach(LOG_PALETTE[hue], toward, [...surfaces, ...extra], min);
+  const reviewBg = mix(base.panel, LOG_PALETTE.violet, t === "latte" ? 0.06 : 0.1);
+  const dark = cat("mocha", "crust");
+  const light = cat("latte", "base");
+  return {
+    ...base,
+    primary: base.text,
+    live: role("green", 4.5),
+    warn: role("orange", 4.5),
+    danger: role("del", 4.5),
+    focus: base.text,
+    review: role("violet", 4.5, [reviewBg]),
+    "review-bg": reviewBg,
+    add: role("add", 4.5),
+    "seat-1": role("orange", 3),
+    "seat-2": role("cyan", 3),
+    "seat-3": role("green", 3),
+    "seat-4": role("violet", 3),
+    // the map is drawn the same in both looks: land and water tints are the game's
+    ...Object.fromEntries(MAP_TOKENS.map((k) => [k, THEMES[t][k]!])),
+    ...Object.fromEntries(
+      KNOWLEDGE_LETTERS.flatMap((l) => [
+        [`k-${l}`, KNOWLEDGE_COLOURS[l][t]],
+        [`k-${l}-on`, inkOn(KNOWLEDGE_COLOURS[l][t], dark, light)],
+      ]),
+    ),
+  };
+}
+
+/** High contrast in the harness look: the game's high-contrast values, with ink (white) as the primary action. */
+const LOG_HIGH_CONTRAST: Record<string, string> = {
+  ...HIGH_CONTRAST,
+  primary: "#ffffff",
+  add: "#3cf0c8",
+};
+
+export const LOG_THEMES: Record<ThemeName, Record<string, string>> = {
+  latte: logTheme("latte"),
+  mocha: logTheme("mocha"),
+  contrast: Object.fromEntries(
+    Object.keys(logTheme("latte")).map((k) => [k, LOG_HIGH_CONTRAST[k] ?? "#ff00ff"]),
+  ),
+};
+
+/** Where each harness token comes from (docs/AESTHETIC-RULES.md § 2, docs/UI-RULES.md § 3). */
+const LOG_ROLE: Record<string, [role: string, source: string]> = {
+  bg: ["Page background", "white · near-black"],
+  panel: ["Popups, menus and the page itself", "white · near-black"],
+  sunken: ["Paper: top bar, status bar, wayfinder, callouts, table hover", "design log --fill"],
+  hover: ["Hovered row or option on paper", "paper, one step darker"],
+  frame: ["Hairlines: section rules, row dividers", "ink at 9 % (13 % dark)"],
+  control: ["Field underlines, checkbox and input outlines (≥ 3:1)", "grey"],
+  text: ["Ink: body text, action boxes, the primary action", "design log --ink"],
+  muted: ["Secondary text", "design log --ink-2"],
+  faint: ["Labels, brackets of quiet controls, placeholders", "design log --faint"],
+  primary: ["The one filled action box of a view; links; the current step", "= ink"],
+  live: ["Live, running, OK, connected, recording", "green"],
+  warn: ["Needs attention: paused, waiting, no signal", "orange"],
+  danger: ["Destructive actions (− ×) and errors", "design log --del"],
+  focus: ["Keyboard focus outline", "= ink"],
+  review: ["The two setup commit points (07, 11)", "violet"],
+  "review-bg": ["Tinted background of the commit points", "panel + 6 % violet (10 % dark)"],
+  "on-accent": ["Text on a filled box (ink, green, red, violet, teal)", "white · near-black"],
+  add: ["Actions that add something (+): create, bind, add a note or tag", "design log --add"],
+  "seat-1": ["Seat 1 identity colour", "orange"],
+  "seat-2": ["Seat 2 identity colour", "cyan"],
+  "seat-3": ["Seat 3 identity colour", "green"],
+  "seat-4": ["Seat 4 identity colour", "violet"],
+  "map-stroke": ["Map: outline of each cell and province", "grey"],
+  "land-farm": ["Map: background of a farm cell (always with its icon or letter F)", "= the game's"],
+  "land-nature": ["Map: background of a nature cell (always with its icon or letter N)", "= the game's"],
+  water: ["Map: background of water swatches", "= the game's"],
+  "water-drop": ["Map: a filled water droplet, one per level", "= the game's"],
+};
+
+export const LOG_TOKEN_DOCS: TokenDoc[] = Object.keys(LOG_THEMES.latte)
+  .filter((k) => !k.startsWith("k-"))
+  .map((k) => ({
+    token: `--${k}`,
+    role: LOG_ROLE[k]?.[0] ?? k,
+    latte: `${LOG_THEMES.latte[k]} (${LOG_ROLE[k]?.[1] ?? ""})`,
+    mocha: LOG_THEMES.mocha[k]!,
+    contrast: LOG_THEMES.contrast[k]!,
+  }));
+
+/** Pairs the harness look adds to CONTRAST_PAIRS: the teal "+" actions. */
+export const LOG_CONTRAST_PAIRS: Array<[string, string, number]> = [
+  ["add", "panel", 4.5],
+  ["add", "sunken", 4.5],
+  ["on-accent", "add", 4.5],
+  ["danger", "sunken", 4.5],
+  ["live", "sunken", 4.5],
+];
 
 /** Text pairs that must reach WCAG AAA (7:1) in the high-contrast theme. */
 export const AAA_PAIRS: Array<[string, string]> = [
@@ -340,13 +507,16 @@ export const TOKEN_DOCS: TokenDoc[] = DEFS.map((d) => ({
 }));
 
 export function themeCss(): string {
-  return THEME_NAMES.map((t) => {
-    const vars = Object.entries(THEMES[t])
+  const block = (sel: string, theme: Record<string, string>, t: ThemeName) =>
+    `${sel}{${Object.entries(theme)
       .map(([k, v]) => `--${k}:${v};`)
-      .join("");
-    // also on any element, so a block can preview the other theme (setup step 04)
-    return `:root[data-theme="${t}"],[data-theme="${t}"]{${vars}color-scheme:${t === "latte" ? "light" : "dark"};}`;
-  }).join("\n");
+      .join("")}color-scheme:${t === "latte" ? "light" : "dark"};}`;
+  return THEME_NAMES.flatMap((t) => [
+    // the play screen (and anything without data-ui="log"): Catppuccin
+    block(`:root[data-theme="${t}"]`, THEMES[t], t),
+    // every other screen: the design log's palette
+    block(`:root[data-ui="log"][data-theme="${t}"]`, LOG_THEMES[t], t),
+  ]).join("\n");
 }
 
 /** Inject the token stylesheet once (called by each app's main.tsx). */

@@ -78,7 +78,7 @@ function CellDetail({
   if (!c) return null;
   return (
     <div className="col">
-      <h3 style={{ margin: 0 }}>Cell {cell}</h3>
+      <h3 className="m-0">Cell {cell}</h3>
       <table className="grid">
         <tbody>
           <tr>
@@ -140,7 +140,7 @@ function CellDetail({
           </tr>
         </tbody>
       </table>
-      <span className="small upper muted">Proposals touching this cell (this round)</span>
+      <span className="label">Proposals touching this cell (this round)</span>
       {proposals.length === 0 && <span className="small faint">none</span>}
       {proposals.map((a) => (
         <div key={a.seq} className="row small">
@@ -160,7 +160,7 @@ function CellDetail({
           )}
         </div>
       ))}
-      <span className="small upper muted">Planned uses touching this cell</span>
+      <span className="label">Planned uses touching this cell</span>
       {plans.length === 0 && <span className="small faint">none</span>}
       {plans.map((p) => (
         <div key={`${p.seat}-${p.slot}`} className="row small">
@@ -279,7 +279,7 @@ export function CompositeMap({
             gap: "var(--s2)",
           }}
         >
-          <div style={{ height: 620 }}>
+          <div style={{ height: "38.75rem" }}>
             <MapView
               board={board.size}
               skin={skin}
@@ -311,7 +311,7 @@ export function CompositeMap({
                 />
               }
             >
-              <div style={{ overflow: "auto", maxHeight: 580 }}>
+              <div className="scroll-area" style={{ maxHeight: "36.25rem" }}>
                 <CellDetail state={state} scenario={scenario} cell={selected} onRevoke={onRevoke} />
               </div>
             </Panel>
@@ -373,14 +373,14 @@ export function PlayerMirrors({
             <div key={s.seat} className="col gap-1">
               <div className="row nowrap small">
                 <SeatDot seat={s.seat} />
-                <strong>SEAT {s.seat}</strong>
+                <strong>Seat {s.seat}</strong>
                 {s.p && <LabelTag label={s.p} filled tip={`Power: ${powerName(skin, s.p)}`} />}
                 {s.k && <LabelTag label={s.k} tip={`Layer: ${layerName(skin, s.k)}`} />}
                 <span className="spacer" />
                 {s.lockedIn && state.phase === "round_active" && <StatusTag tone="live">locked</StatusTag>}
                 <OccupantTags seat={s} />
               </div>
-              <div style={{ height: 230 }}>
+              <div style={{ height: "14.375rem" }}>
                 <MapView
                   board={pv?.map.board ?? state.board ?? { cols: 6, rows: 6 }}
                   skin={skin}

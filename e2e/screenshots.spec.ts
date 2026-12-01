@@ -271,17 +271,17 @@ scenario(
 
     // colour themes and the accessible font
     await blur(fac);
-    await fac.keyboard.press("t"); // Latte → Mocha
+    await fac.keyboard.press("t"); // Light → Dark
     await shot(fac, "server/theme-mocha", { wait: 900 });
     await fac.keyboard.press("t"); // → High contrast
     await shot(fac, "server/theme-high-contrast", { wait: 900 });
-    await fac.keyboard.press("t"); // → Latte
-    await playerDisplay(p1, (dp) => dp.getByText(/^Mocha/).click());
+    await fac.keyboard.press("t"); // → Light
+    await playerDisplay(p1, (dp) => dp.getByText("Dark", { exact: true }).click());
     await shot(p1, "client/theme-mocha", { wait: 900 });
     await playerDisplay(p1, (dp) => dp.getByText("High contrast").click());
     await shot(p1, "client/theme-high-contrast", { wait: 900 });
     await playerDisplay(p1, async (dp) => {
-      await dp.getByText(/^Latte/).click();
+      await dp.getByText("Light", { exact: true }).click();
       await dp.getByText("OpenDyslexic", { exact: true }).click();
       await dp.getByText("Large", { exact: true }).click();
     });

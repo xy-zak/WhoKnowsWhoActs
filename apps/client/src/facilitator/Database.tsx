@@ -223,7 +223,13 @@ export function Database({
         title={`1 · ${simulated ? "Simulated sessions" : "Sessions"} · ${inDb.length}`}
         icon="database"
         actions={
-          <Button size="sm" icon="refresh" tip="Reload the session list and registers" onClick={refresh}>
+          <Button
+            variant="quiet"
+            size="sm"
+            icon="refresh"
+            tip="Reload the session list and registers"
+            onClick={refresh}
+          >
             Refresh
           </Button>
         }
@@ -245,8 +251,8 @@ export function Database({
               (inDb.length
                 ? "No session matches the filter."
                 : simulated
-                  ? "No simulations yet — choose 'Simulated players' in SETUP step 03."
-                  : "No sessions yet — create one in SETUP.")
+                  ? "No simulations yet — choose 'Simulated players' in Setup, step 03."
+                  : "No sessions yet — create one in Setup.")
             }
             scroll
           >
@@ -303,7 +309,7 @@ export function Database({
                   )}
                 </td>
                 <td>
-                  <div className="row" style={{ gap: 4, justifyContent: "flex-end" }}>
+                  <div className="row gap-1" style={{ justifyContent: "flex-end" }}>
                     {s.id !== attachedId && !isFinalPhase(s.status) && (
                       <Button
                         size="sm"
@@ -319,9 +325,10 @@ export function Database({
                       </Button>
                     )}
                     <Button
+                      variant="quiet"
                       size="sm"
                       icon="replay"
-                      tip="Watch the session again in REPLAY: 1 s per action, pausing at each round end."
+                      tip="Watch the session again in Replay: 1 s per action, pausing at each round end."
                       onClick={() => onReplay(s.id)}
                     >
                       Replay
@@ -349,6 +356,7 @@ export function Database({
                           Anonymised
                         </Button>
                         <Button
+                          variant="quiet"
                           size="sm"
                           icon="keysheet"
                           tip="Open the printable key sheet (seat → code, names written by hand). Print it; don't save it."
@@ -357,6 +365,7 @@ export function Database({
                           Key sheet
                         </Button>
                         <Button
+                          variant="quiet"
                           size="sm"
                           icon="cards"
                           tip="Download each participant's takedown card as its own PDF (one per seat)."
@@ -404,7 +413,7 @@ export function Database({
         </div>
       </Panel>
 
-      <div className="grid-2" style={{ alignItems: "start" }}>
+      <div className="grid-2 items-start">
         {simulated ? (
           <Panel title="Takedown / erasure" icon="erase">
             <Callout icon="simulation">
@@ -576,7 +585,7 @@ export function TakedownCardList({
       {seats.map((seat) => (
         <div key={seat} className="row">
           <SeatDot seat={seat} />
-          <strong>SEAT {seat}</strong>
+          <strong>Seat {seat}</strong>
           <span className="spacer" />
           <Button
             size="sm"

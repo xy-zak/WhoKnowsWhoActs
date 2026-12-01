@@ -11,11 +11,11 @@ export function stageOf(state: ReadonlyGameState | null | undefined): "setup" | 
 }
 
 export const PHASE_LABEL: Record<ReadonlyGameState["phase"], string> = {
-  lobby: "LOBBY",
-  onboarding: "ONBOARDING",
-  round_active: "ROUND",
-  round_complete: "ROUND BREAK",
-  game_complete: "WRAP-UP",
-  closed: "CLOSED",
-  aborted: "ABORTED",
+  lobby: "Lobby",
+  onboarding: "Onboarding",
+  round_active: "Round",
+  round_complete: "Round break",
+  game_complete: "Wrap-up",
+  closed: "Closed",
+  aborted: "Aborted",
 };

@@ -22,6 +22,7 @@ import {
   Popup,
   SeatDot,
   StatusTag,
+  seatColour,
   useConfirm,
 } from "../../ui";
 import type { FacilitatorConnection } from "../connection";
@@ -259,6 +260,7 @@ export function AudioPopup({
       onClose={onClose}
       footer={
         <Button
+          variant="quiet"
           icon="refresh"
           tip="Reload this session's audio (e.g. while it is still recording)"
           onClick={() => void load()}
@@ -348,7 +350,7 @@ export function AudioPopup({
                       onChange={(e) => setNote(e.target.value)}
                       maxLength={500}
                       placeholder="e.g. for transcription — no names"
-                      style={{ minWidth: 260 }}
+                      style={{ minWidth: "16.25rem" }}
                     />
                   </Field>
                   <span className="spacer" />
@@ -418,7 +420,7 @@ function SeatsPanel({
                 <td>
                   <span className="row nowrap gap-1">
                     <SeatDot seat={s.seat} />
-                    <strong>SEAT {s.seat}</strong>
+                    <strong>Seat {s.seat}</strong>
                   </span>
                 </td>
                 <td>{s.tracks}</td>
@@ -578,13 +580,13 @@ const AttributionResult = memo(function AttributionResult({
           {fmtShare(a.quality.ambiguousShare)}
         </span>
       </div>
-      <div className="grid-2" style={{ alignItems: "start" }}>
+      <div className="grid-2 items-start">
         <div className="col gap-1">
-          <span className="label micro upper muted">Talk time</span>
+          <span className="label">Talk time</span>
           {bars.map((b) => (
             <div key={b.seat} className="row nowrap small">
               <SeatDot seat={b.seat} />
-              <strong style={{ minWidth: "6ch" }}>SEAT {b.seat}</strong>
+              <strong style={{ minWidth: "6ch" }}>Seat {b.seat}</strong>
               <AsciiProgress
                 used={b.filled}
                 limit={b.width}
@@ -629,7 +631,7 @@ const AttributionResult = memo(function AttributionResult({
       {a.quality.warnings.length > 0 && (
         <Callout tone="warn" icon="warning">
           <strong>Quality warnings</strong>
-          <ul style={{ margin: 0, paddingLeft: "var(--s4)" }}>
+          <ul className="list m-0">
             {a.quality.warnings.map((w) => (
               <li key={w}>{w}</li>
             ))}
@@ -669,29 +671,18 @@ const TimelinePanel = memo(function TimelinePanel({
         {seats.map((seat) => (
           <div key={seat} className="row nowrap small">
             <SeatDot seat={seat} />
-            <strong style={{ minWidth: "6ch" }}>SEAT {seat}</strong>
+            <strong style={{ minWidth: "6ch" }}>Seat {seat}</strong>
             <div
               role="img"
               aria-label={`Seat ${seat}: ${bars.get(seat)?.length ?? 0} speech segments`}
-              style={{
-                position: "relative",
-                flex: 1,
-                height: "1em",
-                borderBottom: "1px dashed var(--frame)",
-              }}
+              className="speech-lane"
             >
               {(bars.get(seat) ?? []).map((b) => (
                 <span
                   key={`${b.segment.startTs}-${b.segment.endTs}`}
                   data-tip={`Seat ${seat} · ${at(b.segment.startTs)}–${at(b.segment.endTs)} (${fmtDuration(b.segment.durationMs)})${b.segment.round ? ` · round ${b.segment.round}` : ""}${b.overlap ? ` · overlaps seat ${b.segment.overlapWith.join(", ")}` : ""}`}
-                  style={{
-                    position: "absolute",
-                    left: `${b.left}%`,
-                    width: `${b.width}%`,
-                    top: "15%",
-                    bottom: "15%",
-                    background: `var(--seat-${seat})`,
-                  }}
+                  className="speech-seg"
+                  style={{ left: `${b.left}%`, width: `${b.width}%`, background: seatColour(seat) }}
                 />
               ))}
             </div>
@@ -743,7 +734,7 @@ function ExportResultView({ r }: { r: AudioExportResult }) {
         .
       </span>
       {r.warnings.length > 0 && (
-        <ul className="t-warn" style={{ margin: "var(--s1) 0 0", paddingLeft: "var(--s4)" }}>
+        <ul className="list t-warn">
           {r.warnings.map((w) => (
             <li key={w}>{w}</li>
           ))}

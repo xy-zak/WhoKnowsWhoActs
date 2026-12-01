@@ -112,7 +112,7 @@ export function MicCheckScreen({ conn, view }: { conn: PlayerConnection; view: P
           </>
         }
       >
-        <h2 style={{ margin: 0 }}>Waiting for the other players to finish the briefing</h2>
+        <h2 className="m-0">Waiting for the other players to finish the briefing</h2>
         <p className="muted cursor">
           The microphones stay off until everyone in the room is ready. Then you check your microphone (part
           1) and the room does a short calibration together (part 2)
@@ -196,11 +196,11 @@ export function MicCheckScreen({ conn, view }: { conn: PlayerConnection; view: P
         </>
       }
     >
-      <p style={{ margin: 0 }}>
+      <p className="m-0">
         <strong>From now until the end of the game, your microphone is recorded</strong> (you agreed to this
         in the consent form). There is no mute button: the facilitator can pause the recording for everyone.
       </p>
-      <p className="muted small" style={{ margin: 0 }}>
+      <p className="muted small m-0">
         <Icon name="info" /> Wear the headset at your seat, its microphone at the corner of your mouth (about
         two fingers away). If your device asks which microphone to use, choose the headset.
       </p>
@@ -218,7 +218,7 @@ export function MicCheckScreen({ conn, view }: { conn: PlayerConnection; view: P
       ) : (
         <div className="col gap-3">
           <div className="row gap-3">
-            <span className="small upper muted">Your microphone</span>
+            <span className="label">Your microphone</span>
             <MicLevelMeter conn={conn} state={st} />
           </div>
           {c.passed ? (
@@ -227,21 +227,12 @@ export function MicCheckScreen({ conn, view }: { conn: PlayerConnection; view: P
             </Callout>
           ) : (
             <>
-              <span className="small upper muted">Read this aloud, in your normal voice</span>
-              <blockquote
-                className="strong"
-                style={{
-                  margin: 0,
-                  padding: "var(--s3) var(--s4)",
-                  borderLeft: "3px solid var(--primary)",
-                  background: "var(--sunken)",
-                  fontSize: "var(--fs-title)",
-                }}
-              >
+              <span className="label">Read this aloud, in your normal voice</span>
+              <blockquote className="read-aloud">
                 {a.micCheckPhrase ?? "One, two, three, four, five."}
               </blockquote>
               <span className="row">
-                <span className="small upper muted">Speech heard</span>
+                <span className="label">Speech heard</span>
                 <SpeechProgress ms={c.result?.speechMs ?? 0} need={need} />
               </span>
             </>

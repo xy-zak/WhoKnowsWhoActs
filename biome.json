@@ -14,7 +14,8 @@
       "!.screenshots",
       "!docs/.obsidian",
       "!.claude",
-      "!scenarios/*/*.json"
+      "!scenarios/*/*.json",
+      "!design-log"
     ]
   },
   "formatter": {

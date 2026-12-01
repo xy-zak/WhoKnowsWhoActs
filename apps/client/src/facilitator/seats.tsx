@@ -110,7 +110,7 @@ export function BindEditor({ conn, dash }: { conn: FacilitatorConnection; dash: 
           <tr key={s.seat}>
             <td>
               <span className="row nowrap">
-                <SeatDot seat={s.seat} /> <strong>SEAT {s.seat}</strong>
+                <SeatDot seat={s.seat} /> <strong>Seat {s.seat}</strong>
               </span>
             </td>
             <td>
@@ -142,6 +142,7 @@ export function BindEditor({ conn, dash }: { conn: FacilitatorConnection; dash: 
                     ))}
                   </select>
                   <Button
+                    variant="add"
                     size="sm"
                     icon="fake"
                     disabled={busy}
@@ -160,7 +161,7 @@ export function BindEditor({ conn, dash }: { conn: FacilitatorConnection; dash: 
                 (s.participantCode ?? <span className="faint">—</span>)
               )}
             </td>
-            <td style={{ textAlign: "right" }}>
+            <td className="num">
               {s.bound && (
                 <Button
                   size="sm"
@@ -194,7 +195,7 @@ export function AgentsTable({ st }: { st: ReadonlyGameState }) {
         <tr key={s.seat}>
           <td>
             <span className="row nowrap">
-              <SeatDot seat={s.seat} /> <strong>SEAT {s.seat}</strong>
+              <SeatDot seat={s.seat} /> <strong>Seat {s.seat}</strong>
             </span>
           </td>
           <td>
@@ -256,7 +257,7 @@ export function StagesMatrix({ st, powers }: { st: ReadonlyGameState; powers: Re
             <tr key={seat.seat}>
               <td className="strong">
                 <span className="row nowrap">
-                  <SeatDot seat={seat.seat} /> SEAT {seat.seat}
+                  <SeatDot seat={seat.seat} /> Seat {seat.seat}
                   {p && (
                     <>
                       <LabelTag label={p} filled /> {powerName(skin, p)}
@@ -351,7 +352,7 @@ export function LabelsEditor({
         {seats.map((s) => (
           <tr key={s.seat}>
             <td>
-              <SeatDot seat={s.seat} /> SEAT {s.seat}
+              <SeatDot seat={s.seat} /> Seat {s.seat}
             </td>
             <td>
               <select
@@ -370,7 +371,7 @@ export function LabelsEditor({
           </tr>
         ))}
       </GridTable>
-      <span className="small upper muted">The layer each seat sees, per part of the game</span>
+      <span className="label">The layer each seat sees, per part of the game</span>
       <StagesMatrix st={st} powers={powers} />
       <span className="hint">
         Players see only the parts' names, never the conditions. The order of the conditions, the separated
@@ -409,8 +410,8 @@ function MicColumn({
   const live = micHasLevel(cell.state);
   const age = live ? chunkAge(mic, serverNow) : { ageMs: null, stale: false };
   return (
-    <span className="col" style={{ gap: 2 }}>
-      <span className="row nowrap" style={{ gap: 6 }}>
+    <span className="col gap-1">
+      <span className="row nowrap gap-1">
         <RecTag compact state={cell.state} tip={cell.tip} />
         {meter && (
           <LevelMeter
@@ -425,17 +426,16 @@ function MicColumn({
       <span className="row nowrap small">
         {pending > 0 && (
           <span
-            className={`row nowrap ${pendingWarn ? "t-warn" : "muted"}`}
-            style={{ gap: 2 }}
+            className={`row nowrap gap-1 ${pendingWarn ? "t-warn" : "muted"}`}
             data-tip={`Upload backlog: ${plural(pending, "chunk")} (about ${pending * AUDIO_CHUNK_SECONDS} s of audio) recorded but not yet on the server${pendingWarn ? ". Growing or large: check this browser's network connection" : ""}`}
           >
-            <Icon name="upload" /> ↑ {pending}
+            <Icon name="upload" />
+            <span className="only-game">↑</span> {pending}
           </span>
         )}
         {age.ageMs !== null && (
           <span
-            className={age.stale ? "row nowrap t-warn" : "faint"}
-            style={{ gap: 2 }}
+            className={age.stale ? "row nowrap gap-1 t-warn" : "faint"}
             data-tip={
               age.stale
                 ? `No audio stored from this seat for more than ${STALE_CHUNK_MS / 1000} s although it says it records: check its browser and network`
@@ -624,7 +624,7 @@ export function SeatsPanel({
               )}
               <td className="small">
                 {st.round > 0 && s.bound ? (
-                  <span className="col" style={{ gap: 0 }}>
+                  <span className="col gap-0">
                     <span className="row nowrap gap-1" data-tip="Proposals made this round">
                       proposals <AsciiProgress used={quotaUsed(st, s.seat, "propose")} limit={pLim} />
                     </span>
@@ -679,7 +679,7 @@ export function SeatsPanel({
                   <span className="faint">—</span>
                 )}
               </td>
-              <td style={{ textAlign: "right" }}>
+              <td className="num">
                 {st.phase === "round_active" && s.lockedIn && !s.withdrawn && (
                   <Button
                     size="sm"

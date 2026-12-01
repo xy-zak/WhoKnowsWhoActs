@@ -8,8 +8,19 @@ function Glyphs({ list }: { list: string[] }) {
   const on = list.filter((g) => g === "▰").length;
   return (
     <>
-      <span className="on">{"▰".repeat(on)}</span>
-      <span className="off">{"▱".repeat(list.length - on)}</span>
+      {/* one element per cell: text cells in the terminal look, dots in the harness look */}
+      <span className="on">
+        {Array.from({ length: on }, (_, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: identical cells
+          <i key={i}>▰</i>
+        ))}
+      </span>
+      <span className="off">
+        {Array.from({ length: list.length - on }, (_, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: identical cells
+          <i key={i}>▱</i>
+        ))}
+      </span>
     </>
   );
 }
@@ -33,7 +44,7 @@ function Bar({
   const glyphs = Array.from({ length: CELLS }, (_, i) => (i < filled ? "▰" : "▱"));
   const below = value < line;
   return (
-    <span className="row nowrap" style={{ gap: 6 }} data-tip={tip} data-testid={`bar-${label}`}>
+    <span className="row nowrap gap-1" data-tip={tip} data-testid={`bar-${label}`}>
       <span className={`upper small${lowest ? " strong" : " muted"}`}>{label}</span>
       <span className="ascii-progress">
         <Glyphs list={glyphs.slice(0, at)} />
