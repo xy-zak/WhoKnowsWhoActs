@@ -4,7 +4,7 @@ History of [ARCHITECTURE.md](../ARCHITECTURE.md). Newest first. How entries are 
 
 ## Unreleased
 
-### 2026-12-01 · (not yet committed) · No display settings; facilitator title page
+### 2026-12-01 · `31c3a43` · No display settings; facilitator title page
 
 - **Type:** Risk mitigation
 - **Change:** The module table says `ui/prefs.ts` holds the one fixed display (`DISPLAY`, `applyAppearance()`, `motionAllowed()`) instead of per-browser settings with `DisplaySettings.tsx`, drops the player's DISPLAY panel, and adds `facilitator/TitlePage.tsx`. The test table says the browser tests check the fixed display and the title page, not display and motion settings.

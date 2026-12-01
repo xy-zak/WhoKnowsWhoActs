@@ -4,7 +4,7 @@ History of [SESSION-RUNBOOK.md](../SESSION-RUNBOOK.md). Newest first. How entrie
 
 ## Unreleased
 
-### 2026-12-01 · (not yet committed) · No display settings; title page; setup wayfinder; Database order
+### 2026-12-01 · `31c3a43` · No display settings; title page; setup wayfinder; Database order
 
 - **Type:** Feature
 - **Change:** The tab table and § 4.1 say SETUP opens on a title page (scroll down or press **Go to session setup**), and DATABASE lists its numbered sections in order (1 Sessions to 5 Session deletions; the simulation database has four). Wayfinding describes the paper strip without the step line, the open step's heavy rule and the green fill of filled-in steps. The `D`, `T`, `F`, `S`, `A` keys leave the keyboard line; step 04 and the troubleshooting row for distracting animations or hard-to-read text now say there are no display settings and point to the OS's reduced-motion setting and the browser's zoom.

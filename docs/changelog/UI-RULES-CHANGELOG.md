@@ -4,7 +4,7 @@ History of [UI-RULES.md](../UI-RULES.md). Newest first. How entries are written:
 
 ## Unreleased
 
-### 2026-12-01 · (not yet committed) · One fixed display; facilitator title page; setup steps stand apart; wayfinder; Database order
+### 2026-12-01 · `31c3a43` · One fixed display; facilitator title page; setup steps stand apart; wayfinder; Database order
 
 - **Type:** Feature
 - **Change:** New § 4.4 describes the facilitator's title page above the setup (full bleed on paper, the title heavy and round, thinning in a wave as the page scrolls, any scroll down going to the setup); § 13, § 14 and § 17 name it as the one scroll-linked effect. § 10.1 adds the open step's 2 px rules over and under it, of the same weight (violet for the commit points), with a 1.5 rem gap, and the light green fill of closed, filled-in setup steps (also in § 3.1 and § 3.4); § 10.3 says the wayfinder's first line no longer repeats the step's number and title, and that filled-in steps have the same green fill in its strip; § 5 says the Database sections are stacked in number order. The display settings leave § 2, § 3, § 4, § 8.4, § 12.4, § 14, § 16, § 17 and the checklist: one fixed display (Light, Allo, Small), with Dark and High contrast kept but not offered.
