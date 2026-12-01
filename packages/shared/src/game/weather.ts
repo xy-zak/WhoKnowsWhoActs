@@ -1,0 +1,46 @@
+import { z } from "zod";
+import { seededRandom } from "../ids";
+import type { DeepReadonly } from "../state";
+import type { GameBoard } from "./boardFile";
+import { CellIdSchema, compareCells } from "./geometry";
+import { type GameNumbers, LET_IN } from "./model";
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * WEATHER (AR-31) — every round a new random draw makes a third of the cells
+ * wetter (+1), a third drier (−1) and leaves the rest as they are.
+ *
+ * The draw comes from the board's weather seed and the round number within
+ * the condition, so every group that plays a board gets the same weather
+ * (requirement V7). It is shown to the players when the round starts and is
+ * recorded in RoundStarted, so replay never draws it again.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+export const WeatherSchema = z
+  .object({
+    wetter: z.array(CellIdSchema).describe("Cells that get wetter (+1) this round"),
+    drier: z.array(CellIdSchema).describe("Cells that get drier (−1) this round"),
+  })
+  .describe("This round's weather: the other cells stay as they are");
+export type Weather = z.infer<typeof WeatherSchema>;
+
+export const NO_WEATHER: Weather = { wetter: [], drier: [] };
+
+/** The weather of round `stageRound` (1-based, within the condition) on a board. Pure: same board and round, same draw. */
+export function drawWeather(
+  board: DeepReadonly<GameBoard>,
+  stageRound: number,
+  numbers: GameNumbers = LET_IN,
+): Weather {
+  const cells = [...board.cells];
+  const rng = seededRandom(`${board.weatherSeed}:${stageRound}`);
+  for (let i = cells.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [cells[i], cells[j]] = [cells[j]!, cells[i]!];
+  }
+  const wet = Math.round(cells.length * numbers.weather.wetterShare);
+  const dry = Math.round(cells.length * numbers.weather.drierShare);
+  return {
+    wetter: cells.slice(0, wet).sort(compareCells),
+    drier: cells.slice(wet, wet + dry).sort(compareCells),
+  };
+}

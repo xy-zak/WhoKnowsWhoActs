@@ -20,15 +20,16 @@ Implementation: `apps/client/src/ui/`. That folder holds the tokens, base styles
 9. [Motion and animations](#9-motion-and-animations)
 10. [Keyboard](#10-keyboard)
 11. [Checklist for new UI](#11-checklist-for-new-ui)
+12. [The game screen: a table](#12-the-game-screen-a-table)
 
 ## 1. Principles
 
-1. **A terminal, not a web page.** One monospace font. Square corners. Box-drawn panel frames with the title in the border. Buttons read `[ LABEL ]`, statuses read `[ONLINE]`, and progress shows as `▰▰▱▱▱ 2/5`.
+1. **A terminal, not a web page** (except the player's game screen, which is a game table: § 12). One monospace font. Square corners. Box-drawn panel frames with the title in the border. Buttons read `[ LABEL ]`, statuses read `[ONLINE]`, and progress shows as `▰▰▱▱▱ 2/5`.
 2. **The order of events is always visible.** Every multi-step flow shows where you are, what is done and what comes next (§ 8). The facilitator never has to wonder "what now?".
 3. **One primary action per view.** Exactly one filled blue (`--primary`) button per screen or popup: the thing you most likely do next. Everything else is secondary.
 4. **Colour carries meaning, never decoration.** Each accent has a reserved meaning (§ 2.2). If something is green, it is live or OK.
 5. **Calm by default.** Effects are subtle, never block reading, and switch off completely for reduced-motion users (§ 9).
-6. **Research data is never styled away.** Scores are always written as numbers, never shown by colour alone. The knowledge-type colours and the hatched / filled patterns mean the same in every theme, screen and legend (§ 2.2).
+6. **Research data is never styled away.** Bars, health and scores are always written as numbers; on the board a water level is drawn as droplets (one per level) and also written as a small number. Nothing on the map is shown by colour alone: every colour comes with a letter, a glyph, a number or a line style (§ 2.2). The power colours and the patterns of uses (hatched, dashed, solid) mean the same in every theme, screen and legend.
 
 ## 2. Colour
 
@@ -59,24 +60,28 @@ The table below is generated from `apps/client/src/ui/tokens.ts`.
 | `--primary` | The primary action of a view; links; current step | `#1b5cdd (blue −10%)` | `#89b4fa (blue)` | `#5cc8ff` |
 | `--live` | LIVE indicator, success, connected, microphone recording — nothing else | `#307820 (green −25%)` | `#a6e3a1 (green)` | `#4cf08a` |
 | `--warn` | Warnings, attention needed (paused, idle, waiting, no mic signal) | `#b24608 (peach −30%)` | `#fab387 (peach)` | `#ffb84d` |
-| `--danger` | Destructive actions and errors (always with an icon) | `#c80e36 (red −5%)` | `#f38ba8 (red)` | `#ff7070` |
+| `--danger` | Destructive actions and errors (always with an icon); in the game a loss: lost nature (✕), a bar below the collapse line | `#c80e36 (red −5%)` | `#f38ba8 (red)` | `#ff7070` |
 | `--focus` | Keyboard focus ring, selection outline | `#8136e3 (mauve −5%)` | `#cba6f7 (mauve)` | `#ff5cff` |
-| `--review` | The two setup commit points: 06 review & create, 10 start onboarding — nothing else | `#505fb1 (lavender −30%)` | `#b4befe (lavender)` | `#d2b4ff` |
-| `--review-bg` | Tinted background of the commit steps (06, 10) | `#e3e6f6 (base + 10% lavender)` | `#2a2b3f (base + 8% lavender)` | `#1a1028` |
+| `--review` | The two setup commit points: 07 create session, 11 start onboarding — nothing else | `#505fb1 (lavender −30%)` | `#b4befe (lavender)` | `#d2b4ff` |
+| `--review-bg` | Tinted background of the commit steps (07, 11) | `#e3e6f6 (base + 10% lavender)` | `#2a2b3f (base + 8% lavender)` | `#1a1028` |
 | `--on-accent` | Text on a filled accent (primary/live/danger buttons, LIVE badge) | `#eff1f5 (base)` | `#11111b (crust)` | `#000000` |
 | `--seat-1` | Seat 1 identity colour | `#b24608 (peach −30%)` | `#fab387 (peach)` | `#ffa64d` |
 | `--seat-2` | Seat 2 identity colour | `#166f7f (sapphire −30%)` | `#74c7ec (sapphire)` | `#5cc8ff` |
 | `--seat-3` | Seat 3 identity colour | `#307820 (green −25%)` | `#a6e3a1 (green)` | `#4cf08a` |
 | `--seat-4` | Seat 4 identity colour | `#8136e3 (mauve −5%)` | `#cba6f7 (mauve)` | `#e09cff` |
-| `--map-stroke` | Map: outline of each square of the grid | `#8c8fa1 (overlay1)` | `#6c7086 (overlay0)` | `#ffffff` |
-| `--k-a` | Knowledge type Ka (and power type Pa): sub-square outline, hatch (proposed) and fill (decided) on the map, timeline marks, label swatches | `#1d61e9 (blue, validated categorical)` | `#5b86f0 (blue, validated categorical)` | `#4d8dff` |
-| `--k-a-on` | Score text on a decided (filled) Ka sub-square | `#eff1f5 (base (latte))` | `#11111b (crust (mocha))` | `#000000` |
-| `--k-b` | Knowledge type Kb (and power type Pb): sub-square outline, hatch (proposed) and fill (decided) on the map, timeline marks, label swatches | `#be7919 (amber, validated categorical)` | `#c2871f (amber, validated categorical)` | `#ffb000` |
-| `--k-b-on` | Score text on a decided (filled) Kb sub-square | `#11111b (crust (mocha))` | `#11111b (crust (mocha))` | `#000000` |
-| `--k-c` | Knowledge type Kc (and power type Pc): sub-square outline, hatch (proposed) and fill (decided) on the map, timeline marks, label swatches | `#c43b47 (red, validated categorical)` | `#e05a6c (red, validated categorical)` | `#ff5c7a` |
-| `--k-c-on` | Score text on a decided (filled) Kc sub-square | `#eff1f5 (base (latte))` | `#11111b (crust (mocha))` | `#000000` |
-| `--k-d` | Knowledge type Kd (and power type Pd): sub-square outline, hatch (proposed) and fill (decided) on the map, timeline marks, label swatches | `#008f8a (teal, validated categorical)` | `#13a3a6 (teal, validated categorical)` | `#00d6c8` |
-| `--k-d-on` | Score text on a decided (filled) Kd sub-square | `#11111b (crust (mocha))` | `#11111b (crust (mocha))` | `#000000` |
+| `--map-stroke` | Map: outline of each cell and province of the grid | `#8c8fa1 (overlay1)` | `#6c7086 (overlay0)` | `#ffffff` |
+| `--land-farm` | Map: background of a farm cell (always with its farm icon or letter F; only on the map, its legend and the cell card) | `#ebdbc5 (base + 22% yellow)` | `#433f44 (base + 17% yellow)` | `#2a2410` |
+| `--land-nature` | Map: background of a nature cell (always with its tree icon or letter N; only on the map, its legend and the cell card) | `#d0e2d1 (base + 18% green)` | `#353f42 (base + 17% green)` | `#0e2622` |
+| `--water` | Map: background of water swatches (legend, the facilitator's small maps) | `#85cfee (base + 45% sky)` | `#3e5767 (base + 30% sky)` | `#0b2c45` |
+| `--water-drop` | Map: a filled water droplet, one per level (the level is always written as a small number too) | `#0373a0 (sky −30%)` | `#89dceb (sky)` | `#5cc8ff` |
+| `--k-a` | Power Pa and its layer Ka: proposals (hatched), planned and locked-in uses (outlined) and the layer's marks on the map, timeline marks, label swatches | `#1d61e9 (blue, validated categorical)` | `#5b86f0 (blue, validated categorical)` | `#4d8dff` |
+| `--k-a-on` | Text on a filled Pa / Ka colour (e.g. the slot tag of a planned or locked-in use on the map) | `#eff1f5 (base (latte))` | `#11111b (crust (mocha))` | `#000000` |
+| `--k-b` | Power Pb and its layer Kb: proposals (hatched), planned and locked-in uses (outlined) and the layer's marks on the map, timeline marks, label swatches | `#be7919 (amber, validated categorical)` | `#c2871f (amber, validated categorical)` | `#ffb000` |
+| `--k-b-on` | Text on a filled Pb / Kb colour (e.g. the slot tag of a planned or locked-in use on the map) | `#11111b (crust (mocha))` | `#11111b (crust (mocha))` | `#000000` |
+| `--k-c` | Power Pc and its layer Kc: proposals (hatched), planned and locked-in uses (outlined) and the layer's marks on the map, timeline marks, label swatches | `#c43b47 (red, validated categorical)` | `#e05a6c (red, validated categorical)` | `#ff5c7a` |
+| `--k-c-on` | Text on a filled Pc / Kc colour (e.g. the slot tag of a planned or locked-in use on the map) | `#eff1f5 (base (latte))` | `#11111b (crust (mocha))` | `#000000` |
+| `--k-d` | Power Pd and its layer Kd: proposals (hatched), planned and locked-in uses (outlined) and the layer's marks on the map, timeline marks, label swatches | `#008f8a (teal, validated categorical)` | `#13a3a6 (teal, validated categorical)` | `#00d6c8` |
+| `--k-d-on` | Text on a filled Pd / Kd colour (e.g. the slot tag of a planned or locked-in use on the map) | `#11111b (crust (mocha))` | `#11111b (crust (mocha))` | `#000000` |
 
 <!-- END GENERATED: aesthetic-tokens -->
 
@@ -102,18 +107,51 @@ The table below is generated from `apps/client/src/ui/tokens.ts`.
 | Colour token | Means | Never use it for |
 | --- | --- | --- |
 | `--primary` (blue) | The primary action of a view, the current step, links | Status, decoration |
-| `--live` (green) | LIVE indicator, success, connected, step done, microphone recording (`[REC]`, § 8.1) | Anything that is not "running / OK" |
-| `--warn` (peach) | Needs attention: paused, idle, waiting, unfocused, no mic signal, a level too quiet or clipping | Errors |
-| `--danger` (red) | Destructive actions and errors, **always with an icon** | Emphasis |
-| `--focus` (mauve) | Keyboard focus ring, the selected map square, the dashed outline of the sub-square a tool would act on | Anything else |
-| `--review` / `--review-bg` (lavender) | The two **commit points** of setup: 06 review (everything is checked before the irreversible *Create session*) and 10 start onboarding (locks the seats and goes LIVE) | Anything else |
-| `--k-a…d` (blue, amber, red, teal) | **Knowledge types** Ka–Kd: the outline of each sub-square on the map, its hatch (proposed) and fill (decided), timeline marks, and the swatch next to every K or P label. A power type uses the colour of its letter (Pa = Ka's blue). | Status, chrome, emphasis. Kc's red is a knowledge type, not danger: it never appears without its `Kc` / `Pc` label or on the map. |
-| `--k-a-on…d-on` | Score numbers written on a filled (decided) sub-square | Anything else |
-| `--seat-1…4` (peach, sapphire, green, mauve) | Identity of a seat, **always next to the seat number** | Status. Seat 3's green is an identity colour, not "OK". |
+| `--live` (green) | LIVE indicator, success, connected, step done, a seat that has locked in, microphone recording (`[REC]`, § 8.1) | Anything that is not "running / OK" |
+| `--warn` (peach) | Needs attention: paused, idle, waiting, still planning, unfocused, no mic signal, a level too quiet or clipping | Errors |
+| `--danger` (red) | Destructive actions and errors, **always with an icon**. In the game also a loss: the ✕ across nature lost for good, and a bar or system health below the collapse line (always with its number and the `┃` line) | Emphasis |
+| `--focus` (mauve) | Keyboard focus ring; on the map the selected cell (solid outline), the cells a drafted use would change (dashed) and the cells that can be picked next, such as the second cell of a parcel (dotted) | Anything else |
+| `--review` / `--review-bg` (lavender) | The two **commit points** of setup: 07 create session (everything is checked before the irreversible *Create session*) and 11 start onboarding (locks the seats and goes LIVE) | Anything else |
+| `--k-a…d` (blue, amber, red, teal) | **Powers and layers.** Each power and the layer that fits it share the colour of their letter (Pa and Ka are blue, Pb and Kb amber, Pc and Kc red, Pd and Kd teal). On the map: the pieces of uses (dashed when proposed, solid when planned, thick when locked in) and the power chips of each cell in the colour of their power, the marks of a layer in its colour, a province's Drain or Let in banner in Pa's colour, and bought cells (◆, dashed frame) in Pc's colour. On the player's game screen also the **role badge** of each seat (the power's icon or letter on its colour): players are told apart by their power, not by a seat colour. Elsewhere: timeline marks and the swatch next to every K or P label. | Status, chrome, emphasis. Kc's red is the nature fund and habitat value, not danger: it never appears without its `Kc` / `Pc` label, or a glyph or tag on the map. |
+| `--k-a-on…d-on` | Text written on a filled power colour, such as the slot tag of a planned or locked-in use on the map | Anything else |
+| `--land-farm` / `--land-nature` | The land use of a map cell, **always with its icon** (farm, tree) **or letter** (a `plain` skin: F or N). Off the map only as the swatch in the map legend, with the icon or letter | Anything else |
+| `--water-drop` | A filled droplet on the map, one per level, **always with the level written as a small number**; the forecast's droplets (gaining: light fill; losing: hollowed, dashed) and the legend | Anything else |
+| `--water` | The legend's water swatch | Anything else |
+| `--seat-1…4` (peach, sapphire, green, mauve) | Identity of a seat, **always next to the seat number**: the facilitator's screens, a seat's live hover position on the facilitator's maps, and the `S3` tag of a proposal's piece. The player's game screen names seats by their role badge instead (power colour and icon). | Status. Seat 3's green is an identity colour, not "OK". |
 
-**Pattern = what happened, colour = which knowledge type.** Proposed is always **hatched**, decided always **filled**, on the map, in the timeline and in the `ActSwatch` next to quotas and buttons. Label text stays in text ink; the swatch (`LabelTag`, `ActSwatch` in `ui/components.tsx`) carries the colour, so a label is still readable for colour-blind users and in High contrast.
+**Pattern = what kind of use, colour = which power.** On the map a use is a **piece**: a pump token on a well's cell (with a ring round the cells it pumps from), a fence round a parcel, an arrow along a campaign's row or column (its token by the row number or column letter, ▲ irrigate / ▼ drain ditches), and a pill in the province's banner for a rule. A piece is:
 
-The knowledge-type colours come from a validated categorical palette: every pair was checked to stay apart for the common colour-vision deficiencies when the palette was chosen, and a test checks that every colour reaches 3:1 against the panel and that score numbers on a fill reach 4.5:1. The seat colours follow the hue structure of the Okabe–Ito colour-blind-safe palette (orange, sky blue, bluish green, purple), and seat badges always show the seat number as well.
+- **dashed** with a white token when it is a **proposal**, with the proposer on a tag (`S3`, in the seat colour; `you` for the player's own);
+- **solid** with a filled token when it is a **planned use**, with its slot number on the tag (`1`, `2`; the facilitator sees `‹seat›·‹slot›`);
+- **solid and thick** when it is **locked in**, with the same tag.
+
+On the player's board every cell also carries **four power chips** (Pa–Pd, bottom row). The player's own chip is filled in their colour with what their plan does there (`−1`, `+1`, `◆` for a purchase, `−1?` for a campaign whose following they cannot know) and dashed when their plan does not reach the cell. The other three are grey `?`: unknown until the round ends. A grey chip is **hatched** in a power's colour when someone proposed a use of that power there. A chip only appears where its power can still change the cell (campaigns only move farms; bought land cannot be bought again or pumped).
+
+In the timeline and in the `ActSwatch`, a proposal is **hatched** and a locked-in use **filled**. In a label, a power's swatch is **filled** and a layer's swatch is an **outline** (`LabelTag` with and without `filled`). Label text stays in text ink; the swatch (`LabelTag`, `ActSwatch` in `ui/components.tsx`) carries the colour, so a label is still readable for colour-blind users and in High contrast.
+
+**How the map is never read by colour alone** (`map/MapView.tsx`):
+
+| On the map | Colour | Also shown by |
+| --- | --- | --- |
+| Land use | `--land-farm`, `--land-nature` | the farm or tree icon in the top-left corner (a `plain` skin: the letter F, N) |
+| Water level | `--water-drop` | one droplet per level (1–5, empty slots dashed) and the level as a small number under them; the hover text names it (Parched … Flooded) |
+| Where the level is heading (player) | `--water-drop` | droplets it gains this round drawn lightly filled, droplets it loses hollowed and dashed, and `3→2` next to the level. Only the weather, the standing rule and the player's own plan count; the others' uses are unknown |
+| Change over the last round (between rounds) | text ink | droplets gained or lost outlined, and `3→2` next to the level |
+| Nature lost for good | `--danger` | ✕ across the cell |
+| Bought land | Pc's colour, dashed frame | ◆ |
+| This round's weather | text ink | a badge in the top-right corner: rain `+1` or sun `−1` (a `plain` skin: ▲ / ▼) |
+| Province rule | Pa's colour (Hold: muted) | a banner after the province's name: `▼ DRAIN −1`, `■ HOLD ±0`, `▲ LET IN +1` |
+| Ground types (Ka) | Ka's colour | the ground's letter (the first letter of the last word of its name, so P, C, S in both skins) and ▲ under the droplet of its ideal level |
+| Well sites (Kb) | Kb's colour | ◎ |
+| Habitat value (Kc) | Kc's colour | one ● per point (0–3) |
+| Trust (Kd) | Kd's colour, dashed outline of each 2 × 2 block | the level's first letter at the block's centre (H, M, L) |
+| Proposal / planned use / locked-in use | the power's colour | dashed / solid / thick piece, the token's icon or letter, the tag (`S3`, `1`), and the cards beside the board, which name the power and the use |
+| Power chips (player) | the power's colour (own) or grey | the value written on the own chip, `?` on the others, hatching for a proposal |
+| Selected cell, preview, cells to pick | `--focus` | solid / dashed / dotted outline |
+
+On the maps you can click (the player's and the composite map), every cell's hover text repeats it in words: id, land, level, lost or bought, the weather, where it is heading and what the viewer's layers say there. On the player's board, clicking a cell opens its **card**, which writes the next-round sum out term by term (§ 12).
+
+The power and layer colours come from a validated categorical palette: every pair was checked to stay apart for the common colour-vision deficiencies when the palette was chosen, and a test checks that every colour reaches 3:1 against the panel and that text on a fill (`--k-x-on`) reaches 4.5:1. The map tokens are checked too: text and muted text on both land tints, and text on the water swatch, reach 4.5:1, and a filled droplet reaches 3:1 on both land tints. The seat colours follow the hue structure of the Okabe–Ito colour-blind-safe palette (orange, sky blue, bluish green, purple), and seat badges always show the seat number as well.
 
 ### 2.3 Contrast
 
@@ -152,6 +190,13 @@ Every pair that carries text or UI meaning is checked automatically (`apps/clien
 | `--seat-2` | `--panel` | 3:1 | 5.14:1 | 8.69:1 | 11.16:1 |
 | `--seat-3` | `--panel` | 3:1 | 4.84:1 | 11.03:1 | 14.14:1 |
 | `--seat-4` | `--panel` | 3:1 | 5.20:1 | 8.07:1 | 10.37:1 |
+| `--text` | `--land-farm` | 4.5:1 | 5.88:1 | 7.14:1 | 15.46:1 |
+| `--text` | `--land-nature` | 4.5:1 | 5.89:1 | 7.48:1 | 15.92:1 |
+| `--text` | `--water` | 4.5:1 | 4.62:1 | 5.25:1 | 14.38:1 |
+| `--muted` | `--land-farm` | 4.5:1 | 4.61:1 | 4.64:1 | 12.39:1 |
+| `--muted` | `--land-nature` | 4.5:1 | 4.61:1 | 4.86:1 | 12.76:1 |
+| `--water-drop` | `--land-farm` | 3:1 | 3.90:1 | 6.64:1 | 8.22:1 |
+| `--water-drop` | `--land-nature` | 3:1 | 3.91:1 | 6.96:1 | 8.46:1 |
 | `--k-a` | `--panel` | 3:1 | 4.71:1 | 4.77:1 | 6.57:1 |
 | `--k-a-on` | `--k-a` | 4.5:1 | 4.71:1 | 5.46:1 | 6.57:1 |
 | `--k-b` | `--panel` | 3:1 | 3.13:1 | 5.29:1 | 11.46:1 |
@@ -172,7 +217,7 @@ The font is a display setting (§ 2.1). **OpenDyslexic** (also self-hosted) and 
 The sizes below are the **Small** (default) text size. **Large** steps every token up: 14 / 15 / 16 / 19 / 25 px. Use the `--fs-*` tokens, never fixed pixel sizes, so both sizes work.
 
 - **Charts in SVG** (the timeline) are drawn at the real width of their panel, one SVG unit per pixel, and their text uses the same tokens. Never let a `viewBox` stretch a chart to fit: its text would grow with the screen width (almost twice the body size on a 1920 px screen).
-- **Fixed-width columns grow with the text.** The player's side panel is 360 px at Small and `27em` (432 px) at Large. With Large text or OpenDyslexic, the type column of the square panel may wrap, so the score and *On the map* columns keep their room.
+- **Columns keep the board as large as they can.** The player's game screen has a left column of 220–260 px and a right column of 290–330 px; the board takes the rest. Below 1180 px wide the left column moves under the board. With Large text or OpenDyslexic, card titles may wrap, so the values keep their room.
 
 | Step | Size | Use |
 | --- | --- | --- |
@@ -240,15 +285,27 @@ The sizes below are the **Small** (default) text size. **Large** steps every tok
 | `agent` | `Cpu` | A simulated player (agent) in a seat |
 | `simulation` | `Flask` | Simulated session, simulation database |
 | `fake` | `TestTube` | A fake player: a test client the server created, not a participant |
-| `labels` | `Label` | K/P labels |
+| `labels` | `Label` | K/P labels; which seat holds which power (setup step 09, Edit powers) |
 | `randomise` | `DiceFive` | Random draw (a pairing drawn with a logged seed) |
 | `connected` | `Wifi` | Connected |
 | `disconnected` | `WifiOff` | Disconnected |
 | `idle` | `Hourglass` | Idle / waiting |
 | `hidden` | `EyeClosed` | Tab hidden / not visible |
-| `propose` | `MapPin` | Propose (mark a sub-square, no score change) |
-| `decide` | `DoubleCheck` | Decide (fill a sub-square, change scores) |
-| `revoke` | `Undo` | Revoke (undo) an action |
+| `propose` | `MapPin` | Propose a use (shown to everyone, changes nothing) |
+| `decide` | `DoubleCheck` | Plan a use of your own power (Plan here, Change, Plan this; your uses this round) |
+| `revoke` | `Undo` | Withdraw a proposal |
+| `farm` | `Farm` | Farm land on the map |
+| `nature` | `PineTree` | Nature on the map |
+| `water` | `Droplet` | Water: one droplet per level on the map |
+| `wetter` | `Rain` | Weather: wetter this round (+1) |
+| `drier` | `SunLight` | Weather: drier this round (−1) |
+| `rolePa` | `SeaWaves` | Power Pa (water board): province rules |
+| `rolePb` | `OilIndustry` | Power Pb (water company): wells (a pump) |
+| `rolePc` | `Leaf` | Power Pc (nature fund): buying parcels |
+| `rolePd` | `Megaphone` | Power Pd (farm advisory): campaigns |
+| `unknown` | `QuestionMark` | Not known yet: what another player will do |
+| `health` | `Heart` | System health: the shared score |
+| `score` | `Trophy` | A private score |
 | `zoomIn` | `Plus` | Zoom in |
 | `zoomOut` | `Minus` | Zoom out |
 | `zoomReset` | `Expand` | Reset map view |
@@ -274,7 +331,7 @@ The sizes below are the **Small** (default) text size. **Large** steps every tok
 | `done` | `CheckCircle` | Step complete |
 | `warning` | `WarningTriangle` | Warning, destructive confirmation |
 | `error` | `XmarkCircle` | Error |
-| `lock` | `Lock` | Locked (step can no longer be changed) |
+| `lock` | `Lock` | Locked: a setup step that can no longer change; uses locked in for the round (Lock in, Unlock) |
 | `themeLight` | `SunLight` | Switch to the light theme (Latte) |
 | `themeDark` | `HalfMoon` | Switch to the dark theme (Mocha) |
 | `themeContrast` | `Brightness` | Switch to the high-contrast theme |
@@ -320,13 +377,13 @@ Use a panel, not a popup, for anything that should stay visible while working. *
 
 **Confirmations** (`useConfirm()`):
 
-- Needed for: end round, end game, abort, withdraw, close session, revoke, disabling consent.
+- Needed for: end round, end game, abort, withdraw a seat, close session, withdraw a proposal, unlock a seat, disabling consent. On the player's screen, **Lock in** asks first too: a popup lists the uses, because locking in is final for the round.
 - **Irreversible** actions (erasure) also require **typing** the participant code.
 - Destructive confirmations use the danger tone and a `danger-solid` confirm button. Enter does nothing there, so the user must click or tab to the button.
 
 **Hover helpers** (`<Button tip="…">`, one global tooltip layer in `ui/Tooltip.tsx`):
 
-- They say what a button does and what it touches (e.g. "Write a pseudonymised export … with participant codes"). Every button whose effect is not obvious from its label has one; so do map sub-squares (name, score or "score unknown to you", marks), timeline marks and label swatches.
+- They say what a button does and what it touches (e.g. "Write a pseudonymised export … with participant codes"). Every button whose effect is not obvious from its label has one; so do map cells (id, land, level, lost or bought, weather, the viewer's layers), health bars, timeline marks and label swatches.
 - On a `Button`, `tip` falls back to `title`. Raw elements use `data-tip`; avoid the native `title` attribute, which shows a second, unstyled tooltip.
 - They appear on hover after 350 ms and immediately on keyboard focus. Screen readers get the same text as the button's description.
 - They are never the only place for information that is needed to act safely; confirmations say it again.
@@ -348,8 +405,8 @@ Use a panel, not a popup, for anything that should stay visible while working. *
   - A blue **wayfinder bar** is pinned to the top of the page while you scroll. It shows `▶ STEP nn/11 · TITLE`, the hint `01–07 configure · 08–11 prepare the room`, the keys, and a strip of all eleven steps (`✓ 01 Scenario`, `▶ 03 Who plays`, `· 04 Seats`, …); click a finished step to reopen it. Steps scrolled into view stop below the bar.
   - The two commit points, **07 CREATE SESSION** and **11 START ONBOARDING**, have their own colour (`--review`, § 2.2).
   - `Enter` in a step moves to the next one; `N` jumps to the current step. The draft survives reloads.
-- **Live:** a lifecycle stepper `ONBOARDING → ROUND 1 → … → ROUND N → WRAP-UP`, plus a **NEXT** panel with the single next action and its key (`N`).
-- **Players:** a stepper `CONSENT → ABOUT YOU → BRIEFING → READY` during onboarding (`… → BRIEFING → MIC CHECK & CALIBRATION → READY` in audio sessions), and a status line (round, quotas, timer) during the game.
+- **Live:** a lifecycle stepper with one step per round, `ONBOARDING → PRACTICE → S1 R1 → … → S2 R3 → WRAP-UP`, plus a **NEXT** panel with the single next action and its key (`N`).
+- **Players:** a stepper `CONSENT → ABOUT YOU → BRIEFING → READY` during onboarding (`… → BRIEFING → MIC CHECK & CALIBRATION → READY` in audio sessions), and the round track during the game (§ 12): the stage and round with a pip per round, the steps of the round with the current one highlighted, and the timer. A popup at the start of each stage names the new map, the player's role and their new layer; between rounds a round summary popup says what happened and that the facilitator starts the next round, and the board shows each cell's change.
   - The **consent** screen uses the same accordion pattern (and the same `acc-step` styles) as the setup, under the study and contact details: one numbered sub-section per `## ` section of the information letter, exactly one open, each with the one statement that confirms it in its footer. Glyphs `▶` open · `✓` confirmed · `·` not reached; an optional section has an `[OPTIONAL]` tag and a **Continue without** button. Ticking the statement collapses the section and opens the next; finished sections can be reopened by their header. The primary button (**I agree — continue**) is enabled only when every section was gone through and every required box is ticked.
 - **Stepper glyphs:** `✓` done · `▶` current · `·` upcoming · `■` locked · `–` skipped (a step a simulated session does not need: 05 onboarding and 10 key sheet; shown muted, not green, with a dotted border in the wayfinder).
 - **Simulated sessions** are marked, never coloured: a neutral **`[SIMULATION]`** tag with the *simulation* icon (flask) in the top bar, the setup wayfinder and the LIVE session panel, and the *agent* icon (chip) wherever a seat is played by an agent. No accent colour is reserved for them (§ 2.2), so green still only means "running / OK".
@@ -390,7 +447,7 @@ When a session records audio, each participant's microphone is recorded from the
 | Where | What |
 | --- | --- |
 | Player onboarding after the mic check (calibration, ready) | `RecordingBanner`: a slim, non-dismissable line on top, e.g. `[REC] Your microphone is being recorded` or `[PAUSED] Recording paused by the facilitator` |
-| Player game | A `RecTag` in the status line, always visible, and a `RecordingBanner` **only when the microphone needs the participant** (permission denied, error, a browser that waits for a click, or no signal), with fix steps and a **Try again** or **Resume recording** button. There is no permanent banner in the game: a green tag is enough while all is well, and the map keeps its room. |
+| Player game | A `RecTag` in the round track, always visible, and a `RecordingBanner` **only when the microphone needs the participant** (permission denied, error, a browser that waits for a click, or no signal), with fix steps and a **Try again** or **Resume recording** button. There is no permanent banner in the game: a green tag is enough while all is well, and the map keeps its room. |
 | Player mic check | The mic check screen shows its own state: a `RecTag` once the mic is open, a `LevelMeter`, the phrase and the progress. Part 2 (*I'm ready for the calibration*) and the calibration screen show a `LevelMeter`, the latter during the player's own turn |
 | Facilitator LIVE seats | `RecTag compact` and `LevelMeter compact quietDb={null}` per seat in the Mic column; `upload` icon for an upload backlog; `voice` for calibration turns |
 | Facilitator status bar, calibration card and wrap-up | `mics 3/4` with a warning microphone when fewer seats record, `RECORDING PAUSED` in the warn tone, the calibration card's verdicts as neutral or warn tags (never red), and the wrap-up audio check as callouts |
@@ -413,7 +470,7 @@ Ordinary UI motion that is **not** part of the CRT style: an accordion step fade
 
 **Rules:**
 
-- **Never animate data.** Maps, highlights, quotas, tables, timers and microphone level meters update instantly, especially during a round. Only chrome animates.
+- **Never animate data.** Maps, highlights, health bars, quotas, tables, timers and microphone level meters update instantly, especially during a round. Only chrome animates.
 - Nothing loops: no blinking cursors, pulsing dots (including a REC dot) or flicker except the one-off state changes above. The block cursor `█` is static.
 - **`prefers-reduced-motion: reduce` switches off every animation.**
 - Otherwise animations are a display setting of each screen (§ 2.1): the facilitator toggles them with `A` or the DISPLAY popup, each player in their DISPLAY panel. They are not recorded.
@@ -426,11 +483,11 @@ TUI-style single keys. They are ignored while typing in a field, while a popup i
 | --- | --- | --- |
 | `1` `2` `3` | SETUP/LIVE, REPLAY, DATABASE | — |
 | `N` | Do the NEXT action (setup: jump to the current step) | — |
-| `P` | Pause / resume the round | Propose tool |
-| `D` | Display settings popup | Decide tool |
+| `P` | Pause / resume the round | **Propose for …** in an open cell card |
+| `D` | Display settings popup | **Plan here** in an open cell card |
 | `T` / `F` / `S` / `A` | Next colour theme / next font / text size Small ↔ Large / animations on/off | — (DISPLAY button) |
 | `?` | Shortcut help | — |
-| `Enter` / `Esc` | Primary action (setup: next step) / close a popup | Confirm / cancel an action |
+| `Enter` / `Esc` | Primary action (setup: next step) / close a popup | Confirm the drafted use / go back from it (`Esc` again closes the cell card; it also closes a popup) |
 
 ## 11. Checklist for new UI
 
@@ -445,6 +502,32 @@ TUI-style single keys. They are ignored while typing in a field, while a popup i
 - [ ] Works in Latte, Mocha **and** High contrast; in JetBrains Mono, OpenDyslexic **and** the system font; at Small **and** Large text; with animations on **and** off, and with reduced motion.
 - [ ] Keyboard reachable; focus visible (`--focus`); icon-only buttons have a `title`.
 - [ ] Buttons whose effect isn't obvious from the label (exports, printables, deletions, game actions) get a hover/focus helper: `<Button tip="…">`.
-- [ ] Anything about a knowledge or power type uses its colour through `LabelTag` / `ActSwatch` (hatched = proposed, filled = decided), never a new colour.
+- [ ] Anything about a power or a layer uses its colour through `LabelTag` / `ActSwatch` / `kColour` (proposal = hatched; on the map planned = dashed and locked in = solid outline; in swatches and the timeline locked in = filled), never a new colour.
+- [ ] Anything new on the map carries a letter, glyph, number or line style as well as its colour, and its hover text says it in words (§ 2.2). Land and water tokens stay on the map, its legend and the **Cell** panel.
 - [ ] Anything about microphone recording uses `RecTag` / `LevelMeter` / `RecordingBanner` (§ 8.1): recording is live, never red; meters are instant, nothing pulses.
 - [ ] Run `npm run docs:generate` if tokens or icons changed.
+- [ ] On the player's game screen: follows § 12 (cards, the next-round sum, role badges), and still reads in a `plain` skin.
+
+## 12. The game screen: a table
+
+The player's game screen (`player/Game.tsx`, `player/game/`) is the one place that looks like a board game instead of a terminal: the map is the table top, and it should be possible to see what is going on for every player just by looking at it. Everything else (onboarding, the facilitator, popups outside the game) keeps the terminal look.
+
+```mermaid
+flowchart TB
+  T["Round track: part · round pips · steps of the round · timer"]
+  subgraph M[" "]
+    direction LR
+    L["Left: shared health (3 bars, the lowest marked) · around the table (the other roles, their status and proposals)"]
+    B["Board: the map; a clicked cell's card opens on it"]
+    R["Right: role card (power, what you know, whom it helps) · your uses · Lock in · proposed for you"]
+  end
+  T --> M
+```
+
+- **Look.** Rounded cards (14 px corners) with a soft shadow, sentence-case titles, rounded buttons without brackets, big numbers for what matters most (system health, the timer, the cell id). Colours still come only from the tokens, and font and text size still follow the participant's display settings (the dyslexia font drops capitals as everywhere else).
+- **Round track.** The part and round (with one pip per round), the steps of a round as pills (*Weather* → *Talk & propose* → *Plan your uses n/2* → *Lock in* → *Results*; the current one filled in `--primary`, the ongoing one outlined, done ones ticked), and the time left, large, in `--danger` under a minute.
+- **Shared health first.** System health written large with what it means right now ("below the collapse line: if a setup ends like this, everyone loses it"), then the three bars as real bars with the collapse line drawn across them and the lowest one flagged. The player's private score sits under it, marked as theirs.
+- **Role badges.** Each role is shown as its power's colour with its icon (themed skins: waves, pump, leaf, megaphone) or letter (`plain` skin). Every player, proposal and use on the screen carries the badge of its role.
+- **The cell card.** Clicking a cell opens a card on the board, on the half away from the cell. It writes the sum a player makes for next round as badges: `level now + weather + rule (standing, or your new one) + your plan ± others (the roles that could still change it) = heading for`, then what the player's layer says about the cell, then the two actions: **Plan here** (a use of their power) and **Propose for …** (a use of the role their layer fits). Choosing one shows the use's options (which use, rule, line, advice, the second cell of a parcel) as toggles, and the board's forecast already includes the draft. Uses are only ever started from the board; a planned use's **Change** reopens its card.
+- **Skins.** A skin with `mapIcons: "plain"` (the abstract skin) draws letters and shapes instead of the farm, tree, droplet, rain, sun and role icons, so the reference version carries no theme.
+

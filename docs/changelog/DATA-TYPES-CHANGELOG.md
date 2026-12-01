@@ -2,6 +2,24 @@
 
 History of [DATA-TYPES.md](../DATA-TYPES.md). Newest first. How entries are written: [README.md](README.md).
 
+### 2026-11-29 · `c9be1c6` · Game UI as a table: board with droplets, forecast and power chips; cell card; round track; shared health; player mat
+
+- **Type:** Risk mitigation
+- **Change:** Generated only: the skin's new `mapIcons` field, and new wording of the triggers of `tool_select`, `action_draft` and `region_inspect` (the choice is now made in a cell's card, not with tool buttons). The events' fields are unchanged.
+- **Reason:** Keeps the telemetry definitions true to what the new screen logs, so analyses read the events correctly.
+
+### 2026-11-29 · `9557147` · Docs for the water game: architecture, runbook, aesthetics, data, networking, transcription and README; change logs
+
+- **Type:** Feature
+- **Change:** The overview names the new action and session-flow events with their volume per session (about 170–280 and 30–40), "One action, all its traces" is rewritten around a water-game proposal (Drain North-west) with its diagram and `actions.csv` columns, and the label-pairing text explains powers fixed per session and layers given per stage. In the generated tables, a use and a cell change now appear as the named types `Use` and `CellChange` instead of `any` or a list of unnamed objects.
+- **Reason:** Analysts use this document to trace an action from the event to the export; the example and the types must match the game that is played.
+
+### 2026-11-29 · `db88031` · Docs and briefing for the water game: GAME-RULES rewritten, briefing composed per skin, generated docs
+
+- **Type:** Feature
+- **Change:** The generated catalogue documents the new and changed game events (`StageStarted`, `RoundStarted` with the weather, `UsePlanned`, `ProposalMade` aimed at a seat, one `DecisionMade` per locked-in use, `SeatLockedIn`, `SeatUnlocked`, `RoundResolved`, `StageCompleted`; `SessionCreated` with the board files, skin and rules), the `game` block of the session configuration, the redesigned `actions.csv` and the new export files `stages.csv`, `rounds.csv`, `scores.csv`, `cells.csv` and `boards.json`; board files, skins and the map are shown as named types linking to GAME-RULES.md.
+- **Reason:** The data dictionary is generated from the schemas that validate the data; it changed with the new game so that every field logged or exported stays documented (requirement H1: every use and every change to the map is recorded).
+
 ### 2026-11-19 · `7f0e859` · Docs: session startup flow (welcome page, eleven setup steps, consent sections, mic check hold until the briefing, calibration readiness); change logs
 
 - **Type:** Feature

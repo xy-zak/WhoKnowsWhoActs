@@ -1,13 +1,17 @@
 import type {
-  ActionKind,
   IntentAck,
   PlayerAcks,
+  PlayerMessage,
   PlayerPayload,
   PlayerRequest,
   PlayerView,
   TelemetryPayloadOf,
   TelemetryType,
 } from "@wkwa/shared";
+
+/** What the game screen asks for: propose, plan a use into a slot (null clears it), or lock in. */
+export type IntentRequest = Omit<PlayerMessage<"intent">, "clientSeq" | "clientTs">;
+
 import { io } from "socket.io-client";
 import { MicRecorder, type MicRecorderOptions } from "../audio";
 import { ClockSync } from "../net/clock";
@@ -270,7 +274,8 @@ export class PlayerConnection {
   }
 
   /**
-   * Propose or decide; resolves with the server's answer (accepted, or rejected by the rules).
+   * Propose, plan a use (or clear a slot) or lock in; resolves with the server's answer (accepted,
+   * or rejected by the rules).
    *
    * The action keeps its clientSeq and click time until it is answered: it waits for the seat and
    * is sent again, unchanged, every time the socket is seated again (and after a refusal with
@@ -278,8 +283,8 @@ export class PlayerConnection {
    * (SessionManager.intent), so an action is never lost and never made twice. Rejects on a
    * permanent refusal, when the seat is released, or after INTENT_DEADLINE_MS.
    */
-  async intent(kind: ActionKind, regionId: string): Promise<IntentAck> {
-    const payload = { clientSeq: this.nextClientSeq(), kind, regionId, clientTs: this.clock.now() };
+  async intent(msg: IntentRequest): Promise<IntentAck> {
+    const payload = { clientSeq: this.nextClientSeq(), ...msg, clientTs: this.clock.now() };
     const d = await this.gate.send("intent", payload, "resend", { timeoutMs: INTENT_DEADLINE_MS });
     switch (d.status) {
       case "answered":

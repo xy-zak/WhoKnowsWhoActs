@@ -1,20 +1,13 @@
-import {
-  AUDIO_START_REASON_DEFS,
-  AUDIO_STOP_REASON_DEFS,
-  cellName,
-  formatScoreChanges,
-  parseCellId,
-  type StoredEvent,
-} from "@wkwa/shared";
+import { AUDIO_START_REASON_DEFS, AUDIO_STOP_REASON_DEFS, type StoredEvent } from "@wkwa/shared";
 import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { powerOfUse } from "../map/names";
 import { ActSwatch, kColour, LabelTag, Panel, seatColour } from "../ui";
 import { audioSpans } from "./audioLive";
 
 /**
- * Swimlane timeline: one lane per seat, proposals and decisions over time,
+ * Swimlane timeline: one lane per seat, proposals and locked-in uses over time,
  * round boundaries and pauses. Marks use the map's encoding: the colour is the
- * knowledge type of the target sub-square, hatched = proposed, filled =
- * decided. Optional cursor for replay. Sessions that record audio get one mic lane per seat
+ * power of the use, hatched = proposed, filled = locked in (decided). Optional cursor for replay. Sessions that record audio get one mic lane per seat
  * below: recording spans (track start → stop), recording pauses and the calibration turns; the
  * time axis then starts with the first recording (the mic checks run before round 1).
  *
@@ -70,9 +63,13 @@ export function Timeline({
     }
   }
   const revoked = new Set(
-    events
-      .filter((e) => e.type === "ActionRevoked")
-      .map((e) => (e.payload as { targetSeq: number }).targetSeq),
+    events.flatMap((e) =>
+      e.type === "ActionRevoked"
+        ? [e.payload.targetSeq]
+        : e.type === "SeatUnlocked"
+          ? e.payload.revokedSeqs
+          : [],
+    ),
   );
   const ks = ["a", "b", "c", "d"] as const;
 
@@ -84,13 +81,13 @@ export function Timeline({
             <ActSwatch kind="propose" /> propose
           </span>
           <span>
-            <ActSwatch kind="decide" /> decide
+            <ActSwatch kind="decide" /> locked-in use
           </span>
-          <span>colour = knowledge type of the sub-square:</span>
+          <span>colour = power of the use:</span>
           {ks.map((l) => (
-            <LabelTag key={l} label={`K${l}`} />
+            <LabelTag key={l} label={`P${l}`} filled />
           ))}
-          <span>· faded = revoked · shaded = paused · minutes since {sinceText}</span>
+          <span>· faded = withdrawn / unlocked · shaded = paused · minutes since {sinceText}</span>
           {hasAudio && (
             <span>
               · mic lanes:{" "}
@@ -284,13 +281,12 @@ export function Timeline({
               const cx = x(e.serverTs);
               const cy = top + lane * laneH + laneH / 2;
               const isRevoked = revoked.has(e.seq);
-              const k = parseCellId(e.payload.regionId)?.k;
+              const k = powerOfUse(e.payload.use);
               const colour = kColour(k);
               const propose = e.type === "ProposalMade";
-              const changes = formatScoreChanges(e.payload.scoreChanges);
-              const tip = `#${e.seq} · seat ${e.seat} ${propose ? "proposed" : "decided"} ${cellName(e.payload.regionId)}${
-                changes ? ` · scores: ${changes}` : ""
-              }${isRevoked ? " · revoked" : ""}`;
+              const tip = `#${e.seq} · seat ${e.seat} ${propose ? "proposed" : "locked in"} ${e.payload.use.power} ${e.payload.regionId}${
+                isRevoked ? (propose ? " · withdrawn" : " · unlocked") : ""
+              }`;
               return (
                 <rect
                   key={e.seq}

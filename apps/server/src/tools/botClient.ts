@@ -5,6 +5,7 @@ import {
   AUDIO_SAMPLE_RATE,
   type AudioStartReason,
   type AudioStopReason,
+  anchorOfUse,
   audioSendResult,
   clampDb,
   type DashboardMsg,
@@ -20,11 +21,12 @@ import {
   type PlayerRequest,
   type PlayerServerToClient,
   type PlayerView,
-  randomPolicy,
+  randomTurn,
   STOP_REASON_FOR,
   samplesToMs,
   seededRandom,
   type TelemetryItem,
+  targetOfUse,
 } from "@wkwa/shared";
 import { io, type Socket } from "socket.io-client";
 
@@ -170,6 +172,8 @@ export class Bot {
   states: PlayerView[] = [];
   acks: unknown[] = [];
   private clientSeq = 0;
+  /** Memory of the random play between turns (proposals made per round, passed slots). */
+  private readonly memory: Record<string, unknown> = {};
   private busy = false;
   private timer: NodeJS.Timeout | null = null;
   private stopped = false;
@@ -388,22 +392,20 @@ export class Bot {
       return (ack as { ok?: boolean }).ok === true;
     } else if (this.opts.autoPlay !== false) {
       // the same random play as the `random` agent policy of simulated sessions
-      const action = randomPolicy.act(v, {
-        seat: v.me.seat,
-        params: { proposeBias: 0.5 },
-        random: Math.random,
-        memory: {},
-        now: Date.now(),
-      });
+      const action = randomTurn(v, Math.random, this.memory, { proposeBias: 0.5, proposals: 1, passBias: 0 });
       if (action) {
-        const { kind, regionId } = action;
-        if (this.opts.telemetry !== false) {
-          this.track("region_hover", { regionId, durationMs: 200 + Math.round(Math.random() * 800) });
+        if (this.opts.telemetry !== false && action.kind !== "lock" && action.use) {
+          const kind = action.kind === "propose" ? "propose" : "decide";
+          const regionId = targetOfUse(action.use);
+          this.track("region_hover", {
+            regionId: anchorOfUse(v.map.board, action.use),
+            durationMs: 200 + Math.round(Math.random() * 800),
+          });
           this.track("tool_select", { tool: kind });
           this.track("action_draft", { kind, regionId, outcome: "confirmed" });
         }
         this.recordAck(
-          await this.emit("intent", { clientSeq: ++this.clientSeq, kind, regionId, clientTs: Date.now() }),
+          await this.emit("intent", { clientSeq: ++this.clientSeq, ...action, clientTs: Date.now() }),
         );
         await this.flushTelemetry();
         return true;

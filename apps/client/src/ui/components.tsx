@@ -212,6 +212,12 @@ export function kColour(label: string | null | undefined): string {
   return letter && "abcd".includes(letter) ? `var(--k-${letter})` : "var(--text)";
 }
 
+/** CSS colour of text on a filled power or knowledge colour (--k-a-on … --k-d-on: at least 4.5:1). */
+export function kOnColour(label: string | null | undefined): string {
+  const letter = label?.[1];
+  return letter && "abcd".includes(letter) ? `var(--k-${letter}-on)` : "var(--on-accent)";
+}
+
 /** A K or P label with its colour swatch, e.g. ▣ Kb. Pass `tip` to explain it on hover. */
 export function LabelTag({ label, tip, filled = false }: { label: string; tip?: string; filled?: boolean }) {
   return (

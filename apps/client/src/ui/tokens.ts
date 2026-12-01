@@ -60,11 +60,11 @@ function accent(theme: CatTheme, name: CatName): string {
  * same letter). A categorical palette, not Catppuccin's own pastels (they are
  * too light and too grey to tell four categories apart). Validated per theme
  * on the panel surface with the dataviz palette checks: all four pairs (they
- * all touch inside a square) stay apart under protanopia and deuteranopia
+ * can meet on one cell) stay apart under protanopia and deuteranopia
  * (ΔE ≥ 7 OKLab ×100; position and labels are the secondary encoding) and
  * under normal vision (ΔE ≥ 15), and every colour reaches ≥ 3:1 on the panel.
- * `--k-x-on` is the score text on a filled (decided) sub-square: whichever
- * ink reads better on that fill (≥ 4.5:1, checked in tokens.test.ts).
+ * `--k-x-on` is text on a filled power colour (e.g. a use's slot tag on the map):
+ * whichever ink reads better on that fill (≥ 4.5:1, checked in tokens.test.ts).
  */
 export const KNOWLEDGE_COLOURS: Record<
   "a" | "b" | "c" | "d",
@@ -161,7 +161,7 @@ const DEFS: Array<{
   },
   {
     token: "danger",
-    role: "Destructive actions and errors (always with an icon)",
+    role: "Destructive actions and errors (always with an icon); in the game a loss: lost nature (✕), a bar below the collapse line",
     value: (t) => accent(t, "red"),
     source: (t) => (t === "latte" ? "red −5%" : "red"),
   },
@@ -173,13 +173,13 @@ const DEFS: Array<{
   },
   {
     token: "review",
-    role: "The two setup commit points: 06 review & create, 10 start onboarding — nothing else",
+    role: "The two setup commit points: 07 create session, 11 start onboarding — nothing else",
     value: (t) => accent(t, "lavender"),
     source: (t) => (t === "latte" ? "lavender −30%" : "lavender"),
   },
   {
     token: "review-bg",
-    role: "Tinted background of the commit steps (06, 10)",
+    role: "Tinted background of the commit steps (07, 11)",
     value: (t) => mix(cat(t, "base"), cat(t, "lavender"), t === "latte" ? 0.1 : 0.08),
     source: (t) => `base + ${t === "latte" ? 10 : 8}% lavender`,
   },
@@ -215,9 +215,33 @@ const DEFS: Array<{
   },
   {
     token: "map-stroke",
-    role: "Map: outline of each square of the grid",
+    role: "Map: outline of each cell and province of the grid",
     value: (t) => cat(t, t === "latte" ? "overlay1" : "overlay0"),
     source: (t) => (t === "latte" ? "overlay1" : "overlay0"),
+  },
+  {
+    token: "land-farm",
+    role: "Map: background of a farm cell (always with its farm icon or letter F; only on the map, its legend and the cell card)",
+    value: (t) => mix(cat(t, "base"), cat(t, "yellow"), t === "latte" ? 0.22 : 0.17),
+    source: (t) => `base + ${t === "latte" ? 22 : 17}% yellow`,
+  },
+  {
+    token: "land-nature",
+    role: "Map: background of a nature cell (always with its tree icon or letter N; only on the map, its legend and the cell card)",
+    value: (t) => mix(cat(t, "base"), cat(t, "green"), t === "latte" ? 0.18 : 0.17),
+    source: (t) => `base + ${t === "latte" ? 18 : 17}% green`,
+  },
+  {
+    token: "water",
+    role: "Map: background of water swatches (legend, the facilitator's small maps)",
+    value: (t) => mix(cat(t, "base"), cat(t, "sky"), t === "latte" ? 0.45 : 0.3),
+    source: (t) => `base + ${t === "latte" ? 45 : 30}% sky`,
+  },
+  {
+    token: "water-drop",
+    role: "Map: a filled water droplet, one per level (the level is always written as a small number too)",
+    value: (t) => (t === "latte" ? mix(cat(t, "sky"), "#000000", 0.3) : cat(t, "sky")),
+    source: (t) => (t === "latte" ? "sky −30%" : "sky"),
   },
   ...KNOWLEDGE_DEFS(),
 ];
@@ -230,13 +254,13 @@ function KNOWLEDGE_DEFS(): typeof DEFS {
     return [
       {
         token: `k-${l}`,
-        role: `Knowledge type K${l} (and power type P${l}): sub-square outline, hatch (proposed) and fill (decided) on the map, timeline marks, label swatches`,
+        role: `Power P${l} and its layer K${l}: proposals (hatched), planned and locked-in uses (outlined) and the layer's marks on the map, timeline marks, label swatches`,
         value: (t: CatTheme) => c[t],
         source: () => `${c.hue}, validated categorical`,
       },
       {
         token: `k-${l}-on`,
-        role: `Score text on a decided (filled) K${l} sub-square`,
+        role: `Text on a filled P${l} / K${l} colour (e.g. the slot tag of a planned or locked-in use on the map)`,
         value: (t: CatTheme) => inkOn(c[t], dark, light),
         source: (t: CatTheme) => (inkOn(c[t], dark, light) === dark ? "crust (mocha)" : "base (latte)"),
       },
@@ -272,6 +296,10 @@ const HIGH_CONTRAST: Record<string, string> = {
   "seat-3": "#4cf08a",
   "seat-4": "#e09cff",
   "map-stroke": "#ffffff",
+  "land-farm": "#2a2410",
+  "land-nature": "#0e2622",
+  water: "#0b2c45",
+  "water-drop": "#5cc8ff",
   ...Object.fromEntries(
     KNOWLEDGE_LETTERS.flatMap((l) => [
       [`k-${l}`, KNOWLEDGE_COLOURS[l].contrast],
@@ -375,6 +403,15 @@ export const CONTRAST_PAIRS: Array<[string, string, number]> = [
   ["seat-2", "panel", 3],
   ["seat-3", "panel", 3],
   ["seat-4", "panel", 3],
+  // map cells: the water level is written on the land and on the water
+  ["text", "land-farm", 4.5],
+  ["text", "land-nature", 4.5],
+  ["text", "water", 4.5],
+  ["muted", "land-farm", 4.5],
+  ["muted", "land-nature", 4.5],
+  // droplets (filled: water-drop; empty: an outline in muted) on both land tints, as graphics (≥ 3:1)
+  ["water-drop", "land-farm", 3],
+  ["water-drop", "land-nature", 3],
   ...KNOWLEDGE_LETTERS.flatMap(
     (l): Array<[string, string, number]> => [
       [`k-${l}`, "panel", 3],

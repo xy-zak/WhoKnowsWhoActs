@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Bot, FacilitatorClient } from "../src/tools/botClient";
 import { cleanup, setupSession, startTestServer, type TestServer } from "./harness";
 
-const AUDIO = { audio: { enabled: true }, roundCount: 1 };
+const AUDIO = { audio: { enabled: true }, game: { practice: false, roundsPerCondition: 1 } };
 const AUDIO_BOTS = { audio: true, audioChunkMs: 300, minDelayMs: 5, maxDelayMs: 20 };
 
 const EMPTY = {
@@ -87,7 +87,7 @@ describe("dashboard live figures (sockets)", () => {
     blank(1);
     blank(2);
 
-    await fac.cmd("session:create", { scenarioId: "demo", config: { ...AUDIO, seatCount: 2 }, notes: "" });
+    await fac.cmd("session:create", { scenarioId: "let-in", config: { ...AUDIO, seatCount: 2 }, notes: "" });
     for (const seat of [1, 2]) {
       expect(stats(seat)).toMatchObject(EMPTY);
       expect(stats(seat).mic).toMatchObject({
@@ -112,7 +112,7 @@ describe("dashboard live figures (sockets)", () => {
     const fac = new FacilitatorClient(srv.url);
     facs.push(fac);
     await fac.connected();
-    await fac.cmd("session:create", { scenarioId: "demo", config: { seatCount: 2 }, notes: "" });
+    await fac.cmd("session:create", { scenarioId: "let-in", config: { seatCount: 2 }, notes: "" });
     const b = new Bot({ url: srv.url, name: "browser", autoPlay: false, telemetry: false });
     bots.push(b);
     await fac.cmd("seat:bind", { terminal: await b.waitForTerminal(), seat: 1 });
@@ -120,10 +120,10 @@ describe("dashboard live figures (sockets)", () => {
     const relayed: unknown[] = [];
     fac.socket.on("presence:live", (m) => relayed.push(m));
     // the lobby is before consent: the hover is neither kept nor relayed
-    b.socket.emit("presence", { regionId: "A1-Ka" });
+    b.socket.emit("presence", { regionId: "A1" });
     // the server handles a socket's messages in order: once a later one is answered, the hover was
     // handled, and a relay of it would reach the facilitator before the answer to its next command
-    await b.emit("intent", { clientSeq: 1, kind: "propose", regionId: "A1-Ka", clientTs: 0 });
+    await b.emit("intent", { clientSeq: 1, kind: "lock", clientTs: 0 });
     await fac.cmd("seat:unbind", { seat: 1, reason: "test" });
     expect(relayed).toEqual([{ seat: 1, regionId: null }]); // only the unbinding clears the seat's hover
     await vi.waitFor(() => expect(b.seat).toBeNull());
@@ -147,17 +147,21 @@ describe("dashboard refresh timer", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     // a simulated session's events schedule a dashboard refresh (agents act many times a second)
     const sim = hub.createSession(
-      "demo",
-      parseSessionConfig({ players: "simulated", seatCount: 2, roundCount: 1 }),
+      "let-in",
+      parseSessionConfig({
+        players: "simulated",
+        seatCount: 2,
+        game: { practice: false, roundsPerCondition: 1 },
+      }),
       "refresh test",
     );
     const emit = vi.spyOn(hub.facilitator, "emit");
     try {
-      sim.randomiseLabels();
+      sim.randomisePowers();
       sim.startSimulation();
       // a new session that fails after the old one left: nothing attached, and no refresh of it
       const unknownRules = parseSessionConfig({ rules: "no-such-rules" });
-      expect(() => hub.createSession("demo", unknownRules, "")).toThrow(/Unknown game rules/);
+      expect(() => hub.createSession("let-in", unknownRules, "")).toThrow(/Unknown game rules/);
       expect(hub.session).toBeNull();
       // the facilitator pages show that no session is attached, not the one that left
       const dashboards = emit.mock.calls.filter(([name]) => name === "dashboard");

@@ -857,7 +857,7 @@ table.grid tr.selected {
   color: var(--faint);
 }
 
-/* ─── map: a grid of squares, each with one sub-square per knowledge type ─── */
+/* ─── map: the water game's board (docs/AESTHETIC-RULES.md § 2.2) ─── */
 .map-wrap {
   position: relative;
   width: 100%;
@@ -875,44 +875,250 @@ table.grid tr.selected {
   height: 100%;
   display: block;
 }
-.grid-square {
-  fill: var(--panel);
+.map-cell {
   stroke: var(--map-stroke);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
-.grid-square-hit.interactive {
+.map-cell-hit.interactive {
   cursor: pointer;
 }
-.grid-cell {
+.map-cell-hit.interactive:hover .map-cell {
+  stroke: var(--text);
+  stroke-width: 2.5;
+}
+.map-province-frame {
+  fill: var(--panel);
+  stroke: var(--frame);
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
 }
-.grid-square-hit.interactive:hover .grid-cell {
-  stroke-width: 2.5;
-}
-.grid-selected {
-  fill: none;
-  stroke: var(--focus);
-  stroke-width: 3;
+.map-drop {
   vector-effect: non-scaling-stroke;
+  stroke-width: 1.5;
 }
-.grid-preview {
+.map-drop.full {
+  fill: var(--water-drop);
+  stroke: var(--water-drop);
+}
+.map-drop.empty {
   fill: none;
-  stroke: var(--focus);
-  stroke-width: 3;
-  stroke-dasharray: 4 3;
-  vector-effect: non-scaling-stroke;
+  stroke: var(--muted);
+  stroke-dasharray: 2 2;
+  opacity: 0.55;
 }
-.grid-score {
+/* forecast: a droplet the cell is gaining (outlined, light fill) or losing (hollowed out) */
+.map-drop.empty.coming {
+  fill: var(--water-drop);
+  fill-opacity: 0.3;
+  stroke: var(--water-drop);
+  stroke-dasharray: none;
+  stroke-width: 2;
+  opacity: 1;
+}
+.map-drop.full.leaving {
+  fill: var(--panel);
+  fill-opacity: 0.85;
+  stroke: var(--water-drop);
+  stroke-width: 2;
+  stroke-dasharray: 3 2;
+}
+/* between rounds: droplets gained or lost this round */
+.map-drop.full.new {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+.map-drop.empty.gone {
+  stroke: var(--text);
+  stroke-dasharray: none;
+  opacity: 0.9;
+}
+.map-land,
+.map-num,
+.map-layer {
+  pointer-events: none;
+  paint-order: stroke;
+  stroke-linejoin: round;
+}
+.map-land {
+  fill: var(--muted);
   font-weight: 700;
+}
+.map-num {
+  fill: var(--text);
+  font-weight: 700;
+}
+.map-num .faint {
+  fill: var(--muted);
+}
+.map-num-next {
+  fill: var(--text);
+}
+.map-weather rect {
+  fill: var(--panel);
+  stroke: var(--text);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}
+.map-weather text {
+  fill: var(--text);
+}
+.map-layer {
+  font-weight: 700;
+  stroke: var(--panel);
+  stroke-width: 4px;
+}
+.map-ideal path {
+  stroke: var(--panel);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.map-lost line {
+  stroke: var(--danger);
+  stroke-width: 2.5;
+  opacity: 0.85;
+  vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
-.grid-score.halo {
+.map-bought rect {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-dasharray: 6 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.map-chip rect {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.5;
+}
+.map-chip text {
+  font-weight: 700;
+}
+.map-chip.other rect {
+  fill: var(--panel);
+  stroke: var(--faint);
+  opacity: 0.85;
+}
+.map-chip.other text {
+  fill: var(--faint);
+}
+.map-chip.other.proposed rect {
+  opacity: 1;
+}
+.map-chip.other.proposed text {
+  fill: var(--text);
   paint-order: stroke;
   stroke: var(--panel);
-  stroke-width: 5px;
-  stroke-linejoin: round;
+  stroke-width: 3px;
+}
+.map-chip.mine-idle {
+  fill: var(--panel);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2;
+  vector-effect: non-scaling-stroke;
+}
+.map-province text {
+  fill: var(--text);
+}
+.map-province-id {
+  font-weight: 700;
+}
+.map-rule rect {
+  fill: var(--panel);
+  stroke: var(--rule);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.map-rule.drain rect,
+.map-rule.letin rect {
+  fill: var(--rule);
+}
+.map-rule text {
+  font-weight: 700;
+  fill: var(--muted);
+}
+.map-rule.drain text,
+.map-rule.letin text {
+  fill: var(--k-a-on);
+}
+.map-rule-piece rect {
+  vector-effect: non-scaling-stroke;
+}
+.map-trust rect {
+  fill: none;
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+}
+.map-trust rect.map-trust-tag {
+  fill: var(--panel);
+  stroke-dasharray: none;
+}
+.map-reach {
+  fill: none;
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+.map-reach.proposal {
+  stroke-width: 2;
+}
+.map-reach.locked {
+  stroke-width: 4;
+}
+.map-fence {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.map-line {
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+}
+.map-piece circle,
+.map-piece-label rect {
+  vector-effect: non-scaling-stroke;
+}
+.map-piece-label rect {
+  stroke-width: 1.5;
+}
+.map-highlight {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 3;
+  stroke-dasharray: 1 5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.map-selected {
+  fill: none;
+  stroke: var(--focus);
+  stroke-width: 4;
+  vector-effect: non-scaling-stroke;
+}
+.map-preview {
+  fill: none;
+  stroke: var(--focus);
+  stroke-width: 3;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+}
+.map-pick {
+  fill: var(--focus);
+  fill-opacity: 0.12;
+  stroke: var(--focus);
+  stroke-width: 2;
+  stroke-dasharray: 2 4;
+  vector-effect: non-scaling-stroke;
+}
+.map-sw {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.4em;
+  height: 1.4em;
+  border: 1px solid var(--map-stroke);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 0.85em;
 }
 .map-axis {
   fill: var(--muted);
@@ -938,6 +1144,27 @@ table.grid tr.selected {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+.legend-icon {
+  vertical-align: middle;
+  flex: none;
+}
+.legend-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.8em;
+  height: 1.5em;
+  border-radius: 5px;
+  border: 1.5px solid var(--faint);
+  color: var(--faint);
+  font-weight: 700;
+  font-size: 0.9em;
+}
+.legend-chip.mine {
+  background: var(--k-a);
+  border-color: var(--k-a);
+  color: var(--k-a-on);
 }
 
 /* ─── knowledge / power labels and propose / decide swatches ───

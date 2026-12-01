@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
-import { reduceEvents, type ServerInfo, SessionConfigSchema } from "@wkwa/shared";
+import { reduceEvents, type ServerInfo, SessionConfigSchema, type SkinInfo } from "@wkwa/shared";
 import type { preHandlerAsyncHookHandler } from "fastify";
 import type { AppContext } from "../app";
 import { redactEvent } from "../net/hub";
@@ -13,7 +13,7 @@ import { replyHttpErrors, requireSession, rethrowAs } from "./http";
 
 /** REST API for the facilitator dashboard (every route but /api/health facilitator-only). */
 export function registerApi(ctx: AppContext, requireFacilitator: preHandlerAsyncHookHandler) {
-  const { app, stores, scenarios, hub } = ctx;
+  const { app, stores, scenarios, skins, hub } = ctx;
   replyHttpErrors(app);
 
   app.get("/api/health", async () => ({
@@ -29,10 +29,13 @@ export function registerApi(ctx: AppContext, requireFacilitator: preHandlerAsync
 
     api.get("/api/scenarios", async () => scenarios.list());
 
-    /** Full scenario (board, all views, starting scores) for the setup preview. */
+    /** Full scenario (its three boards with every layer) for the setup preview. */
     api.get<{ Params: { id: string } }>("/api/scenarios/:id", async (req) =>
       rethrowAs(404, () => scenarios.load(req.params.id)),
     );
+
+    /** Every skin in config/skins/ (setup step 01 lets the facilitator choose one). */
+    api.get("/api/skins", async (): Promise<SkinInfo[]> => skins.list().skins);
 
     /** Where players should point their browsers (setup step "Connect & bind"), and the HTTPS set-up. */
     api.get("/api/server-info", async (): Promise<ServerInfo> => {

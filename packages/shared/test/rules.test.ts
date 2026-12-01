@@ -1,37 +1,47 @@
 import { describe, expect, it } from "vitest";
 import {
   afterReplay,
+  currentStage,
   DEFAULT_VALIDATORS,
   isOnboardingComplete,
+  pairedK,
   playerView,
   reduceEvents,
+  roundCountOf,
   roundIsComplete,
   roundRemainingMs,
   roundSpecFor,
   seatList,
+  stagePlan,
+  type Use,
   type Validator,
   validateIntent,
 } from "../src";
-import { act, readySession, startRound, testScenario } from "./helpers";
+import { endRound, lock, plan, playRound, propose, readySession, startRound } from "./helpers";
+
+const drainNW: Use = { power: "rule", province: "NW", rule: "drain" };
+const wellB2: Use = { power: "well", cell: "B2" };
+const parcelC2: Use = { power: "parcel", cells: ["C2", "D2"] };
+const irrigateRow1: Use = { power: "campaign", line: { axis: "row", index: 0 }, advice: "irrigate" };
 
 describe("session setup", () => {
-  it("binds seats, assigns labels and completes onboarding", () => {
+  it("binds seats, gives every seat its power and completes onboarding", () => {
     const log = readySession();
     const s = log.state;
     expect(s.phase).toBe("onboarding");
     expect(seatList(s)).toHaveLength(4);
+    expect(seatList(s).map((x) => x.p)).toEqual(["Pa", "Pb", "Pc", "Pd"]);
     for (const seat of seatList(s)) {
       expect(seat.bound).toBe(true);
       expect(seat.participantCode).toMatch(/^WK-/);
-      expect(seat.k).toMatch(/^K[a-d]$/);
-      expect(seat.p).toMatch(/^P[a-d]$/);
       expect(isOnboardingComplete(s, seat)).toBe(true);
     }
+    expect(s.boards?.a.id).toBe("test-a");
+    expect(s.map).toBeNull(); // no map until the first stage starts
   });
 
   it("after a replay on load nobody is connected until their browser says hello (agents always are)", () => {
     const log = readySession();
-    expect(seatList(log.state).every((x) => x.connected)).toBe(true);
     const agent = log.state.seats[2]!;
     agent.agent = { policy: "random", policyVersion: "1", params: {}, seed: "s" };
     afterReplay(log.state);
@@ -39,114 +49,229 @@ describe("session setup", () => {
   });
 });
 
-describe("rounds and quotas (default: 5 propose + 5 decide, 3 rounds)", () => {
+describe("stages: practice, then the two conditions", () => {
+  it("numbers the rounds through the session (practice 1, Setup 1 2–4, Setup 2 5–7)", () => {
+    const log = readySession({ game: { order: "separated-first", separatedPairing: 3, boardOrder: "b-a" } });
+    expect(roundCountOf(log.state.config)).toBe(7);
+    expect(stagePlan(log.state.config)).toMatchObject([
+      { stage: "practice", condition: "practice", board: "practice", firstRound: 1, lastRound: 1 },
+      {
+        stage: "setup1",
+        condition: "separated",
+        board: "b",
+        pairing: { mode: "dissociated", id: 3 },
+        firstRound: 2,
+        lastRound: 4,
+      },
+      {
+        stage: "setup2",
+        condition: "aligned",
+        board: "a",
+        pairing: { mode: "aligned" },
+        firstRound: 5,
+        lastRound: 7,
+      },
+    ]);
+    expect(
+      roundCountOf(readySession({ game: { practice: false, roundsPerCondition: 2 } }).state.config),
+    ).toBe(4);
+  });
+
+  it("starts each stage on a fresh board; people keep their power and get the stage's layer", () => {
+    const log = readySession({ game: { order: "separated-first", separatedPairing: 1 } });
+    playRound(log, { 1: [drainNW] });
+    expect(currentStage(log.state)?.stage).toBe("practice");
+    expect(log.state.map?.cells.A1?.water).toBeLessThan(5);
+    expect(seatList(log.state).map((s) => s.k)).toEqual(["Ka", "Kb", "Kc", "Kd"]);
+    startRound(log);
+    const st = currentStage(log.state)!;
+    expect(st).toMatchObject({ stage: "setup1", condition: "separated", board: "a" });
+    // a fresh map from board A, starting rules again
+    expect(log.state.map?.rules.NW.rule).toBe("hold");
+    for (const s of seatList(log.state)) {
+      expect(s.p).toBe(["Pa", "Pb", "Pc", "Pd"][s.seat - 1]);
+      expect(s.k).toBe(pairedK(s.p!, { mode: "dissociated", id: 1 }));
+      expect(s.k).not.toBe(`K${s.p![1]}`);
+    }
+  });
+
+  it("checks the collapse line once, at the end of each stage, and reveals every private score", () => {
+    const log = readySession({ game: { practice: false, roundsPerCondition: 1 } });
+    playRound(log, { 2: [wellB2] });
+    const st = log.state.stages[0]!;
+    expect(st.result).not.toBeNull();
+    expect(st.result!.collapsed).toBe(st.result!.health < 50);
+    expect(st.result!.totals[2]).toBe(log.state.resolutions[0]!.deliveries[0]!.delivered);
+    const v = playerView(log.state, 1, null, 0);
+    expect(v.stageResult?.totals).toEqual(st.result!.totals);
+    playRound(log);
+    expect(log.state.phase).toBe("game_complete");
+  });
+});
+
+describe("rounds: plan, lock in, resolve", () => {
   it("rejects actions outside an active round", () => {
     const log = readySession();
-    expect(validateIntent(log.state, 1, { kind: "propose", regionId: "A1-Ka" })).toMatchObject({
+    expect(validateIntent(log.state, 1, { kind: "plan", slot: 1, use: drainNW })).toMatchObject({
       ok: false,
       reason: "round_not_active",
     });
   });
 
-  it("enforces quotas and completes the round when all quotas are used", () => {
+  it("only allows uses of one's own power, in one of the round's slots", () => {
     const log = readySession();
     startRound(log);
-    for (let i = 0; i < 5; i++) {
-      for (let seat = 1; seat <= 4; seat++) {
-        expect(act(log, seat, "propose", "A1").ok).toBe(true);
-        expect(act(log, seat, "decide", "B1").ok).toBe(true);
-      }
-      if (i < 4) expect(roundIsComplete(log.state)).toBe(false);
-    }
-    expect(roundIsComplete(log.state)).toBe(true);
-    expect(act(log, 1, "propose", "A1")).toMatchObject({ ok: false, reason: "quota_exhausted" });
+    expect(plan(log, 1, 1, wellB2)).toMatchObject({ ok: false, reason: "rule" });
+    expect(plan(log, 1, 3, drainNW)).toMatchObject({ ok: false, reason: "quota_exhausted" });
+    expect(plan(log, 1, 1, drainNW).ok).toBe(true);
+    expect(plan(log, 1, 2, { power: "rule", province: "NW", rule: "letin" })).toMatchObject({
+      reason: "rule",
+    });
+    expect(plan(log, 3, 1, { power: "parcel", cells: ["A1", "B2"] })).toMatchObject({ reason: "rule" });
+    expect(plan(log, 2, 1, { power: "well", cell: "G9" })).toMatchObject({ reason: "unknown_region" });
+    expect(log.state.plans[1]).toEqual([drainNW]);
+    // clearing a slot
+    expect(plan(log, 1, 1, null).ok).toBe(true);
+    expect(log.state.plans[1]).toEqual([null]);
   });
 
-  it("does not complete while one seat still has quota left", () => {
+  it("completes the round once every active seat has locked in; locked seats cannot plan again", () => {
     const log = readySession();
     startRound(log);
-    for (let i = 0; i < 5; i++)
-      for (let seat = 1; seat <= 3; seat++) {
-        act(log, seat, "propose", "A1");
-        act(log, seat, "decide", "A1");
-      }
+    plan(log, 1, 1, drainNW);
+    for (const seat of [1, 2, 3]) expect(lock(log, seat).ok).toBe(true);
     expect(roundIsComplete(log.state)).toBe(false);
+    expect(plan(log, 1, 2, { power: "rule", province: "SE", rule: "hold" })).toMatchObject({
+      reason: "locked",
+    });
+    expect(lock(log, 1)).toMatchObject({ reason: "locked" });
+    lock(log, 4);
+    expect(roundIsComplete(log.state)).toBe(true);
+    // one DecisionMade per planned use; empty slots are passes
+    expect(log.state.actions.filter((a) => a.kind === "decide")).toHaveLength(1);
+    expect(log.events.filter((e) => e.type === "SeatLockedIn").map((e) => e.payload)).toContainEqual(
+      expect.objectContaining({ uses: 1, passes: 1, by: "player" }),
+    );
   });
 
-  it("revoking an action restores quota", () => {
-    const log = readySession({ defaultRound: { quota: { propose: 1, decide: 1 } } });
+  it("proposals are uses of the power the proposer's layer fits, aimed at the seat holding it", () => {
+    const log = readySession({ game: { practice: false, order: "separated-first", separatedPairing: 1 } });
     startRound(log);
-    const ev = log.push(
-      "ProposalMade",
-      {
-        regionId: "A1-Ka",
-        quotaUsed: 1,
-        quotaLimit: 1,
-        priorProposals: [],
-        priorDecisions: [],
-        msSinceRoundStart: 1,
-      },
-      { seat: 1, actor: "player" },
-    );
-    expect(validateIntent(log.state, 1, { kind: "propose", regionId: "B1-Ka" }).ok).toBe(false);
+    // seat 1 (water board) holds the layer that fits some other power: it proposes uses of that power
+    const v1 = playerView(log.state, 1, null, 0);
+    const p = v1.me.proposesFor!;
+    expect(p.power).not.toBe("Pa");
+    const use: Use = { Pa: drainNW, Pb: wellB2, Pc: parcelC2, Pd: irrigateRow1 }[p.power];
+    expect(propose(log, 1, drainNW.power === use.power ? wellB2 : drainNW)).toMatchObject({ reason: "rule" });
+    expect(propose(log, 1, use).ok).toBe(true);
+    const made = log.events.at(-1)!;
+    expect(made.payload).toMatchObject({ power: p.power, forSeat: p.seat });
+    // proposals go on after locking in (the talk does)
+    lock(log, 1);
+    expect(propose(log, 1, use).ok).toBe(true);
+    // the decision records who had proposed the same use
+    const holder = p.seat!;
+    plan(log, holder, 1, use);
+    lock(log, holder);
+    const decision = log.events.find((e) => e.type === "DecisionMade" && e.seat === holder)!;
+    expect(decision.payload).toMatchObject({ priorProposals: [1], lockedBy: "player" });
+  });
+
+  it("the time limit / facilitator lock in what each seat planned", () => {
+    const log = readySession();
+    startRound(log);
+    plan(log, 2, 1, wellB2);
+    endRound(log, "time_limit");
+    const locked = log.events.filter((e) => e.type === "SeatLockedIn");
+    expect(locked).toHaveLength(4);
+    expect(locked.every((e) => (e.payload as { by: string }).by === "time_limit")).toBe(true);
+    expect(log.events.find((e) => e.type === "DecisionMade")?.payload).toMatchObject({
+      regionId: "B2",
+      lockedBy: "time_limit",
+    });
+    expect(log.state.resolutions[0]?.deliveries[0]).toMatchObject({ seat: 2, site: true });
+  });
+
+  it("unlocking a seat undoes its locked-in uses", () => {
+    const log = readySession();
+    startRound(log);
+    plan(log, 1, 1, drainNW);
+    lock(log, 1);
+    const seqs = log.state.actions.filter((a) => a.kind === "decide").map((a) => a.seq);
+    log.push("SeatUnlocked", { seat: 1, revokedSeqs: seqs, reason: "misclick" }, { actor: "facilitator" });
+    expect(log.state.seats[1]!.lockedIn).toBe(false);
+    expect(log.state.actions.every((a) => a.revoked)).toBe(true);
+    expect(plan(log, 1, 1, { power: "rule", province: "SW", rule: "letin" }).ok).toBe(true);
+  });
+
+  it("revoking a proposal restores the proposal quota", () => {
+    const log = readySession({ defaultRound: { quota: { propose: 1 } } });
+    startRound(log);
+    expect(propose(log, 1, drainNW).ok).toBe(true);
+    expect(propose(log, 1, drainNW)).toMatchObject({ reason: "quota_exhausted" });
+    const ev =
+      log.events.at(-1)!.type === "ProposalMade"
+        ? log.events.at(-1)!
+        : log.events.findLast((e) => e.type === "ProposalMade")!;
     log.push(
       "ActionRevoked",
-      { targetSeq: ev.seq, targetType: "ProposalMade", targetSeat: 1, regionId: "A1-Ka", reason: "misclick" },
+      { targetSeq: ev.seq, targetType: "ProposalMade", targetSeat: 1, regionId: "NW", reason: "misclick" },
       { actor: "facilitator" },
     );
-    expect(validateIntent(log.state, 1, { kind: "propose", regionId: "B1-Ka" }).ok).toBe(true);
+    expect(propose(log, 1, drainNW).ok).toBe(true);
   });
 
-  it("rejects while paused and for unknown sub-squares", () => {
+  it("rejects while paused", () => {
     const log = readySession();
     startRound(log);
     log.push("GamePaused", { reason: "facilitator", seat: null }, { actor: "facilitator" });
-    expect(validateIntent(log.state, 1, { kind: "propose", regionId: "A1-Ka" })).toMatchObject({
-      reason: "paused",
-    });
-    log.push("GameResumed", { pausedMs: 1000 }, { actor: "facilitator" });
-    expect(validateIntent(log.state, 1, { kind: "propose", regionId: "Z9-Ka" })).toMatchObject({
-      reason: "unknown_region",
-    });
+    expect(plan(log, 1, 1, drainNW)).toMatchObject({ reason: "paused" });
   });
 
-  it("'manual' rule never auto-completes; unlimited quotas allowed", () => {
-    const log = readySession({ defaultRound: { rule: "manual", quota: { propose: null, decide: null } } });
+  it("'manual' rule never auto-completes", () => {
+    const log = readySession({ defaultRound: { rule: "manual" } });
     startRound(log);
-    for (let i = 0; i < 20; i++) expect(act(log, 1, "propose", "A1").ok).toBe(true);
+    for (const seat of [1, 2, 3, 4]) lock(log, seat);
     expect(roundIsComplete(log.state)).toBe(false);
   });
 
-  it("supports per-round overrides", () => {
-    const log = readySession({ roundOverrides: { "3": { quota: { propose: 2, decide: 1 } } } });
-    expect(roundSpecFor(log.state.config, 1).quota).toEqual({ propose: 5, decide: 5 });
-    expect(roundSpecFor(log.state.config, 3).quota).toEqual({ propose: 2, decide: 1 });
+  it("supports per-round overrides and needs 1–5 uses per round", () => {
+    const log = readySession({
+      roundOverrides: { "1": { quota: { propose: 2, decide: 1 }, timeLimitSec: 600 } },
+    });
+    expect(roundSpecFor(log.state.config, 1)).toMatchObject({
+      quota: { propose: 2, decide: 1 },
+      timeLimitSec: 600,
+    });
+    expect(roundSpecFor(log.state.config, 2)).toMatchObject({
+      quota: { propose: null, decide: 2 },
+      timeLimitSec: 240,
+    });
+    expect(() => readySession({ defaultRound: { quota: { decide: null } } })).toThrow(/1–5 uses/);
   });
 
-  it("withdrawn seats are excluded from completion and cannot act", () => {
-    const log = readySession({ defaultRound: { quota: { propose: 1, decide: 1 } } });
+  it("withdrawn seats are left out of completion and cannot act", () => {
+    const log = readySession();
     startRound(log);
     log.push("ParticipantWithdrawn", { seat: 4, by: "facilitator", phase: "round_active" }, { seat: 4 });
-    for (let seat = 1; seat <= 3; seat++) {
-      act(log, seat, "propose", "A1");
-      act(log, seat, "decide", "A1");
-    }
+    for (const seat of [1, 2, 3]) lock(log, seat);
     expect(roundIsComplete(log.state)).toBe(true);
-    expect(validateIntent(log.state, 4, { kind: "propose", regionId: "A1-Kd" })).toMatchObject({
-      reason: "seat_inactive",
-    });
+    expect(validateIntent(log.state, 4, { kind: "lock" })).toMatchObject({ reason: "seat_inactive" });
   });
 
   it("custom validators can be added (game-design hook)", () => {
     const log = readySession();
     startRound(log);
-    const decideOnlyProposed: Validator = (state, _seat, intent) =>
-      intent.kind === "decide" &&
-      !state.actions.some((a) => a.kind === "propose" && a.regionId === intent.regionId && !a.revoked)
-        ? { ok: false, reason: "rule", detail: "Decide only on proposed sub-squares" }
+    const onlyProposed: Validator = (state, _seat, intent) =>
+      intent.kind === "plan" && intent.use && !state.actions.some((a) => a.kind === "propose" && !a.revoked)
+        ? { ok: false, reason: "rule", detail: "Plan only proposed uses" }
         : { ok: true };
-    const validators = [...DEFAULT_VALIDATORS, decideOnlyProposed];
-    expect(validateIntent(log.state, 1, { kind: "decide", regionId: "A2-Ka" }, validators)).toMatchObject({
+    expect(
+      validateIntent(log.state, 1, { kind: "plan", slot: 1, use: drainNW }, [
+        ...DEFAULT_VALIDATORS,
+        onlyProposed,
+      ]),
+    ).toMatchObject({
       reason: "rule",
     });
   });
@@ -156,73 +281,99 @@ describe("rounds and quotas (default: 5 propose + 5 decide, 3 rounds)", () => {
     startRound(log);
     const t0 = log.state.roundStartedTs!;
     expect(roundRemainingMs(log.state, t0 + 10_000)).toBe(50_000);
-    log.push("GamePaused", { reason: "facilitator", seat: null }, { dt: 10_000 }); // paused at t0+10s
+    log.push("GamePaused", { reason: "facilitator", seat: null }, { dt: 10_000 });
     expect(roundRemainingMs(log.state, t0 + 40_000)).toBe(50_000);
-    log.push("GameResumed", { pausedMs: 30_000 }, { dt: 30_000 }); // resumed at t0+40s
+    log.push("GameResumed", { pausedMs: 30_000 }, { dt: 30_000 });
     expect(roundRemainingMs(log.state, t0 + 50_000)).toBe(40_000);
   });
 });
 
 describe("replay determinism", () => {
-  it("reduceEvents reproduces the live state and supports scrubbing", () => {
+  it("reduceEvents reproduces the live state (the resolution is replayed, never recomputed)", () => {
     const log = readySession();
+    playRound(log, { 1: [drainNW], 2: [wellB2], 3: [parcelC2], 4: [irrigateRow1] });
     startRound(log);
-    act(log, 1, "propose", "A1");
-    act(log, 2, "decide", "B1");
-    const replayed = reduceEvents(log.events);
-    expect(replayed).toEqual(log.state);
+    propose(log, 1, drainNW);
+    expect(reduceEvents(log.events)).toEqual(log.state);
     const partial = reduceEvents(log.events, log.events.length - 1);
-    expect(partial.actions).toHaveLength(1);
+    expect(partial.actions.filter((a) => a.kind === "propose")).toHaveLength(0);
   });
 });
 
 describe("player projection (information asymmetry)", () => {
-  it("contains only the scores of the player's own knowledge type", () => {
+  it("contains the public map and only the player's own knowledge layer", () => {
     const log = readySession();
     startRound(log);
+    const layers = ["ground", "sites", "habitat", "trust"];
     for (let seat = 1; seat <= 4; seat++) {
-      const view = playerView(log.state, testScenario, seat, null, Date.now());
-      const own = (["Ka", "Kb", "Kc", "Kd"] as const)[seat - 1]!;
-      const ids = Object.keys(view.scores);
-      expect(ids).toHaveLength(4); // one per square of the 2 × 2 board
-      expect(ids.every((id) => id.endsWith(`-${own}`))).toBe(true);
-      expect(view.me.knows).toBe(own);
-      // the only aggregate a player gets is the map score
-      expect(view.mapScore).toBeCloseTo(75 / 16);
-      // participant codes are not exposed during the game
-      expect(JSON.stringify(view)).not.toMatch(/WK-TEST/);
+      const v = playerView(log.state, seat, null, 0);
+      expect(v.map.layer?.layer).toBe(layers[seat - 1]);
+      expect(Object.keys(v.map.cells ?? {})).toHaveLength(36);
+      expect(v.map.weather?.wetter).toHaveLength(12);
+      const json = JSON.stringify(v);
+      for (const other of layers.filter((_, i) => i !== seat - 1))
+        expect(json).not.toContain(`"layer":"${other}"`);
+      if (seat !== 2) expect(json).not.toContain("wellSites");
+      expect(json).not.toMatch(/WK-TEST/);
+      expect(v.health?.collapseLine).toBe(50);
     }
   });
 
-  it("hides actors and other labels according to visibility config", () => {
-    const log = readySession({ visibility: { showActorToPlayers: false, showOtherLabelsToPlayers: false } });
+  it("hides the other seats' plans and shows only that they locked in", () => {
+    const log = readySession();
     startRound(log);
-    act(log, 2, "propose", "A1");
-    const v1 = playerView(log.state, testScenario, 1, null, Date.now());
-    expect(v1.highlights[0]).toMatchObject({ regionId: "A1-Kb", seat: null, mine: false });
-    expect(v1.others.every((o) => o.k === null && o.p === null)).toBe(true);
-    const v2 = playerView(log.state, testScenario, 2, null, Date.now());
-    expect(v2.highlights[0]).toMatchObject({ seat: 2, mine: true });
+    plan(log, 2, 1, wellB2);
+    lock(log, 2);
+    const v1 = playerView(log.state, 1, null, 0);
+    expect(v1.others.find((o) => o.seat === 2)).toMatchObject({ lockedIn: true, power: "Pb" });
+    expect(JSON.stringify(v1)).not.toContain('"cell":"B2"');
+    expect(playerView(log.state, 2, null, 0).me.plan).toEqual([wellB2, null]);
   });
 
-  it("clears highlights between rounds when configured", () => {
-    const log = readySession({ defaultRound: { quota: { propose: 1, decide: 0 } } });
+  it("shows other seats' uses after resolution, but not what gives a layer or a score away", () => {
+    const log = readySession();
+    playRound(log, { 2: [wellB2], 3: [parcelC2] });
+    const v1 = playerView(log.state, 1, null, 0);
+    const s = v1.summary!;
+    expect(s.uses.map((u) => u.regionId)).toEqual(["B2", "C2+D2"]);
+    expect(s.uses.every((u) => u.effect === null)).toBe(true); // "(well site)" and deliveries stay hidden
+    expect(JSON.stringify(v1.summary)).not.toMatch(/delivered|well site|pumped/);
+    const v2 = playerView(log.state, 2, null, 0);
+    expect(v2.summary!.uses.find((u) => u.mine)?.effect).toMatch(/well site/);
+    // private scores: only one's own until the stage ends
+    const delivered = log.state.resolutions[0]!.deliveries[0]!.delivered; // C2 is bought first: no spill-over there
+    expect(delivered).toBe(12);
+    expect(v2.me.score).toEqual({ total: delivered, lastRound: delivered });
+    expect(v1.me.score).toEqual({ total: v1.me.score!.total, lastRound: v1.me.score!.total });
+    expect(JSON.stringify(v1.others)).not.toContain("score");
+  });
+
+  it("hides proposers and other layers according to visibility config", () => {
+    const log = readySession({ visibility: { showActorToPlayers: false, showOtherLabelsToPlayers: false } });
     startRound(log);
-    for (let seat = 1; seat <= 4; seat++) act(log, seat, "propose", "A1");
-    log.push("RoundCompleted", {
-      round: 1,
-      reason: "quota_met",
-      durationMs: 1,
-      pausedMs: 0,
-      actionCounts: {},
+    propose(log, 2, wellB2);
+    const v1 = playerView(log.state, 1, null, 0);
+    expect(v1.proposals[0]).toMatchObject({ regionId: "B2", seat: null, mine: false, forSeat: 2 });
+    expect(v1.others.every((o) => o.layer === null && o.power !== null)).toBe(true);
+    expect(playerView(log.state, 2, null, 0).proposals[0]).toMatchObject({
+      seat: 2,
+      mine: true,
+      forMe: true,
     });
-    startRound(log, 2);
-    expect(playerView(log.state, testScenario, 1, null, 0).highlights).toHaveLength(0);
+  });
+
+  it("clears proposals between rounds when configured", () => {
+    const log = readySession();
+    startRound(log);
+    propose(log, 1, drainNW);
+    endRound(log);
+    startRound(log);
+    expect(playerView(log.state, 1, null, 0).proposals).toHaveLength(0);
   });
 
   it("reveals the participant code only at the end", () => {
     const log = readySession();
     log.push("GameCompleted", { roundsPlayed: 0, reason: "facilitator" });
-    expect(playerView(log.state, testScenario, 1, null, 0).me.participantCode).toBe("WK-TEST-0001-X");
+    expect(playerView(log.state, 1, null, 0).me.participantCode).toBe("WK-TEST-0001-X");
   });
 });

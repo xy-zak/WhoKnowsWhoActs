@@ -2,17 +2,18 @@ import { expect, type Page, test } from "@playwright/test";
 import type { AudioTrackSummary } from "@wkwa/shared";
 import {
   aboutYou,
-  act,
   addFake,
   bind,
   briefing,
   consent,
   liveSessionId,
+  lockIn,
   micCheck,
   newPlayer,
   PARTICIPANT_CODE,
   type Player,
   pauseRecording,
+  planUse,
   readyForCalibration,
   recTag,
   resumeRecording,
@@ -71,7 +72,7 @@ test("audio: onboarding → hold → mic check → ready → calibration → rec
   await expect(recTag(p1, "recording")).toBeVisible();
 
   // part 2: the calibration starts only once both have said they are ready
-  await expect(fac.getByRole("button", { name: /Start round 1/ })).toHaveCount(0);
+  await expect(fac.getByRole("button", { name: /^Start Setup 1/ })).toHaveCount(0);
   await readyForCalibration(p1);
   await expect(p1.getByText("Waiting for seat 2")).toBeVisible();
   await expect(fac.getByText(/seat 2 not ready yet/)).toBeVisible();
@@ -85,17 +86,24 @@ test("audio: onboarding → hold → mic check → ready → calibration → rec
     timeout: 30_000,
   });
 
-  // round 1 with the recording indicator; the facilitator pauses recording for everyone, then resumes
-  await startRound(fac, 1, 1);
+  // Setup 1 with the recording indicator; the facilitator pauses recording for everyone, then resumes
+  await startRound(fac);
   for (const p of [p1, p2]) await expect(recTag(p, "recording")).toBeVisible();
   await pauseRecording(fac, "e2e pause");
   for (const p of [p1, p2]) await expect(recTag(p, "paused")).toBeVisible();
   await resumeRecording(fac);
   for (const p of [p1, p2]) await expect(recTag(p, "recording")).toBeVisible();
 
+  // seat 1 is the water board, seat 2 the water company; the fake players lock in by themselves
   await Promise.all([
-    act(p1, "Propose", "B2").then(() => act(p1, "Decide", "G7")),
-    act(p2, "Propose", "E5").then(() => act(p2, "Decide", "J10")),
+    planUse(p1, "B2", { rule: "Drain" }).then(() => lockIn(p1)),
+    planUse(p2, "E5").then(() => lockIn(p2)),
+  ]);
+  await expect(p1.getByText("Setup 1 · round 1 complete")).toBeVisible({ timeout: 30_000 });
+  await startRound(fac, /^Start Setup 2/);
+  await Promise.all([
+    planUse(p1, "E5", { rule: "Let in" }).then(() => lockIn(p1)),
+    planUse(p2, "B5").then(() => lockIn(p2)),
   ]);
   for (const p of [p1, p2]) await expect(p.getByText(PARTICIPANT_CODE)).toBeVisible({ timeout: 30_000 });
 

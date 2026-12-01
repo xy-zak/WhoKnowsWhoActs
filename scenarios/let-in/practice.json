@@ -1,0 +1,54 @@
+{
+  "id": "practice",
+  "title": "Practice board",
+  "version": "1",
+  "description": "Practice round (1 round, aligned): NE starts wet, the other provinces mixed.",
+  "size": {
+    "cols": 6,
+    "rows": 6
+  },
+  "land": [
+    "FFFNFN",
+    "NNFFNF",
+    "FFNNNN",
+    "NNNFNF",
+    "FNNFFF",
+    "FNFNFN"
+  ],
+  "water": [
+    "433544",
+    "342545",
+    "242554",
+    "332323",
+    "222444",
+    "221343"
+  ],
+  "ground": [
+    "PCSCSP",
+    "CCPPSP",
+    "CCCPSC",
+    "CCSSSC",
+    "SSCPCP",
+    "SCCPSP"
+  ],
+  "habitat": [
+    "001302",
+    "320030",
+    "003123",
+    "323020",
+    "133100",
+    "010303"
+  ],
+  "trust": [
+    "MMH",
+    "HML",
+    "HLL"
+  ],
+  "wellSites": [
+    "C3",
+    "E2",
+    "A4",
+    "E4"
+  ],
+  "weatherSeed": "practice-weather"
+}

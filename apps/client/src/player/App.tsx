@@ -15,7 +15,7 @@ import { CalibrationPendingScreen, CalibrationScreen, isCalibrating } from "./Ca
 import { Centered, ReadyScreen } from "./chrome";
 import type { PlayerConnection } from "./connection";
 import { DisplayMenu } from "./DisplayMenu";
-import { Game } from "./Game";
+import { Game, StageResultBlock } from "./Game";
 import { MicCheckScreen } from "./MicCheckScreen";
 import { BriefingScreen, ConsentScreen, DeclinedScreen, DemographicsScreen } from "./Onboarding";
 import { RecordingLine } from "./RecordingIndicator";
@@ -190,6 +190,7 @@ function EndScreen({ view, withdrawn }: { view: PlayerView; withdrawn: boolean }
     <Centered title={withdrawn ? "Stopped" : "Session complete"} icon="done" width={680}>
       <h1>{withdrawn ? "You have stopped participating" : "Thank you for taking part"}</h1>
       {!withdrawn && view.phase === "aborted" && <p className="muted">The session was ended early.</p>}
+      {!withdrawn && view.stageResult && <StageResultBlock view={view} result={view.stageResult} />}
       {view.me.participantCode && (
         <>
           <p className="muted upper small">Your personal participant code</p>

@@ -115,7 +115,7 @@ export async function setupSession(
   const fac = new FacilitatorClient(url);
   await fac.connected();
   const { sessionId } = await fac.cmd("session:create", {
-    scenarioId: "demo",
+    scenarioId: "let-in",
     config: { seatCount: n, ...config },
     notes: "integration test",
   });
@@ -135,4 +135,24 @@ export async function setupSession(
     fac.close();
   };
   return { fac, bots, sessionId, stop };
+}
+
+/**
+ * Start every round that is left and wait for each to complete, until the game is complete (the
+ * water game has at least two rounds: one per condition).
+ */
+export async function playToEnd(fac: FacilitatorClient, timeoutMs = 20_000): Promise<void> {
+  for (;;) {
+    const d = await fac.waitForDashboard(
+      (x) => ["onboarding", "round_complete", "game_complete"].includes(x.state?.phase ?? ""),
+      timeoutMs,
+    );
+    if (d.state!.phase === "game_complete") return;
+    const round = d.state!.round;
+    await fac.cmd("round:start");
+    await fac.waitForDashboard(
+      (x) => (x.state?.round ?? 0) > round && x.state?.phase !== "round_active",
+      timeoutMs,
+    );
+  }
 }

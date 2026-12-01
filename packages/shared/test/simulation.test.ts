@@ -16,7 +16,7 @@ import {
   seatPolicyId,
   seededRandom,
 } from "../src";
-import { newSession, testScenario } from "./helpers";
+import { lock, newSession, plan, startRound } from "./helpers";
 
 /** A simulated session with agents in every seat, labelled, at round 1. */
 const simulatedSession = (seatCount = 2) =>
@@ -28,12 +28,15 @@ const simulatedSession = (seatCount = 2) =>
     ),
   });
 
-const view = (state: GameState, seat: number): PlayerView => playerView(state, testScenario, seat, null, 0);
-const ctx = (seed = "x", params: Record<string, unknown> = { proposeBias: 0.5 }) => ({
+const view = (state: GameState, seat: number): PlayerView => playerView(state, seat, null, 0);
+const ctx = (
+  seed = "x",
+  params: Partial<{ proposeBias: number; proposals: number; passBias: number }> = {},
+) => ({
   seat: 1,
-  params: params as { proposeBias: number },
+  params: { proposeBias: 0.5, proposals: 1, passBias: 0, ...params },
   random: seededRandom(seed),
-  memory: {},
+  memory: {} as Record<string, unknown>,
   now: 0,
 });
 
@@ -66,8 +69,14 @@ describe("agent policy registry", () => {
   });
 
   it("completes parameters with defaults and rejects invalid ones", () => {
-    expect(resolvePolicyParams(getPolicy("random")!, undefined)).toEqual({ proposeBias: 0.5 });
-    expect(resolvePolicyParams(getPolicy("random")!, { proposeBias: 0.9 })).toEqual({ proposeBias: 0.9 });
+    expect(resolvePolicyParams(getPolicy("random")!, undefined)).toEqual({
+      proposeBias: 0.5,
+      proposals: 1,
+      passBias: 0,
+    });
+    expect(resolvePolicyParams(getPolicy("random")!, { proposeBias: 0.9 })).toMatchObject({
+      proposeBias: 0.9,
+    });
     expect(() => resolvePolicyParams(getPolicy("random")!, { proposeBias: 2 })).toThrow(/proposeBias/);
   });
 
@@ -93,7 +102,7 @@ describe("AgentBound in the reducer", () => {
     for (const s of Object.values(st.seats)) {
       expect(s).toMatchObject({
         bound: true,
-        agent: { policy: "random", policyVersion: "2", params: { proposeBias: 0.5 }, seed: `S:${s.seat}` },
+        agent: { policy: "random", policyVersion: "3", params: { proposeBias: 0.5 }, seed: `S:${s.seat}` },
         participantCode: null,
         terminal: null,
         connected: true,
@@ -109,48 +118,41 @@ describe("random policy", () => {
     expect(randomPolicy.act(view(log.state, 1), ctx())).toBeNull();
   });
 
-  it("acts on the sub-square of its power type within its quota, and is reproducible from its seed", () => {
+  it("proposes, plans a valid use of its own power into each slot, then locks in; reproducible from its seed", () => {
     const log = simulatedSession();
-    log.push("RoundStarted", {
-      round: 1,
-      spec: log.state.config.defaultRound,
-      startedBy: "facilitator",
-    });
+    startRound(log);
     const v = view(log.state, 1);
-    const a = randomPolicy.act(v, ctx("seed-1"));
-    expect(a).not.toBeNull();
-    expect(["propose", "decide"]).toContain(a!.kind);
-    expect(testScenario.regions.map((r) => r.id)).toContain(a!.regionId);
-    expect(a!.regionId).toMatch(/-Ka$/); // seat 1 holds Pa → acts on Ka sub-squares
+    const c = ctx("seed-1", { proposeBias: 1 });
+    const first = randomPolicy.act(v, c);
+    expect(first).toMatchObject({ kind: "propose" });
+    expect((first as { use: { power: string } }).use.power).toBe("rule"); // aligned: seat 1's layer fits its own power
+    // one proposal per round by default: then it plans
+    const second = randomPolicy.act(v, c);
+    expect(second).toMatchObject({ kind: "plan", slot: 1 });
     const run = (seed: string) => {
-      const c = ctx(seed);
-      return Array.from({ length: 20 }, () => randomPolicy.act(v, c));
+      const cc = ctx(seed);
+      return Array.from({ length: 5 }, () => randomPolicy.act(v, cc));
     };
     expect(run("seed-1")).toEqual(run("seed-1"));
     expect(run("seed-1")).not.toEqual(run("seed-2"));
   });
 
-  it("follows proposeBias and stops when its quota is used", () => {
+  it("locks in once every slot is planned, and stops after locking in", () => {
     const log = simulatedSession();
-    log.push("RoundStarted", {
-      round: 1,
-      spec: { rule: "quota", quota: { propose: 1, decide: 0 }, timeLimitSec: null },
-      startedBy: "facilitator",
-    });
-    // only proposals are possible, whatever the bias
-    expect(randomPolicy.act(view(log.state, 1), ctx("x", { proposeBias: 0 }))?.kind).toBe("propose");
-    log.push(
-      "ProposalMade",
-      {
-        regionId: "A1-Ka",
-        quotaUsed: 1,
-        quotaLimit: 1,
-        priorProposals: [],
-        priorDecisions: [],
-        msSinceRoundStart: 10,
-      },
-      { seat: 1, actor: "player" },
-    );
-    expect(randomPolicy.act(view(log.state, 1), ctx())).toBeNull();
+    startRound(log);
+    plan(log, 1, 1, { power: "rule", province: "NW", rule: "drain" });
+    plan(log, 1, 2, { power: "rule", province: "SE", rule: "letin" });
+    expect(randomPolicy.act(view(log.state, 1), ctx("x", { proposeBias: 0 }))).toEqual({ kind: "lock" });
+    lock(log, 1);
+    expect(randomPolicy.act(view(log.state, 1), ctx("x", { proposeBias: 0 }))).toBeNull();
+  });
+
+  it("passes a slot with passBias", () => {
+    const log = simulatedSession();
+    startRound(log);
+    const c = ctx("x", { proposeBias: 0, passBias: 1 });
+    expect(randomPolicy.act(view(log.state, 1), c)).toBeNull();
+    expect(randomPolicy.act(view(log.state, 1), c)).toBeNull();
+    expect(randomPolicy.act(view(log.state, 1), c)).toEqual({ kind: "lock" });
   });
 });

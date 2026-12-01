@@ -1,6 +1,8 @@
 import type { z } from "zod";
 import { PolicyIdSchema, type SimulationConfig } from "../config";
-import { ACTION_KINDS, type ActionKind } from "../labels";
+import type { Province } from "../game/geometry";
+import type { MapState } from "../game/model";
+import { possibleUses, type Use } from "../game/uses";
 import { type PlayerView, quotaLeft } from "../projections";
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -21,11 +23,16 @@ import { type PlayerView, quotaLeft } from "../projections";
  * Write new ones in ./policies.ts and register them there.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
-/** One action an agent wants to take on its turn. */
-export interface AgentAction {
-  kind: ActionKind;
-  regionId: string;
-}
+/**
+ * One action an agent wants to take on its turn: the same three intents a player's browser sends.
+ *  - propose a use of the power its layer fits (view.me.proposesFor);
+ *  - plan a use of its own power into a slot (or clear it with use: null);
+ *  - lock in its plan for the round.
+ */
+export type AgentAction =
+  | { kind: "propose"; use: Use }
+  | { kind: "plan"; slot: number; use: Use | null }
+  | { kind: "lock" };
 
 /** The server's answer to an agent's action (the same acknowledgement a player's browser gets). */
 export type AgentFeedback =
@@ -153,14 +160,73 @@ export function canAct(view: PlayerView): boolean {
   return view.phase === "round_active" && !view.paused && !view.me.withdrawn;
 }
 
-/** Actions of `kind` this seat may still take this round (Infinity when unlimited). */
-export function actionsLeft(view: PlayerView, kind: ActionKind): number {
-  return quotaLeft(view.me.quota[kind]);
+/** Proposals this seat may still make this round (Infinity when unlimited). */
+export function proposalsLeft(view: PlayerView): number {
+  return quotaLeft(view.me.quota.propose);
 }
 
-/** Action kinds with quota left this round. */
-export function kindsWithQuota(view: PlayerView): ActionKind[] {
-  return ACTION_KINDS.filter((k) => actionsLeft(view, k) > 0);
+/** Every valid use of this seat's own power right now, given its other planned slots. */
+export function ownUses(view: PlayerView, slot: number): Use[] {
+  if (!view.me.power || !view.map.cells || !view.map.rules) return [];
+  const map = { cells: view.map.cells, rules: provinceRules(view) };
+  return possibleUses(
+    view.map.board,
+    map,
+    view.me.power,
+    view.me.plan.filter((_, i) => i !== slot - 1),
+  );
+}
+
+/** Every valid use this seat may propose right now (of the power its layer fits). */
+export function proposableUses(view: PlayerView): Use[] {
+  const p = view.me.proposesFor?.power;
+  if (!p || !view.map.cells || !view.map.rules) return [];
+  return possibleUses(view.map.board, { cells: view.map.cells, rules: provinceRules(view) }, p);
+}
+
+function provinceRules(view: PlayerView): MapState["rules"] {
+  const out = {} as MapState["rules"];
+  for (const [p, rule] of Object.entries(view.map.rules ?? {}))
+    out[p as Province] = { rule, seq: null, seat: null };
+  return out;
+}
+
+/**
+ * One random turn: maybe a proposal (at most `proposals` per round), then a random use into each
+ * empty slot (a slot is left empty with chance `passBias`), then lock in. Used by the random policy,
+ * the fake players and the external test bots. `memory` keeps the count of proposals per round.
+ */
+export function randomTurn(
+  view: PlayerView,
+  random: () => number,
+  memory: Record<string, unknown>,
+  opts: { proposeBias: number; proposals: number; passBias: number },
+): AgentAction | null {
+  if (!canAct(view)) return null;
+  const key = `proposed:${view.round}`;
+  const proposed = (memory[key] as number | undefined) ?? 0;
+  if (proposed < opts.proposals && proposalsLeft(view) > 0 && random() < opts.proposeBias) {
+    const options = proposableUses(view);
+    if (options.length) {
+      memory[key] = proposed + 1;
+      return { kind: "propose", use: pick(options, random) };
+    }
+  }
+  if (view.me.lockedIn) return null;
+  const passKey = `passed:${view.round}`;
+  const passed = (memory[passKey] as number[] | undefined) ?? [];
+  const slot = view.me.plan.findIndex((u, i) => u === null && !passed.includes(i + 1)) + 1;
+  if (slot > 0) {
+    if (random() < opts.passBias) {
+      memory[passKey] = [...passed, slot];
+      return null;
+    }
+    const options = ownUses(view, slot);
+    if (options.length) return { kind: "plan", slot, use: pick(options, random) };
+    memory[passKey] = [...passed, slot];
+    return null;
+  }
+  return { kind: "lock" };
 }
 
 /** A uniformly random element of a non-empty list. */

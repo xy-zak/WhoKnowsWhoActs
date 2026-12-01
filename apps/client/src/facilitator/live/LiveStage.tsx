@@ -3,6 +3,8 @@ import {
   calibrationNotReadySeats,
   calibrationWaitingSeats,
   canStartFirstRound,
+  currentStage,
+  effectOf,
   fakeSeats,
   hasParticipants,
   isOnboardingComplete,
@@ -10,15 +12,21 @@ import {
   nextOnboardingStep,
   pairingName,
   pairingText,
-  quotaLimit,
   quotaUsed,
   type ReadonlyGameState,
   roundActiveMs,
+  roundCountOf,
   roundRemainingMs,
+  rulesFor,
   seatList,
+  stageOfRound,
+  stagePlan,
+  type Use,
 } from "@wkwa/shared";
 import { useCallback, useState } from "react";
 import { fmtDuration } from "../../common/format";
+import { HealthBars } from "../../map/HealthBars";
+import { pct, powerName, stageName, textOfUse } from "../../map/names";
 import { useStore } from "../../net/store";
 import {
   Button,
@@ -52,7 +60,15 @@ function lifecycle(st: ReadonlyGameState): {
   done: (i: number) => boolean;
 } {
   const steps: StepDef[] = [{ key: "onboarding", label: isSimulated(st) ? "Agents" : "Onboarding" }];
-  for (let r = 1; r <= st.config.roundCount; r++) steps.push({ key: `r${r}`, label: `Round ${r}` });
+  for (const plan of stagePlan(st.config))
+    for (let r = plan.firstRound; r <= plan.lastRound; r++)
+      steps.push({
+        key: `r${r}`,
+        label:
+          plan.stage === "practice"
+            ? "Practice"
+            : `${plan.stage === "setup1" ? "S1" : "S2"} R${r - plan.firstRound + 1}`,
+      });
   steps.push({ key: "wrapup", label: "Wrap-up" });
   const last = steps.length - 1;
   const current =
@@ -70,6 +86,15 @@ function lifecycle(st: ReadonlyGameState): {
     return Boolean(rec?.endedTs);
   };
   return { steps, current, done };
+}
+
+/** "Practice", "Setup 1 · round 2 of 3" (with the condition for the facilitator). */
+function roundLabel(st: ReadonlyGameState, round: number): string {
+  const plan = stageOfRound(st.config, round);
+  if (!plan) return `round ${round}`;
+  const name = stageName(st.skin, plan.stage);
+  if (plan.stage === "practice") return `${name} round`;
+  return `${name} · round ${round - plan.firstRound + 1} of ${plan.lastRound - plan.firstRound + 1} (${plan.condition})`;
 }
 
 /* ─────────────────────────── NEXT panel ─────────────────────────── */
@@ -127,9 +152,9 @@ function NextPanel({
           icon="start"
           kbd="N"
           onClick={action}
-          tip="Start the first round: players can act until their quotas are used or you end the round"
+          tip="Start the first round: the first part of the game begins on its own board. Players plan and lock in; the round resolves once everyone has locked in or time runs out"
         >
-          Start round 1 of {st.config.roundCount}
+          Start {roundLabel(st, 1)}
         </Button>
       );
     } else {
@@ -144,17 +169,12 @@ function NextPanel({
       }
     }
   } else if (st.phase === "round_active") {
-    const total = active.reduce(
-      (n, s) => n + quotaUsed(st, s.seat, "propose") + quotaUsed(st, s.seat, "decide"),
-      0,
-    );
-    const pl = quotaLimit(st, "propose");
-    const dl = quotaLimit(st, "decide");
-    const max = pl === null || dl === null ? null : active.length * (pl + dl);
+    const proposals = active.reduce((n, s) => n + quotaUsed(st, s.seat, "propose"), 0);
+    const locked = active.filter((s) => s.lockedIn).length;
     const left = roundRemainingMs(st, now);
     prompt = st.paused
       ? `Round ${st.round} paused${st.pauseReason === "disconnect" ? " — a player disconnected" : ""}.`
-      : `Round ${st.round} of ${st.config.roundCount} in progress · ${total}${max !== null ? `/${max}` : ""} actions · ${fmtDuration(roundActiveMs(st, now))}${left !== null ? ` · ${fmtDuration(left)} left` : ""}`;
+      : `${roundLabel(st, st.round)} in progress · ${locked}/${active.length} locked in · ${proposals} proposal${proposals === 1 ? "" : "s"} · ${fmtDuration(roundActiveMs(st, now))}${left !== null ? ` · ${fmtDuration(left)} left` : ""}`;
     action = () => conn.run(st.paused ? "game:resume" : "game:pause", {}, st.paused ? "Resumed" : "Paused");
     primary = st.paused ? (
       <Button
@@ -181,12 +201,13 @@ function NextPanel({
     secondary = (
       <Button
         icon="endRound"
-        tip="End this round now, even if players still have actions left"
+        tip="End this round now: every seat that has not locked in is locked in with what it planned, and the round resolves"
         onClick={async () => {
           if (
             await confirm({
               title: `End round ${st.round} now?`,
-              message: "The round ends immediately, even if players still have actions left.",
+              message:
+                "Every seat that has not locked in yet is locked in with what it planned (an empty use is a pass), and the round resolves now.",
               confirmLabel: "End round",
               danger: true,
               icon: "endRound",
@@ -201,7 +222,8 @@ function NextPanel({
   } else if (st.phase === "round_complete" && calStatus === "running") {
     prompt = `Round ${st.round} complete. Calibration running again: keep the room quiet.`;
   } else if (st.phase === "round_complete") {
-    prompt = `Round ${st.round} complete.${st.config.roundAdvance === "auto" ? ` Round ${st.round + 1} starts automatically in ${st.config.autoAdvanceDelaySec} s.` : ""}`;
+    const newStage = stageOfRound(st.config, st.round + 1)?.stage !== currentStage(st)?.stage;
+    prompt = `${roundLabel(st, st.round)} complete.${st.config.roundAdvance === "auto" ? ` The next round starts automatically in ${st.config.autoAdvanceDelaySec} s.` : ""}`;
     action = () => conn.run("round:start", {}, `Round ${st.round + 1} started`);
     primary = (
       <Button
@@ -210,9 +232,13 @@ function NextPanel({
         icon="start"
         kbd="N"
         onClick={action}
-        tip="Start the next round with fresh quotas; scores carry over"
+        tip={
+          newStage
+            ? "Start the next part of the game: a fresh board, and every seat gets the layer of the next condition"
+            : "Start the next round: the map carries over, plans start empty"
+        }
       >
-        Start round {st.round + 1} of {st.config.roundCount}
+        Start {roundLabel(st, st.round + 1)}
       </Button>
     );
   } else if (st.phase === "game_complete") {
@@ -281,7 +307,8 @@ function ToolsPanel({
   const [broadcast, setBroadcast] = useState("");
   const [note, setNote] = useState("");
   const [abortReason, setAbortReason] = useState("");
-  const canLabels = st.phase === "onboarding" || st.phase === "round_complete";
+  // a person keeps their power for the whole session: it can only change before round 1
+  const canLabels = st.phase === "onboarding" && st.round === 0;
   return (
     <Panel title="Tools" icon="setup">
       <div className="col">
@@ -327,22 +354,22 @@ function ToolsPanel({
             icon="labels"
             disabled={!canLabels}
             onClick={onLabels}
-            tip="Change seat labels and pairing; possible during onboarding and between rounds"
+            tip="Change which seat holds which power; possible until round 1 starts (each person keeps their power for the whole session)"
           >
-            Edit labels
+            Edit powers
           </Button>
           <span className="spacer" />
           {["onboarding", "round_active", "round_complete"].includes(st.phase) && (
             <Button
               variant="danger"
               icon="stop"
-              tip="End the current round and mark the game complete; actions so far are kept"
+              tip="End the current round without resolving it and mark the game complete; everything so far is kept"
               onClick={async () => {
                 if (
                   await confirm({
                     title: "End the game early?",
                     message:
-                      "The current round ends and the game is marked complete. Players see their end screen.",
+                      "The current round ends without resolving and the game is marked complete. Players see their end screen.",
                     confirmLabel: "End game",
                     danger: true,
                     icon: "stop",
@@ -540,6 +567,86 @@ function WrapUp({
   );
 }
 
+/* ─────────────────────────── the last round's result ─────────────────────────── */
+
+/** Between rounds: what the last round did (every use and its effect, points, the bars) and, at the end of a stage, its result. */
+function RoundResult({ st }: { st: ReadonlyGameState }) {
+  const res = st.resolutions.at(-1);
+  if (!res || st.phase === "round_active") return null;
+  const skin = st.skin;
+  const stage = st.stages.find((x) => x.stage === res.stage);
+  const decisions = st.actions.filter((a) => a.kind === "decide" && a.round === res.round && !a.revoked);
+  return (
+    <Panel title={`Result of ${roundLabel(st, res.round)}`} icon="review">
+      <div className="col">
+        {stage?.result && (
+          <Callout
+            tone={stage.result.collapsed ? "danger" : undefined}
+            icon={stage.result.collapsed ? "warning" : "done"}
+          >
+            {stageName(skin, stage.stage)} ({stage.condition}) is over: health {pct(stage.result.health)} %{" "}
+            {stage.result.collapsed
+              ? `— below the collapse line (${stage.result.collapseLine} %): everyone lost this part.`
+              : `— above the collapse line (${stage.result.collapseLine} %).`}{" "}
+            Scores:{" "}
+            {Object.entries(stage.result.totals)
+              .map(([seat, v]) => `seat ${seat} ${pct(v)}`)
+              .join(" · ")}
+          </Callout>
+        )}
+        <HealthBars
+          skin={skin}
+          bars={res.bars}
+          health={res.health}
+          line={rulesFor(st).numbers.collapseLine}
+        />
+        <table className="grid">
+          <thead>
+            <tr>
+              <th>Seat</th>
+              <th>Use</th>
+              <th>Effect</th>
+              <th style={{ textAlign: "right" }}>Points</th>
+            </tr>
+          </thead>
+          <tbody>
+            {seatList(st)
+              .filter((s) => s.bound)
+              .map((s) => {
+                const mine = decisions.filter((d) => d.seat === s.seat);
+                return (
+                  <tr key={s.seat}>
+                    <td className="nowrap">
+                      seat {s.seat} · {powerName(skin, s.p)}
+                    </td>
+                    <td>
+                      {mine.length ? (
+                        mine.map((d) => textOfUse(skin, d.use as Use)).join(" · ")
+                      ) : (
+                        <span className="faint">pass</span>
+                      )}
+                    </td>
+                    <td className="small muted">{mine.map((d) => effectOf(res, d)).join(" · ")}</td>
+                    <td style={{ textAlign: "right" }}>
+                      +{pct(res.seatPoints[s.seat] ?? 0)} ={" "}
+                      <strong>{pct(res.seatTotals[s.seat] ?? 0)}</strong>
+                    </td>
+                  </tr>
+                );
+              })}
+          </tbody>
+        </table>
+        <span className="hint">
+          Weather: ▲ {res.weather.wetter.length} wetter, ▼ {res.weather.drier.length} drier ·{" "}
+          {res.changes.length} changes · lost: {res.losses.join(" ") || "none"} · bought:{" "}
+          {res.purchases.map((p) => p.cells.join("+")).join(" ") || "none"} ·{" "}
+          {roundCountOf(st.config) - st.round} round{roundCountOf(st.config) - st.round === 1 ? "" : "s"} left
+        </span>
+      </div>
+    </Panel>
+  );
+}
+
 /* ─────────────────────────── stage ─────────────────────────── */
 
 /** `now` comes from the App's clock, so one timer drives every live readout. */
@@ -551,27 +658,24 @@ export function LiveStage({ conn, now }: { conn: FacilitatorConnection; now: num
   const dash = fs.dashboard;
   const st = dash?.state;
   const scenario = fs.scenario;
-  // stable between the 1 s ticks, so the memoised event log does not re-render on each one
-  const regionName = useCallback(
-    (id: string) => scenario?.regions.find((r) => r.id === id)?.name ?? id,
-    [scenario],
-  );
+  // region ids are the same in every skin (cells "C3", targets "NW", "C3+C4", "row 3"): shown as they are
+  const regionName = useCallback((id: string) => id, []);
   const confirmRevoke = useCallback(
     async (seq: number) => {
       const a = st?.actions.find((x) => x.seq === seq);
       if (
         await confirm({
-          title: `Revoke action #${seq}?`,
+          title: `Withdraw proposal #${seq}?`,
           message: a
-            ? `Seat ${a.seat}'s ${a.kind} on ${regionName(a.regionId)} disappears for everyone and the seat gets its quota back. The original event stays in the log.`
-            : "The action disappears for everyone; the original event stays in the log.",
-          confirmLabel: "Revoke",
+            ? `Seat ${a.seat}'s proposal “${textOfUse(st?.skin, a.use as Use)}” disappears for everyone and the seat gets its proposal back. The original event stays in the log.`
+            : "The proposal disappears for everyone; the original event stays in the log.",
+          confirmLabel: "Withdraw",
           icon: "revoke",
         })
       )
-        conn.run("action:revoke", { seq, reason: "facilitator" }, `Action #${seq} revoked`);
+        conn.run("action:revoke", { seq, reason: "facilitator" }, `Proposal #${seq} withdrawn`);
     },
-    [st, confirm, conn, regionName],
+    [st, confirm, conn],
   );
   if (!dash || !st) return null;
   const seats = seatList(st)
@@ -624,11 +728,12 @@ export function LiveStage({ conn, now }: { conn: FacilitatorConnection; now: num
         <ToolsPanel conn={conn} st={st} onLabels={() => setLabels(true)} />
       </div>
       <CalibrationCard st={st} />
+      <RoundResult st={st} />
       <SeatsPanel conn={conn} dash={dash} scenario={scenario} now={now} />
       {scenario && (
         <div className="split-3-2">
           <CompositeMap scenario={scenario} state={st} presence={fs.presence} onRevoke={confirmRevoke} />
-          <PlayerMirrors scenario={scenario} state={st} presence={fs.presence} now={now} />
+          <PlayerMirrors state={st} presence={fs.presence} now={now} />
         </div>
       )}
       <Timeline events={fs.events} seats={seats} now={now} />
@@ -640,10 +745,10 @@ export function LiveStage({ conn, now }: { conn: FacilitatorConnection; now: num
         <WrapUp conn={conn} st={st} onClose={() => setWrapUp(false)} />
       )}
       {labels && (
-        <Popup title="Edit labels" icon="labels" width={820} onClose={() => setLabels(false)} done>
+        <Popup title="Edit powers" icon="labels" width={820} onClose={() => setLabels(false)} done>
           <Callout tone="warn" icon="warning">
-            Each change of the pairing is saved at once, logged (<code>LabelsAssigned</code>) and changes what
-            players see from now on.
+            Each change is saved at once and logged (<code>LabelsAssigned</code>). Each person keeps their
+            power for the whole session; every part of the game gives them the layer of its condition.
           </Callout>
           <LabelsEditor conn={conn} st={st} scenario={scenario} />
         </Popup>

@@ -24,7 +24,10 @@ describe("audio REST routes (DATABASE tab)", () => {
   beforeAll(async () => {
     srv = await startTestServer();
     seeded = await seedAudioSession(srv.ctx.store, srv.ctx.audioFiles, { seed: 21, durationSec: 60 });
-    running = await setupSession(srv.url, { roundCount: 1 }, 2, { minDelayMs: 5, maxDelayMs: 15 });
+    running = await setupSession(srv.url, { game: { practice: false, roundsPerCondition: 1 } }, 2, {
+      minDelayMs: 5,
+      maxDelayMs: 15,
+    });
   }, 60_000);
 
   afterAll(async () => {

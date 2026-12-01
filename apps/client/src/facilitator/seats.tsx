@@ -1,38 +1,31 @@
 import {
   AUDIO_CHUNK_SECONDS,
   type DashboardMsg,
-  DISSOCIATED_PAIRINGS,
   fakeSeats,
   isFinalPhase,
   isOnboardingComplete,
   isSimulated,
-  K_LABELS,
-  type KLabel,
-  type LabelPairing,
   micHasLevel,
   nextOnboardingStep,
   P_LABELS,
-  type PairingMode,
-  pairedP,
-  pairingName,
-  pairingText,
-  quotaLimit,
+  type PLabel,
+  pairedK,
   quotaUsed,
   type ReadonlyGameState,
   type ReadonlySeatState,
   type Scenario,
   type SeatMicStats,
   seatList,
+  stagePlan,
 } from "@wkwa/shared";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import { fmtDuration, fmtMinutes, plural } from "../common/format";
+import { layerName, powerName, stageName } from "../map/names";
 import {
-  ActSwatch,
   AsciiProgress,
   Button,
   Callout,
   ConnTag,
-  Field,
   GridTable,
   Icon,
   LabelTag,
@@ -221,108 +214,73 @@ export function AgentsTable({ st }: { st: ReadonlyGameState }) {
   );
 }
 
-/* ─────────────────────────── Labels (setup step 09, and between rounds) ─────────────────────────── */
-
-type PairingChoice = { mode: PairingMode; id: number | null };
+/* ─────────────────────────── Powers (setup step 09, and in LIVE before round 1) ─────────────────────────── */
 
 export function labelsComplete(st: ReadonlyGameState): boolean {
   return seatList(st).every((s) => s.k && s.p && s.view) && st.labelPairing !== null;
 }
 
-/** The K label a seat holds by default: seat 1 → Ka, seat 2 → Kb, … (seat order). */
-function defaultK(seat: number): KLabel {
-  return K_LABELS[(seat - 1) % K_LABELS.length]!;
+/** The power a seat holds by default: seat 1 → Pa, seat 2 → Pb, … (seat order). */
+function defaultP(seat: number): PLabel {
+  return P_LABELS[(seat - 1) % P_LABELS.length]!;
 }
 
 /**
- * The K×P matrix of a pairing: one row per K label, with the seat that holds it (and its map view);
- * ■ marks the P that K is paired with. `views` is the manual view choice per seat, when the session
- * chooses views per seat.
+ * Who holds which power, and the layer each seat gets in every part of the game: a person keeps
+ * their power for the whole session; each stage's pairing (aligned, or the separated 4-cycle)
+ * gives them a layer. `powers` is the power per seat to show.
  */
-export function PairingMatrix({
-  pairing,
-  seats,
-  scenario,
-  views,
-}: {
-  pairing: LabelPairing | null;
-  seats: Array<{ seat: number; k: KLabel; view: string }>;
-  scenario: Scenario | null;
-  views?: { set: (seat: number, view: string) => void };
-}) {
+export function StagesMatrix({ st, powers }: { st: ReadonlyGameState; powers: Record<number, PLabel> }) {
+  const skin = st.skin;
+  const plan = stagePlan(st.config);
   return (
-    <table className="grid" style={{ width: "auto" }} aria-label="K–P pairing matrix">
+    <table className="grid" style={{ width: "auto" }} aria-label="Powers and layers per stage">
       <thead>
         <tr>
-          <th>Seat · knowledge (K)</th>
-          {P_LABELS.map((p) => (
-            <th key={p} style={{ textAlign: "center" }}>
-              <LabelTag label={p} filled />
+          <th>Seat · power (whole session)</th>
+          {plan.map((p) => (
+            <th key={p.stage}>
+              {stageName(skin, p.stage)}{" "}
+              <span className="muted small">
+                {p.condition === "practice" ? "aligned" : p.condition}
+                {p.pairing.mode === "dissociated" ? ` · D${p.pairing.id}` : ""}
+              </span>
             </th>
           ))}
-          <th>Map view</th>
         </tr>
       </thead>
       <tbody>
-        {K_LABELS.map((k) => {
-          const holder = seats.find((s) => s.k === k);
-          const paired = pairing ? pairedP(k, pairing) : null;
+        {seatList(st).map((seat) => {
+          const p = powers[seat.seat];
           return (
-            <tr key={k}>
-              <td className={holder ? "strong" : "faint"}>
+            <tr key={seat.seat}>
+              <td className="strong">
                 <span className="row nowrap">
-                  {holder ? (
+                  <SeatDot seat={seat.seat} /> SEAT {seat.seat}
+                  {p && (
                     <>
-                      <SeatDot seat={holder.seat} /> SEAT {holder.seat}
+                      <LabelTag label={p} filled /> {powerName(skin, p)}
                     </>
-                  ) : (
-                    <span className="faint">no seat</span>
                   )}
-                  <LabelTag
-                    label={k}
-                    tip={
-                      holder
-                        ? `Seat ${holder.seat} knows ${k}: on the map it sees the scores of the ${k} sub-squares`
-                        : undefined
-                    }
-                  />
                 </span>
               </td>
-              {P_LABELS.map((p) => {
-                const on = paired === p;
+              {plan.map((stage) => {
+                const k = p ? pairedK(p, stage.pairing) : null;
                 return (
-                  <td
-                    key={p}
-                    className={on && holder ? "t-primary strong" : "faint"}
-                    style={{ textAlign: "center" }}
-                    data-tip={
-                      on && holder
-                        ? `Seat ${holder.seat} acts as ${p}: its proposals and decisions land on the K${p[1]} sub-squares`
-                        : undefined
-                    }
-                  >
-                    {on ? "■" : "·"}
+                  <td key={stage.stage} className="small">
+                    {k ? (
+                      <span
+                        className="row nowrap gap-1"
+                        data-tip={`In ${stageName(skin, stage.stage)} seat ${seat.seat} sees ${layerName(skin, k)}${k[1] === p![1] ? " (the layer of its own power)" : ""}`}
+                      >
+                        <LabelTag label={k} /> {layerName(skin, k)}
+                      </span>
+                    ) : (
+                      <span className="faint">–</span>
+                    )}
                   </td>
                 );
               })}
-              <td className="small">
-                {!holder ? null : views ? (
-                  <select
-                    aria-label={`View of seat ${holder.seat}`}
-                    value={holder.view}
-                    onChange={(e) => views.set(holder.seat, e.target.value)}
-                  >
-                    <option value="">–</option>
-                    {Object.keys(scenario?.views ?? {}).map((v) => (
-                      <option key={v}>{v}</option>
-                    ))}
-                  </select>
-                ) : (
-                  <span className="muted">
-                    {k} · {scenario?.views[k]?.name ?? ""}
-                  </span>
-                )}
-              </td>
             </tr>
           );
         })}
@@ -332,143 +290,92 @@ export function PairingMatrix({
 }
 
 /**
- * The K–P pairing of the seats: aligned or one of the fully dissociated D1–D6 (see
- * docs/DATA-TYPES.md § Label pairings). Each seat keeps the K it holds (seat order, seat 1 → Ka,
- * for a session without labels yet); P is never chosen but follows from the pairing. Every choice
- * is saved at once (LabelsAssigned): there is no save button.
+ * Which seat holds which power (setup step 09 and, before round 1, LIVE): seat order or shuffled
+ * (seed logged), or set per seat. Every choice is saved at once (LabelsAssigned): there is no save
+ * button.
  */
 export function LabelsEditor({
   conn,
   st,
-  scenario,
 }: {
   conn: FacilitatorConnection;
   st: ReadonlyGameState;
-  scenario: Scenario | null;
+  scenario?: Scenario | null;
 }) {
+  const skin = st.skin;
   const seats = seatList(st);
-  const manualView = st.config.viewAssignment === "manual";
-  const fromState = () => Object.fromEntries(seats.map((s) => [s.seat, s.view ?? ""]));
-  const [views, setViews] = useState<Record<number, string>>(fromState);
-  const viewsKey = seats.map((s) => s.view).join("|");
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-sync when the views change on the server
-  useEffect(() => setViews(fromState()), [viewsKey]);
-  const held = seats.map((s) => ({ seat: s.seat, k: s.k ?? defaultK(s.seat), view: views[s.seat] ?? "" }));
-  // the choice shows at once; the pairing in force (the server's, e.g. the drawn D-number) replaces it
-  const [chosen, setChosen] = useState<PairingChoice | null>(st.labelPairing);
-  const inForce = st.labelPairing ? pairingName(st.labelPairing) : "";
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-sync when the pairing changes on the server
-  useEffect(() => setChosen(st.labelPairing), [inForce]);
-  // the matrix shows the pairing in force, or the aligned one just chosen (a drawn D-number is known once saved)
-  const shown: LabelPairing | null =
-    st.labelPairing && (!chosen || chosen.mode === st.labelPairing.mode)
-      ? st.labelPairing
-      : chosen?.mode === "aligned"
-        ? { mode: "aligned", id: null }
-        : null;
-  const viewsMissing = manualView && held.some((h) => !h.view);
-
-  const save = (next: PairingChoice, nextViews = views) => {
-    setChosen(next);
-    if (manualView && seats.some((s) => !nextViews[s.seat])) return;
-    const assignments = held.map((h) => ({
-      seat: h.seat,
-      k: h.k,
-      ...(manualView ? { view: nextViews[h.seat] } : {}),
-    }));
+  const powers: Record<number, PLabel> = Object.fromEntries(
+    seats.map((s) => [s.seat, s.p ?? defaultP(s.seat)]),
+  );
+  const set = (seat: number, p: PLabel) => {
+    // swap with the seat that holds p now, so every power stays held once
+    const other = seats.find((s) => (powers[s.seat] ?? null) === p && s.seat !== seat);
+    const next = { ...powers, [seat]: p, ...(other ? { [other.seat]: powers[seat]! } : {}) };
     conn.run(
       "labels:set",
-      { assignments, pairing: next },
-      next.mode === "aligned"
-        ? "Pairing: aligned"
-        : `Pairing: ${next.id ? `D${next.id}` : "dissociated, drawn at random"}`,
+      { assignments: seats.map((s) => ({ seat: s.seat, p: next[s.seat]! })) },
+      `Seat ${seat}: ${powerName(skin, p)}`,
     );
   };
-  const setView = (seat: number, view: string) => {
-    const next = { ...views, [seat]: view };
-    setViews(next);
-    if (chosen) save(chosen, next);
-  };
-
   return (
-    <div className="grid-2" style={{ alignItems: "start" }}>
-      <div className="col">
-        <span className="small upper muted">K–P pairing</span>
-        <label className="check" style={{ alignItems: "center" }}>
-          <input
-            type="radio"
-            name="pairing-mode"
-            checked={chosen?.mode === "aligned"}
-            onChange={() => save({ mode: "aligned", id: null })}
-          />
-          <span>
-            <strong>Aligned</strong> <span className="muted">— Ka–Pa · Kb–Pb · Kc–Pc · Kd–Pd</span>
-          </span>
-        </label>
-        <label className="check" style={{ alignItems: "center" }}>
-          <input
-            type="radio"
-            name="pairing-mode"
-            checked={chosen?.mode === "dissociated"}
-            onChange={() => save({ mode: "dissociated", id: null })}
-          />
-          <span>
-            <strong>Dissociated</strong>{" "}
-            <span className="muted">— no seat holds the same letter, no two seats mirror each other</span>
-          </span>
-        </label>
-        {chosen?.mode === "dissociated" && st.labelPairing?.mode === "dissociated" && (
-          <Field
-            label="Which dissociative pairing (D1–D6)"
-            hint="Choosing Dissociated draws one at random (seed logged). The number is stored with the labels and in the exports."
-          >
-            <select
-              aria-label="Dissociative pairing"
-              value={chosen.id ?? ""}
-              onChange={(e) =>
-                save({ mode: "dissociated", id: e.target.value ? Number(e.target.value) : null })
-              }
-            >
-              {DISSOCIATED_PAIRINGS.map((_, i) => {
-                const p: LabelPairing = { mode: "dissociated", id: i + 1 };
-                return (
-                  <option key={pairingText(p)} value={i + 1}>
-                    D{i + 1} · {pairingText(p)}
-                  </option>
-                );
-              })}
-            </select>
-          </Field>
-        )}
-        {st.labelPairing ? (
+    <div className="col">
+      <div className="row">
+        <Button
+          icon="labels"
+          onClick={() =>
+            conn.run(
+              "labels:set",
+              { assignments: seats.map((s) => ({ seat: s.seat, p: defaultP(s.seat) })) },
+              "Powers in seat order",
+            )
+          }
+          tip="Seat 1 holds the first power, seat 2 the second, …"
+        >
+          Seat order
+        </Button>
+        <Button
+          icon="randomise"
+          onClick={() => conn.run("labels:randomise", { shufflePowers: true }, "Powers shuffled")}
+          tip="Shuffle which seat holds which power (the seed is logged)"
+        >
+          Shuffle
+        </Button>
+        <span className="spacer" />
+        {st.labelPairing && (
           <span className="hint">
-            In force: <strong>{pairingName(st.labelPairing)}</strong> · {pairingText(st.labelPairing)}. Saved;
-            logged as <code>LabelsAssigned</code>.
+            Saved; logged as <code>LabelsAssigned</code>.
           </span>
-        ) : (
-          <span className="hint">Choose a pairing: it is saved at once.</span>
-        )}
-        {viewsMissing && (
-          <Callout tone="warn" icon="warning">
-            Choose a map view for every seat (right): the labels are saved once each seat has one.
-          </Callout>
         )}
       </div>
-      <div className="col">
-        <span className="small upper muted">
-          Matrix {shown ? `· ${pairingName(shown)}` : "· no pairing yet"}
-        </span>
-        <PairingMatrix
-          pairing={shown}
-          seats={held}
-          scenario={scenario}
-          views={manualView ? { set: setView } : undefined}
-        />
-        <span className="hint">
-          Each seat keeps its K (seat 1 → Ka, seat 2 → Kb …).{" "}
-          {manualView ? "Views are chosen per seat." : "The K label also selects the seat's map view."}
-        </span>
-      </div>
+      <GridTable head={["Seat", "Power"]}>
+        {seats.map((s) => (
+          <tr key={s.seat}>
+            <td>
+              <SeatDot seat={s.seat} /> SEAT {s.seat}
+            </td>
+            <td>
+              <select
+                aria-label={`Power of seat ${s.seat}`}
+                value={s.p ?? ""}
+                onChange={(e) => set(s.seat, e.target.value as PLabel)}
+              >
+                {!s.p && <option value="">–</option>}
+                {P_LABELS.map((p) => (
+                  <option key={p} value={p}>
+                    {p} · {powerName(skin, p)}
+                  </option>
+                ))}
+              </select>
+            </td>
+          </tr>
+        ))}
+      </GridTable>
+      <span className="small upper muted">The layer each seat sees, per part of the game</span>
+      <StagesMatrix st={st} powers={powers} />
+      <span className="hint">
+        Players see only the parts' names, never the conditions. The order of the conditions, the separated
+        pairing and the boards are set in step 01.
+      </span>
     </div>
   );
 }
@@ -576,9 +483,9 @@ export function SeatsPanel({
   const st = dash.state!;
   const confirm = useConfirm();
   const seats = seatList(st);
-  const pLim = quotaLimit(st, "propose");
-  const dLim = quotaLimit(st, "decide");
+  const pLim = st.roundSpec?.quota.propose ?? null;
   const final = isFinalPhase(st.phase);
+  const skin = st.skin;
   const simulated = isSimulated(st);
   const audio = st.audio.enabled;
   // the server's clock now, for the age of the last stored chunk (the dashboard carries serverTs)
@@ -613,6 +520,19 @@ export function SeatsPanel({
     }
   };
 
+  const unlock = async (seat: number) => {
+    if (
+      await confirm({
+        title: `Unlock seat ${seat}?`,
+        message:
+          "The seat's locked-in uses are undone (the events stay in the log) and the player can plan and lock in again this round.",
+        confirmLabel: "Unlock",
+        icon: "lock",
+      })
+    )
+      conn.run("seat:unlock", { seat, reason: "facilitator" }, `Seat ${seat} unlocked`);
+  };
+
   return (
     <Panel title="Seats" icon="seats">
       <GridTable
@@ -620,12 +540,11 @@ export function SeatsPanel({
           "Seat",
           simulated ? "Agent" : "Client",
           "Code",
-          "K",
-          "P",
-          "View",
+          "Power",
+          "Layer",
           "Onboarding",
           ...(audio ? ["Mic"] : []),
-          "Quota",
+          "This round",
           "Activity",
           "",
         ]}
@@ -661,26 +580,25 @@ export function SeatsPanel({
                 )}
               </td>
               <td className="mono small">{s.participantCode ?? <span className="faint">—</span>}</td>
-              <td>
-                {s.k ? (
-                  <LabelTag label={s.k} tip={`Knowledge type of seat ${s.seat}`} />
-                ) : (
-                  <span className="faint">–</span>
-                )}
-              </td>
-              <td>
+              <td className="small">
                 {s.p ? (
-                  <LabelTag
-                    label={s.p}
-                    filled
-                    tip={`Power type of seat ${s.seat}: acts on the K${s.p[1]} sub-squares`}
-                  />
+                  <span className="row nowrap gap-1">
+                    <LabelTag label={s.p} filled tip={`Power of seat ${s.seat} (the whole session)`} />{" "}
+                    {powerName(skin, s.p)}
+                  </span>
                 ) : (
                   <span className="faint">–</span>
                 )}
               </td>
               <td className="small">
-                {s.view ? (scenario?.views[s.view]?.name ?? s.view) : <span className="faint">–</span>}
+                {s.k ? (
+                  <span className="row nowrap gap-1">
+                    <LabelTag label={s.k} tip={`Layer of seat ${s.seat} in this part of the game`} />{" "}
+                    {layerName(skin, s.k)}
+                  </span>
+                ) : (
+                  <span className="faint">–</span>
+                )}
               </td>
               <td className="small">
                 {st.phase === "lobby" || !s.bound || s.agent ? (
@@ -707,13 +625,25 @@ export function SeatsPanel({
               <td className="small">
                 {st.round > 0 && s.bound ? (
                   <span className="col" style={{ gap: 0 }}>
-                    <span className="row nowrap gap-1" data-tip="Proposals used this round">
-                      <ActSwatch kind="propose" k={s.p ? `K${s.p[1]}` : null} />
-                      <AsciiProgress used={quotaUsed(st, s.seat, "propose")} limit={pLim} />
+                    <span className="row nowrap gap-1" data-tip="Proposals made this round">
+                      proposals <AsciiProgress used={quotaUsed(st, s.seat, "propose")} limit={pLim} />
                     </span>
-                    <span className="row nowrap gap-1" data-tip="Decisions used this round">
-                      <ActSwatch kind="decide" k={s.p ? `K${s.p[1]}` : null} />
-                      <AsciiProgress used={quotaUsed(st, s.seat, "decide")} limit={dLim} />
+                    <span
+                      className="row nowrap gap-1"
+                      data-tip="Uses planned this round, and whether the seat locked in"
+                    >
+                      planned {(st.plans[s.seat] ?? []).filter(Boolean).length}
+                      {st.phase === "round_active" &&
+                        (s.lockedIn ? (
+                          <StatusTag tone="live" icon="lock">
+                            locked
+                            {s.lockedBy && s.lockedBy !== "player"
+                              ? ` (${s.lockedBy.replace("_", " ")})`
+                              : ""}
+                          </StatusTag>
+                        ) : (
+                          <StatusTag tone="warn">planning</StatusTag>
+                        ))}
                     </span>
                   </span>
                 ) : (
@@ -750,6 +680,16 @@ export function SeatsPanel({
                 )}
               </td>
               <td style={{ textAlign: "right" }}>
+                {st.phase === "round_active" && s.lockedIn && !s.withdrawn && (
+                  <Button
+                    size="sm"
+                    icon="lock"
+                    onClick={() => void unlock(s.seat)}
+                    tip="Undo this seat's lock-in (e.g. a misclick): it can plan and lock in again this round"
+                  >
+                    Unlock
+                  </Button>
+                )}
                 {st.phase !== "lobby" && s.bound && !s.withdrawn && !final && (
                   <Button
                     size="sm"

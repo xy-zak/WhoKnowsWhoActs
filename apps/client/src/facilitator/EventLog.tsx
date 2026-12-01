@@ -2,7 +2,7 @@ import {
   AUDIO_START_REASON_DEFS,
   AUDIO_STOP_REASON_DEFS,
   EVENT_TYPES,
-  formatScoreChanges,
+  formatPercent,
   type ReadonlyGameState,
   SEATS,
   type StoredEvent,
@@ -22,28 +22,50 @@ function ms(ts: number) {
 /** One-line human summary of an event payload. */
 export function summarise(ev: StoredEvent, regionName: (id: string) => string): string {
   switch (ev.type) {
-    case "ProposalMade":
+    case "ProposalMade": {
+      const p = ev.payload;
+      const option = "rule" in p.use ? ` ${p.use.rule}` : "advice" in p.use ? ` ${p.use.advice}` : "";
+      return `${p.use.power} ${regionName(p.regionId)}${option} → ${p.power} (seat ${p.forSeat ?? "–"}) · ${p.quotaUsed}/${p.quotaLimit ?? "∞"}${p.priorProposals.length ? ` — proposed before by ${p.priorProposals.join(",")}` : ""}`;
+    }
     case "DecisionMade": {
       const p = ev.payload;
-      const prior = [
-        p.priorProposals.length ? `proposed before by ${p.priorProposals.join(",")}` : "",
-        p.priorDecisions.length ? `decided before by ${p.priorDecisions.join(",")}` : "",
-      ]
-        .filter(Boolean)
-        .join("; ");
-      const scores = formatScoreChanges(p.scoreChanges);
-      return `${regionName(p.regionId)} (${p.quotaUsed}/${p.quotaLimit ?? "∞"})${prior ? ` — ${prior}` : ""}${scores ? ` · scores ${scores}` : ""}`;
+      const option = "rule" in p.use ? ` ${p.use.rule}` : "advice" in p.use ? ` ${p.use.advice}` : "";
+      return `use ${p.slot}: ${p.use.power} ${regionName(p.regionId)}${option} (${p.lockedBy})${p.priorProposals.length ? ` — proposed by ${p.priorProposals.join(",")}` : ""}`;
     }
+    case "UsePlanned":
+      return ev.payload.use
+        ? `use ${ev.payload.slot}: ${ev.payload.use.power} ${ev.payload.regionId}`
+        : `use ${ev.payload.slot} cleared`;
+    case "SeatLockedIn":
+      return `locked in: ${plural(ev.payload.uses, "use")}${ev.payload.passes ? `, ${`${ev.payload.passes} pass${ev.payload.passes === 1 ? "" : "es"}`}` : ""} (${ev.payload.by})`;
+    case "SeatUnlocked":
+      return `seat ${ev.payload.seat} unlocked; undone #${ev.payload.revokedSeqs.join(", #") || "–"}${ev.payload.reason ? ` (${ev.payload.reason})` : ""}`;
     case "IntentRejected":
       return `${ev.payload.kind} ${regionName(ev.payload.regionId)}: ${ev.payload.reason}`;
     case "ActionRevoked":
-      return `#${ev.payload.targetSeq} ${ev.payload.targetType} by seat ${ev.payload.targetSeat} on ${regionName(ev.payload.regionId)}${ev.payload.reason ? ` (${ev.payload.reason})` : ""}${ev.payload.scoreChanges?.length ? ` · scores ${formatScoreChanges(ev.payload.scoreChanges)}` : ""}`;
+      return `proposal #${ev.payload.targetSeq} by seat ${ev.payload.targetSeat} on ${regionName(ev.payload.regionId)} withdrawn${ev.payload.reason ? ` (${ev.payload.reason})` : ""}`;
+    case "StageStarted":
+      return `${ev.payload.stage} (${ev.payload.condition}, board ${ev.payload.board}, ${ev.payload.pairing.mode === "aligned" ? "aligned" : `D${ev.payload.pairing.id}`}) rounds ${ev.payload.firstRound}–${ev.payload.lastRound}`;
     case "RoundStarted":
-      return `round ${ev.payload.round} (${ev.payload.startedBy})`;
+      return `round ${ev.payload.round} = ${ev.payload.stage} R${ev.payload.stageRound} (${ev.payload.startedBy}) · weather ▲${ev.payload.weather.wetter.length} ▼${ev.payload.weather.drier.length}`;
+    case "RoundResolved": {
+      const p = ev.payload;
+      return `round ${p.round}: ${p.changes.length} changes, health ${formatPercent(p.health)} · points ${Object.entries(
+        p.seatPoints,
+      )
+        .map(([s, v]) => `${s}:${Math.round(v * 10) / 10}`)
+        .join(" ")}${p.losses.length ? ` · lost ${p.losses.join(" ")}` : ""}`;
+    }
+    case "StageCompleted":
+      return `${ev.payload.stage} (${ev.payload.condition}) over: health ${formatPercent(ev.payload.health)} ${ev.payload.collapsed ? "BELOW" : "above"} the line (${ev.payload.collapseLine} %) · scores ${Object.entries(
+        ev.payload.totals,
+      )
+        .map(([s, v]) => `${s}:${Math.round(v * 10) / 10}`)
+        .join(" ")}`;
     case "RoundCompleted":
       return `round ${ev.payload.round}: ${ev.payload.reason}, ${Math.round(ev.payload.durationMs / 1000)} s`;
     case "LabelsAssigned":
-      return `${ev.payload.assignments.map((a) => `${a.seat}:${a.k}/${a.p}`).join(" ")} (${ev.payload.method})`;
+      return `${ev.payload.assignments.map((a) => `${a.seat}:${a.p}/${a.k}`).join(" ")} (${ev.payload.method}${ev.payload.stage ? `, ${ev.payload.stage}` : ""})`;
     case "SeatBound":
       return `client ${ev.payload.terminal} → seat ${ev.payload.seat}${ev.payload.fake ? ` (FAKE player, ${ev.payload.fakePace ?? "normal"} pace)` : ""}`;
     case "AgentBound":
@@ -140,7 +162,7 @@ export const EventLog = memo(function EventLog({
   const revocable = (e: StoredEvent) =>
     onRevoke &&
     state?.phase === "round_active" &&
-    (e.type === "ProposalMade" || e.type === "DecisionMade") &&
+    e.type === "ProposalMade" &&
     e.round === state.round &&
     !revoked.has(e.seq);
 
@@ -194,9 +216,9 @@ export const EventLog = memo(function EventLog({
                         x.stopPropagation();
                         onRevoke!(e.seq);
                       }}
-                      tip="Undo this action for everyone: its mark and score changes are undone and the quota is returned; the event stays in the log"
+                      tip="Withdraw this proposal for everyone (e.g. a misclick): it leaves the map and the seat gets it back; the event stays in the log. A locked-in use is undone with Unlock in the Seats panel"
                     >
-                      Revoke
+                      Withdraw
                     </Button>
                   )}
                 </td>

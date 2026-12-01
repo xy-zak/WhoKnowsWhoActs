@@ -1,0 +1,68 @@
+{
+  "id": "water",
+  "name": "Water (themed)",
+  "description": "Water management in a fictional place: four organisations share one map of farms and nature.",
+  "mapIcons": "themed",
+  "powers": {
+    "Pa": {
+      "name": "Water board",
+      "action": "Set a province rule",
+      "description": "Sets a standing rule for a whole province: Drain lowers every cell each round, Hold leaves them, Let in brings in river water. The rule stays until you change it, and Drain skips bought land."
+    },
+    "Pb": {
+      "name": "Water company",
+      "action": "Drill a well",
+      "description": "A well pumps water from its cell and from the cells beside it, and you deliver that water. On a well site the same pumping delivers much more."
+    },
+    "Pc": {
+      "name": "Nature fund",
+      "action": "Buy a parcel",
+      "description": "Buys two cells side by side, for good. A bought farm becomes nature, and drain rules and wells can no longer lower bought land."
+    },
+    "Pd": {
+      "name": "Farm advisory",
+      "action": "Run a campaign",
+      "description": "Advises every farm along one row or column to irrigate or to drain its ditches. Farmers only follow where they trust you."
+    }
+  },
+  "layers": {
+    "Ka": {
+      "name": "Ground types",
+      "description": "The ground under every cell: peat, clay or sand. Each ground type has its own ideal water level."
+    },
+    "Kb": { "name": "Well sites", "description": "The few cells where a well finds plenty of water." },
+    "Kc": {
+      "name": "Habitat value",
+      "description": "How valuable every cell is as habitat, from none to high."
+    },
+    "Kd": {
+      "name": "Trust",
+      "description": "How much the farmers in each block of 2 × 2 cells trust the farm advisory."
+    }
+  },
+  "land": { "farm": "Farm", "nature": "Nature" },
+  "levels": { "1": "Parched", "2": "Dry", "3": "Moist", "4": "Wet", "5": "Flooded" },
+  "provinces": { "NW": "North-west", "NE": "North-east", "SW": "South-west", "SE": "South-east" },
+  "rules": { "drain": "Drain", "hold": "Hold", "letin": "Let in" },
+  "advice": { "irrigate": "Irrigate", "drain": "Drain ditches" },
+  "ground": { "peat": "Peat", "clay": "Clay", "sand": "Sand" },
+  "trust": { "low": "Low", "medium": "Medium", "high": "High" },
+  "bars": { "groundwater": "Groundwater", "food": "Farms", "nature": "Nature", "health": "System health" },
+  "terms": {
+    "well": "well",
+    "wellSite": "well site",
+    "buy": "buy",
+    "parcel": "parcel",
+    "along": "along",
+    "row": "row",
+    "column": "column",
+    "water": "water",
+    "points": "points",
+    "lost": "lost",
+    "bought": "bought",
+    "wetter": "wetter",
+    "drier": "drier",
+    "collapse": "collapse line"
+  },
+  "stages": { "practice": "Practice", "setup1": "Setup 1", "setup2": "Setup 2" }
+}

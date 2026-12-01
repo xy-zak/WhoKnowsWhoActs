@@ -1,114 +1,77 @@
 import {
   type ActionKind,
-  cellId,
-  cellName,
-  getGameRules,
-  type Highlight,
-  K_LABELS,
+  areSideBySide,
+  cellsOfUse,
+  checkUse,
+  forecastRound,
   type PlayerView,
+  POWER_OF,
+  type ProposalMark,
+  parseCell,
+  provinceOf,
   quotaLeft,
-  roundActiveMs,
+  sideNeighbours,
+  targetOfUse,
+  type Use,
 } from "@wkwa/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fmtDuration, quotaText } from "../common/format";
-import { MapLegend, MapScore, MapView } from "../map/MapView";
-import {
-  ActSwatch,
-  AsciiProgress,
-  Button,
-  Icon,
-  LabelTag,
-  Panel,
-  Popup,
-  SeatDot,
-  StatusTag,
-  useBusy,
-  useNow,
-} from "../ui";
+import { MapLegend, type MapUse, MapView } from "../map/MapView";
+import { layerName, powerName, stageName, textOfUse } from "../map/names";
+import { Button, LabelTag, Popup, useBusy } from "../ui";
 import type { PlayerConnection } from "./connection";
-import { RecordingProblem, RecordingTag } from "./RecordingIndicator";
+import { CellCard } from "./game/CellCard";
+import { type Draft, draftFromUse, draftToUse, mapOf, newDraft } from "./game/draft";
+import { HealthCard } from "./game/HealthCard";
+import { layerHow, PlayerMat, RoleCard } from "./game/PlayerMat";
+import { RoleBadge } from "./game/parts";
+import { ResultsCard, RoundSummaryPopup } from "./game/Results";
+import { RoundTrack } from "./game/RoundTrack";
+import { TableCards } from "./game/TableCards";
+import { RecordingProblem } from "./RecordingIndicator";
+import "./game/game.css";
+
+export { StageResultBlock } from "./game/Results";
 
 const HOVER_MIN_MS = 150;
 
-const VERB: Record<ActionKind, string> = { propose: "proposal", decide: "decision" };
-
-/** "you", "seat 2", … for the actors of a sub-square's highlights. */
-function actorsText(hs: Highlight[]): string {
-  const names = [
-    ...new Set(hs.map((h) => (h.mine ? "you" : h.seat === null ? "a player" : `seat ${h.seat}`))),
-  ];
-  return names.join(", ");
-}
-
+/**
+ * The game screen, laid out as a table: the round track across the top; the shared score and the
+ * other players on the left; the board in the middle; the player's own mat (role, uses, lock in)
+ * on the right. Clicking a cell opens its card on the board: what is on it, the sum for next round,
+ * and the actions (plan a use / propose one).
+ */
 export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView }) {
-  const [tool, setToolState] = useState<ActionKind | null>(null);
+  const skin = view.skin;
+  const board = view.map.board;
+  const me = view.me;
   const [selected, setSelected] = useState<string | null>(null);
-  const [draft, setDraft] = useState<{ kind: ActionKind; regionId: string } | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [highlight, setHighlight] = useState<string[] | null>(null);
+  const [lockAsk, setLockAsk] = useState(false);
+  const [summaryHidden, setSummaryHidden] = useState<number | null>(null);
+  const [introSeen, setIntroSeen] = useState<string | null>(null);
   const [busy, run] = useBusy((e) => conn.showToast(e.message));
   const inspectOpenedAt = useRef<number | null>(null);
   const hoverStart = useRef<{ id: string; t: number } | null>(null);
 
-  const rules = getGameRules(view.rules.id);
-  const scoreMax = rules?.scoreRange.max ?? 10;
   const active = view.phase === "round_active" && !view.paused;
-  const q = view.me.quota;
-  const actsOn = view.me.actsOn;
-  const canDo = (k: ActionKind) => active && quotaLeft(q[k]) > 0 && actsOn[k] !== null;
-
-  const setTool = useCallback(
-    (t: ActionKind | null) => {
-      setToolState(t);
-      conn.track("tool_select", { tool: t });
-    },
-    [conn],
-  );
-
-  /** Open the confirmation for `kind` on square `square` (lands on the sub-square the rules give this seat). */
-  const openDraft = (kind: ActionKind, square: string) => {
-    const k = actsOn[kind];
-    if (!canDo(kind) || !k) return;
-    const regionId = cellId(square, k);
-    setDraft({ kind, regionId });
-    conn.track("action_draft", { kind, regionId, outcome: "opened" });
-  };
-  const cancelDraft = () => {
-    if (draft) conn.track("action_draft", { ...draft, outcome: "cancelled" });
-    setDraft(null);
-  };
-  const confirmDraft = async () => {
-    if (!draft || busy) return;
-    const d = draft;
-    conn.track("action_draft", { ...d, outcome: "confirmed" });
-    await run(async () => {
-      const ack = await conn.intent(d.kind, d.regionId);
-      // a resend the server had already stored ("duplicate" without its first answer) is no error
-      if (!ack.ok && ack.reason !== "duplicate") conn.showToast(ack.detail || "Action not possible");
-    });
-    setDraft(null);
+  const canPlan = active && !me.lockedIn && me.power !== null;
+  const canPropose = active && me.proposesFor !== null && quotaLeft(me.quota.propose) > 0;
+  const map = useMemo(() => mapOf(view), [view]);
+  const firstEmpty = () => {
+    const i = me.plan.indexOf(null);
+    return i >= 0 ? i + 1 : 1;
   };
 
-  // keyboard: P / D tools, Enter confirms, Esc cancels
+  // the game screen restyles popups too (they live outside it)
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === "Enter" && draft) {
-        e.preventDefault();
-        void confirmDraft();
-      } else if (e.key === "Escape") {
-        if (draft) cancelDraft();
-        else if (tool) setTool(null);
-      } else if (e.key === "p" || e.key === "P") setTool(tool === "propose" ? null : "propose");
-      else if (e.key === "d" || e.key === "D") setTool(tool === "decide" ? null : "decide");
+    document.documentElement.dataset.screen = "game";
+    return () => {
+      delete document.documentElement.dataset.screen;
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
+  }, []);
 
-  // drop the tool when its quota is used up
-  useEffect(() => {
-    if (tool && !canDo(tool)) setToolState(null);
-  });
-
+  /* ── the cell card: open (inspect) and close ── */
   const closeInspect = useCallback(() => {
     if (selected && inspectOpenedAt.current !== null) {
       conn.track("region_inspect", {
@@ -120,21 +83,156 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
     inspectOpenedAt.current = null;
   }, [selected, conn]);
 
-  const select = (square: string | null) => {
-    if (square === selected) return;
+  const selectCell = (cell: string | null) => {
+    if (cell === selected) return;
     closeInspect();
-    setSelected(square);
-    if (square) {
+    setSelected(cell);
+    if (cell) {
       inspectOpenedAt.current = performance.now();
-      conn.track("region_inspect", { regionId: square, action: "open", durationMs: null });
+      conn.track("region_inspect", { regionId: cell, action: "open", durationMs: null });
     }
   };
 
-  const onSquareClick = (square: string) => {
-    select(square);
-    if (tool) openDraft(tool, square);
-    else setDraft(null);
+  const draftUse = draft ? draftToUse(board, draft) : null;
+  const othersOf = (d: Draft) =>
+    d.kind === "decide" ? me.plan.filter((_, i) => i !== (d.slot ?? 0) - 1) : [];
+  const draftProblem =
+    draft && draftUse ? checkUse(board, map, draft.power, draftUse, othersOf(draft)) : null;
+
+  /** Choose plan / propose in the card (logged as a tool selection), drafting at the selected cell. */
+  const chooseMode = (kind: ActionKind, at: string | null = selected, slot?: number) => {
+    const power = kind === "decide" ? me.power : (me.proposesFor?.power ?? null);
+    if (!power || !at) return;
+    if ((kind === "decide" && !canPlan) || (kind === "propose" && !canPropose)) return;
+    conn.track("tool_select", { tool: kind });
+    const current = map?.rules[provinceOf(board, at)]?.rule;
+    setDraft(newDraft(kind, power, at, kind === "decide" ? (slot ?? firstEmpty()) : null, current));
   };
+
+  const cancelDraft = () => {
+    if (draft && draftUse)
+      conn.track("action_draft", { kind: draft.kind, regionId: targetOfUse(draftUse), outcome: "cancelled" });
+    if (draft) conn.track("tool_select", { tool: null });
+    setDraft(null);
+  };
+
+  const closeCard = () => {
+    if (draft) cancelDraft();
+    selectCell(null);
+  };
+
+  const onCellClick = (cell: string) => {
+    // finishing a parcel: the second cell, next to the first
+    if (draft && POWER_OF[draft.power] === "parcel" && draft.cells.length === 1) {
+      const [a] = draft.cells;
+      if (cell === a) return;
+      if (areSideBySide(a!, cell)) return setDraft({ ...draft, cells: [a!, cell] });
+    }
+    if (draft) {
+      // move the draft to the clicked cell (same kind, same slot, same options)
+      selectCell(cell);
+      setDraft({ ...draft, cells: [cell] });
+      return;
+    }
+    selectCell(cell === selected ? null : cell);
+  };
+
+  // telemetry: a draft is "opened" when its use is complete
+  const openedKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (!draft || !draftUse) {
+      openedKey.current = null;
+      return;
+    }
+    const key = `${draft.kind}|${targetOfUse(draftUse)}`;
+    if (openedKey.current === key) return;
+    openedKey.current = key;
+    conn.track("action_draft", { kind: draft.kind, regionId: targetOfUse(draftUse), outcome: "opened" });
+  }, [draft, draftUse, conn]);
+
+  const confirmDraft = async () => {
+    if (!draft || !draftUse || draftProblem || busy) return;
+    const d = draft;
+    const use = draftUse;
+    conn.track("action_draft", { kind: d.kind, regionId: targetOfUse(use), outcome: "confirmed" });
+    await run(async () => {
+      const ack = await conn.intent(
+        d.kind === "propose" ? { kind: "propose", use } : { kind: "plan", slot: d.slot ?? 1, use },
+      );
+      if (!ack.ok && ack.reason !== "duplicate") conn.showToast(ack.detail || "Not possible");
+    });
+    setDraft(null);
+    selectCell(null);
+  };
+
+  const clearSlot = (n: number) =>
+    void run(async () => {
+      const ack = await conn.intent({ kind: "plan", slot: n, use: null });
+      if (!ack.ok && ack.reason !== "duplicate") conn.showToast(ack.detail || "Not possible");
+    });
+
+  /** "Change" on a use card: its card opens on the board with the use loaded. */
+  const editSlot = (n: number) => {
+    const u = me.plan[n - 1];
+    if (!u || !me.power || !canPlan) return;
+    const d = draftFromUse(board, "decide", me.power, u, n);
+    selectCell(d.cells[0]!);
+    conn.track("tool_select", { tool: "decide" });
+    setDraft(d);
+  };
+
+  /** "Plan this" on a proposal for me: plan it as the next empty use. */
+  const adopt = (p: ProposalMark) =>
+    void run(async () => {
+      const slot = me.plan.indexOf(null) + 1;
+      if (slot <= 0 || !me.power) return;
+      const problem = checkUse(board, map, me.power, p.use, me.plan.filter(Boolean) as Use[]);
+      if (problem) return conn.showToast(problem);
+      conn.track("tool_select", { tool: "decide" });
+      conn.track("action_draft", { kind: "decide", regionId: targetOfUse(p.use), outcome: "opened" });
+      conn.track("action_draft", { kind: "decide", regionId: targetOfUse(p.use), outcome: "confirmed" });
+      const ack = await conn.intent({ kind: "plan", slot, use: p.use });
+      if (!ack.ok && ack.reason !== "duplicate") conn.showToast(ack.detail || "Not possible");
+    });
+
+  const lockIn = () =>
+    void run(async () => {
+      const ack = await conn.intent({ kind: "lock" });
+      if (!ack.ok && ack.reason !== "duplicate") conn.showToast(ack.detail || "Not possible");
+      setLockAsk(false);
+      setDraft(null);
+      selectCell(null);
+    });
+
+  // drop a draft that can no longer be used (round over, locked in, quota used)
+  useEffect(() => {
+    if ((draft?.kind === "decide" && !canPlan) || (draft?.kind === "propose" && !canPropose)) setDraft(null);
+  }, [draft, canPlan, canPropose]);
+  // a new round: nothing selected, no draft
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset whenever a new round starts
+  useEffect(() => {
+    setDraft(null);
+    setHighlight(null);
+  }, [view.round]);
+
+  // keyboard: D plan / P propose (in an open card), Enter confirm, Esc back / close
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (document.querySelector(".popup")) return;
+      if (e.key === "Enter" && draft) {
+        e.preventDefault();
+        void confirmDraft();
+      } else if (e.key === "Escape") {
+        if (draft) cancelDraft();
+        else if (selected) selectCell(null);
+      } else if ((e.key === "p" || e.key === "P") && selected && !draft && canPropose) chooseMode("propose");
+      else if ((e.key === "d" || e.key === "D") && selected && !draft && canPlan) chooseMode("decide");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   const onEnter = (id: string) => {
     hoverStart.current = { id, t: performance.now() };
     conn.presence(id);
@@ -148,154 +246,271 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
     hoverStart.current = null;
     conn.presence(null);
   };
-  // the pointer never "leaves" a square when the game screen closes under it
+  // the pointer never "leaves" a cell when the game screen closes under it
   useEffect(() => () => conn.presence(null), [conn]);
 
-  const byCell = useMemo(() => {
-    const m = new Map<string, Highlight[]>();
-    for (const h of view.highlights) m.set(h.regionId, [...(m.get(h.regionId) ?? []), h]);
-    return m;
-  }, [view.highlights]);
+  /* ── what the board shows ── */
+  const summary = view.summary;
+  const between = view.phase === "round_complete" && summary !== null && summary.round === view.round;
+  const showSummary = between && summaryHidden !== view.round;
 
-  const cellTip = (id: string): string | undefined => {
-    const hs = byCell.get(id);
-    if (!hs || !view.visibility.showActorToPlayers) return undefined;
-    const p = hs.filter((h) => h.kind === "propose");
-    const d = hs.filter((h) => h.kind === "decide");
-    return [p.length ? `proposed by ${actorsText(p)}` : "", d.length ? `decided by ${actorsText(d)}` : ""]
-      .filter(Boolean)
-      .join(" · ");
-  };
+  // my plan, with the draft in its slot (so the forecast shows what the draft would do)
+  const myUses: Use[] = useMemo(() => {
+    const plan = [...me.plan];
+    if (draft?.kind === "decide" && draftUse && !draftProblem) plan[(draft.slot ?? 1) - 1] = draftUse;
+    return plan.filter((u): u is Use => u !== null);
+  }, [me.plan, draft, draftUse, draftProblem]);
+  const forecast = useMemo(() => {
+    if (!view.map.cells || !view.map.rules || between) return null;
+    return forecastRound({
+      size: board,
+      cells: view.map.cells,
+      rules: view.map.rules,
+      weather: view.map.weather,
+      mine: me.power ? { power: me.power, uses: myUses } : null,
+      trust: view.map.layer?.layer === "trust" ? view.map.layer.trust : null,
+    });
+  }, [view.map, board, me.power, myUses, between]);
 
-  const toolHint = tool
-    ? `Click a square: your ${VERB[tool]} lands on its ${actsOn[tool]} sub-square · Esc to cancel`
-    : "Click a square to see what you know about it";
+  const uses: MapUse[] = between
+    ? summary!.uses.map((u) => ({
+        use: u.use,
+        power: u.power,
+        style: "locked" as const,
+        label: u.mine ? String(u.slot) : u.seat ? `S${u.seat}` : undefined,
+      }))
+    : [
+        ...view.proposals.map(
+          (p): MapUse => ({
+            use: p.use,
+            power: p.power,
+            style: "proposal",
+            label: p.mine ? "you" : p.seat ? `S${p.seat}` : "?",
+            seat: p.seat,
+          }),
+        ),
+        ...(me.power
+          ? me.plan.flatMap((u, i): MapUse[] =>
+              u && !(draft?.kind === "decide" && draft.slot === i + 1)
+                ? [{ use: u, power: me.power!, style: me.lockedIn ? "locked" : "plan", label: String(i + 1) }]
+                : [],
+            )
+          : []),
+      ];
+  // the round is over: the card closes (its sum no longer applies)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the round ends
+  useEffect(() => {
+    if (between && selected) {
+      setDraft(null);
+      selectCell(null);
+    }
+  }, [between]);
+  const changes = between ? Object.fromEntries(summary!.cells.map((c) => [c.cell, c])) : null;
+
+  const preview = draftUse ? cellsOfUse(board, draftUse) : draft ? draft.cells : null;
+  const pick =
+    draft && POWER_OF[draft.power] === "parcel" && draft.cells.length === 1
+      ? sideNeighbours(board, draft.cells[0]!).filter((c) => !view.map.cells?.[c]?.bought)
+      : null;
+
+  const selCol = selected ? (parseCell(selected)?.col ?? 0) : 0;
+  const cardSide: "left" | "right" = selCol >= board.cols / 2 ? "left" : "right";
+
+  const stageKey = view.stage ? `${view.stage.stage}` : null;
+  const showIntro =
+    view.stage?.round === 1 && view.phase === "round_active" && me.layer !== null && introSeen !== stageKey;
 
   return (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateRows: "auto auto 1fr",
-        height: "100%",
-        gap: "var(--s2)",
-        padding: "var(--s2) var(--s3) var(--s3)",
-      }}
-    >
-      <div className="col">
-        {/* sessions that record audio: a non-blocking banner while the microphone needs the participant */}
-        <RecordingProblem conn={conn} view={view} />
-        <StatusLine view={view} conn={conn} scoreMax={scoreMax} decimals={rules?.mapScoreDecimals ?? 2} />
-      </div>
-      <div className="row panel" style={{ padding: "var(--s2) var(--s3)", marginTop: 0 }}>
-        <span className="small upper muted">Tool</span>
-        <Button
-          icon="propose"
-          kbd="P"
-          active={tool === "propose"}
-          disabled={!canDo("propose")}
-          onClick={() => setTool(tool === "propose" ? null : "propose")}
-          tip={
-            actsOn.propose
-              ? `Propose tool: click a square to propose its ${actsOn.propose} sub-square. A proposal marks it (hatched) for everyone and changes no scores. ${quotaText(q.propose)} used this round`
-              : "You cannot propose yet"
-          }
-        >
-          Propose {quotaText(q.propose)}
-        </Button>
-        <Button
-          icon="decide"
-          kbd="D"
-          active={tool === "decide"}
-          disabled={!canDo("decide")}
-          onClick={() => setTool(tool === "decide" ? null : "decide")}
-          tip={
-            actsOn.decide
-              ? `Decide tool: click a square to decide on its ${actsOn.decide} sub-square. A decision fills it for everyone and changes the scores of that square. ${quotaText(q.decide)} used this round`
-              : "You cannot decide yet"
-          }
-        >
-          Decide {quotaText(q.decide)}
-        </Button>
-        <span className="hint cursor">{toolHint}</span>
-        <span className="spacer" />
-        <MapLegend views={view.map.views} compact />
-      </div>
-      <div
-        style={{
-          display: "grid",
-          // side panel: 360 px at the small text size, wider with large text (27em = 432 px)
-          gridTemplateColumns: "minmax(0, 1fr) max(360px, 27em)",
-          gap: "var(--s3)",
-          minHeight: 0,
-        }}
-      >
-        <MapView
-          board={view.map.board}
-          views={view.map.views}
-          scores={view.scores}
-          scoreMax={scoreMax}
-          highlights={view.highlights}
-          selectedSquare={selected}
-          previewK={tool ? actsOn[tool] : null}
-          interactive
-          zoomable
-          tip={cellTip}
-          onSquareClick={onSquareClick}
-          onCellEnter={onEnter}
-          onCellLeave={onLeave}
-          onViewChange={(v) => conn.track("map_view_change", v)}
-        />
-        <aside className="col" style={{ minHeight: 0, overflow: "auto", gap: "var(--s2)" }}>
-          <Panel
-            title={selected ? `Square ${selected}` : "Square"}
-            icon="scenario"
-            actions={
-              selected ? (
-                <Button
-                  iconOnly
-                  variant="ghost"
-                  icon="close"
-                  title="Close"
-                  tip="Close this square's panel"
-                  onClick={() => select(null)}
-                />
-              ) : undefined
-            }
-          >
-            {!selected ? (
-              <p className="muted cursor">Select a square on the map</p>
-            ) : (
-              <SquarePanel
+    <div className="tabletop">
+      <RecordingProblem conn={conn} view={view} />
+      <RoundTrack view={view} conn={conn} />
+      <div className="tt-main">
+        <aside className="tt-left" aria-label="The table">
+          <HealthCard view={view} />
+          <TableCards view={view} onHighlight={setHighlight} />
+          {view.broadcasts.length > 0 && (
+            <section className="tt-card" aria-label="Messages">
+              <span className="tt-title">Messages</span>
+              {view.broadcasts
+                .slice()
+                .reverse()
+                .map((b) => (
+                  <div key={b.seq} className="callout warn small">
+                    {b.text}
+                  </div>
+                ))}
+            </section>
+          )}
+        </aside>
+        <main className="tt-board">
+          <div className="tt-board-map">
+            <MapView
+              board={board}
+              skin={skin}
+              cells={view.map.cells}
+              rules={view.map.rules}
+              weather={between ? summary!.weather : view.map.weather}
+              layers={view.map.layer ? [view.map.layer] : []}
+              uses={uses}
+              preview={preview}
+              pick={pick}
+              highlight={highlight}
+              selectedCell={selected}
+              forecast={forecast}
+              chipsFor={between ? null : me.power}
+              changes={changes}
+              interactive
+              zoomable
+              onCellClick={onCellClick}
+              onCellEnter={onEnter}
+              onCellLeave={onLeave}
+              onViewChange={(v) => conn.track("map_view_change", v)}
+            />
+            {selected && !between && (
+              <CellCard
                 view={view}
-                square={selected}
-                byCell={byCell}
-                scoreMax={scoreMax}
+                cell={selected}
+                forecast={forecast?.[selected] ?? null}
                 draft={draft}
+                use={draftUse}
+                problem={draftProblem}
                 busy={busy}
-                canDo={canDo}
-                onDraft={(kind) => openDraft(kind, selected)}
+                canPlan={canPlan}
+                canPropose={canPropose}
+                side={cardSide}
+                onClose={closeCard}
+                onMode={(k) => chooseMode(k)}
+                onChange={setDraft}
                 onConfirm={() => void confirmDraft()}
-                onCancel={cancelDraft}
+                onBack={cancelDraft}
+                onHighlight={setHighlight}
               />
             )}
-          </Panel>
-          <OthersPanel view={view} />
-          {view.broadcasts.length > 0 && (
-            <Panel title="Messages" icon="broadcast">
-              <div className="col">
-                {view.broadcasts
-                  .slice()
-                  .reverse()
-                  .map((b) => (
-                    <div key={b.seq} className="callout warn small">
-                      {b.text}
-                    </div>
-                  ))}
-              </div>
-            </Panel>
+          </div>
+          <div className="tt-legend">
+            <MapLegend
+              skin={skin}
+              layers={view.map.layer ? [view.map.layer] : []}
+              chips={between ? null : me.power}
+            />
+          </div>
+        </main>
+        <aside className="tt-right" aria-label="Your mat">
+          <RoleCard view={view} />
+          {between ? (
+            <ResultsCard view={view} summary={summary!} onReopen={() => setSummaryHidden(null)} />
+          ) : (
+            <PlayerMat
+              view={view}
+              canPlan={canPlan}
+              busy={busy}
+              editingSlot={draft?.kind === "decide" ? draft.slot : null}
+              onEdit={editSlot}
+              onClear={clearSlot}
+              onLock={() => setLockAsk(true)}
+              onAdopt={adopt}
+              onHighlight={setHighlight}
+            />
           )}
         </aside>
       </div>
+      {showIntro && view.stage && me.layer && (
+        <Popup
+          title={`${stageName(skin, view.stage.stage)} begins`}
+          icon="scenario"
+          width={560}
+          onClose={() => setIntroSeen(stageKey)}
+          onPrimary={() => setIntroSeen(stageKey)}
+          footer={
+            <>
+              <span className="spacer" />
+              <Button
+                variant="primary"
+                icon="ok"
+                kbd="Enter"
+                onClick={() => setIntroSeen(stageKey)}
+                tip="Start playing"
+              >
+                Got it
+              </Button>
+            </>
+          }
+        >
+          <div className="col tt-intro" data-testid="stage-notice">
+            <p>
+              <strong>{stageName(skin, view.stage.stage)}</strong> starts on a new map.
+            </p>
+            {me.power && (
+              <p className="row">
+                <RoleBadge power={me.power} skin={skin} /> You are the{" "}
+                <strong>{powerName(skin, me.power)}</strong>.
+              </p>
+            )}
+            <p>
+              Your knowledge layer: <LabelTag label={me.layer} /> <strong>{layerName(skin, me.layer)}</strong>
+              {me.proposesFor && (
+                <>
+                  {" "}
+                  — it fits the <strong>{powerName(skin, me.proposesFor.power)}</strong>
+                  {me.proposesFor.seat === me.seat
+                    ? " (you)"
+                    : me.proposesFor.seat
+                      ? ` (seat ${me.proposesFor.seat})`
+                      : ""}
+                </>
+              )}
+              .
+            </p>
+            <p className="small muted">On the board: {layerHow(view.map.layer?.layer ?? null)}.</p>
+            {me.proposesFor && me.proposesFor.seat !== me.seat && (
+              <p className="small">
+                The {powerName(skin, me.proposesFor.power)} cannot see it: tell them what you know, and
+                propose uses for them.
+              </p>
+            )}
+          </div>
+        </Popup>
+      )}
+      {lockAsk && (
+        <Popup
+          title="Lock in your uses?"
+          icon="lock"
+          width={560}
+          onClose={() => setLockAsk(false)}
+          footer={
+            <>
+              <span className="spacer" />
+              <Button icon="close" kbd="Esc" onClick={() => setLockAsk(false)} tip="Go back; nothing is sent">
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                icon="lock"
+                disabled={busy}
+                onClick={lockIn}
+                tip="Lock in: final for this round"
+              >
+                Lock in
+              </Button>
+            </>
+          }
+        >
+          <ul className="col gap-1" style={{ margin: 0, paddingLeft: "1.2em" }}>
+            {me.plan
+              .map((u, i) => ({ u, n: i + 1 }))
+              .map(({ u, n }) => (
+                <li key={`slot-${n}`}>
+                  Use {n}:{" "}
+                  {u ? <strong>{textOfUse(skin, u)}</strong> : <span className="muted">empty (a pass)</span>}
+                </li>
+              ))}
+          </ul>
+          <p className="cursor">
+            You cannot change them any more this round. They take effect when the round ends, together with
+            everyone else's.
+          </p>
+        </Popup>
+      )}
       {view.paused && (
         <Popup title="Game paused" icon="pause" closable={false} width={520}>
           <p className="cursor">
@@ -305,259 +520,9 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
           </p>
         </Popup>
       )}
-      {view.phase === "round_complete" && (
-        <Popup title={`Round ${view.round} complete`} icon="done" closable={false} width={520}>
-          <p className="cursor">Waiting for the facilitator to start round {view.round + 1}</p>
-        </Popup>
+      {showSummary && (
+        <RoundSummaryPopup view={view} summary={summary!} onClose={() => setSummaryHidden(view.round)} />
       )}
     </div>
-  );
-}
-
-/** The four sub-squares of the selected square: score (if known), marks, and the propose/decide flow. */
-function SquarePanel({
-  view,
-  square,
-  byCell,
-  scoreMax,
-  draft,
-  busy,
-  canDo,
-  onDraft,
-  onConfirm,
-  onCancel,
-}: {
-  view: PlayerView;
-  square: string;
-  byCell: Map<string, Highlight[]>;
-  scoreMax: number;
-  draft: { kind: ActionKind; regionId: string } | null;
-  busy: boolean;
-  canDo: (k: ActionKind) => boolean;
-  onDraft: (kind: ActionKind) => void;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
-  const actsOn = view.me.actsOn;
-  const showActors = view.visibility.showActorToPlayers;
-  return (
-    <div className="col">
-      <table className="grid">
-        <thead>
-          <tr>
-            <th>Type</th>
-            <th style={{ textAlign: "right" }}>Score</th>
-            <th>On the map</th>
-          </tr>
-        </thead>
-        <tbody>
-          {K_LABELS.map((k) => {
-            const id = cellId(square, k);
-            const score = view.scores[id];
-            const hs = byCell.get(id) ?? [];
-            const p = hs.filter((h) => h.kind === "propose");
-            const d = hs.filter((h) => h.kind === "decide");
-            const mine = actsOn.decide === k || actsOn.propose === k;
-            return (
-              <tr key={k} data-cell={id}>
-                <td>
-                  {/* sq-type: may wrap with large text or a wide font, so the other columns keep their room */}
-                  <span className="row nowrap sq-type" style={{ gap: 6 }}>
-                    <LabelTag
-                      label={k}
-                      tip={`${view.map.views[k]?.name ?? k}: ${view.map.views[k]?.description ?? ""}`}
-                    />
-                    <span className="muted small">{view.map.views[k]?.name}</span>
-                    {mine && (
-                      <StatusTag tone="primary" title="Your proposals and decisions land on this sub-square">
-                        you act
-                      </StatusTag>
-                    )}
-                  </span>
-                </td>
-                <td
-                  style={{ textAlign: "right" }}
-                  className={score === undefined ? "faint" : "strong"}
-                  data-tip={
-                    score === undefined
-                      ? `Only players who know ${k} see this score`
-                      : `Your knowledge: this sub-square scores ${score} out of ${scoreMax}`
-                  }
-                >
-                  {score === undefined ? "?" : `${score}/${scoreMax}`}
-                </td>
-                <td className="small">
-                  {d.length > 0 && (
-                    <span className="row nowrap gap-1">
-                      <ActSwatch kind="decide" k={k} /> decided{showActors ? ` · ${actorsText(d)}` : ""}
-                    </span>
-                  )}
-                  {p.length > 0 && (
-                    <span className="row nowrap gap-1">
-                      <ActSwatch kind="propose" k={k} /> proposed{showActors ? ` · ${actorsText(p)}` : ""}
-                    </span>
-                  )}
-                  {hs.length === 0 && <span className="faint">–</span>}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      {draft?.regionId.startsWith(`${square}-`) ? (
-        <div className="callout" style={{ borderLeftColor: "var(--primary)" }}>
-          <div className="row strong" style={{ marginBottom: "var(--s2)", gap: 6 }}>
-            <ActSwatch kind={draft.kind} k={draft.regionId.slice(-2)} />
-            {draft.kind.toUpperCase()} “{cellName(draft.regionId)}”?
-          </div>
-          <div className="row">
-            <Button
-              variant="primary"
-              icon="ok"
-              kbd="Enter"
-              disabled={busy}
-              onClick={onConfirm}
-              tip={`Send your ${VERB[draft.kind]} on ${cellName(draft.regionId)} to the server. It counts towards your quota`}
-            >
-              Confirm
-            </Button>
-            <Button icon="close" kbd="Esc" disabled={busy} onClick={onCancel} tip="Cancel; nothing is sent">
-              Cancel
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="row">
-          {(["propose", "decide"] as const).map((kind) => {
-            const k = actsOn[kind];
-            return (
-              <Button
-                key={kind}
-                icon={kind}
-                disabled={!canDo(kind)}
-                onClick={() => onDraft(kind)}
-                tip={
-                  k
-                    ? kind === "propose"
-                      ? `Propose ${square} · ${k}: marks it hatched for everyone; no score changes`
-                      : `Decide on ${square} · ${k}: fills it for everyone and changes the scores of square ${square}`
-                    : `You cannot ${kind} yet`
-                }
-              >
-                {kind === "propose" ? "Propose" : "Decide"}
-                {k ? ` ${square} · ${k}` : ""}
-              </Button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function StatusLine({
-  view,
-  conn,
-  scoreMax,
-  decimals,
-}: {
-  view: PlayerView;
-  conn: PlayerConnection;
-  scoreMax: number;
-  decimals: number;
-}) {
-  useNow(); // redraw the countdown each second
-  const limit = view.roundSpec?.timeLimitSec;
-  let left: number | null = null;
-  // not roundRemainingMs: that hides the countdown during the round break
-  if (limit && view.roundStartedTs) left = limit * 1000 - roundActiveMs(view, conn.clock.now());
-  const knows = view.me.knows;
-  return (
-    <div className="row panel" style={{ padding: "var(--s2) var(--s3)", marginTop: 0 }}>
-      <strong className="upper" style={{ fontSize: "var(--fs-title)" }}>
-        Round {view.round}/{view.roundCount}
-      </strong>
-      <span className="faint">│</span>
-      <span className="row nowrap gap-1">
-        <SeatDot seat={view.me.seat} /> <strong>SEAT {view.me.seat}</strong>
-      </span>
-      <RecordingTag conn={conn} view={view} />
-      {view.me.k && (
-        <LabelTag
-          label={view.me.k}
-          tip={`Your knowledge type${knows ? `: you see the scores of the ${knows} sub-squares${view.me.viewName ? ` (${view.me.viewName})` : ""}` : ""}`}
-        />
-      )}
-      {view.me.p && (
-        <LabelTag
-          label={view.me.p}
-          filled
-          tip={`Your power type${view.me.actsOn.decide ? `: your proposals and decisions land on the ${view.me.actsOn.decide} sub-squares` : ""}`}
-        />
-      )}
-      <span className="spacer" />
-      <MapScore value={view.mapScore} max={scoreMax} decimals={decimals} />
-      <span className="faint">│</span>
-      <span
-        className="row nowrap"
-        style={{ gap: 6 }}
-        data-tip="Proposals you have made this round, out of your quota"
-      >
-        <ActSwatch kind="propose" k={view.me.actsOn.propose} />
-        <span className="strong">PROPOSALS</span>{" "}
-        <AsciiProgress used={view.me.quota.propose.used} limit={view.me.quota.propose.limit} />
-      </span>
-      <span
-        className="row nowrap"
-        style={{ gap: 6 }}
-        data-tip="Decisions you have made this round, out of your quota"
-      >
-        <ActSwatch kind="decide" k={view.me.actsOn.decide} />
-        <span className="strong">DECISIONS</span>{" "}
-        <AsciiProgress used={view.me.quota.decide.used} limit={view.me.quota.decide.limit} />
-      </span>
-      {left !== null && (
-        <StatusTag
-          tone={left < 60_000 ? "danger" : "neutral"}
-          icon="timeline"
-          title="Time left in this round"
-        >
-          {fmtDuration(left)}
-        </StatusTag>
-      )}
-    </div>
-  );
-}
-
-function OthersPanel({ view }: { view: PlayerView }) {
-  if (view.others.length === 0) return null;
-  return (
-    <Panel title="Other players" icon="seats">
-      <div className="col gap-1">
-        {view.others.map((o) => (
-          <div key={o.seat} className="row nowrap small">
-            <SeatDot seat={o.seat} />
-            <span>SEAT {o.seat}</span>
-            {o.k && <LabelTag label={o.k} tip={`Seat ${o.seat}'s knowledge type`} />}
-            {o.p && <LabelTag label={o.p} filled tip={`Seat ${o.seat}'s power type`} />}
-            <span className="spacer" />
-            {o.withdrawn ? (
-              <StatusTag>left</StatusTag>
-            ) : !o.connected ? (
-              <StatusTag tone="danger" icon="disconnected">
-                offline
-              </StatusTag>
-            ) : o.progress ? (
-              <span className="muted row nowrap gap-1" data-tip={`Seat ${o.seat}'s quota used this round`}>
-                <ActSwatch kind="propose" /> {quotaText(o.progress.propose)} · <ActSwatch kind="decide" />{" "}
-                {quotaText(o.progress.decide)}
-              </span>
-            ) : (
-              <Icon name="connected" />
-            )}
-          </div>
-        ))}
-      </div>
-    </Panel>
   );
 }

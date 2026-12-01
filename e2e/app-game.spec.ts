@@ -1,13 +1,15 @@
 import { expect, test } from "@playwright/test";
 import {
-  act,
   type Bot,
   bind,
   bindBots,
+  lockIn,
   newPlayer,
   onboard,
   PARTICIPANT_CODE,
   type Player,
+  planUse,
+  proposeUse,
   setupSession,
   startRound,
   tab,
@@ -24,7 +26,7 @@ test.beforeEach(({ page }) => {
   page.on("pageerror", (e) => console.log("facilitator page error:", e.message));
 });
 
-test("full session: setup → one player browser + three bots → round → wrap-up → DATABASE → REPLAY", async ({
+test("full session: setup → one player browser + three bots → both setups → wrap-up → DATABASE → REPLAY", async ({
   page: fac,
   browser,
 }) => {
@@ -39,7 +41,7 @@ test("full session: setup → one player browser + three bots → round → wrap
   try {
     await setupSession(fac, {
       tags: "e2e, pilot",
-      labels: { dissociated: 6 },
+      labels: "order",
       connect: async () => {
         // the session exists: the welcome page offers it (plain HTTP here: no certificate warning)
         const join = welcome.getByRole("button", { name: "Join live session" });
@@ -56,11 +58,31 @@ test("full session: setup → one player browser + three bots → round → wrap
     const p = player!.page;
 
     await onboard(p);
-    await startRound(fac, 1, 1);
-    await expect(p.getByText(/Round 1\/1/)).toBeVisible();
-    await act(p, "Propose", "B2");
-    await act(p, "Decide", "E5");
-    await expect(p.getByText(PARTICIPANT_CODE)).toBeVisible({ timeout: 20_000 });
+    // Setup 1 (aligned): seat 1 is the water board and sees the ground types, the layer of its own power
+    await startRound(fac);
+    await expect(p.getByTestId("stage")).toHaveText("Setup 1 · round 1/1");
+    await expect(p.getByTestId("stage-notice")).toContainText("Ground types");
+    await planUse(p, "B2", { rule: "Drain" });
+    await proposeUse(p, "E5", { rule: "Let in" });
+    await expect(p.getByTestId("proposal").filter({ hasText: "Let in South-east" })).toContainText("for you");
+    await planUse(p, "E5", { rule: "Let in" });
+    await expect(p.getByTestId("slot-1")).toContainText("Drain North-west");
+    await expect(p.getByTestId("slot-2")).toContainText("Let in South-east");
+    await lockIn(p);
+    // the bots lock in too: the round resolves and the summary opens, with the end of Setup 1
+    await expect(p.getByText("Setup 1 · round 1 complete")).toBeVisible({ timeout: 30_000 });
+    await expect(p.getByTestId("stage-result")).toContainText("Setup 1 is over");
+    await p.getByRole("button", { name: "Look at the map" }).click();
+    await expect(fac.getByText(/Result of Setup 1/)).toBeVisible();
+
+    // Setup 2 (separated): a fresh map, and seat 1 now sees another layer
+    await startRound(fac);
+    await expect(p.getByTestId("stage")).toHaveText("Setup 2 · round 1/1");
+    await expect(p.getByTestId("stage-notice")).not.toContainText("Ground types");
+    await planUse(p, "C3", { rule: "Hold" });
+    await lockIn(p);
+    await expect(p.getByText(PARTICIPANT_CODE)).toBeVisible({ timeout: 30_000 });
+    await expect(p.getByTestId("stage-result")).toContainText("Setup 2 is over");
 
     await wrapUp(fac, true);
 
@@ -82,7 +104,7 @@ test("full session: setup → one player browser + three bots → round → wrap
 
 test("simulated players: agents play LIVE → export → simulation database", async ({ page: fac }) => {
   await setupSession(fac, {
-    rounds: { rounds: 2, propose: 2, decide: 1 },
+    rounds: { uses: 1, propose: 2 },
     simulated: { pace: "quick", seed: "E2ESEED" },
     // agents need no onboarding and no key sheet: the wayfinder shows them skipped (–); once the
     // session exists, steps 01–07 are locked (■) instead
@@ -94,8 +116,8 @@ test("simulated players: agents play LIVE → export → simulation database", a
   });
   await expect(fac.locator(".live-indicator")).toContainText("SIM-");
 
-  // the agents play round 1 by themselves; the facilitator starts round 2
-  await startRound(fac, 2, 2);
+  // the agents play Setup 1 by themselves; the facilitator starts Setup 2
+  await startRound(fac, /^Start Setup 2/);
   await expect(fac.getByText("Simulation complete")).toBeVisible({ timeout: 30_000 });
   await wrapUp(fac, false);
 

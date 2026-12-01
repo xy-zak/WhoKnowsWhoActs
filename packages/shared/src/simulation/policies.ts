@@ -1,29 +1,26 @@
 import { z } from "zod";
-import { cellId, squaresOf } from "../board";
-import { canAct, definePolicy, kindsWithQuota, type PlayerPolicy, pick, registerPolicy } from "./policy";
+import { definePolicy, type PlayerPolicy, randomTurn, registerPolicy } from "./policy";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * BUILT-IN AGENT POLICIES
  *
- * The rules for simulated players are not designed yet. These two policies
- * are baselines that make a simulated session run end to end. Add real ones
- * here when the design is ready:
+ * Baselines that make a simulated session run end to end. The floor and
+ * ceiling agents of the design checks (Data Requirements v3) are still to be
+ * written; add them here:
  *
- *   export const cautiousPolicy = definePolicy({
- *     id: "cautious",
+ *   export const ownLayerPolicy = definePolicy({
+ *     id: "own-layer",
  *     version: "1",
- *     name: "Cautious",
- *     description: "Decides on squares where its own knowledge type scores low.",
- *     params: z.object({
- *       threshold: z.number().min(0).max(10).default(3).describe("Highest own score it acts on"),
- *     }),
+ *     name: "Own layer",
+ *     description: "Never proposes; plans the uses its own layer says are best.",
+ *     params: z.object({}),
  *     act(view, ctx) {
- *       if (!canAct(view)) return null;
- *       // view.scores = this seat's own knowledge type's scores ("C7-Ka" → 6); view.highlights = what is
- *       // on the map; view.mapScore = the whole map's score; view.me.actsOn.decide = the knowledge type
- *       // of the sub-squares its decisions land on (game rules); view.me.k / view.me.p = own labels.
+ *       // view.map.cells = the public map; view.map.layer = this seat's OWN knowledge layer;
+ *       // view.me.power = its power; view.me.plan = its planned uses; view.me.proposesFor = the
+ *       // power its layer fits. ownUses(view, slot) lists every valid use of its power.
+ *       // Return { kind: "plan", slot, use }, { kind: "propose", use }, { kind: "lock" } or null.
  *       // Use ctx.random() for every random choice, ctx.memory to remember things between turns.
- *       return null; // or { kind: "decide", regionId: cellId("C7", view.me.actsOn.decide!) }
+ *       return null;
  *     },
  *   });
  *
@@ -33,29 +30,25 @@ import { canAct, definePolicy, kindsWithQuota, type PlayerPolicy, pick, register
  * behaviour changes: every simulated seat logs the version it ran with.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
-/** Baseline: random squares, random propose/decide, as long as quota is left. */
+/** Baseline: random proposals and random uses, then lock in. */
 export const randomPolicy = definePolicy({
   id: "random",
-  version: "2",
+  version: "3",
   name: "Random",
   description:
-    "Baseline. On each turn it proposes or decides on a uniformly random square (the sub-square the game rules give it) while it has quota left. It ignores the scores it sees.",
+    "Baseline. Each round it may propose a random use of the power its layer fits, plans a random valid use of its own power into each slot, then locks in. It ignores the map and its layer.",
   params: z.object({
     proposeBias: z
       .number()
       .min(0)
       .max(1)
       .default(0.5)
-      .describe("Chance of proposing rather than deciding when both are still possible"),
+      .describe("Chance, on each turn while it still may, of making a proposal first"),
+    proposals: z.number().int().min(0).max(20).default(1).describe("Most proposals per round"),
+    passBias: z.number().min(0).max(1).default(0).describe("Chance of leaving a slot empty (a pass)"),
   }),
   act(view, ctx) {
-    if (!canAct(view)) return null;
-    const kinds = kindsWithQuota(view).filter((k) => view.me.actsOn[k] !== null);
-    const squares = squaresOf(view.map.board);
-    if (kinds.length === 0 || squares.length === 0) return null;
-    const kind =
-      kinds.length === 1 ? kinds[0]! : ctx.random() < ctx.params.proposeBias ? "propose" : "decide";
-    return { kind, regionId: cellId(pick(squares, ctx.random), view.me.actsOn[kind]!) };
+    return randomTurn(view, ctx.random, ctx.memory, ctx.params);
   },
 });
 

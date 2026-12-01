@@ -3,17 +3,18 @@ import path from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import {
   aboutYou,
-  acts,
   addFake,
   BASE,
   bind,
   blur,
   briefing,
   calibrate,
+  cell,
   consent,
   currentStep,
   endGameEarly,
   liveSessionId,
+  lockIn,
   micCheck,
   newPlayer,
   onboard,
@@ -22,11 +23,12 @@ import {
   openSkipMicCheck,
   type Player,
   panel,
+  planUse,
   playerDisplay,
   popupFoot,
+  proposeUse,
   readyForCalibration,
   setupSession,
-  square,
   tab,
   wrapUp,
 } from "./flows";
@@ -43,7 +45,7 @@ import { type ShotId, shotById } from "./screenshots/catalogue";
  *   npm run screenshots -- publish <id> --caption "…"
  *
  * Not part of the normal test run. Everything shown is fictional: a fresh
- * temporary database, the demo scenarios and scripted players.
+ * temporary database, the let-in boards and scripted players.
  * Workflow: .claude/skills/screenshot-app/SKILL.md.
  */
 
@@ -65,17 +67,17 @@ async function setupShot(fac: Page, key: string, suffix = "") {
 
 scenario(
   "session",
-  "full session: setup → onboarding → two rounds → wrap-up → database → replay",
+  "full session: setup → onboarding → both setups → wrap-up → database → replay",
   async ({ page: fac, browser }) => {
     /* ── setup: a shot of every step; four player PCs connect ── */
     const players: Player[] = [];
     await setupSession(fac, {
-      rounds: { rounds: 2, propose: 3, decide: 2, timeLimitSec: 600 },
+      rounds: { uses: 2, propose: 3, timeLimitSec: 600 },
       audio: true,
-      tags: "pilot, condition-A",
+      tags: "pilot, order-A",
       notes: "Screenshot run with scripted, fictional players.",
-      // fully dissociated pairing D6 (Ka–Pd, Kb–Pc, Kc–Pa, Kd–Pb)
-      labels: { dissociated: 6 },
+      // seat 1 water board, seat 2 water company, seat 3 nature fund, seat 4 farm advisory
+      labels: "order",
       connect: async () => {
         for (let i = 0; i < 4; i++) players.push(await player(browser));
         const p1 = players[0]!.page;
@@ -159,83 +161,73 @@ scenario(
     await crop(fac, "server/audio-calibration-card", panel(fac, "Calibration").last());
     // newest first: the calibration turns and its check, after the mic checks and track starts
     await crop(fac, "server/audio-event-log", panel(fac, "Event log"));
-    const start1 = fac.getByRole("button", { name: /Start round 1 of 2/ });
+    // powers can still change before round 1 (each person keeps theirs for the whole session)
+    await panel(fac, "Tools")
+      .getByRole("button", { name: /Edit powers/ })
+      .click();
+    await expect(fac.locator(".popup")).toBeVisible();
+    await shot(fac, "server/live-popup-edit-labels");
+    await popupFoot(fac).getByRole("button", { name: /Done/ }).click();
+    const start1 = fac.getByRole("button", { name: /^Start Setup 1/ });
     await expect(start1).toBeEnabled();
     await start1.click();
 
-    /* ── round 1 (actions spread out, so the timeline shows them apart) ── */
-    for (const p of [p1, p2, p3, p4]) await expect(p.getByText(/Round 1\/2/)).toBeVisible();
+    /* ── Setup 1 (actions spread out, so the timeline shows them apart) ── */
+    for (const p of [p1, p2, p3, p4]) await expect(p.getByTestId("stage")).toHaveText("Setup 1 · round 1/1");
     await shot(p1, "client/07-game-round-start");
     await Promise.all([
-      acts(
-        p2,
-        [
-          ["Propose", "C3"],
-          ["Decide", "F6"],
-        ],
-        4000,
-      ),
-      acts(
-        p3,
-        [
-          ["Propose", "D4"],
-          ["Propose", "H2"],
-          ["Decide", "B7"],
-        ],
-        2500,
-      ),
+      (async () => {
+        await proposeUse(p2, "C3");
+        await p2.waitForTimeout(4000);
+        await planUse(p2, "F6");
+      })(),
+      (async () => {
+        await proposeUse(p3, "D4", { second: "D5" });
+        await p3.waitForTimeout(2500);
+        await planUse(p3, "B5", { second: "B6" });
+      })(),
       (async () => {
         await p4.waitForTimeout(1500);
-        await acts(
-          p4,
-          [
-            ["Propose", "E8"],
-            ["Decide", "D4"],
-            ["Propose", "G3"],
-          ],
-          3000,
-        );
+        await proposeUse(p4, "E2", { line: /^row 2/, advice: "Irrigate" });
+        await p4.waitForTimeout(3000);
+        await planUse(p4, "C4", { line: /^column C/, advice: "Drain ditches" });
       })(),
     ]);
-    await acts(
-      p1,
-      [
-        ["Propose", "C3"],
-        ["Decide", "D4"],
-      ],
-      2000,
-    );
+    await proposeUse(p1, "C3", { rule: "Drain" });
+    await p1.waitForTimeout(2000);
+    await planUse(p1, "D4", { rule: "Let in" });
 
-    // player: a square's panel, then the inline confirmation
-    await square(p1, "D4").click();
+    // player: a cell's card, then a use being drafted in it
+    await cell(p1, "D4").click();
+    const card = p1.getByTestId("cell-card");
     await shot(p1, "client/08-game-square-selected");
-    await crop(p1, "client/part-square-panel", panel(p1, "Square D4"));
-    await square(p1, "G5").click();
-    await p1
-      .locator("aside")
-      .getByRole("button", { name: /^Propose G5 · K/ })
-      .click();
+    await crop(p1, "client/part-square-panel", card);
+    await cell(p1, "B2").click();
+    await card.getByRole("button", { name: /^Plan here/ }).click();
     await shot(p1, "client/09-game-confirm");
-    await crop(p1, "client/part-confirm-prompt", panel(p1, "Square G5"));
+    await crop(p1, "client/part-confirm-prompt", p1.getByTestId("draft"));
     await p1.keyboard.press("Enter");
-    await expect(p1.locator("aside").getByRole("button", { name: /Confirm/ })).toHaveCount(0);
+    await expect(card).toHaveCount(0);
 
-    // player: the Propose tool, hovering a square previews where it lands
+    // player: proposing from a cell's card (the forecast and the pieces stay on the board)
+    await cell(p1, "E2").click();
     await p1.keyboard.press("p");
-    await square(p1, "E2").hover({ force: true });
-    await shot(p1, "client/10-game-propose-tool", { keepMouse: true });
-    await crop(p1, "client/part-tool-bar", p1.locator("div.row.panel").nth(1), { keepMouse: true });
+    await shot(p1, "client/10-game-propose-tool");
+    await crop(p1, "client/part-tool-bar", p1.getByTestId("health"));
     await p1.keyboard.press("Escape");
-    await crop(p1, "client/part-status-line", p1.locator("div.row.panel").first());
+    await p1.keyboard.press("Escape");
+    await crop(p1, "client/part-status-line", p1.getByTestId("round-track"));
     await crop(
       p1,
       "client/part-map-detail",
-      [p1.locator('g[data-square="B2"]'), p1.locator('g[data-square="E5"]')],
-      { pad: 3 },
+      [p1.locator('g[data-cell="B2"]'), p1.locator('g[data-cell="E5"]')],
+      {
+        pad: 3,
+      },
     );
-    // player: hover info on a sub-square someone else proposed
-    await hoverTip(p1, p1.locator('g[data-square="C3"] [data-cell="C3-Kc"]'));
-    await crop(p1, "client/part-map-tooltip", [p1.locator('g[data-square="C3"]'), p1.locator(".tooltip")], {
+    // player: hover info on a cell someone proposed a use for
+    await hoverTip(p1, p1.locator('g[data-cell="C3"]'));
+    await crop(p1, "client/part-map-tooltip", [p1.locator('g[data-cell="C3"]'), p1.locator(".tooltip")], {
       tip: true,
       keepMouse: true,
       pad: 40,
@@ -246,30 +238,29 @@ scenario(
     await crop(fac, "server/live-panel-session", panel(fac, "Session"));
     await crop(fac, "server/live-panel-next", panel(fac, "Next"));
     await crop(fac, "server/live-panel-seats", panel(fac, "Seats"));
-    await square(fac, "D4").click({ force: true });
+    await cell(fac, "D4").click({ force: true });
     await crop(fac, "server/live-panel-composite-map", panel(fac, "Composite map"));
-    await crop(fac, "server/live-panel-square", panel(fac, "Square"));
+    await crop(fac, "server/live-panel-square", panel(fac, "Cell"));
     await crop(fac, "server/live-panel-player-views", panel(fac, "Player views"));
     await crop(fac, "server/live-panel-event-log", panel(fac, "Event log"));
     await crop(fac, "server/live-panel-telemetry", panel(fac, "Live telemetry"));
 
     // facilitator tools: a broadcast and a note
     const tools = panel(fac, "Tools");
-    await fac.getByRole("textbox", { name: "Message to all players" }).fill("Five minutes left in round 1.");
-    await fac.getByRole("textbox", { name: "Facilitator note" }).fill("Round 1 is running as planned.");
+    await fac
+      .getByRole("textbox", { name: "Message to all players" })
+      .fill("Two minutes left: lock in soon.");
+    await fac.getByRole("textbox", { name: "Facilitator note" }).fill("Setup 1 is running as planned.");
     await crop(fac, "server/live-panel-tools", tools);
     await tools.getByRole("button", { name: /Broadcast/ }).click();
     await tools.getByRole("button", { name: /Add note/ }).click();
-    await expect(p1.getByText("Five minutes left in round 1.")).toBeVisible();
-    await crop(p1, "client/part-other-players-and-messages", [
-      panel(p1, "Other players"),
-      panel(p1, "Messages"),
-    ]);
+    await expect(p1.getByText("Two minutes left: lock in soon.")).toBeVisible();
+    await crop(p1, "client/part-other-players-and-messages", p1.locator("aside.tt-left"));
     await shot(p1, "client/11-game-marks");
 
-    // facilitator: revoke asks first (cancelled here)
+    // facilitator: withdrawing a proposal asks first (cancelled here)
     await panel(fac, "Event log")
-      .getByRole("button", { name: /Revoke/ })
+      .getByRole("button", { name: /Withdraw/ })
       .first()
       .click();
     await expect(fac.locator(".popup")).toBeVisible();
@@ -325,7 +316,7 @@ scenario(
       .click();
     await expect(p1.locator(".popup", { hasText: "Game paused" })).toHaveCount(0);
 
-    // end round 1 early (asks first)
+    // end the round now (asks first): every seat that has not locked in is locked in with its plan
     await panel(fac, "Next")
       .getByRole("button", { name: /End round now/ })
       .click();
@@ -335,63 +326,19 @@ scenario(
       .getByRole("button", { name: /End round/ })
       .click();
 
-    /* ── between rounds ── */
-    await expect(p1.locator(".popup", { hasText: "Round 1 complete" })).toBeVisible();
+    /* ── between the setups ── */
+    await expect(p1.locator(".popup", { hasText: "Setup 1 · round 1 complete" })).toBeVisible();
     await shot(p1, "client/13-round-complete");
     await shot(fac, "server/live-04-round-complete");
-    await tools.getByRole("button", { name: /Edit labels/ }).click();
-    await expect(fac.locator(".popup")).toBeVisible();
-    await shot(fac, "server/live-popup-edit-labels");
-    await popupFoot(fac).getByRole("button", { name: /Done/ }).click();
-    await fac.getByRole("button", { name: /Start round 2 of 2/ }).click();
+    await fac.getByRole("button", { name: /^Start Setup 2/ }).click();
 
-    /* ── round 2: every quota used, so the game completes ── */
-    for (const p of [p1, p2, p3, p4]) await expect(p.getByText(/Round 2\/2/)).toBeVisible();
+    /* ── Setup 2: everyone plans and locks in, so the game completes ── */
+    for (const p of [p1, p2, p3, p4]) await expect(p.getByTestId("stage")).toHaveText("Setup 2 · round 1/1");
     await Promise.all([
-      acts(
-        p1,
-        [
-          ["Propose", "A1"],
-          ["Propose", "B5"],
-          ["Decide", "C8"],
-          ["Propose", "J9"],
-          ["Decide", "I4"],
-        ],
-        1500,
-      ),
-      acts(
-        p2,
-        [
-          ["Propose", "D9"],
-          ["Decide", "C3"],
-          ["Propose", "H6"],
-          ["Propose", "F2"],
-          ["Decide", "A6"],
-        ],
-        1500,
-      ),
-      acts(
-        p3,
-        [
-          ["Propose", "I8"],
-          ["Decide", "H2"],
-          ["Propose", "E3"],
-          ["Propose", "B1"],
-          ["Decide", "J5"],
-        ],
-        1500,
-      ),
-      acts(
-        p4,
-        [
-          ["Propose", "F9"],
-          ["Decide", "E8"],
-          ["Propose", "C6"],
-          ["Decide", "G3"],
-          ["Propose", "H10"],
-        ],
-        1500,
-      ),
+      planUse(p1, "A1", { rule: "Hold" }).then(() => lockIn(p1)),
+      planUse(p2, "B5").then(() => lockIn(p2)),
+      planUse(p3, "E1", { second: "F1" }).then(() => lockIn(p3)),
+      planUse(p4, "A3", { line: /^row 3/, advice: "Irrigate" }).then(() => lockIn(p4)),
     ]);
 
     /* ── game complete ── */
@@ -402,13 +349,13 @@ scenario(
     await shot(fac, "server/live-05-game-complete");
     const timeline = panel(fac, "Timeline");
     await crop(fac, "server/live-panel-timeline", timeline);
-    // a decision in the top lane, so the tooltip (with score changes) stays inside the panel
+    // a locked-in use in the top lane, so the tooltip stays inside the panel
     await timeline.evaluate((el) => el.scrollIntoView({ block: "center" })); // whole panel in view, so the crop does not scroll
     await fac.waitForTimeout(600);
     // the live timeline redraws now and then, which drops the tooltip: try again until one is captured
     for (let attempt = 1; ; attempt++) {
       try {
-        await hoverTip(fac, timeline.locator('[data-tip*="· seat 1 decided"]').last());
+        await hoverTip(fac, timeline.locator('[data-tip*="· seat 1 locked in"]').last());
         await expect(fac.locator(".tooltip")).toBeVisible({ timeout: 500 });
         await crop(fac, "server/live-panel-timeline-tooltip", [timeline, fac.locator(".tooltip")], {
           tip: true,
@@ -479,13 +426,12 @@ scenario(
   },
 );
 
-/* ─────────────────────────── 2. the 5 × 5 grid with fake players ─────────────────────────── */
+/* ─────────────────────────── 2. one player PC with fake players ─────────────────────────── */
 
-scenario("small-grid", "small grid: one player PC and three fake players", async ({ page: fac, browser }) => {
+scenario("small-grid", "one player PC and three fake players", async ({ page: fac, browser }) => {
   let real: Player | undefined;
   await setupSession(fac, {
-    scenario: "Small demo grid",
-    rounds: { rounds: 1, propose: 3, decide: 2 },
+    rounds: { uses: 2, propose: 3 },
     connect: async () => {
       real = await player(browser);
       await bind(fac, 1, real);
@@ -500,15 +446,13 @@ scenario("small-grid", "small grid: one player PC and three fake players", async
 
   const rp = real!.page;
   await onboard(rp);
-  await fac.getByRole("button", { name: /Start round 1 of 1/ }).click();
-  await expect(rp.getByText(/Round 1\/1/)).toBeVisible();
-  await acts(rp, [
-    ["Propose", "B2"],
-    ["Decide", "C3"],
-    ["Propose", "D4"],
-  ]);
+  await fac.getByRole("button", { name: /^Start Setup 1/ }).click();
+  await expect(rp.getByTestId("stage")).toHaveText("Setup 1 · round 1/1");
+  await planUse(rp, "B2", { rule: "Drain" });
+  await proposeUse(rp, "E5", { rule: "Let in" });
+  await planUse(rp, "D4", { rule: "Let in" });
   await rp.waitForTimeout(4000); // the fake players act too
-  await square(rp, "C3").click();
+  await cell(rp, "C3").click();
   await shot(rp, "client/game-small-grid");
   await shot(fac, "server/live-small-grid");
 
@@ -524,7 +468,7 @@ scenario("small-grid", "small grid: one player PC and three fake players", async
 
 scenario("simulation", "simulated players: agents play, simulation database", async ({ page: fac }) => {
   await setupSession(fac, {
-    rounds: { rounds: 2, propose: 3, decide: 2 },
+    rounds: { uses: 2, propose: 3 },
     simulated: { pace: "quick", seed: "DOCS" },
     onStep: async (key) => {
       if (key === "connect") await shot(fac, "server/simulation-01-agents");
@@ -532,7 +476,7 @@ scenario("simulation", "simulated players: agents play, simulation database", as
   });
   await expect(fac.locator(".live-indicator")).toContainText("SIM-");
 
-  const start2 = fac.getByRole("button", { name: /Start round 2 of 2/ });
+  const start2 = fac.getByRole("button", { name: /^Start Setup 2/ });
   await expect(start2).toBeVisible({ timeout: 60_000 });
   await shot(fac, "server/simulation-02-live");
   await start2.click();
@@ -603,10 +547,10 @@ scenario(
     await p1.getByRole("button", { name: /Try again/ }).click();
     await expect(onMicCheck(p1)).toHaveCount(0, { timeout: 30_000 });
     await calibrate(fac, [p1]);
-    const start1 = fac.getByRole("button", { name: /Start round 1 of 1/ });
+    const start1 = fac.getByRole("button", { name: /^Start Setup 1/ });
     await expect(start1).toBeEnabled();
     await start1.click();
-    await expect(p1.getByText(/Round 1\/1/)).toBeVisible();
+    await expect(p1.getByTestId("stage")).toHaveText("Setup 1 · round 1/1");
     await expect(p1.locator(".rec-tag.rec-recording").first()).toBeVisible();
 
     // the microphone stops (unplugged, taken by another app): the game goes on, a banner explains
@@ -638,7 +582,7 @@ scenario(
     for (const c of browser.contexts()) if (c !== fac.context()) await c.close();
     // the session is created here (audio on); `--auto` then binds the bots, calibrates and runs the rounds
     await setupSession(fac, {
-      rounds: { rounds: 2, propose: 2, decide: 2 },
+      rounds: { uses: 2, propose: 2 },
       audio: true,
       onStep: async (key) => (key === "connect" ? "stop" : undefined),
     });

@@ -1,0 +1,54 @@
+{
+  "id": "board-a",
+  "title": "Board A",
+  "version": "1",
+  "description": "Matched board A: NW and SE start wet or flooded, NE and SW dry, sand bands through the wet provinces; health starts just below the collapse line.",
+  "size": {
+    "cols": 6,
+    "rows": 6
+  },
+  "land": [
+    "NFFFFN",
+    "NFNFFF",
+    "NFNNNN",
+    "NNFFFN",
+    "FFFNFN",
+    "FFNNNN"
+  ],
+  "water": [
+    "454222",
+    "435112",
+    "353322",
+    "221334",
+    "311543",
+    "122555"
+  ],
+  "ground": [
+    "SSSSCS",
+    "PPPCSS",
+    "PCPCSS",
+    "CSSPPP",
+    "SSSPPC",
+    "SCSSSS"
+  ],
+  "habitat": [
+    "211002",
+    "213100",
+    "302133",
+    "220003",
+    "000311",
+    "103223"
+  ],
+  "trust": [
+    "MLH",
+    "LML",
+    "MHH"
+  ],
+  "wellSites": [
+    "B2",
+    "D3",
+    "C5",
+    "E4"
+  ],
+  "weatherSeed": "board-a-weather"
+}

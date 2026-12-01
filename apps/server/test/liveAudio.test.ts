@@ -33,7 +33,7 @@ import {
   SETTINGS,
   toMicCheck,
 } from "./direct";
-import { cleanup, setupSession, startTestServer, type TestServer } from "./harness";
+import { cleanup, playToEnd, setupSession, startTestServer, type TestServer } from "./harness";
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
@@ -84,8 +84,7 @@ function startMsg(trackId: string = randomUUID(), clientTs = Date.now()): AudioS
 }
 
 const types = (events: readonly StoredEvent[]) => events.map((e) => e.type);
-const view = (m: SessionManager, seat: number) =>
-  playerView(m.state, m.scenario, seat, m.onboarding, Date.now());
+const view = (m: SessionManager, seat: number) => playerView(m.state, seat, m.onboarding, Date.now());
 const refused = (a: AudioAck<unknown>) => !a.ok && !a.retry;
 
 /* ─────────────────────────── consent composition ─────────────────────────── */
@@ -222,7 +221,7 @@ describe("onboarding with audio: consent hold and mic check", () => {
   it("never records a simulated session, even if its draft had audio on", async () => {
     d = direct({ players: "simulated", audio: { enabled: true } }, { sim: true });
     expect(d.m.state.audio.enabled).toBe(false);
-    d.m.randomiseLabels();
+    d.m.randomisePowers();
     d.m.startSimulation();
     expect(refused(await d.m.submitAudioStart(1, startMsg()))).toBe(true);
     expect(d.store.listAudioTracks(d.m.sessionId)).toEqual([]);
@@ -683,7 +682,7 @@ describe("live recording with audio bots (sockets)", () => {
   it("calibration gates round 1; a pause stops every track and nothing from it is stored; game complete closes the rest", async () => {
     const { fac, bots, sessionId, stop } = await setupSession(
       srv.url,
-      { audio: { enabled: true }, roundCount: 1, defaultRound: ROUND },
+      { audio: { enabled: true }, game: { practice: false, roundsPerCondition: 1 }, defaultRound: ROUND },
       2,
       { audio: true, audioChunkMs: 500, minDelayMs: 5, maxDelayMs: 20 },
     );
@@ -712,8 +711,7 @@ describe("live recording with audio bots (sockets)", () => {
       const resumeTs = srv.ctx.hub.session!.state.lastTs!;
       await Promise.all(bots.map((b) => b.waitFor((v: PlayerView) => v.audio.record)));
 
-      await fac.cmd("round:start");
-      await fac.waitForDashboard((x) => x.state?.phase === "game_complete", 20_000);
+      await playToEnd(fac);
       await Promise.all(bots.map((b) => b.audioSent()));
       const store = srv.ctx.store;
       const tracks = store.listAudioTracks(sessionId);
@@ -751,7 +749,7 @@ describe("live recording with audio bots (sockets)", () => {
     const fac = new FacilitatorClient(srv.url);
     await fac.connected();
     await fac.cmd("session:create", {
-      scenarioId: "demo",
+      scenarioId: "let-in",
       config: { seatCount: 1, audio: { enabled: true } },
     });
     const bot = new Bot({ url: srv.url, name: "plain" });

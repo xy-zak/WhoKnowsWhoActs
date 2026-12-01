@@ -16,8 +16,13 @@ import {
 import { AudioStopReasonSchema, type MicLevelState, MicLevelStateSchema } from "./audioReasons";
 import { FakePaceSchema, SessionConfigSchema } from "./config";
 import { EVENT_DEFS } from "./events";
-import { ActionKindSchema, KLabelSchema, LabelPairingSchema, SeatSchema } from "./labels";
+import type { BoardFile } from "./game/boardFile";
+import { CellIdSchema } from "./game/geometry";
+import type { Skin } from "./game/skin";
+import { UseSchema } from "./game/uses";
+import { PLabelSchema, SeatSchema } from "./labels";
 import type { FacilitatorServerToClient, PlayerServerToClient } from "./socket";
+import type { BoardKey } from "./stages";
 import { TelemetryItemSchema } from "./telemetry";
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -66,22 +71,33 @@ export const BriefingAck = z.object({
 });
 /** The player is ready for the calibration's turns (part 2 of "Mic check & calibration"). */
 export const CalibrationReadyMsg = z.object({ clientTs: ClientTs });
-export const IntentMsg = z.object({
-  clientSeq: z
-    .number()
-    .int()
-    .min(1)
-    .describe("Per-seat increasing counter; resends with the same value are ignored"),
-  kind: ActionKindSchema,
-  regionId: z.string().max(64),
-  clientTs: ClientTs,
-});
+export const IntentMsg = z
+  .object({
+    clientSeq: z
+      .number()
+      .int()
+      .min(1)
+      .describe("Per-seat increasing counter; resends with the same value are ignored"),
+    kind: z
+      .enum(["propose", "plan", "lock"])
+      .describe(
+        "propose a use of the power your layer fits; plan a use of your own power into a slot; lock in",
+      ),
+    use: UseSchema.nullable().optional().describe("The use (propose, plan); null with plan clears the slot"),
+    slot: z.number().int().min(1).max(5).optional().describe("plan: which slot (1-based)"),
+    clientTs: ClientTs,
+  })
+  .refine((m) => m.kind !== "propose" || !!m.use, { message: "A proposal needs a use", path: ["use"] })
+  .refine((m) => m.kind !== "plan" || (m.slot !== undefined && m.use !== undefined), {
+    message: "A plan needs a slot and a use (or null to clear it)",
+    path: ["slot"],
+  });
 export const TelemetryBatch = z.object({
   clockOffsetMs: z.number().describe("Offset the client applied to its timestamps"),
   items: z.array(TelemetryItemSchema).max(500),
 });
 export const Presence = z.object({
-  regionId: z.string().max(64).nullable().describe("Sub-square currently hovered (null = none)"),
+  regionId: CellIdSchema.nullable().describe("Cell currently hovered (null = none)"),
 });
 
 /* /player : audio (sessions that record audio; see audio.ts) */
@@ -225,23 +241,22 @@ export const FakeAdd = z.object({
   pace: FakePaceSchema.default("normal"),
 });
 export const SeatUnbind = z.object({ seat: SeatSchema, reason: z.string().max(200).default("facilitator") });
-const PairingIn = LabelPairingSchema.default({ mode: "aligned", id: null }).describe(
-  "Pairing to use; dissociated with id null = random D1–D6 (seed logged)",
-);
-/** K per seat + pairing; the server derives each P from the pairing (P is never chosen freely). */
+/** The power of every seat; each stage then gives every seat the layer its pairing pairs with that power. */
 export const LabelsSet = z.object({
-  assignments: z.array(z.object({ seat: SeatSchema, k: KLabelSchema, view: z.string().optional() })),
-  pairing: PairingIn,
+  assignments: z.array(z.object({ seat: SeatSchema, p: PLabelSchema })),
 });
 export const LabelsRandomise = z.object({
-  pairing: PairingIn,
-  shuffleK: z
+  shufflePowers: z
     .boolean()
     .default(true)
-    .describe("Shuffle which seat gets which K (otherwise seat order: seat 1 = Ka …)"),
+    .describe("Shuffle which seat gets which power (otherwise seat order: seat 1 = Pa …)"),
 });
 export const ActionRevoke = z.object({
-  seq: z.number().int().min(1),
+  seq: z.number().int().min(1).describe("seq of the ProposalMade to withdraw"),
+  reason: z.string().max(200).default(""),
+});
+export const SeatUnlock = z.object({
+  seat: SeatSchema,
   reason: z.string().max(200).default(""),
 });
 export const BroadcastMsg = z.object({ text: z.string().min(1).max(300) });
@@ -310,6 +325,7 @@ export const FACILITATOR_SCHEMAS = {
   "game:pause": Empty,
   "game:resume": Empty,
   "action:revoke": ActionRevoke,
+  "seat:unlock": SeatUnlock,
   broadcast: BroadcastMsg,
   note: NoteMsg,
   "participant:withdraw": WithdrawMsg,
@@ -382,9 +398,11 @@ export const MESSAGES: {
         logged: "CalibrationReady, then CalibrationStarted when it was the last seat",
       },
       intent: {
-        description: "Request to propose or decide a region. Validated by the rules engine.",
+        description:
+          "Propose a use of the power the player's layer fits, plan a use of their own power into a slot (or clear it), or lock in their plan for the round. Validated by the rules (game/uses.ts) and the round state.",
         ack: "{ ok: true, seq } | { ok: false, reason, detail }",
-        logged: "ProposalMade / DecisionMade, or IntentRejected",
+        logged:
+          "ProposalMade; UsePlanned; DecisionMade per planned use + SeatLockedIn (then RoundResolved, RoundCompleted … once every seat has locked in); or IntentRejected",
       },
       telemetry: {
         description: "Batch of UI telemetry items (every 2 s or 20 items).",
@@ -451,7 +469,7 @@ export const MESSAGES: {
       },
       state: {
         description:
-          "Full projected state for this player (PlayerView): phase, round, own labels and quotas, the grid (board size, knowledge-type names), the scores of the OWN knowledge type only, the map score, which knowledge type the player acts on, and the marks (proposals and decisions).",
+          "Full projected state for this player (PlayerView): phase, stage and round, own power, layer, plan, lock-in and private score, the other seats' powers and lock-ins, the public map (land, water, lost and bought cells, province rules, the round's weather), the bars and system health, the player's OWN knowledge layer only, the proposals, the latest round summary and the stage result.",
         schema: "PlayerView",
         logged: "Client acknowledges with telemetry 'state_received'",
       },
@@ -478,7 +496,7 @@ export const MESSAGES: {
       },
       "fake:add": {
         description:
-          "Real sessions, lobby only: the server starts fake players (test clients that connect over the network like a browser) and binds them to the given seats. They skip onboarding, get no participant code and propose/decide at random.",
+          "Real sessions, lobby only: the server starts fake players (test clients that connect over the network like a browser) and binds them to the given seats. They skip onboarding, get no participant code, and propose, plan and lock in at random.",
         ack: "Ack<{ seats }>",
         logged: "SeatBound (fake = true), PlayerConnected",
       },
@@ -489,13 +507,12 @@ export const MESSAGES: {
       },
       "labels:set": {
         description:
-          "Set the K label of every seat (and view when viewAssignment = manual) plus the K–P pairing (aligned or dissociated D1–D6); the server derives each P.",
+          "Set the power (P) of every seat, kept for the whole session; the server gives each seat the layer (K) of the first stage's pairing.",
         ack: "Ack",
         logged: "LabelsAssigned (method = manual)",
       },
       "labels:randomise": {
-        description:
-          "Shuffle which seat gets which K (optional) and apply a pairing; dissociated without a number picks D1–D6 at random.",
+        description: "Shuffle which seat gets which power (optional; otherwise seat n holds the n-th power).",
         ack: "Ack",
         logged: "LabelsAssigned (method = random, with seed)",
       },
@@ -552,9 +569,11 @@ export const MESSAGES: {
         logged: "RoundStarted",
       },
       "round:end": {
-        description: "Force-end the current round.",
+        description:
+          "End the current round now: every seat that has not locked in is locked in with what it planned, and the round resolves.",
         ack: "Ack",
-        logged: "RoundCompleted (reason = facilitator) [+ GameCompleted after the last round]",
+        logged:
+          "DecisionMade + SeatLockedIn (by = facilitator) per seat not locked in, RoundResolved, RoundCompleted (reason = facilitator) [+ StageCompleted at the end of a stage, GameCompleted after the last round]",
       },
       "game:pause": {
         description: "Pause the active round.",
@@ -567,9 +586,15 @@ export const MESSAGES: {
         logged: "GameResumed",
       },
       "action:revoke": {
-        description: "Undo a proposal/decision of the current round.",
+        description: "Withdraw a proposal of the current round (e.g. a misclick).",
         ack: "Ack",
         logged: "ActionRevoked",
+      },
+      "seat:unlock": {
+        description:
+          "Unlock a seat that has locked in, before the round resolves (e.g. a misclick): its locked-in uses are undone and it plans and locks in again.",
+        ack: "Ack",
+        logged: "SeatUnlocked",
       },
       broadcast: {
         description: "Show a message on every player's screen.",
@@ -611,7 +636,7 @@ export const MESSAGES: {
       },
       scenario: {
         description:
-          "The loaded scenario with ALL views (for the composite map). Sent when a session is loaded.",
+          "The loaded scenario: its three boards with all four knowledge layers (for the facilitator's map). Sent when a session is loaded.",
         schema: "Scenario | null",
         logged: "—",
       },
@@ -723,13 +748,15 @@ export interface ScenarioInfo {
   title: string;
   version: string;
   description: string;
-  /** Board size in squares. */
+  /** Board size in cells. */
   board: { cols: number; rows: number } | null;
-  /** Number of sub-squares (4 per square). */
-  regionCount: number;
-  viewIds: string[];
+  /** The three board files (practice, A, B), for the setup preview; null when the scenario is broken. */
+  boards: Record<BoardKey, BoardFile> | null;
   error?: string;
 }
+
+/** GET /api/skins: every skin in config/skins/ (one that fails to load is left out and logged). */
+export type SkinInfo = Skin;
 
 /**
  * GET /api/landing: what the welcome page shows. Served over plain HTTP before anyone accepted the

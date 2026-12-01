@@ -16,10 +16,12 @@ interface Loaded {
   hashMatches: boolean;
 }
 
-/** Playback rhythm: every propose/decide action is shown for exactly this long. */
+/** Playback rhythm: every proposal, planned use and lock-in is shown for exactly this long. */
 const MS_PER_ACTION = 1000;
 
-const isAction = (e: StoredEvent) => e.type === "ProposalMade" || e.type === "DecisionMade";
+/** A beat of the replay: a proposal, a planned use, or a seat locking in (with its DecisionMade events). */
+const isAction = (e: StoredEvent) =>
+  e.type === "ProposalMade" || e.type === "UsePlanned" || e.type === "SeatLockedIn";
 
 /**
  * Next playback position after `cursor` (= number of events applied): up to and
@@ -31,9 +33,15 @@ export function nextBeat(events: StoredEvent[], cursor: number): { cursor: numbe
     const e = events[j]!;
     if (isAction(e)) return { cursor: j + 1, roundEnd: false };
     if (e.type === "RoundCompleted") {
-      // include what follows directly (e.g. GameCompleted) up to the next round start or action
+      // include what follows directly (StageCompleted, GameCompleted) up to the next stage or round start, or action
       let k = j + 1;
-      while (k < events.length && events[k]!.type !== "RoundStarted" && !isAction(events[k]!)) k++;
+      while (
+        k < events.length &&
+        events[k]!.type !== "RoundStarted" &&
+        events[k]!.type !== "StageStarted" &&
+        !isAction(events[k]!)
+      )
+        k++;
       return { cursor: k, roundEnd: true };
     }
   }
@@ -170,7 +178,7 @@ export function Replay({
       </Panel>
     );
 
-  const regionName = (id: string) => data.scenario.regions.find((r) => r.id === id)?.name ?? id;
+  const regionName = (id: string) => id;
   const current = upto.at(-1);
   const stepTo = (dir: 1 | -1) => {
     setPlaying(false);
@@ -271,7 +279,7 @@ export function Replay({
         }}
       >
         <CompositeMap scenario={data.scenario} state={state} presence={presence} />
-        <PlayerMirrors scenario={data.scenario} state={state} presence={presence} now={momentTs} />
+        <PlayerMirrors state={state} presence={presence} now={momentTs} />
       </div>
       <Timeline events={data.events} seats={seats} now={end} cursorTs={momentTs} />
       <EventLog events={upto} state={state} regionName={regionName} highlightSeq={current?.seq} />

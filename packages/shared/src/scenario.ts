@@ -1,57 +1,32 @@
 import { z } from "zod";
-import {
-  type Board,
-  BoardSchema,
-  cellName,
-  cellsOf,
-  ScoreMatricesSchema,
-  type Scores,
-  squareOf,
-} from "./board";
-import { type KLabel, KLabelSchema } from "./labels";
+import type { Board } from "./board";
+import { type BoardFileData, BoardFileSchema, type GameBoard, parseBoard } from "./game/boardFile";
+import { BOARD_KEYS, type BoardKey } from "./stages";
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * A scenario = one grid map (board size) + one view per knowledge type (its
- * name) + the starting score of every sub-square.
+ * A SCENARIO = the set of boards one group plays: a practice board and two
+ * matched boards, A and B, one for each condition (requirement M4). Which
+ * board goes with which setup is chosen per session (config.game.boardOrder).
  *
- * Each player sees the scores of ONE knowledge type: the view their seat is
- * given (by default the view of their K label). See board.ts for the layout
- * and ids, docs/GAME-RULES.md for what actions do to the scores.
+ *   scenarios/<id>/scenario.json   { id, title, version, description,
+ *                                    boards: { practice: "practice.json", a: "board-a.json", b: "board-b.json" } }
+ *   scenarios/<id>/<board>.json    a board file (game/boardFile.ts)
+ *
+ * The three board files are stored whole in SessionCreated, so a session
+ * replays the same even when the files change later.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
-/** A view = one knowledge type: the scores of its sub-squares are what a seat with this view knows. */
-export const ViewSchema = z.object({
-  name: z.string().describe("Name of the knowledge type, shown to players, e.g. 'Hydrology'"),
-  description: z.string().default("").describe("One line on what this knowledge type covers"),
-});
-export type View = z.infer<typeof ViewSchema>;
-
-/** scenario.json on disk. `scores` points to a JSON file (or holds the matrices inline). */
 export const ScenarioFileSchema = z.object({
   id: z.string().regex(/^[a-z0-9-_]+$/),
   title: z.string(),
   version: z.string(),
   description: z.string().default(""),
-  board: BoardSchema,
-  views: z
-    .record(KLabelSchema, ViewSchema)
-    .describe("One view per knowledge type (Ka–Kd); its scores are what a seat with that view sees"),
-  scores: z
-    .union([z.string(), ScoreMatricesSchema])
-    .describe("Starting scores: path (relative to scenario.json) of a JSON file, or the matrices inline"),
+  boards: z
+    .object({ practice: z.string(), a: z.string(), b: z.string() })
+    .describe(
+      "Board files (paths relative to scenario.json): the practice board and the matched boards A and B",
+    ),
 });
-
-/** One sub-square of the map (the unit players act on). */
-export interface Region {
-  /** Sub-square id, e.g. 'C7-Kb'. */
-  id: string;
-  /** Display name, e.g. 'C7 · Kb'. */
-  name: string;
-  /** Square the sub-square belongs to, e.g. 'C7'. */
-  square: string;
-  /** Knowledge type of the sub-square. */
-  k: KLabel;
-}
 
 /** A fully loaded scenario, as held by the server. */
 export interface Scenario {
@@ -59,34 +34,36 @@ export interface Scenario {
   title: string;
   version: string;
   description: string;
-  board: Board;
-  views: Record<string, View>;
-  regions: Region[];
-  /** Starting score per sub-square id. */
-  initialScores: Record<string, number>;
+  /** The board files, defaults filled in (stored in SessionCreated). */
+  files: Record<BoardKey, BoardFileData>;
+  /** The same boards, read. */
+  boards: Record<BoardKey, GameBoard>;
   /** SHA-256 of the loaded scenario (for reproducibility). */
   hash: string;
 }
 
-/** What a client needs to draw the map (identical for every player): board size and knowledge-type names. */
-export type MapGeometry = Pick<Scenario, "board" | "views">;
-
-/** The sub-squares of a board as scenario regions. */
-export function regionsOf(board: Board): Region[] {
-  return cellsOf(board).map((id) => ({
-    id,
-    name: cellName(id),
-    square: squareOf(id),
-    k: id.slice(-2) as KLabel,
-  }));
+/** Read the three board files of a scenario; throws when one is broken or the sizes differ. */
+export function readScenarioBoards(input: Record<BoardKey, unknown>): {
+  files: Record<BoardKey, BoardFileData>;
+  boards: Record<BoardKey, GameBoard>;
+} {
+  const files = {} as Record<BoardKey, BoardFileData>;
+  const boards = {} as Record<BoardKey, GameBoard>;
+  for (const key of BOARD_KEYS) {
+    try {
+      files[key] = BoardFileSchema.parse(input[key]);
+      boards[key] = parseBoard(files[key]);
+    } catch (e) {
+      throw new Error(`Board '${key}': ${(e as Error).message}`);
+    }
+  }
+  const size = (b: GameBoard) => `${b.size.cols}×${b.size.rows}`;
+  if (new Set(BOARD_KEYS.map((k) => size(boards[k]))).size !== 1)
+    throw new Error("The three boards of a scenario must have the same size");
+  return { files, boards };
 }
 
-/** Check a scenario's starting scores (every sub-square present, numbers only). */
-export function checkInitialScores(board: Board, scores: Scores): string | null {
-  for (const id of cellsOf(board)) {
-    const v = scores[id];
-    if (v === undefined) return `No starting score for ${id}`;
-    if (!Number.isFinite(v)) return `Starting score of ${id} is not a number`;
-  }
-  return null;
+/** The board size of a scenario (all its boards share it). */
+export function scenarioSize(s: Pick<Scenario, "boards">): Board {
+  return s.boards.a.size;
 }

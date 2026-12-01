@@ -2,6 +2,24 @@
 
 History of [AESTHETIC-RULES.md](../AESTHETIC-RULES.md). Newest first. How entries are written: [README.md](README.md).
 
+### 2026-11-29 · `c9be1c6` · Game UI as a table: board with droplets, forecast and power chips; cell card; round track; shared health; player mat
+
+- **Type:** Feature
+- **Change:** New § 12 describes the player's game screen as a game table: its layout (with a diagram), rounded cards, the round track, shared health first, role badges, the cell card with the next-round sum, and `plain` skins. § 2.2 now describes droplets (new token `--water-drop`), the forecast, power chips and uses drawn as pieces; principle 6, the keyboard table (§ 10), the checklist and the wayfinding text were brought in line.
+- **Reason:** Players could not tell what was going on, what their power was or how the numbers would change; the redesign makes the map read like a board game, and the rules record the exceptions it makes to the terminal look.
+
+### 2026-11-29 · `9557147` · Docs for the water game: architecture, runbook, aesthetics, data, networking, transcription and README; change logs
+
+- **Type:** Feature
+- **Change:** § 2.2's reserved meanings now cover the map: one colour per power and its matching layer (`--k-a…d`), the land and water tokens, and the marks for a proposal (hatched), a planned use (dashed) and a locked-in use (solid); a new table shows that every map signal also has a letter, number, glyph or pattern. Text on a filled power colour uses `--k-x-on` (the slot tags on the map were changed to follow it), the commit steps read 07/11 instead of 06/10, and §§ 3 and 7–11 cover the player side panel, cell hover text, the lock-in, unlock and withdraw confirmations and the **Plan use** key.
+- **Reason:** The map is the new game's main screen, and colour may never be its only cue (accessibility); the slot tags on amber and teal reached only 3.1–3.5:1 contrast before.
+
+### 2026-11-29 · `db88031` · Docs and briefing for the water game: GAME-RULES rewritten, briefing composed per skin, generated docs
+
+- **Type:** Feature
+- **Change:** The generated colour-token table adds three map tokens, `--land-farm`, `--land-nature` (cell backgrounds, always with their letter F / N) and `--water` (the water filled up to a cell's level, always with the number), with their contrast checks; `--map-stroke` now outlines cells and provinces.
+- **Reason:** The new map shows land use and water level in every cell; the tokens are contrast-tested so that colour is never the only cue (accessibility).
+
 ### 2026-11-20 · `2a6c8a1` · Docs: audit fixes (log redaction, failed-export clean-up, admin token storage, offline facilitator commands, action resend, REST errors, verify warning, reason catalogue, layout classes); change logs
 
 - **Type:** Feature

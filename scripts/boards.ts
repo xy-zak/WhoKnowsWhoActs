@@ -1,0 +1,291 @@
+/**
+ * Generates the boards of the `let-in` scenario (scenarios/let-in/): a practice board and the two
+ * matched boards A and B, from fixed seeds, so the files are always the same.
+ *
+ *   practice  one wet province, the rest mixed; health starts just below the collapse line
+ *   board-a   NW and SE start wet or flooded, NE and SW dry (AR-28)
+ *   board-b   the mirror: NE and SW wet, NW and SE dry
+ *
+ * Every board: sand ("dry ground") bands run through the wet provinces (AR-28); system health starts
+ * just below the collapse line, and three rounds of doing nothing (the board's own weather, Hold
+ * everywhere) still end below it (AR-29). A and B are searched to start with nearly the same bars and
+ * the same layer totals (V7). The balance checks of the design (V1–V10) still need agent runs: these
+ * boards only meet the constraints above.
+ *
+ * Run: npx tsx scripts/boards.ts            (writes the files)
+ *      npx tsx scripts/boards.ts --check    (fails if the files differ from what it would write)
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  type BoardFile,
+  barsOf,
+  cellAt,
+  cellsOf,
+  cellsOfProvince,
+  drawWeather,
+  type GameBoard,
+  healthOf,
+  LET_IN,
+  type MapState,
+  type Province,
+  parseBoard,
+  provinceOf,
+  resolveRound,
+  seededRandom,
+  startMap,
+} from "../packages/shared/src";
+
+const SIZE = { cols: 6, rows: 6 };
+const LINE = LET_IN.collapseLine;
+const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "scenarios", "let-in");
+
+interface Spec {
+  id: string;
+  title: string;
+  description: string;
+  wet: Province[];
+  dry: Province[];
+  /** Start health must be in [min, max). */
+  health: [number, number];
+  /** Rounds of doing nothing that must still end below the line (0 = no check). */
+  idleRounds: number;
+}
+
+const SPECS: Record<"practice" | "a" | "b", Spec> = {
+  practice: {
+    id: "practice",
+    title: "Practice board",
+    description: "Practice round (1 round, aligned): NE starts wet, the other provinces mixed.",
+    wet: ["NE"],
+    dry: ["SW"],
+    health: [44, LINE],
+    idleRounds: 1,
+  },
+  a: {
+    id: "board-a",
+    title: "Board A",
+    description:
+      "Matched board A: NW and SE start wet or flooded, NE and SW dry, sand bands through the wet provinces; health starts just below the collapse line.",
+    wet: ["NW", "SE"],
+    dry: ["NE", "SW"],
+    health: [44, LINE],
+    idleRounds: 3,
+  },
+  b: {
+    id: "board-b",
+    title: "Board B",
+    description:
+      "Matched board B (the mirror of A): NE and SW start wet or flooded, NW and SE dry, sand bands through the wet provinces; health starts just below the collapse line.",
+    wet: ["NE", "SW"],
+    dry: ["NW", "SE"],
+    health: [44, LINE],
+    idleRounds: 3,
+  },
+};
+
+const pick = <T>(list: readonly T[], r: () => number): T => list[Math.floor(r() * list.length)]!;
+function shuffle<T>(list: T[], r: () => number): T[] {
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [list[i], list[j]] = [list[j]!, list[i]!];
+  }
+  return list;
+}
+const rows = (values: Record<string, string>) =>
+  Array.from({ length: SIZE.rows }, (_, row) =>
+    Array.from({ length: SIZE.cols }, (_, col) => values[cellAt(col, row)]).join(""),
+  );
+
+/** One candidate board for a spec and a seed (not checked yet). */
+function candidate(spec: Spec, seed: string): BoardFile {
+  const r = seededRandom(seed);
+  const cells = cellsOf(SIZE);
+  const wetness = (id: string) => {
+    const p = provinceOf(SIZE, id);
+    return spec.wet.includes(p) ? "wet" : spec.dry.includes(p) ? "dry" : "mixed";
+  };
+  // land: 18 farms and 18 nature, shuffled
+  const landList = shuffle([...Array(18).fill("F"), ...Array(18).fill("N")] as string[], r);
+  const land: Record<string, string> = {};
+  cells.forEach((id, i) => {
+    land[id] = landList[i]!;
+  });
+  // water by province wetness
+  const water: Record<string, string> = {};
+  for (const id of cells) {
+    const w = wetness(id);
+    const farm = land[id] === "F";
+    const levels =
+      w === "wet"
+        ? [3, 4, 4, 5, 5]
+        : w === "dry"
+          ? farm
+            ? [1, 1, 2, 2, 3]
+            : [2, 2, 2, 3]
+          : farm
+            ? [2, 3, 3, 4]
+            : [2, 3, 3, 4];
+    water[id] = String(pick(levels, r));
+  }
+  // ground: peat under wet provinces, sand under dry ones, clay elsewhere…
+  const ground: Record<string, string> = {};
+  for (const id of cells) {
+    const w = wetness(id);
+    ground[id] =
+      w === "wet"
+        ? r() < 0.75
+          ? "P"
+          : "C"
+        : w === "dry"
+          ? r() < 0.6
+            ? "S"
+            : "C"
+          : pick(["C", "C", "P", "S"], r);
+  }
+  // …with a sand band through every wet province: a whole row or column of it, one cell further out
+  for (const p of spec.wet) {
+    const own = cellsOfProvince(SIZE, p);
+    const horizontal = r() < 0.5;
+    const pivot = pick(own, r);
+    const c = { col: pivot.charCodeAt(0) - 65, row: Number(pivot.slice(1)) - 1 };
+    const band = cells.filter((id) => {
+      const col = id.charCodeAt(0) - 65;
+      const row = Number(id.slice(1)) - 1;
+      const inLine = horizontal ? row === c.row : col === c.col;
+      if (!inLine) return false;
+      if (own.includes(id)) return true;
+      // one cell into the neighbouring province
+      const lo = Math.min(...own.map((x) => (horizontal ? x.charCodeAt(0) - 65 : Number(x.slice(1)) - 1)));
+      const hi = Math.max(...own.map((x) => (horizontal ? x.charCodeAt(0) - 65 : Number(x.slice(1)) - 1)));
+      const at = horizontal ? col : row;
+      return at === lo - 1 || at === hi + 1;
+    });
+    for (const id of band) ground[id] = "S";
+  }
+  // habitat: nature mostly 1–3, farms mostly 0
+  const habitat: Record<string, string> = {};
+  for (const id of cells)
+    habitat[id] = String(land[id] === "N" ? pick([1, 2, 2, 3, 3], r) : pick([0, 0, 0, 1], r));
+  // trust: three of each level over the nine blocks
+  const trustList = shuffle(["L", "L", "L", "M", "M", "M", "H", "H", "H"], r);
+  const trustRows = [0, 1, 2].map((row) => [0, 1, 2].map((col) => trustList[row * 3 + col]!).join(""));
+  // well sites: one per province
+  const wellSites = (["NW", "NE", "SW", "SE"] as const).map((p) => pick(cellsOfProvince(SIZE, p), r));
+  return {
+    id: spec.id,
+    title: spec.title,
+    version: "1",
+    description: spec.description,
+    size: SIZE,
+    land: rows(land),
+    water: rows(water),
+    ground: rows(ground),
+    habitat: rows(habitat),
+    trust: trustRows,
+    wellSites,
+    weatherSeed: `${spec.id}-weather`,
+  };
+}
+
+/** Health after `n` rounds of nobody acting (the board's own weather, the starting rules). */
+function idleHealth(board: GameBoard, n: number): number {
+  let map: MapState = startMap(board);
+  for (let round = 1; round <= n; round++)
+    map = resolveRound({ board, map, weather: drawWeather(board, round), uses: [] }).map;
+  return healthOf(barsOf(map));
+}
+
+/** Does the candidate meet its spec? */
+function fits(spec: Spec, board: GameBoard): boolean {
+  const bars = barsOf(startMap(board));
+  const health = healthOf(bars);
+  if (health < spec.health[0] || health >= spec.health[1]) return false;
+  if (bars.groundwater < 45 || bars.groundwater > 65) return false;
+  const avg = (ps: Province[]) => {
+    const ids = ps.flatMap((p) => cellsOfProvince(board.size, p));
+    return ids.reduce((s, id) => s + board.water[id]!, 0) / Math.max(1, ids.length);
+  };
+  if (spec.wet.length && avg(spec.wet) < 3.8) return false;
+  if (spec.dry.length && avg(spec.dry) > 2.4) return false;
+  if (spec.idleRounds && idleHealth(board, spec.idleRounds) >= LINE) return false;
+  return true;
+}
+
+const totals = (b: GameBoard) => ({
+  farms: b.cells.filter((id) => b.land[id] === "farm").length,
+  habitat: b.cells.reduce((s, id) => s + (b.habitat[id] ?? 0), 0),
+  sand: b.cells.filter((id) => b.ground[id] === "sand").length,
+});
+
+function search(spec: Spec, accept: (b: GameBoard) => boolean = () => true): BoardFile {
+  for (let i = 0; i < 200_000; i++) {
+    const file = candidate(spec, `${spec.id}:${i}`);
+    let board: GameBoard;
+    try {
+      board = parseBoard(file);
+    } catch {
+      continue;
+    }
+    if (fits(spec, board) && accept(board)) return file;
+  }
+  throw new Error(`No board found for ${spec.id}`);
+}
+
+const practice = search(SPECS.practice);
+const a = search(SPECS.a);
+const boardA = parseBoard(a);
+const barsA = barsOf(startMap(boardA));
+const totA = totals(boardA);
+// B: the mirrored layout, matched to A on its starting bars and layer totals
+const b = search(SPECS.b, (board) => {
+  const bars = barsOf(startMap(board));
+  const tot = totals(board);
+  return (
+    Math.abs(healthOf(bars) - healthOf(barsA)) <= 1.5 &&
+    Math.abs(bars.groundwater - barsA.groundwater) <= 2.5 &&
+    Math.abs(bars.food - barsA.food) <= 6 &&
+    Math.abs(tot.habitat - totA.habitat) <= 2 &&
+    Math.abs(tot.sand - totA.sand) <= 2
+  );
+});
+
+const files: Record<string, unknown> = {
+  "practice.json": practice,
+  "board-a.json": a,
+  "board-b.json": b,
+  "scenario.json": {
+    id: "let-in",
+    title: "Let-in boards (AR-27 to AR-31)",
+    version: "1",
+    description:
+      "Practice board and the matched boards A and B of the let-in branch: wet and dry provinces at the start, sand bands through the wet ones, health just below the collapse line, random weather per board. Generated by scripts/boards.ts; the balance checks (V1–V10) still need agent runs.",
+    boards: { practice: "practice.json", a: "board-a.json", b: "board-b.json" },
+  },
+};
+
+const check = process.argv.includes("--check");
+let stale = 0;
+for (const [name, content] of Object.entries(files)) {
+  const text = `${JSON.stringify(content, null, 2)}\n`;
+  const path = join(OUT, name);
+  if (check) {
+    let now = "";
+    try {
+      now = readFileSync(path, "utf8");
+    } catch {}
+    if (now !== text) {
+      stale++;
+      console.error(`${name} differs from what scripts/boards.ts writes`);
+    }
+  } else writeFileSync(path, text);
+}
+for (const [name, file] of Object.entries({ practice, a, b })) {
+  const board = parseBoard(file);
+  const bars = barsOf(startMap(board));
+  console.log(
+    `${name.padEnd(8)} health ${healthOf(bars).toFixed(1)} (groundwater ${bars.groundwater.toFixed(1)}, farms ${bars.food.toFixed(1)}, nature ${bars.nature.toFixed(1)}); idle after 3 rounds ${idleHealth(board, 3).toFixed(1)}; ${JSON.stringify(totals(board))}`,
+  );
+}
+if (stale) process.exit(1);

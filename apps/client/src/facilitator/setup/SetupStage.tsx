@@ -5,6 +5,7 @@ import {
   isSimulated,
   normaliseTags,
   pairingName,
+  roundCountOf,
   type ScenarioInfo,
   type ServerInfo,
   type SessionConfig,
@@ -394,14 +395,14 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
     switch (i) {
       case 0:
         return sc
-          ? `${sc.title} · ${sc.board ? `${sc.board.cols} × ${sc.board.rows} squares` : `${sc.regionCount} sub-squares`} · rules ${cfg.rules}`
+          ? `${sc.title} · ${cfg.game.practice ? "practice + " : ""}${cfg.game.order === "aligned-first" ? "aligned → separated" : "separated → aligned"} (D${cfg.game.separatedPairing}) · boards ${cfg.game.boardOrder === "a-b" ? "A, B" : "B, A"} · skin ${cfg.game.skin}`
           : "not chosen";
       case 1:
-        return `${cfg.roundCount} rounds · propose ${r.quota.propose ?? "∞"} · decide ${r.quota.decide ?? "∞"}${r.timeLimitSec ? ` · ${r.timeLimitSec}s` : ""}`;
+        return `${roundCountOf(cfg)} rounds · ${r.quota.decide ?? 2} uses · proposals ${r.quota.propose ?? "∞"}${r.timeLimitSec ? ` · ${r.timeLimitSec}s` : ""}`;
       case WHO:
         return "real participants · participant database";
       case PLAYERS:
-        return `${cfg.seatCount} seats · view ${cfg.viewAssignment === "byKnowledgeType" ? "follows K" : "manual"}`;
+        return `${cfg.seatCount} seats`;
       case ONBOARDING:
         return onboardingStepsText(cfg, { mic_check: "mic check & calibration (audio)" }) || "no onboarding";
       case TAGS: {
@@ -416,8 +417,8 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
           : "after the session is created";
       case LABELS:
         return lobby && labelled
-          ? `${pairingName(ls.labelPairing)} · ${seats.map((s) => `${s.seat}:${s.k}/${s.p}`).join("  ")}`
-          : "the K–P pairing: aligned or dissociated D1–D6";
+          ? `powers ${seats.map((s) => `${s.seat}:${s.p}`).join("  ")}`
+          : "which seat holds which power";
       case KEYSHEET:
         return keySheet ? "printed ✓" : "print, fill in names by hand, store separately";
       case START:
@@ -434,7 +435,7 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
       case WHO:
         return `simulated · ${policySummary(cfg.simulation, cfg.seatCount)} · pause ${paceText(cfg.simulation)}`;
       case PLAYERS:
-        return `${cfg.seatCount} simulated seats · view ${cfg.viewAssignment === "byKnowledgeType" ? "follows K" : "manual"}`;
+        return `${cfg.seatCount} simulated seats`;
       case ONBOARDING:
         return "skipped: agents have no onboarding";
       case CONNECT:

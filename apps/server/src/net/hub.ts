@@ -11,6 +11,7 @@ import {
   type FacilitatorResults,
   type FacilitatorServerToClient,
   type FakePlayerPace,
+  getGameRules,
   hasEnded,
   PLAYER_SCHEMAS,
   type PlayerAcks,
@@ -24,6 +25,7 @@ import {
   type Scenario,
   type ServerSide,
   type SessionConfig,
+  type Skin,
   type StoredEvent,
   seatList,
   type TerminalInfo,
@@ -31,7 +33,7 @@ import {
 import type { Logger } from "pino";
 import type { Namespace, Server, Socket } from "socket.io";
 import type { ZodType } from "zod";
-import { loadOnboardingContent, type ScenarioLibrary } from "../content";
+import { loadOnboardingContent, type ScenarioLibrary, type SkinLibrary } from "../content";
 import { getMeta } from "../db/database";
 import type { Store } from "../db/store";
 import type { SessionStores } from "../db/stores";
@@ -104,6 +106,7 @@ export interface HubDeps {
   /** Participant and simulation databases; each session lives in exactly one. */
   stores: SessionStores;
   scenarios: ScenarioLibrary;
+  skins: SkinLibrary;
   configDir: string;
   log: Logger;
   adminToken: string | null;
@@ -183,16 +186,25 @@ export class Hub {
    */
   private sessionDeps(scenario: Scenario, store: Store, config: SessionConfig | string) {
     let onboarding: ReturnType<typeof loadOnboardingContent>;
+    let skin: Skin;
     try {
       const parsed = typeof config === "string" ? parseSessionConfig(JSON.parse(config)) : config;
-      // composed for the session: the consent form has its audio section and item only with audio
-      onboarding = loadOnboardingContent(this.deps.configDir, { audio: audioEnabled(parsed) });
+      skin = this.deps.skins.load(parsed.game.skin);
+      // composed for the session: the consent form has its audio section and item only with audio,
+      // the briefing names the skin's powers and layers
+      onboarding = loadOnboardingContent(this.deps.configDir, {
+        audio: audioEnabled(parsed),
+        skin,
+        numbers: getGameRules(parsed.rules)?.numbers,
+        config: parsed,
+      });
     } catch (e) {
       throw new CommandError((e as Error).message);
     }
     return {
       store,
       scenario,
+      skin,
       onboarding,
       serverSecret: this.secret,
       log: this.deps.log,
@@ -439,7 +451,7 @@ export class Hub {
     const now = nowTs();
     for (const [seat, sock] of this.seatSockets) {
       try {
-        sock.emit("state", playerView(m.state, m.scenario, seat, m.onboarding, now));
+        sock.emit("state", playerView(m.state, seat, m.onboarding, now));
       } catch (e) {
         this.deps.log.error({ err: e, seat }, "projection failed");
       }
@@ -681,8 +693,8 @@ export class Hub {
     cmd("seat:bind", (msg) => this.bindTerminal(msg.terminal, msg.seat));
     cmd("fake:add", (msg) => this.addFakePlayers(msg.seats, msg.pace));
     act("seat:unbind", (msg) => s().unbindSeat(msg.seat, msg.reason));
-    act("labels:set", (msg) => s().setLabels(msg.assignments, msg.pairing));
-    act("labels:randomise", (msg) => s().randomiseLabels(msg.pairing, msg.shuffleK));
+    act("labels:set", (msg) => s().setPowers(msg.assignments));
+    act("labels:randomise", (msg) => s().randomisePowers(msg.shufflePowers));
     act("onboarding:start", () => s().startOnboarding());
     act("simulation:start", () => s().startSimulation());
     act("round:start", () => s().startRound("facilitator"));
@@ -690,6 +702,7 @@ export class Hub {
     act("game:pause", () => s().pause());
     act("game:resume", () => s().resume());
     act("action:revoke", (msg) => s().revoke(msg.seq, msg.reason));
+    act("seat:unlock", (msg) => s().unlock(msg.seat, msg.reason));
     act("broadcast", (msg) => s().broadcast(msg.text));
     act("note", (msg) => s().note(msg.text));
     act("participant:withdraw", (msg) => s().withdraw(msg.seat));

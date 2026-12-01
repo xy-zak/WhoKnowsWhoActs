@@ -8,7 +8,15 @@ import { PersonalDataMap } from "../src/db/personalData";
 import { Store } from "../src/db/store";
 import { exportSession, readManifest } from "../src/gdpr/exporter";
 import { REPO_ROOT } from "../src/runtime";
-import { cleanup, PASSPHRASE, readCsv, setupSession, startTestServer, type TestServer } from "./harness";
+import {
+  cleanup,
+  PASSPHRASE,
+  playToEnd,
+  readCsv,
+  setupSession,
+  startTestServer,
+  type TestServer,
+} from "./harness";
 
 function readAll(dir: string): string {
   return readdirSync(dir)
@@ -25,15 +33,15 @@ describe("GDPR tooling", () => {
     srv = await startTestServer();
     const r = await setupSession(
       srv.url,
-      { roundCount: 2, defaultRound: { quota: { propose: 2, decide: 2 } } },
+      {
+        game: { practice: false, roundsPerCondition: 1 },
+        defaultRound: { quota: { propose: 2, decide: 2 } },
+      },
       4,
       { minDelayMs: 5, maxDelayMs: 15 },
     );
     sessionId = r.sessionId;
-    await r.fac.cmd("round:start");
-    await r.fac.waitForDashboard((d) => d.state?.phase === "round_complete", 20_000);
-    await r.fac.cmd("round:start");
-    await r.fac.waitForDashboard((d) => d.state?.phase === "game_complete", 20_000);
+    await playToEnd(r.fac);
     for (const b of r.bots) await b.flushTelemetry();
     codes = Object.values(srv.ctx.hub.session!.state.seats).map((s) => s.participantCode!);
     r.stop();
@@ -92,9 +100,22 @@ describe("GDPR tooling", () => {
       if (!def.dynamicColumns) expect(header).toEqual(expected);
     }
     const actions = readCsv(r.dir, "actions.csv");
-    expect(actions).toHaveLength(32); // 2 rounds × 4 seats × (2 + 2)
+    const decisions = actions.filter((a) => a.kind === "decide");
+    expect(decisions).toHaveLength(16); // 2 rounds × 4 seats × 2 uses
+    expect(actions.length - decisions.length).toBeLessThanOrEqual(8); // the bots propose at most once a round
     expect(actions.every((a) => /^K[a-d]$/.test(a.k_label!) && /^P[a-d]$/.test(a.p_label!))).toBe(true);
-    expect(actions.filter((a) => a.reaction_ms !== "").length).toBeGreaterThan(20);
+    expect(actions.map((a) => a.stage)).toEqual(
+      actions.map((a) => (Number(a.round) === 1 ? "setup1" : "setup2")),
+    );
+    expect(new Set(actions.map((a) => a.condition))).toEqual(new Set(["aligned", "separated"]));
+    for (const d of decisions) {
+      expect(d.power).toBe(d.p_label);
+      expect(d.for_seat).toBe(d.seat);
+      expect(d.effect).not.toBe("");
+      expect(Number(d.health_after)).toBeGreaterThanOrEqual(0);
+      expect(d.locked_by).toBe("player");
+    }
+    expect(actions.filter((a) => a.reaction_ms !== "").length).toBeGreaterThan(10);
     // reaction_ms: the action's server time minus the seat's last state ack (client time) at or before it
     const bySeq = new Map(srv.ctx.store.listEvents(sessionId).map((e) => [e.seq, e]));
     const acks = srv.ctx.store.listTelemetry(sessionId).filter((t) => t.type === "state_received");
@@ -104,6 +125,26 @@ describe("GDPR tooling", () => {
       expect(a.reaction_ms).toBe(before.length ? String(Math.round(e.serverTs - Math.max(...before))) : "");
     }
     expect(actions.filter((a) => a.ms_since_prev_own_action === "").length).toBe(8); // first action per seat per round
+
+    // the per-round snapshots (R3): two stages of one round each
+    const stages = readCsv(r.dir, "stages.csv");
+    expect(stages.map((x) => [x.stage, x.condition, x.board, x.rounds_resolved])).toEqual([
+      ["setup1", "aligned", "a", "1"],
+      ["setup2", "separated", "b", "1"],
+    ]);
+    expect(stages.every((x) => x.collapsed === (Number(x.health_end) < 50 ? "1" : "0"))).toBe(true);
+    const rounds = readCsv(r.dir, "rounds.csv");
+    expect(rounds).toHaveLength(2);
+    expect(rounds.every((x) => x.wetter?.split(" ").length === 12 && x.uses === "8")).toBe(true);
+    const scores = readCsv(r.dir, "scores.csv");
+    expect(scores).toHaveLength(8); // 4 seats × 2 rounds
+    expect(scores.every((x) => x.final === "1" && x.points === x.total)).toBe(true);
+    const cells = readCsv(r.dir, "cells.csv");
+    expect(cells).toHaveLength(2 * 2 * 36); // 2 stages × (start + after its round) × 36 cells
+    expect(new Set(cells.map((c) => c.ground))).toEqual(new Set(["peat", "clay", "sand"]));
+    const boards = JSON.parse(readFileSync(path.join(r.dir, "boards.json"), "utf8"));
+    expect(Object.keys(boards.files)).toEqual(["practice", "a", "b"]);
+    expect(boards.stages).toEqual({ setup1: "a", setup2: "b" });
 
     const events = readCsv(r.dir, "events.csv");
     for (const e of events.filter((x) => x.type === "DemographicsSubmitted")) {
@@ -290,7 +331,10 @@ describe("deleting a whole session", () => {
   it("requires the typed session id, refuses a running session, then removes everything", async () => {
     const r = await setupSession(
       srv.url,
-      { roundCount: 1, defaultRound: { quota: { propose: 1, decide: 1 } } },
+      {
+        game: { practice: false, roundsPerCondition: 1 },
+        defaultRound: { quota: { propose: 1, decide: 1 } },
+      },
       4,
       { minDelayMs: 5, maxDelayMs: 15 },
     );
@@ -298,8 +342,7 @@ describe("deleting a whole session", () => {
     const post = (body: unknown) => srv.api("POST", `/api/sessions/${id}/delete`, body);
     expect((await post({ confirm: "S-WRONG" })).status).toBe(400);
     expect((await post({ confirm: id })).status).toBe(409); // still running
-    await r.fac.cmd("round:start");
-    await r.fac.waitForDashboard((d) => d.state?.phase === "game_complete", 20_000);
+    await playToEnd(r.fac);
     for (const b of r.bots) await b.flushTelemetry();
     exportSession(
       { store: srv.ctx.store, scenarios: srv.ctx.scenarios, exportsDir: srv.runtime.exportsDir },

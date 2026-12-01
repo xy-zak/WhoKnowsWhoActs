@@ -4,9 +4,9 @@
 
 > **Research only. Nothing in this document is implemented.** It compares local transcription engines and proposes how transcripts could later be produced from the audio the harness records. It is a basis for a decision, not a description of the software. Facts about the engines were checked on 2026-11-18; see [§ 12 Sources](#12-sources).
 
-The game is played by four people in one room, and talk during play is research data (methodology v3). Each participant's browser records their microphone, and the server works out who spoke when. This document asks the next question: **what did they say, and how does that line up with what they proposed and decided?** It proposes one transcript document per participant, with their proposals and decisions embedded at the moment they happened, and one composite document of the whole group. Transcription runs **after the session, on the facilitator laptop (or a university machine), never in the cloud**, and is started from the DATABASE tab.
+The game is played by four people in one room, and talk during play is research data (methodology v3). Each participant's browser records their microphone, and the server works out who spoke when. This document asks the next question: **what did they say, and how does that line up with what they proposed and locked in?** It proposes one transcript document per participant, with their proposals and locked-in uses embedded at the moment they happened, and one composite document of the whole group. Transcription runs **after the session, on the facilitator laptop (or a university machine), never in the cloud**, and is started from the DATABASE tab.
 
-Related documents: [AUDIO.md](AUDIO.md) (how the audio is recorded and attributed, built) · [ARCHITECTURE.md](ARCHITECTURE.md) (event sourcing, timing model) · [DATA-TYPES.md](DATA-TYPES.md) (`actions.csv`, events) · [DATA-MANAGEMENT.md](DATA-MANAGEMENT.md) (GDPR) · [GAME-RULES.md](GAME-RULES.md) (squares, proposals, decisions) · [AESTHETIC-RULES.md](AESTHETIC-RULES.md) (UI rules for the DATABASE mock-up).
+Related documents: [AUDIO.md](AUDIO.md) (how the audio is recorded and attributed, built) · [ARCHITECTURE.md](ARCHITECTURE.md) (event sourcing, timing model) · [DATA-TYPES.md](DATA-TYPES.md) (`actions.csv`, events) · [DATA-MANAGEMENT.md](DATA-MANAGEMENT.md) (GDPR) · [GAME-RULES.md](GAME-RULES.md) (cells, proposals, locked-in uses) · [AESTHETIC-RULES.md](AESTHETIC-RULES.md) (UI rules for the DATABASE mock-up).
 
 ## Contents
 
@@ -65,7 +65,7 @@ The audio feature (built in waves 1–3 of the audio plan) records, stores and a
 | # | Requirement | Why | How it is checked |
 | --- | --- | --- | --- |
 | R1 | **English only.** The language is fixed to `en`; no language detection | The study is run in English. Detection can misfire on short, accented utterances | Engine setting, logged |
-| R2 | **Timestamps on the server clock.** Word level preferred, utterance level at least. Same epoch milliseconds as `server_ts` | Talk has to be joined to proposals and decisions in `actions.csv` and the event log | Calibration turns line up with their seat's speech (§ 4.7); word-time error on a hand-aligned sample (§ 10) |
+| R2 | **Timestamps on the server clock.** Word level preferred, utterance level at least. Same epoch milliseconds as `server_ts` | Talk has to be joined to proposals and locked-in uses in `actions.csv` and the event log | Calibration turns line up with their seat's speech (§ 4.7); word-time error on a hand-aligned sample (§ 10) |
 | R3 | **Per-seat attribution.** Every word belongs to exactly one seat, or is marked as overlap | The per-user documents and the discussion analysis depend on who said it | Misattributed words in the pilot sample (§ 10) |
 | R4 | **Robust to non-native speakers.** Accuracy must not depend much on fluency | The methodology note flags that transcription favours fluent English speakers, and "who finds it easier to talk in English" is a moderator | WER per seat and the spread between seats (§ 10) |
 | R5 | **Overlap and crosstalk.** Four mics in one room hear each other; overlapping talk is common | No word may appear in two seats' transcripts; overlaps must be visible, not silently merged | Duplicate-word count across seats; overlap WER reported separately |
@@ -207,17 +207,17 @@ English ASR is much less accurate on accented conversation than on read speech. 
 
 ### 4.5 Numbers and square names
 
-Players will name squares a dozen ways: "C7", "C seven", "see seven", "sea seven", "seven C", "the C one in row seven". Letters that rhyme (B, D, E, G, P, T, V) are easily confused, so "B7" and "D7" are a real risk.
+Players will name the map's cells (its squares, `A1`–`F6` on the 6 × 6 map) a dozen ways: "C3", "C three", "see three", "sea three", "three C", "the C one in row three". Letters that rhyme (B, C, D, E) are easily confused, so "B3" and "D3" are a real risk. They also name provinces ("the north-west"), rows and columns ("row three", "column C") and parcels ("C3 and C4").
 
-- **Grammar-based normaliser** built from the session's board: a letter token (*A*, *ay*, *bee*, *see*/*sea*, *dee*, *ee*, *eff*, *gee*, *aitch*, *eye*, *jay*, …) followed by a row number (digit or word, within the board size) becomes a `square_id` such as `C7`. The same for K labels ("K a", "kay ay" → `Ka`) and the scenario's knowledge-type names.
-- **Corroboration with the log, never correction.** A mention within ±15 s of a proposal or decision on the same square (by any seat) raises its confidence. A mention of B7 next to a decision on D7 is flagged as a possible confusion; the text is not changed.
-- **Forced alignment and digits.** Character-based aligners cannot time a digit; WhisperX gives no timing to tokens like "2014." [[11]](https://github.com/m-bain/whisperX). Numbers are spelled out before alignment ("C seven") and mapped back.
-- Both forms are stored: `word` as transcribed, `norm` for search and WER, and `square_id`.
+- **Grammar-based normaliser** built from the session's board: a letter token (*A*, *ay*, *bee*, *see*/*sea*, *dee*, *ee*, *eff*, up to the board's last column) followed by a row number (digit or word, within the board size) becomes a `cell_id` such as `C3`. The same for provinces, rows and columns, K and P labels ("K a", "kay ay" → `Ka`) and the skin's names for the powers, layers and rules.
+- **Corroboration with the log, never correction.** A mention within ±15 s of a proposal or locked-in use whose target contains that cell (by any seat) raises its confidence. A mention of B3 next to a well locked in at D3 is flagged as a possible confusion; the text is not changed.
+- **Forced alignment and digits.** Character-based aligners cannot time a digit; WhisperX gives no timing to tokens like "2014." [[11]](https://github.com/m-bain/whisperX). Numbers are spelled out before alignment ("C three") and mapped back.
+- Both forms are stored: `word` as transcribed, `norm` for search and WER, and `cell_id`.
 
 ### 4.6 Domain vocabulary
 
 - Whisper engines accept a **prompt** of preceding text: `--prompt` in whisper.cpp (at most half the 448-token text context) [[7]](https://github.com/ggml-org/whisper.cpp/blob/master/examples/cli/README.md), `initial_prompt` and `hotwords` in faster-whisper [[9]](https://github.com/SYSTRAN/faster-whisper/blob/master/faster_whisper/transcribe.py). Transducer engines use **hotword biasing** instead; sherpa-onnx supports it for NeMo transducers with modified beam search [[39]](https://github.com/k2-fsa/sherpa-onnx/blob/master/nodejs-addon-examples/test_asr_non_streaming_nemo_parakeet_tdt_v2_hotwords.js).
-- The prompt is generated per session from the scenario: the knowledge-type names, "squares like C7 or D10", "propose", "decide", "map score", "Ka, Kb, Kc, Kd". It is short, logged in `params_json`, and the same for all seats.
+- The prompt is generated per session from the skin and the board: the names of the powers, layers, provinces and rules (*water board*, *well sites*, *north-west*, *Let in*), "cells like C3 or E5", "row 3", "propose", "plan", "lock in", "system health", "Ka, Kb, Kc, Kd". It is short, logged in `params_json`, and the same for all seats.
 - **Never put participants' names in the prompt.** They would end up in the logs and could be copied into transcripts.
 
 ### 4.7 Timestamps and the join with the event log
@@ -225,8 +225,8 @@ Players will name squares a dozen ways: "C7", "C seven", "see seven", "sea seven
 - **The chain.** An ASR word time is relative to its batch. The batch starts at a known sample of the seat's aligned timeline, and the attribution engine's clock fit has already removed each track's drift from that timeline (the devices still differ by a few tens of milliseconds). So `word.start_ts = t0 + (batch_start_sample + word_offset_samples) / 16 000 × 1000`, where `t0` is the server-clock time of sample 0 of the aligned timeline. The result is epoch milliseconds, like `server_ts`.
 - **Utterance boundaries come from the attribution** (10 ms hop), not from the ASR. Word times only refine the position inside a segment and are clamped to it. Each batch is anchored on its own, so timing errors cannot build up over a session.
 - **Word timing quality differs by engine.** Whisper's DTW timestamps are estimates per token, and punctuation can land late [[55]](https://github.com/ggml-org/whisper.cpp/pull/1485); with a 200 ms collar on AMI meetings, plain Whisper found 78.9 % precision and 52.1 % recall of word boundaries, WhisperX's wav2vec2 alignment 84.1 % and 60.3 % [[10]](https://arxiv.org/abs/2303.00747). Transducer models emit timestamps per audio frame (§ 3).
-- **Joining to actions.** A proposal or decision marker sits at its `client_ts` (the confirm click, corrected to the server clock); `server_ts` keeps the order. On a LAN the two differ by a few milliseconds ([ARCHITECTURE.md § 10](ARCHITECTURE.md#10-timing-model)).
-- **Session time.** `[mm:ss]` in the documents counts from `OnboardingStarted` (minutes go past 59). Rounds come from `RoundStarted` / `RoundCompleted`, game pauses from `GamePaused` / `GameResumed`, recording pauses from `RecordingPaused` / `RecordingResumed`.
+- **Joining to actions.** A proposal or locked-in use marker sits at its `client_ts` (the confirm click, corrected to the server clock); `server_ts` keeps the order. A use locked in by the time limit or the facilitator has no `client_ts` and sits at its `server_ts`. On a LAN the two differ by a few milliseconds ([ARCHITECTURE.md § 10](ARCHITECTURE.md#10-timing-model)).
+- **Session time.** `[mm:ss]` in the documents counts from `OnboardingStarted` (minutes go past 59). Stages and rounds come from `StageStarted` / `StageCompleted` and `RoundStarted` / `RoundCompleted`, game pauses from `GamePaused` / `GameResumed`, recording pauses from `RecordingPaused` / `RecordingResumed`.
 - **Built-in check.** Each `CalibrationTurn` must line up with a speech segment of the seat that was reading. A constant offset there reveals a clock error before anyone reads a transcript.
 
 ## 5. Proposed pipeline
@@ -251,13 +251,13 @@ flowchart TB
     ALN["4 Word timestamps<br/>model-native,<br/>or forced alignment"]
     CLK["5 Server clock<br/>timeline origin plus<br/>sample index"]
     FIL["6 Safety nets<br/>loops, known hallucinations,<br/>crosstalk dedup across seats"]
-    NRM["7 Normalise and redact<br/>square names such as C7,<br/>names to seat tokens"]
+    NRM["7 Normalise and redact<br/>cell names such as C3,<br/>names to seat tokens"]
     BAT --> VAD --> ASR --> ALN --> CLK --> FIL --> NRM
   end
   SEG --> BAT
   CLEAN --> BAT
   NRM --> TDB[("transcript_runs, segments, words<br/>SQLCipher")]
-  EV[("events<br/>ProposalMade, DecisionMade,<br/>RoundStarted, RecordingPaused")]
+  EV[("events<br/>ProposalMade, DecisionMade,<br/>RoundStarted, RoundResolved,<br/>RecordingPaused")]
   TDB --> MERGE["8 Merge on the server clock<br/>with actions.csv and the event log"]
   EV --> MERGE
   MERGE --> DOCS["Documents<br/>per user and composite"]
@@ -272,7 +272,7 @@ flowchart TB
 | 4 Words | Parakeet gives token times (sherpa-onnx) that are joined into words at word-piece boundaries, or word times directly (parakeet.cpp, NeMo). Whisper engines: DTW times, optionally refined by forced alignment | Word times clamped to the segment |
 | 5 Clock | Batch offset plus the timeline origin of the cleaned track give epoch milliseconds (§ 4.7) | Same clock as `server_ts` |
 | 6 Safety nets | Loop cut, known-hallucination filter, words outside VAD speech dropped, cross-seat dedup (§ 4.2) | Dropped words kept and marked |
-| 7 Normalise, redact | Square names, K labels, numbers (§ 4.5); names replaced by `[S1]`–`[S4]` or `[NAME]` (§ 6.3) | Before anything is stored |
+| 7 Normalise, redact | Cell, province and line names, labels, numbers (§ 4.5); names replaced by `[S1]`–`[S4]` or `[NAME]` (§ 6.3) | Before anything is stored |
 | 8 Merge | Rows are joined to the event log by time when a document or export is made | Nothing is copied into the event log |
 
 ### 5.2 Running a transcription
@@ -395,7 +395,7 @@ erDiagram
     TEXT word "as transcribed, or [S3] or [NAME]"
     TEXT norm "normalised for search and WER"
     REAL confidence
-    TEXT square_id "C7 when a square was named"
+    TEXT cell_id "C3 when a cell was named"
     TEXT dropped "crosstalk, hallucination, outside_vad, or empty"
   }
 ```
@@ -411,15 +411,15 @@ Sessions with audio would add these files to standard and anonymised exports (ne
 
 | File | One row per | Columns (proposal) |
 | --- | --- | --- |
-| `transcripts.csv` | utterance (segment) of the current run | `session_id`, `run_id`, `segment_id`, `seat`, `participant_code`, `k_label`, `p_label`, `round`, `phase`, `start_ts`, `end_ts`, `start_wall`, `t_session_ms`, `ms_since_round_start`, `text`, `corrected`, `confidence`, `overlap`, `flags` |
-| `transcript_words.csv` | kept word | `session_id`, `run_id`, `segment_id`, `idx`, `seat`, `participant_code`, `start_ts`, `end_ts`, `word`, `norm`, `confidence`, `square_id` |
+| `transcripts.csv` | utterance (segment) of the current run | `session_id`, `run_id`, `segment_id`, `seat`, `participant_code`, `k_label`, `p_label`, `stage`, `condition`, `round`, `phase`, `start_ts`, `end_ts`, `start_wall`, `t_session_ms`, `ms_since_round_start`, `text`, `corrected`, `confidence`, `overlap`, `flags` |
+| `transcript_words.csv` | kept word | `session_id`, `run_id`, `segment_id`, `idx`, `seat`, `participant_code`, `start_ts`, `end_ts`, `word`, `norm`, `confidence`, `cell_id` |
 | `transcription.json` | export | engine, version, model ids and SHA-256, aligner, parameters, prompt, attribution reference, quality summary per seat |
 
 `text` holds the corrected text where a correction exists (`corrected` = 1), else the machine text. Both CSVs follow the export conventions in [DATA-TYPES.md § Export files](DATA-TYPES.md#export-files). Analyses can join them to `actions.csv` on `session_id` and the server clock (`server_ts` against `start_ts` / `end_ts`), and to `players.csv` on `seat`.
 
 ### 6.3 Spoken names and redaction
 
-Participants will say each other's names ("Sam, what is D7 for you?"). By design the harness never stores a name: names exist only on the paper key sheet ([DATA-MANAGEMENT.md § 5](DATA-MANAGEMENT.md#5-identity-and-pseudonymisation)). A transcript that kept "Sam" next to seat 3 would quietly rebuild that link inside the database. The proposal is to **replace names before the text is stored**:
+Participants will say each other's names ("Sam, what is D3 for you?"). By design the harness never stores a name: names exist only on the paper key sheet ([DATA-MANAGEMENT.md § 5](DATA-MANAGEMENT.md#5-identity-and-pseudonymisation)). A transcript that kept "Sam" next to seat 3 would quietly rebuild that link inside the database. The proposal is to **replace names before the text is stored**:
 
 1. **Candidates.** A bundled list of common first names, plus a local named-entity model (spaCy's English pipeline tags PERSON, MIT licence [[56]](https://github.com/explosion/spacy-models/releases/tag/en_core_web_lg-3.8.0)), mark candidate words. Optionally, the researcher types the participants' first names into the Transcribe popup. **That list stays in server memory for the job and is never written** (like the database passphrase).
 2. **Replacement.** A name of a participant becomes the seat token `[S1]`–`[S4]`; any other name becomes `[NAME]`. The seat token keeps what matters for the discussion analysis (who addressed whom) without the name.
@@ -430,32 +430,32 @@ Because the original name is never stored, re-running a transcription needs the 
 
 ## 7. Output documents
 
-Both documents are rendered on demand from the transcript rows and the event log. Markers follow the map's code: **hatched** `▨` = proposal, **filled** `■` = decision ([AESTHETIC-RULES.md § 2.2](AESTHETIC-RULES.md#22-reserved-meanings)).
+Both documents are rendered on demand from the transcript rows and the event log. Markers follow the map's code: **hatched** `▨` = proposal, **filled** `■` = locked-in use ([AESTHETIC-RULES.md § 2.2](AESTHETIC-RULES.md#22-reserved-meanings)).
 
 | Marker | Meaning |
 | --- | --- |
-| `▨` | A proposal: square, knowledge type of the sub-square, and whose lever it is (the seat whose power type has the same letter) |
-| `■` | A decision: square, sub-square and the score changes it caused, and the map score after it |
-| `◇` | A proposal another seat put on *this* seat's lever (per-user document only) |
+| `▨` | A proposal: the use in the skin's words (its target is in it: `Drain South-east`, `Well at E4`), and the seat it is aimed at, the one holding that power (`forSeat`) |
+| `■` | A locked-in use: the use, its slot, and what it did when the round resolved (`effect` in `actions.csv`) |
+| `◇` | A proposal another seat aimed at *this* seat's power (per-user document only) |
 | `≈` | The utterance overlaps another seat's speech |
 | `(?)` | Low confidence: listen again before quoting |
 | `⏸` / `▶` | Recording paused / resumed by the facilitator (nothing was recorded in between) |
 | `… 14 s …` | A gap of 10 s or more without speech from anyone (composite only) |
 | `[S3]`, `[NAME]`, `[NAME?]` | A spoken name: of the participant in seat 3, of someone else, not yet confirmed (§ 6.3) |
 
-Times are `[mm:ss]` from the session's time zero, `OnboardingStarted` (§ 4.7). Action markers sit at the moment of the confirm click (`client_ts`).
+Times are `[mm:ss]` from the session's time zero, `OnboardingStarted` (§ 4.7). Action markers sit at the moment of the confirm click (`client_ts`); a seat's locked-in uses share the click of its **Lock in**. A `── ROUND RESOLVED` line closes each round with system health before and after.
 
-The mock-ups below are **fictional**: a demo session with pairing D6 (seat 1 Kc/Pa, seat 2 Ka/Pd, seat 3 Kd/Pb, seat 4 Kb/Pc). The `◇` line assumes a rule set in which a proposal can be placed on another seat's lever, as the methodology plans. With the `standard` rules every proposal lands on the proposer's own lever ([GAME-RULES.md § 3](GAME-RULES.md#3-what-a-player-can-act-on)), so `◇` lines never appear.
+The mock-ups below are **fictional**: a session with the practice, then Setup 1 separated with pairing D1, then Setup 2 aligned. Every seat keeps its power (seat 1 Pa water board, seat 2 Pb water company, seat 3 Pc nature fund, seat 4 Pd farm advisory); in Setup 1 the layers are seat 1 Kd, seat 2 Ka, seat 3 Kb, seat 4 Kc. Labels are written power/layer. A proposal is always a use of the power the proposer's layer fits ([GAME-RULES.md § 4](GAME-RULES.md#4-powers-and-knowledge-layers)): in the separated setup it is aimed at another seat, so `◇` lines are common there; in the practice and the aligned setup a seat proposes uses of its own power, and they do not appear.
 
 ### 7.1 Per-user document
 
 ```markdown
-# Transcript · Seat 2 · Ka/Pd
+# Transcript · Seat 2 · Pb (water company)
 
 | | |
 | --- | --- |
-| Session | S-20261201-XXXX · scenario demo v2 · rules standard v1 · pairing D6 |
-| Seat | 2 · knows **Ka** · acts on **Kd** sub-squares (power type Pd) |
+| Session | S-20261201-XXXX · scenario let-in v1 · rules let-in v1 · skin water · separated first (pairing D1), then aligned |
+| Seat | 2 · power **Pb** (water company) all session · layer **Kb** (well sites) in the practice and Setup 2, **Ka** (ground types) in Setup 1: proposes uses of the water board (seat 1) |
 | Participant | WK-XXXX-XXXX-X (pseudonymous code; no names in this document) |
 | Recording | [00:52]–[61:30] · 3 tracks (recording paused once, 0:52; one browser reload, 0:03) |
 | Talk time | 11:06 (speaker attribution, not word counts) |
@@ -465,38 +465,45 @@ The mock-ups below are **fictional**: a demo session with pairing D6 (seat 1 Kc/
 | Status | machine transcript, not yet corrected by hand |
 
 Times are [mm:ss] since onboarding started (2026-12-01 14:00:03 UTC, server clock).
-▨ proposal · ■ decision · ◇ proposal on your lever by another seat · ≈ overlap · (?) low confidence · ⏸ recording paused
+▨ proposal · ■ locked-in use · ◇ proposal for your power by another seat · ≈ overlap · (?) low confidence · ⏸ recording paused
 
-## Before round 1 · onboarding and calibration
+## Before the practice · onboarding and calibration
 
 [02:14]  Can you hear me? Okay, the bar is moving.
 [06:41]  · calibration turn (fixed sentence; used for the accuracy check, not transcribed here)
 
-## Round 1 · [08:12]–[21:40] · 13:28
+## Practice · round 1 · [08:12]–[11:58] · 3:46
 
-[08:15]  Okay, so I see the Ka scores. Row seven is really low for me, twos and threes.
-[08:22]  ≈ Yeah, C7 and D7.
-[08:31]  [S3], what's D7 for Kd? I can only act on Kd.
-[08:40]  Okay. Then what about F2?
-[08:52]  ▨ YOU PROPOSED F2 · Kd (your lever) · proposal 1/5
-[08:55]  I hatched F2, so you can all see it.
-[09:06]  F as in foxtrot.
-[09:15]  ◇ SEAT 3 PROPOSED D9 · Kd FOR YOUR LEVER
-[09:19]  (?) Nine, is that the bottom row?
-[09:41]  Yes, C7 is a two for Ka.
-[10:30]  ■ YOU DECIDED F2 · Kd · F2-Kd 3>7 · F2-Ka 6>5 · F2-Kb 4>3 · F2-Kc 5>4 · map score 4.72 · decision 1/5
-[10:33]  Done. Who's next?
+[08:15]  So I see the well sites, and I drill the wells myself?
+…
 
-## Break after round 1 · [21:40]–[23:05]
+## Setup 1 · round 2 (1 of 3) · [13:05]–[16:50] · 3:45
 
-[21:52]  That went faster than I thought.
+[13:08]  Okay, I see ground types now. A2 and B2 are peat, they want it wet.
+[13:15]  ≈ Yeah, the north-west is mostly peat.
+[13:24]  [S1], don't drain the north-west, the peat wants four.
+[13:33]  The bottom row in the south-east is sand, and it's flooded.
+[13:40]  ▨ YOU PROPOSED DRAIN SOUTH-EAST · for seat 1 (water board) · proposal 1
+[13:43]  I put it on the map, you can all see it.
+[13:52]  South-east, the bottom right.
+[14:02]  ◇ SEAT 3 PROPOSED WELL AT E4 · FOR YOUR POWER
+[14:06]  (?) E4, is that a well site?
+[14:31]  Okay, a well at E4 then.
+[15:31]  ■ YOU LOCKED IN WELL AT E4 · slot 1 · pumped 3, delivered 9 (well site)
+[15:31]  ■ YOU LOCKED IN WELL AT B5 · slot 2 · pumped 2, delivered 2
+[15:34]  Done. Who's still planning?
+[16:50]  ── ROUND RESOLVED · system health 44.4 % → 47.2 % · your points 11
 
-## Round 2 · [23:05]–[37:50] · 14:45
+## Break after round 2 · [16:50]–[17:40]
 
-[23:10]  Same plan? [S3] tells me Kd, I tell [S1] Ka.
-[27:10]  ⏸ Recording paused by the facilitator (all seats)
-[28:02]  ▶ Recording resumed · 0:52 not recorded
-[28:09]  ≈ Sorry, where were we?
+[17:02]  That went faster than I thought.
+
+## Setup 1 · round 3 (2 of 3) · [17:40]–[21:30] · 3:50
+
+[17:45]  Same plan? [S3] tells me the well sites, I tell [S1] the ground.
+[19:10]  ⏸ Recording paused by the facilitator (all seats)
+[20:02]  ▶ Recording resumed · 0:52 not recorded
+[20:09]  ≈ Sorry, where were we?
 ```
 
 ### 7.2 Composite document
@@ -504,60 +511,60 @@ Times are [mm:ss] since onboarding started (2026-12-01 14:00:03 UTC, server cloc
 ```markdown
 # Composite transcript · S-20261201-XXXX
 
-| Seat | Labels | Participant | Talk time | Words | Mean confidence |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Kc/Pa | WK-XXXX-XXXX-X | 9:40 | 1 032 | 0.90 |
-| 2 | Ka/Pd | WK-XXXX-XXXX-X | 11:06 | 1 184 | 0.91 |
-| 3 | Kd/Pb | WK-XXXX-XXXX-X | 7:51 | 868 | 0.88 |
-| 4 | Kb/Pc | WK-XXXX-XXXX-X | 5:12 | 541 | 0.86 |
+| Seat | Power | Layer in Setup 1 | Participant | Talk time | Words | Mean confidence |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Pa water board | Kd trust | WK-XXXX-XXXX-X | 9:40 | 1 032 | 0.90 |
+| 2 | Pb water company | Ka ground types | WK-XXXX-XXXX-X | 11:06 | 1 184 | 0.91 |
+| 3 | Pc nature fund | Kb well sites | WK-XXXX-XXXX-X | 7:51 | 868 | 0.88 |
+| 4 | Pd farm advisory | Kc habitat value | WK-XXXX-XXXX-X | 5:12 | 541 | 0.86 |
 
-Scenario demo v2 · rules standard v1 · pairing D6 · transcript run TR-2 (parakeet-tdt-0.6b-v2 int8) · machine transcript
+Scenario let-in v1 · rules let-in v1 · skin water · separated first (pairing D1), then aligned · transcript run TR-2 (parakeet-tdt-0.6b-v2 int8) · machine transcript
 Times are [mm:ss.s] since onboarding started (2026-12-01 14:00:03 UTC, server clock).
-▨ proposal · ■ decision · ≈ overlap · (?) low confidence · ⏸ recording paused · … gap without speech …
+▨ proposal · ■ locked-in use · ≈ overlap · (?) low confidence · ⏸ recording paused · … gap without speech …
 
-## Round 1 · [08:12]–[21:40] · 13:28
+## Setup 1 (separated, D1, board A) · round 2 (1 of 3) · [13:05]–[16:50] · 3:45
 
-[08:12.0]                  ── ROUND 1 STARTED · quotas 5 proposals, 5 decisions per seat
-[08:15.2] Seat 2 · Ka/Pd   Okay, so I see the Ka scores. Row seven is really low for me, twos and threes.
-[08:21.7] Seat 1 · Kc/Pa   ≈ Which square, C7?
-[08:22.0] Seat 2 · Ka/Pd   ≈ Yeah, C7 and D7.
-                           ≈ overlap [08:21.7–08:23.1] · seats 1, 2
-[08:26.4] Seat 3 · Kd/Pb   I can't see Ka at all, I've got Kd.
-[08:31.0] Seat 2 · Ka/Pd   [S3], what's D7 for Kd? I can only act on Kd.
-[08:35.8] Seat 3 · Kd/Pb   D7 is an eight. Leave it.
-[08:40.2] Seat 2 · Ka/Pd   Okay. Then what about F2?
-[08:44.9] Seat 3 · Kd/Pb   F2 is a three, that one needs it.
-[08:52.3] ▨ Seat 2 · Ka/Pd PROPOSED F2 · Kd (own lever) · 1/5
-[08:55.0] Seat 2 · Ka/Pd   I hatched F2, so you can all see it.
-[09:03.6] Seat 4 · Kb/Pc   (?) Is that F2 or E2?
-[09:06.1] Seat 2 · Ka/Pd   F as in foxtrot.
-[09:15.7] ▨ Seat 3 · Kd/Pb PROPOSED D9 · Kd (lever of seat 2) · 1/5
-[09:19.4] Seat 2 · Ka/Pd   (?) Nine, is that the bottom row?
+[13:05.0]                  ── ROUND 2 STARTED · 12 cells wetter, 12 drier · 2 uses per seat · 240 s
+[13:08.2] Seat 2 · Pb/Ka   Okay, I see ground types now. A2 and B2 are peat, they want it wet.
+[13:14.7] Seat 1 · Pa/Kd   ≈ Which province, the north-west?
+[13:15.0] Seat 2 · Pb/Ka   ≈ Yeah, the north-west is mostly peat.
+                           ≈ overlap [13:14.7–13:16.1] · seats 1, 2
+[13:19.4] Seat 3 · Pc/Kb   I can't see the ground at all, I've got well sites.
+[13:24.0] Seat 2 · Pb/Ka   [S1], don't drain the north-west, the peat wants four.
+[13:28.8] Seat 1 · Pa/Kd   Okay. And the south-east?
+[13:33.9] Seat 2 · Pb/Ka   The bottom row in the south-east is sand, and it's flooded.
+[13:40.3] ▨ Seat 2 · Pb/Ka PROPOSED DRAIN SOUTH-EAST · for seat 1 (water board) · 1
+[13:43.0] Seat 2 · Pb/Ka   I put it on the map, you can all see it.
+[13:49.6] Seat 4 · Pd/Kc   (?) Is that south-east or south-west?
+[13:52.1] Seat 2 · Pb/Ka   South-east, the bottom right.
+[14:02.7] ▨ Seat 3 · Pc/Kb PROPOSED WELL AT E4 · for seat 2 (water company) · 1
+[14:06.4] Seat 2 · Pb/Ka   (?) E4, is that a well site?
           … 14 s …
-[09:34.5] Seat 1 · Kc/Pa   Ka on C7 is mine to act on, right? [S2] said it's low.
-[09:41.2] Seat 2 · Ka/Pd   Yes, C7 is a two for Ka.
-[09:48.0] ■ Seat 1 · Kc/Pa DECIDED C7 · Ka (own lever) · C7-Ka 2>6 · C7-Kb 5>4 · C7-Kc 7>6 · C7-Kd 4>3 · map score 4.72 · 1/5
-[10:30.9] ■ Seat 2 · Ka/Pd DECIDED F2 · Kd (own lever) · F2-Kd 3>7 · F2-Ka 6>5 · F2-Kb 4>3 · F2-Kc 5>4 · map score 4.72 · 1/5
-[10:33.2] Seat 2 · Ka/Pd   Done. Who's next?
+[14:24.5] Seat 3 · Pc/Kb   Yes, E4 is one of mine. Drill there, [S2].
+[14:48.0] ■ Seat 1 · Pa/Kd LOCKED IN DRAIN SOUTH-EAST · slot 1 · SE hold→drain; 7 cells changed
+[14:48.0] ■ Seat 1 · Pa/Kd LOCKED IN LET IN SOUTH-WEST · slot 2 · SW hold→letin; 9 cells changed
+[15:31.9] ■ Seat 2 · Pb/Ka LOCKED IN WELL AT E4 · slot 1 · pumped 3, delivered 9 (well site)
+[15:31.9] ■ Seat 2 · Pb/Ka LOCKED IN WELL AT B5 · slot 2 · pumped 2, delivered 2
+[15:34.2] Seat 2 · Pb/Ka   Done. Who's still planning?
 …
-[21:40.0]                  ── ROUND 1 COMPLETED · all quotas used
+[16:50.0]                  ── ROUND 2 RESOLVED · every seat locked in · system health 44.4 % → 47.2 %
 
-## Break after round 1 · [21:40]–[23:05]
+## Break after round 2 · [16:50]–[17:40]
 
-[21:52.6] Seat 2 · Ka/Pd   That went faster than I thought.
-[21:55.0] Seat 4 · Kb/Pc   I didn't do anything yet.
+[17:02.6] Seat 2 · Pb/Ka   That went faster than I thought.
+[17:05.0] Seat 4 · Pd/Kc   I only passed this round.
 
-## Round 2 · [23:05]–[37:50] · 14:45
+## Setup 1 (separated, D1, board A) · round 3 (2 of 3) · [17:40]–[21:30] · 3:50
 
-[23:10.4] Seat 2 · Ka/Pd   Same plan? [S3] tells me Kd, I tell [S1] Ka.
-[27:10.0]                  ⏸ RECORDING PAUSED by the facilitator · all seats
-[28:02.0]                  ▶ RECORDING RESUMED · 0:52 not recorded
-[28:09.3] Seat 2 · Ka/Pd   ≈ Sorry, where were we?
-[28:09.5] Seat 3 · Kd/Pb   ≈ D9.
-                           ≈ overlap [28:09.5–28:10.2] · seats 2, 3
+[17:45.4] Seat 2 · Pb/Ka   Same plan? [S3] tells me the well sites, I tell [S1] the ground.
+[19:10.0]                  ⏸ RECORDING PAUSED by the facilitator · all seats
+[20:02.0]                  ▶ RECORDING RESUMED · 0:52 not recorded
+[20:09.3] Seat 2 · Pb/Ka   ≈ Sorry, where were we?
+[20:09.5] Seat 3 · Pc/Kb   ≈ E4.
+                           ≈ overlap [20:09.5–20:10.2] · seats 2, 3
 ```
 
-The composite also lists `IntentRejected` attempts (`✕ Seat 4 · rejected · quota_exhausted`), revoked actions (struck through, with the revoke time), game pauses and facilitator broadcasts, because talk around them is often about them.
+The composite also lists `IntentRejected` attempts (`✕ Seat 4 · rejected · rule`), withdrawn proposals and unlocked seats (struck through, with the time of the `ActionRevoked` or `SeatUnlocked`), game pauses and facilitator broadcasts, because talk around them is often about them.
 
 ### 7.3 Formats
 
@@ -568,10 +575,10 @@ The composite also lists `IntentRejected` attempts (`✕ Seat 4 · rejected · q
 | PDF | Archiving, review copies | ✓ | ✓ | `pdfkit`, already used for the takedown cards |
 | DOCX | Hand correction, import into NVivo, ATLAS.ti, MAXQDA | ✓ | ✓ | `docx` 9.15.4 (MIT) [[57]](https://github.com/dolanmiu/docx); timestamps in the format each QDA tool reads (below) |
 | SRT | Subtitle-style import | ✓ | — | No speaker field, so per user only |
-| WebVTT | Subtitle-style import with speakers | ✓ | ✓ | Composite cues carry voice spans, `<v Seat 2 · Ka/Pd>` [[58]](https://www.w3.org/TR/webvtt1/) |
+| WebVTT | Subtitle-style import with speakers | ✓ | ✓ | Composite cues carry voice spans, `<v Seat 2 · Pb/Ka>` [[58]](https://www.w3.org/TR/webvtt1/) |
 | JSON | Complete machine-readable record | ✓ | ✓ | Run metadata, segments, words, flags and the joined events |
 | CSV | Analysis | — | ✓ | `transcripts.csv`, `transcript_words.csv` (§ 6.2) |
-| ELAN `.eaf` | Coding by time | — | ✓ | One tier per seat, a word tier per seat, an *actions* tier (proposals, decisions), an *overlap* tier, a *rounds* tier |
+| ELAN `.eaf` | Coding by time | — | ✓ | One tier per seat, a word tier per seat, an *actions* tier (proposals, locked-in uses), an *overlap* tier, a *rounds* tier |
 | Praat TextGrid | Phonetic or timing work | ✓ | ✓ | An IntervalTier per seat, a TextTier (points) for actions; UTF-8 [[59]](https://www.fon.hum.uva.nl/praat/manual/TextGrid_file_formats.html) |
 
 **Import into analysis software** (checked against each vendor's manual):
@@ -593,11 +600,11 @@ The per-session **Audio** popup (planned for the DATABASE tab, with tracks and a
 ```text
 ┌─ AUDIO · S-20261201-XXXX ────────────────────────────────────────────────────────────── ✕ ─┐
 │ ┌─ 1 · TRACKS ───────────────────────────────────────────────────────────────────────────┐ │
-│ │ SEAT  LABELS  TRACKS  RECORDED  GAPS   DOWNLOAD                                        │ │
-│ │ 1     Kc/Pa   2       59:46     0:52   [ RAW WAV ]  [ CLEAN WAV ]                      │ │
-│ │ 2     Ka/Pd   3       59:43     0:55   [ RAW WAV ]  [ CLEAN WAV ]                      │ │
-│ │ 3     Kd/Pb   2       59:46     0:52   [ RAW WAV ]  [ CLEAN WAV ]                      │ │
-│ │ 4     Kb/Pc   2       59:46     0:52   [ RAW WAV ]  [ CLEAN WAV ]                      │ │
+│ │ SEAT  POWER   TRACKS  RECORDED  GAPS   DOWNLOAD                                        │ │
+│ │ 1     Pa      2       59:46     0:52   [ RAW WAV ]  [ CLEAN WAV ]                      │ │
+│ │ 2     Pb      3       59:43     0:55   [ RAW WAV ]  [ CLEAN WAV ]                      │ │
+│ │ 3     Pc      2       59:46     0:52   [ RAW WAV ]  [ CLEAN WAV ]                      │ │
+│ │ 4     Pd      2       59:46     0:52   [ RAW WAV ]  [ CLEAN WAV ]                      │ │
 │ └────────────────────────────────────────────────────────────────────────────────────────┘ │
 │ ┌─ 2 · SPEAKER ATTRIBUTION ─────────────────────────────────────────────── [DONE] run 3 ─┐ │
 │ │ ambiguous frames 3.1 % · drift ≤ 41 ppm · weakest calibration margin: seat 4, +7 dB    │ │
@@ -605,7 +612,7 @@ The per-session **Audio** popup (planned for the DATABASE tab, with tracks and a
 │ ┌─ 3 · TRANSCRIPTION ──────────────────────────────────────────────────────── [RUNNING] ─┐ │
 │ │ Engine  (•) Parakeet TDT 0.6B v2 · int8 · CPU       about 3 min   default              │ │
 │ │         ( ) Whisper large-v3-turbo · q5_0 · GPU     about 7 min   comparison           │ │
-│ │ Hints   squares A1–J10 · Ka Kb Kc Kd · view names           [ EDIT HINTS ]             │ │
+│ │ Hints   cells A1–F6 · provinces, lines · skin names         [ EDIT HINTS ]             │ │
 │ │ Names   [ TYPE NAMES … ]  kept in memory for this run only, never stored               │ │
 │ │ ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │ │
 │ │ Seat 3 of 4 · ▰▰▰▰▰▰▱▱▱▱ 61 % · 21:05 of 34:09 speech · 1:10 left  [ CANCEL ]          │ │
@@ -643,7 +650,7 @@ Following [AESTHETIC-RULES.md](AESTHETIC-RULES.md):
 - **One primary action per state**: *Transcribe* before a run, *Download composite* after it. *Re-run* is secondary and asks for confirmation (a new run supersedes the current one).
 - **Progress updates instantly**, as an ASCII bar with numbers, never animated (§ 9 of the rules).
 - **Colour carries meaning only.** `[WARN]` (warn tone) marks quality outliers worth listening to; the danger tone appears only for a failed run, with the error icon. Green `[DONE]` means finished and OK.
-- **Hover helpers** say what each download contains and that it is registered, e.g. *"Seat 2's words with their proposals and decisions. Contains the participant code. Registered as an export."*
+- **Hover helpers** say what each download contains and that it is registered, e.g. *"Seat 2's words with their proposals and locked-in uses. Contains the participant code. Registered as an export."*
 - **Disabled states explain themselves**: without an attribution run, *Transcribe* runs attribution first and says so; after *delete raw audio*, *Transcribe* and *Re-run* are disabled with "Audio deleted on …: transcripts can no longer be re-made".
 - A new **`transcript` icon** (one Iconoir icon, added to `ICON_TABLE` and `ICONS`) marks the panel and the downloads.
 
@@ -699,7 +706,7 @@ Audio recording already makes a DPIA likely; transcription is one more processin
 - **Pilot sample:** about **10 % of each seat's attributed speech** from the pilot sessions, drawn as random 30–60 s windows, stratified by seat, by round (breaks included) and by overlap (at least a fifth of the windows contain overlapping talk).
 - **Calibration turns**, every session: the fixed sentence each seat reads is a known reference, so a per-seat WER on read speech comes for free.
 - **Reference transcripts** are made independently by two people in ELAN, from the **raw** tracks of all four mics (to hear who is speaking), with the attribution segments as an empty tier but **without the machine text**, to avoid anchoring. Disagreements are settled together. The inter-transcriber WER is reported too: even professional transcribers had a WER of 5.9 % on Switchboard (telephone conversations on set topics) and 11.3 % on CallHome (calls between friends and family) [[65]](https://arxiv.org/abs/1610.05256).
-- **Transcription rules** are written down first: fillers (*um*, *uh*), false starts, numbers as spoken ("C seven" is normalised to `C7`), names replaced as in the pipeline.
+- **Transcription rules** are written down first: fillers (*um*, *uh*), false starts, numbers as spoken ("C three" is normalised to `C3`), names replaced as in the pipeline.
 
 ### 10.2 Metrics
 
@@ -709,7 +716,7 @@ Audio recording already makes a DPIA likely; transcription is one more processin
 | **Pipeline WER per seat** | Everything together | The real output against the reference, time-constrained: tcpWER from MeetEval, with a collar of about 1 s (timing here is much tighter than in meeting benchmarks) [[68]](https://arxiv.org/abs/2307.11394) |
 | **Attribution error** | What the loudness attribution adds | Pipeline WER minus ASR WER, plus counts of *missed* words (in no transcript), *misattributed* words (on the wrong seat) and *duplicated* words (on two seats) |
 | **Hallucinations** | Invented text | Words in reference non-speech, per minute |
-| **Square names** | The vocabulary that matters most | Precision and recall of square mentions (`C7`) |
+| **Cell names** | The vocabulary that matters most | Precision and recall of mentions of cells (`C3`), provinces and lines |
 | **Word timing** | The join with the event log | Median absolute start-time error against hand-placed boundaries, about 200 words |
 | **Calibration WER** | Mic or seat problems, every session | WER on the fixed sentence, per seat |
 | **Fairness** | R4 | WER spread between seats (worst minus best); by English proficiency only if such a question is approved (§ 11.3) |
@@ -728,13 +735,13 @@ Both engines (Parakeet and Whisper turbo) run on the same sample, so the choice 
 
 To agree with the supervisor **before** the pilot:
 
-| Measure (pilot sample) | Use as is (search, counts, square mentions) | Use for coding after hand correction | Rethink the set-up |
+| Measure (pilot sample) | Use as is (search, counts, cell mentions) | Use for coding after hand correction | Rethink the set-up |
 | --- | --- | --- | --- |
 | Pipeline WER per seat, no overlap | ≤ 15 % | ≤ 30 % | > 30 % |
 | Gap between best and worst seat | ≤ 5 points | ≤ 10 points | > 10 points: correct every transcript by hand |
 | Misattributed plus duplicated words | ≤ 2 % | ≤ 5 % | > 5 %: headsets |
 | Hallucinated words in non-speech | ≤ 0.2 per min | ≤ 1 per min | > 1 per min |
-| Square-mention F1 | ≥ 0.95 | ≥ 0.85 | < 0.85 |
+| Cell-mention F1 | ≥ 0.95 | ≥ 0.85 | < 0.85 |
 | Median word start error | ≤ 100 ms | ≤ 250 ms | > 250 ms |
 | Calibration WER per seat | ≤ 5 % | ≤ 15 % | > 15 %: check the mic |
 | RTFx, CPU only | ≥ 2 | ≥ 1 | < 1 |
@@ -761,7 +768,7 @@ For one developer; the units could also run as one more wave of parallel units, 
 | --- | --- | --- |
 | Shared contracts | Transcript schemas with descriptions, export columns, REST types, generated docs | 1–2 days |
 | Engines and models | `AsrEngine` interface; sherpa-onnx adapter (tokens to words, hotwords); whisper.cpp adapter; `config/transcription.json` with model files and SHA-256; a script that fetches and verifies models before the study | 2–3 days |
-| Pipeline | Batching, VAD, clock mapping, safety nets, dedup, square normaliser, name replacement | 3–4 days |
+| Pipeline | Batching, VAD, clock mapping, safety nets, dedup, cell-name normaliser, name replacement | 3–4 days |
 | Storage and GDPR hooks | Migration (three tables), erasure, session deletion, backup and verify, export register for documents | 2 days |
 | Renderers | Markdown, HTML, PDF, DOCX, SRT, WebVTT, JSON, ELAN, TextGrid, NVivo table, f4 text; golden-file tests | 3–4 days |
 | DATABASE UI | Transcription panel, progress, quality table, downloads, name review | 2–3 days |
@@ -782,7 +789,7 @@ For one developer; the units could also run as one more wave of parallel units, 
 9. **Fairness check:** is a self-rated English-proficiency question acceptable in the demographics (it adds data), or is the per-seat WER spread enough?
 10. **Quotes:** will verbatim quotes appear in the thesis, and does the consent text cover that?
 11. **Thresholds:** who signs off the acceptance thresholds in § 10.4, and when?
-12. **Rule sets:** will proposals be able to target another seat's lever? That decides whether the `◇` markers are built.
+12. **Rule sets:** settled by the water game. In the separated condition every proposal is aimed at another seat's power (`forSeat`), so the `◇` markers are needed.
 
 ## 12. Sources
 

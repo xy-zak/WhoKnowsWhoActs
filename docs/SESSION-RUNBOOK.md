@@ -27,19 +27,19 @@ The facilitator manager has three tabs, in order of use:
 | Tab | What it is for |
 | --- | --- |
 | **[1] SETUP / LIVE** | One tab with two faces. **SETUP** walks you through eleven steps, stacked as collapsible panels (an accordion): the current step is open, finished steps collapse into a one-line summary. After *Start onboarding* the tab flips to **LIVE**, and a green **● LIVE** indicator appears in the top bar; click it to come back from any tab. |
-| **[2] REPLAY** | Watch any recorded session again. Play shows every propose/decide action for 1 s and pauses at the end of each round (about 2 minutes for a default session of 3 × 4 × 10 actions); the slider and ⏮/⏭ move event by event or action by action. |
+| **[2] REPLAY** | Watch any recorded session again. Play shows every proposal, planned use and lock-in for 1 s and pauses at the end of each round; the slider and ⏮/⏭ move event by event or action by action. |
 | **[3] DATABASE** | Sessions (resume, replay, export, key sheet, takedown-card PDFs, **delete**), exports, takedown/erasure, erasure and deletion registers. A switch at the top picks **Participants** (`data/wkwa.db`) or **Simulations** (`data/wkwa-sim.db`). Hover any button to see what it does. |
 
 ```mermaid
 flowchart TD
   A["npm start<br/>type the database passphrase"] --> S1
   subgraph SETUP["SETUP tab: 11 steps as an accordion, one open at a time"]
-    S1["01 Scenario"] --> S2["02 Rounds"] --> S3["03 Who plays"] --> S4["04 Seats and visibility"] --> S5["05 Onboarding"] --> S6["06 Tags and notes"] --> S7["07 CREATE session"]
-    S7 --> S8["08 Connect and bind<br/>on 4 PCs: the welcome page, port 8080<br/>Join live session, accept the certificate warning once"] --> S9["09 Labels<br/>pairing: aligned or D1–D6<br/>saved at once"] --> S10["10 Print the key sheet"] --> S11["11 Start onboarding"]
+    S1["01 Scenario<br/>boards, skin, order of the conditions"] --> S2["02 Rounds"] --> S3["03 Who plays"] --> S4["04 Seats and visibility"] --> S5["05 Onboarding"] --> S6["06 Tags and notes"] --> S7["07 CREATE session"]
+    S7 --> S8["08 Connect and bind<br/>on 4 PCs: the welcome page, port 8080<br/>Join live session, accept the certificate warning once"] --> S9["09 Labels<br/>which seat holds which power<br/>saved at once"] --> S10["10 Print the key sheet"] --> S11["11 Start onboarding"]
   end
   S11 --> L1
   subgraph LIVE["LIVE tab: lifecycle stepper + NEXT panel"]
-    L1["Onboarding<br/>consent, about you, briefing<br/>audio: mic check, calibration"] --> L2["Round 1"] --> L3["Round 2"] --> L4["Round 3"] --> W
+    L1["Onboarding<br/>consent, about you, briefing<br/>audio: mic check, calibration"] --> L2["Practice<br/>1 round, practice board<br/>optional"] --> L3["Setup 1<br/>3 rounds on board A or B<br/>aligned or separated"] --> L4["Setup 2<br/>3 rounds on the other board<br/>the other condition"] --> W
     W["Wrap-up popups:<br/>1 takedown cards, 2 export, 3 close"]
   end
   W --> D["DATABASE: move the export to institutional storage<br/>lock away the key sheet, back up"]
@@ -49,18 +49,22 @@ flowchart TD
 
 **Keyboard.** `1` `2` `3` switch tabs, `N` next action, `P` pause/resume, `D` display settings, `T` colours (Latte → Mocha → High contrast), `F` font (JetBrains Mono → OpenDyslexic → System font), `S` text size (Small ↔ Large), `A` animations on/off, `?` help. In a setup step `Enter` moves to the next step; in popups `Enter` is the primary action and `Esc` closes. The setup draft is kept in your browser.
 
-Approximate timing: 30 min setup, about 10 min onboarding, the rounds, 10 min wrap-up.
+Approximate timing: 30 min setup, about 10 min onboarding, the rounds (seven by default, each at most 4 minutes with the default time limit, plus the summaries between them), 10 min wrap-up.
+
+**The game in one paragraph** (full rules: [GAME-RULES.md](GAME-RULES.md)). Four players manage water on a shared 6 × 6 map. Each person keeps one **power** for the whole session (water board, water company, nature fund, farm advisory in the `water` skin). The session runs in **stages**: an optional **Practice** round, then **Setup 1** and **Setup 2**, each on its own board. Each stage gives every seat a knowledge **layer**: in the *aligned* setup the layer of its own power, in the *separated* setup the layer another seat needs. Each round, players see the weather, talk, propose and plan two uses, then **lock in**; all uses take effect at once. Players only ever see "Practice", "Setup 1" and "Setup 2", never the condition.
 
 ## 2. Once, before the study
 
 - [ ] **Ethics approval** obtained, with the approved texts in place:
   - `config/consent.md` (information letter) and `config/consent.json` (checkbox statements). **Bump `version`** whenever the text changes. Each `## ` section of `consent.md` becomes one fold-out sub-section of the consent screen, and needs **exactly one** statement in `consent.json` whose `"section"` is that heading. Creating a session checks this: a section without exactly one statement, or a statement without a section, is an error.
   - `config/demographics.json` (questions; every question offers `prefer_not_to_say`)
-  - `config/briefing.md` (game instructions)
+  - `config/briefing.md` (game instructions). It is written with placeholders that are filled in when a session is created: the skin's names (`{{skin.powers.Pa.name}}`), the rules' numbers (`{{numbers.collapseLine}}`) and the session's settings (`{{config.game.roundsPerCondition}}`). What participants read is the composed text (its hash is logged with `BriefingAcknowledged`), so read it once for every skin you use, for example in a pilot session. A placeholder that names nothing stops **CREATE SESSION** with an error, so a typo never reaches a participant.
   - `config/study.json`: title, researcher, contact e-mail, retention statement and takedown text. These are shown on the consent screen, the end screen and the takedown cards.
-- [ ] **Scenario** ready in `scenarios/<id>/`: `scenario.json` (board size and one view per K label `Ka`–`Kd`) and `scores.json` (the starting score of every sub-square, 0–10). The demos are `demo` (10 × 10 squares) and `demo-small` (5 × 5). Setup step 01 shows a preview of the starting scores, and lists errors under the scenario. Format: [GAME-RULES.md § 11](GAME-RULES.md#11-starting-scores-and-scenarios).
+- [ ] **Boards** ready. A scenario is the set of boards one group plays: `scenarios/<id>/scenario.json` names a **practice board** and two matched boards, **A** and **B**, each in its own board file (the starting map and all four layers). The study's scenario is `let-in`; its boards are generated from fixed seeds by `npx tsx scripts/boards.ts` (`--check` fails if the files on disk differ). Setup step 01 previews each board with its layers and start health, and lists a broken scenario with its error. Format: [GAME-RULES.md § 10](GAME-RULES.md#10-board-files-and-scenarios). **The let-in boards meet the design's constraints (AR-28, AR-29), but the balance checks (V1–V10) still need agent runs.**
+- [ ] **Skins** in `config/skins/<id>.json`: `water` (the themed version) and `abstract` (the reference version: Player A–D, F and N cells). A skin holds every name players see and nothing else; its file name must be its id. A skin that does not load is left out of step 01's list, and the server log says why at start. Format: [GAME-RULES.md § 11](GAME-RULES.md#11-skins).
 - [ ] **Audio texts, if you record audio** (see [§ 11](#11-sessions-with-audio)): the audio section of `config/consent.md` and its required audio item in `config/consent.json` (`"section": "Audio recording"`) approved by your ethics committee, and the mic-check phrase and calibration sentences in `config/audio.json`. The retention and withdrawal wording is still a `[placeholder]` until decided.
-- [ ] **Default session settings** in `config/session.default.json`: rounds, quotas, visibility, onboarding, `audio` (off by default). They pre-fill the setup wizard and can be changed per session.
+- [ ] **Default session settings** in `config/session.default.json`: the layout of the game (`game`: practice round, order of the conditions, separated pairing, boards order, rounds per setup, skin), the rounds (2 uses per player, unlimited proposals, 240 s time limit), visibility, onboarding, `audio` (off by default). They pre-fill the setup wizard and can be changed per session.
+- [ ] **Balancing plan** across groups: which groups play Setup 1 *aligned* and which *separated*, and which play board A first. Both are set per session in step 01. The separated pairing (D1–D6) stays the same for every group.
 - [ ] **Software installed** on the facilitator laptop: `npm install && npm run build`. Run `npm test` once; it should be all green.
 - [ ] **Database passphrase chosen**, at least 5 random words. Store it in a password manager and/or a sealed envelope held by your supervisor. A lost passphrase means lost data: there is no recovery.
 - [ ] **Dry run** with bots: `npm start`, then `npm run bots -- --count 3` in a second terminal (for an audio session add `--audio`, which makes the bots pass the mic check and upload synthetic audio; start the server with `WKWA_SPEECH_MODEL=off npm start` then, because the speech model finds no speech in the bots' synthetic sound). Play the fourth seat yourself on another device. Tag practice sessions `pilot` (step 06), or use a separate data directory (`WKWA_DATA_DIR=data-pilot npm start`).
@@ -91,13 +95,13 @@ Approximate timing: 30 min setup, about 10 min onboarding, the rounds, 10 min wr
 
 | Step | What to check |
 | --- | --- |
-| **01 Scenario** | The map (board size) and its starting scores. Use the preview's knowledge-type selector to check each type's scores; **Start** is the map score before any action. **Game rules** names the rule set ([GAME-RULES.md](GAME-RULES.md)); it can only be changed when more than one exists. |
-| **02 Rounds** | Number of rounds, rule (quotas or facilitator-ended), quotas per player, optional time limit, how the next round starts, per-round overrides. |
+| **01 Scenario** | The boards and how this group's session is laid out ([GAME-RULES.md § 2](GAME-RULES.md#2-a-session-practice-setup-1-setup-2)). Pick the scenario (`let-in`: the practice board and boards A and B). **Game rules** names the rule set; it can only be changed when more than one exists. **Skin**: `water` or `abstract`, the names players see. **Order of the conditions**: Setup 1 aligned or separated. **Separated pairing**: one of the six 4-cycles D1–D6, the same for every group. **Boards**: Setup 1 on board A or on board B. Balance the order and the boards across groups (§ 2). **Rounds per setup** (3) and **Practice round** (ticked by default: 1 aligned round on the practice board). A callout lists every stage with its rounds, board and condition. The preview on the right shows each board (pick it above the map) with the layers you tick, its start health and the map legend. |
+| **02 Rounds** | **Uses per player per round** (1–5, default 2; the same for every seat), **Proposals per player** (default unlimited), **A round ends when** (*every player has locked in*, or *the facilitator ends it*), **Time limit** (default 240 s; when it runs out, what each player planned is locked in; paused time does not count; empty means no limit), **Next round starts** (by you, or automatically after a delay) and per-round overrides (JSON, by round number: rounds are numbered through the session, so with a practice round Setup 1 is rounds 2–4). |
 | **03 Who plays** | *Real participants* (the normal case) or *Simulated players* (agents). For simulated players this step also holds the agents' policy, pace and seed; see [§ 8](#8-simulated-sessions). |
-| **04 Seats & visibility** | The number of seats, how map views are assigned (*follows the K label*, or *chosen per seat* in step 09) and what players see about each other. Display settings (colours, font, text size, animations) are **not** set here: each participant chooses them with the **DISPLAY** button on their screen, and they are not recorded. |
+| **04 Seats & visibility** | The number of seats and what players see about each other: which seat made each proposal (and each use, in the round summary), their own K/P labels, and other seats' knowledge layers (powers are always shown). Display settings (colours, font, text size, animations) are **not** set here: each participant chooses them with the **DISPLAY** button on their screen, and they are not recorded. |
 | **05 Onboarding** | Consent, demographics, briefing. Turning consent off asks for confirmation: only for tests without participants. **Record audio** (needs consent, and turns itself off with it) adds the audio section to the consent form and the **Mic check & calibration** step after the briefing. It warns when the server runs plain HTTP, because browsers then block the microphone. See [§ 11](#11-sessions-with-audio). |
 | **06 Tags & notes** | Comma-separated **tags** (e.g. `pilot, condition-A`). They label the session in DATABASE and the exports. **Never use names.** |
-| **07 Create session** | Check the one-line summaries of the collapsed steps above (click a step to change it). **CREATE SESSION** writes the settings into `SessionCreated`; steps 01–07 are then locked (■). An error in the settings (for example in the consent texts) shows here instead. |
+| **07 Create session** | Check the one-line summaries of the collapsed steps above (click a step to change it). **CREATE SESSION** writes the settings into `SessionCreated`; steps 01–07 are then locked (■). An error in the settings (for example in the consent texts, or a briefing placeholder that names nothing) shows here instead. |
 
 The draft is kept in your browser until you create the session, so a reload loses nothing.
 
@@ -106,7 +110,7 @@ The draft is kept in your browser until you create the session, so a reload lose
 | Step | What to do |
 | --- | --- |
 | **08 Connect & bind** | On each PC, open the **welcome page** `http://<laptop-ip>:8080/` (the step lists the addresses) in full-screen (F11) and click **Join live session**. It leads to the game page `https://<laptop-ip>:3000/` (also listed). The browser shows a **certificate warning** there once; the welcome page has already told the participant what to click, so just help if needed ([§ 10](#10-https-and-the-certificate-warning)). The step shows the certificate fingerprint to compare. Each screen then shows **CLIENT N**. Bind each client to a seat. The step is done when it shows `[4/4 seats bound]`. For a test without people, click **Fake player** next to a seat instead ([§ 9](#9-testing-without-people-fake-players)). |
-| **09 Labels** | Each seat keeps its **K**: seat 1 holds Ka, seat 2 Kb, and so on. You only choose the **K–P pairing**: *Aligned* (Ka–Pa, Kb–Pb …) or *Dissociated*, one of the six fully dissociative pairings D1–D6 (no seat holds the same letter, no two seats mirror each other). Choosing *Dissociated* draws one of D1–D6 at random (seed logged); a dropdown then lets you pick a specific one. Every choice is **saved at once** (`LabelsAssigned`): there is no save button. The K×P matrix shows the result, with the seat (seat dot and **SEAT n**) and its map view on each K row; when views are chosen per seat, pick each seat's view in its row (the labels are saved once every seat has one). **P is derived from the pairing**, never chosen per seat. The pairing number is stored with the labels and in the exports; see [DATA-TYPES.md § Label pairings](DATA-TYPES.md#label-pairings). With view assignment "follows K", the K label also selects which scores the seat sees. The P label decides which sub-square the seat acts on (Pa → Ka …; [GAME-RULES.md § 3](GAME-RULES.md#3-what-a-player-can-act-on)). |
+| **09 Labels** | Which seat holds which **power** (P). A person keeps their power for the whole session. **Seat order** gives seat 1 the first power (Pa), seat 2 the second, and so on; **Shuffle** draws a random order (seed logged); or pick a power in a seat's select (taking a power another seat holds swaps the two). Every choice is **saved at once** (`LabelsAssigned`): there is no save button. The step is done once every seat has a power. Below, a table shows the **layer** (K) each seat gets in every stage: the layer of its own power in Practice and in the aligned setup, the layer of another seat's power in the separated one (the pairing from step 01). You never choose the layers: they follow from the powers and the conditions. See [GAME-RULES.md § 4](GAME-RULES.md#4-powers-and-knowledge-layers) and [DATA-TYPES.md § Label pairings](DATA-TYPES.md#label-pairings). |
 | **10 Key sheet** | *Print key sheet*, then tick "printed and stored separately". Write names on it **by hand** as participants arrive; names never go into the software. |
 | **11 Start onboarding** | A final checklist. **Seat the participants first**, then *START ONBOARDING*. Seats lock, players go to consent → about you → briefing (→ mic check & calibration in audio sessions), and the tab flips to **LIVE**. |
 
@@ -116,7 +120,7 @@ Reopen a finished step by clicking its header (steps 01–07 are locked once the
 
 **What players see in onboarding.** The **consent** screen shows the study and contact details, then the information letter as fold-out sections, one at a time, each confirmed by one statement. Ticking a section's box confirms it, folds it up and opens the next; a participant can reopen any section. The optional section (*Future research*) also has **Continue without**. **I agree — continue** only becomes available once every section has been gone through and every required box is ticked. Then come **about you** (the questionnaire), the **briefing** and, in audio sessions, **mic check & calibration** ([§ 11.2](#112-onboarding-mic-check-hold-mic-check-calibration)).
 
-The top of LIVE shows the **lifecycle**: `ONBOARDING ─ ROUND 1 ─ ROUND 2 ─ ROUND 3 ─ WRAP-UP`. Below it, **NEXT** always says what happens next:
+The top of LIVE shows the **lifecycle**, one step per round: `ONBOARDING ─ PRACTICE ─ S1 R1 ─ S1 R2 ─ S1 R3 ─ S2 R1 ─ S2 R2 ─ S2 R3 ─ WRAP-UP` with the defaults (S1 = Setup 1, R1 = round 1 of that setup). Below it, **NEXT** always says what happens next. Unlike the players, you see the condition of each setup in brackets:
 
 | NEXT says | Do |
 | --- | --- |
@@ -124,33 +128,51 @@ The top of LIVE shows the **lifecycle**: `ONBOARDING ─ ROUND 1 ─ ROUND 2 ─
 | "Seat 3 declined consent" | **Withdraw** that seat (Seats panel) to continue with fewer players, or abort and set up again. In an audio session the mic checks stay on hold until you do. |
 | "Waiting for the mic check of seat 3", or a hint that the mic checks are held | Audio sessions: nobody can start a mic check until every real seat has finished the briefing. Wait, or withdraw a decliner ([§ 11](#11-sessions-with-audio)). |
 | "Waiting for seat 2 to say they are ready for the calibration", with "Ready for the calibration: seat n ✓ ready / waiting" | Audio sessions: every mic check is done, and each recorded player clicks **I'm ready for the calibration** on their screen. The calibration then **starts by itself**; there is no start button ([§ 11](#11-sessions-with-audio)). |
-| "Everyone is ready" → **START ROUND 1** (`N`) | Start the round. |
-| "Round 1 of 3 in progress · 14/40 actions · 4:12" | Monitor. **PAUSE** (`P`) if needed; *End round now* forces the end. |
-| "Round 1 complete" → **START ROUND 2** (`N`) | Start the next round (or it starts automatically if auto-advance is on). |
+| "Everyone is ready" → **START PRACTICE ROUND** (`N`), or **START SETUP 1 · ROUND 1 OF 3 (ALIGNED)** without a practice round | Start the first round. Its stage starts with it, on its own board. |
+| "Setup 1 · round 1 of 3 (aligned) in progress · 3/4 locked in · 5 proposals · 1:12 · 2:48 left" | Monitor. **PAUSE** (`P`) if needed. **End round now** locks in every seat that has not locked in yet, with what it planned (an empty use is a pass), and resolves the round. |
+| "Practice round complete" → **START SETUP 1 · ROUND 1 OF 3 (ALIGNED)** (`N`) | Start the next round, or the next stage (or it starts automatically if auto-advance is on). See *Between rounds* and *Between setups* below. |
 | "Game complete" → **WRAP UP SESSION** (`N`) | Go to § 4.5. |
+
+With the default settings a round resolves by itself as soon as every active seat has locked in, or when its 240 s run out (then every seat's plan is locked in as it stands).
+
+**What players see in the game** (who sees what: [GAME-RULES.md § 8](GAME-RULES.md#8-what-players-see)):
+
+The game screen is laid out as a table ([AESTHETIC-RULES.md § 12](AESTHETIC-RULES.md#12-the-game-screen-a-table)):
+
+- **Round track** at the top: the stage and round (`Setup 1 · round 2/3`, with a pip per round), the steps of a round (*Weather* → *Talk & propose* → *Plan your uses 1/2* → *Lock in* → *Results*, the current one highlighted) and the time left, large.
+- **Left:** **system health** written large, with what it means now (below the collapse line: everyone would lose this setup), the three bars with the collapse line and the lowest one marked, and their own score (only they see it until the stage ends). **Around the table**: the other three roles with their badge (the power's colour and icon), *planning* / *locked in* (never what they chose) and what each proposed this round; pointing at a proposal outlines its cells on the map.
+- **The board** (the map): every cell shows its land (farm or tree icon), its water as one droplet per level with the level as a small number, this round's weather (rain `+1`, sun `−1`), ✕ for nature lost for good and ◆ for bought land, and at the bottom one chip per role: their own chip says what their plan does there, the others are grey `?` (hatched where someone proposed a use). Droplets the cell is gaining or losing by the end of the round (weather + standing rule + their own plan) are drawn lightly filled or hollowed, with `3→2` next to the level. Each province has a banner with its standing rule (`▼ DRAIN −1`, `■ HOLD ±0`, `▲ LET IN +1`). Their own layer is drawn in its colour. Uses are pieces: a pump on a well, a fence round a parcel, an arrow along a campaign's line, a pill in a province's banner for a rule; dashed when proposed (with the proposer, `S3`), solid when planned (with the slot number), thick once locked in.
+- **The cell card:** clicking a cell opens its card on the board: the sum for next round (level now + weather + rule + their plan ± the others = heading for), what their layer says about the cell, and two buttons, **Plan here** (`D`) for their own power and **Propose for …** (`P`) for the role their layer fits. Choosing one shows its options (which use, rule, line or advice; for a parcel they click the second cell), **Plan as use n** / **Propose** (`Enter`) and **Back** (`Esc`).
+- **Right:** their **role card** (the power, what one use does, the layer they hold and whose role it fits: "tell them, and propose uses for them" when it is someone else's). **Your uses this round**: one card per use with **Change** and clear, the primary **Lock in** button (it asks first: locking in is final for the round), and **Proposed for you**, each with **Plan this** to plan it as the next empty use.
+- At the start of each stage a popup names the new map, their role and their new layer and whose role it fits; **Got it** closes it.
+
+**Between rounds.** When a round resolves, every player gets a **round summary** popup: system health before → after, the bars, their own points and every use of the round. **Look at the map** closes it: the board then shows each changed cell's level before → after and every use of the round as a piece, and the right-hand card lists the results; its **Round summary** button opens the popup again. Its footer says they are waiting for you. In LIVE, the **Result of …** panel shows the bars, every seat's uses with their effects, and each seat's points this round and so far. Start the next round with `N`: the map carries over and plans start empty.
+
+**Between setups.** After the last round of a stage, the server checks the collapse line once and reveals every private score. The round summary (and your **Result of …** panel) then starts with the stage's result: health against the collapse line (below it, everyone lost that stage, whatever their score) and every seat's score. The next round starts the next stage: a fresh board, every province back on its starting rule, scores back at 0, and every seat gets its layer for the new condition. A popup at the start of the stage tells the players which layer they now hold and whose role it fits. Players are never told the condition.
 
 While a round runs, watch:
 
-- **Seats**: quota bars `▰▰▱▱▱`, `[UNFOCUSED]`, `[TAB HIDDEN]`, `[IDLE]`, latency, reconnects. In audio sessions also the **Mic** column and the status bar's `mics 3/4` ([§ 11](#11-sessions-with-audio)).
-- **Composite map**: every sub-square's score (or one knowledge type's, or none), the marks of all seats and the **map score**. Click a square to compare its four sub-squares: score now and at the start, which seat sees and which seat acts on each, and the actions on it.
-- **Player views**: exactly what each player sees, with their live hover position.
-- **Timeline**, **Event log** (filter by type or seat; click a row for the full event) and **Live telemetry**.
+- **Seats**: each seat's **Power** and **Layer**, and **This round**: proposals made, uses planned, and `[LOCKED]` (with *time limit* or *facilitator* when not the player) or `[PLANNING]`. Also `[UNFOCUSED]`, `[TAB HIDDEN]`, `[IDLE]`, latency, reconnects. In audio sessions also the **Mic** column and the status bar's `mics 3/4` ([§ 11](#11-sessions-with-audio)).
+- **Composite map**: what no single player sees. Tick which layers to draw (one checkbox per layer) and **plans** for every seat's planned uses (dashed) and locked-in uses (solid); proposals are hatched. The health bars sit above the map. Click a cell to see everything about it: land and water (now and at the start of the stage), the province's rule, all four layers, the proposals that touch it this round (each with **Withdraw**) and the planned uses that touch it.
+- **Player views**: each player's map as they see it (their layer, the proposals, their own plan), with their power, layer, live hover position and score.
+- **Timeline** (a mark per proposal and locked-in use, coloured by power), **Event log** (filter by type or seat; click a row for the full event) and **Live telemetry**.
 
 **Tools:**
 
 - **Broadcast** a message to every screen.
 - **Add note** for anything noteworthy. **Never type names.**
 - **Pause recording** (audio sessions): stops every microphone for everyone until you resume ([§ 11](#11-sessions-with-audio)).
-- **Edit labels** (only during onboarding and between rounds): the same pairing editor as step 09. Each change is saved at once; **Done** closes the popup.
-- **End game early** and **Abort session**.
-- **Revoke** an action from the event log or the square panel (current round only). The seat gets its quota back and the scores are put back as if the action had never happened; the original event stays in the log.
+- **Edit powers** (only before round 1, during onboarding): the same editor as step 09. Each change is saved at once; **Done** closes the popup. Once the game has started, every person keeps their power.
+- **End game early** (ends the current round without resolving it) and **Abort session**.
+- **Withdraw** a proposal from the event log or from the composite map's cell panel (current round only). It disappears for everyone and the seat gets the proposal back; the original event stays in the log.
+- **Unlock** a seat that has locked in (Seats panel, before the round resolves), for a misclick. Its locked-in uses are undone (the events stay in the log), its plan stays, and the player can change it and lock in again.
 
 Every destructive action asks for confirmation in a popup.
 
 ### 4.5 Wrap-up (three popups)
 
 0. **Audio check (audio sessions):** the top of every wrap-up step says *All audio uploaded*, or which seat is still uploading, which track was interrupted, or that no audio was recorded ([§ 11](#11-sessions-with-audio)). Keep those browsers open until it is clear.
-1. **Takedown cards:** every player's screen shows their participant code. Download each seat's **Card PDF** (A6), print it and give it to that participant, then tick "Cards are handed out". Delete the downloaded PDFs after printing (they contain the codes).
+1. **Takedown cards:** every player's end screen shows the result of the last stage (health against the collapse line, every seat's score) and their participant code. Download each seat's **Card PDF** (A6), print it and give it to that participant, then tick "Cards are handed out". Delete the downloaded PDFs after printing (they contain the codes).
 2. **Export:** *Export session* writes the pseudonymised export; the path is shown.
 3. **Close:** archives the session (the button reads *Close anyway* while uploads are still pending). The tab flips back to **SETUP** for the next session, and the finished session appears in DATABASE and REPLAY.
 
@@ -174,12 +196,16 @@ Debrief participants as your protocol requires.
 
 | Situation | What happens | What to do |
 | --- | --- | --- |
-| A player's browser was **reloaded or closed** | The seat is kept (the browser holds a reconnect token). During a round the game auto-pauses. | Re-open the player URL on the same PC; it re-joins the same seat. Then **RESUME** (`P`). |
+| A player's browser was **reloaded or closed** | The seat is kept (the browser holds a reconnect token), and so are its planned uses (they are on the server). During a round the game auto-pauses. | Re-open the player URL on the same PC; it re-joins the same seat. Then **RESUME** (`P`). |
 | A player PC **lost the network** | `PlayerDisconnected` and an auto-pause; the player sees "Connection lost" | Fix the connection; the page reconnects by itself. Then **RESUME**. |
 | **Wrong client** bound (step 08) | — | **Unbind** it and bind the right one. Harmless before onboarding. |
-| A participant **leaves** mid-game | — | **Withdraw** their seat (Seats panel). Rounds complete without them. |
-| **Misclick** by a player | Visible to everyone | **Revoke** it (event log or square panel, current round only). |
-| **Server crashed** or laptop restarted | Events up to the crash are stored | `npm start` again and type the passphrase. The session resumes, browsers re-claim their seats, and the tab shows LIVE. Then **RESUME**. A round time limit keeps counting the downtime; end the round if needed. |
+| A participant **leaves** mid-game | — | **Withdraw** their seat (Seats panel). Rounds resolve without them: their power is not used from then on. |
+| A player **proposed by mistake** | Everyone sees the proposal; it changes nothing on the map | **Withdraw** it (event log or the composite map's cell panel, current round only). |
+| A player **locked in by mistake** | Their uses are final for the round; the others only see *locked in* | **Unlock** the seat (Seats panel) while the round is still running; the player changes the plan and locks in again. If they were the last to lock in, the round has already resolved and cannot be undone: add a note. |
+| A round ends with **planned but not locked-in uses** | The time limit ran out, or you clicked **End round now** | Expected: what each seat had planned was locked in (empty slots are passes). The Seats panel and the event log say who locked them in (`time_limit` or `facilitator`). |
+| **Server crashed** or laptop restarted | Events up to the crash are stored | `npm start` again and type the passphrase. The session resumes, browsers re-claim their seats, and the tab shows LIVE. Then **RESUME**. A round time limit keeps counting the downtime: if it ran out, the round resolves as soon as the server is back, with every seat's plan locked in. |
+| **CREATE SESSION** fails with "Briefing: '{{…}}' names nothing …" | A placeholder in `config/briefing.md` is misspelt, or names something the skin or the rules do not have | Fix the placeholder ([GAME-RULES.md § 11](GAME-RULES.md#11-skins)) and create again. The briefing is read fresh at every create: no restart needed. |
+| Step 01 shows the scenario **with an error**, or a skin is missing from **Skin** | A board file is missing or broken (sizes, characters, well sites, nature starting Parched), or a skin file does not load | Read the error under the scenario; regenerate the let-in boards with `npx tsx scripts/boards.ts`, or fix the file. For a skin, the server log at start says why it was left out. |
 | **"Wrong passphrase"** at start | The server refuses to open the database | Retype it, paying attention to keyboard layout and caps lock. |
 | Welcome page or game page **does not load** | — | See [NETWORKING.md § troubleshooting](NETWORKING.md#13-troubleshooting): firewall (TCP 8080 and 3000), wrong IP, Wi-Fi client isolation, `http://` typed instead of `https://` for the game page (the welcome page is plain `http://…:8080`). Step 08 lists the URLs of every network interface. |
 | Welcome page shows no **Join live session** button | No session with real participants is open yet (it appears from the lobby to the last round) | Create the session (step 07); the page checks every 2 s and shows the button by itself. A simulated session never shows it. |
@@ -200,14 +226,15 @@ Debrief participants as your protocol requires.
 **Before participants arrive**
 - [ ] Network up; `npm start`; passphrase entered
 - [ ] Steps 01–07 done (scenario, rounds, who plays, seats, onboarding, tags) → session created
+- [ ] Step 01: skin, order of the conditions and boards order as planned for this group (§ 2), practice round on or off
 - [ ] Audio sessions: Record audio ticked in step 05, room closed and a sign on the door, free disk space checked, a wired USB headset plugged into every player device
-- [ ] Step 08: welcome page → **Join live session** on each PC, 4 clients bound (certificate warning accepted on each) · Step 09: pairing chosen · Step 10: key sheet printed
+- [ ] Step 08: welcome page → **Join live session** on each PC, 4 clients bound (certificate warning accepted on each) · Step 09: a power for every seat · Step 10: key sheet printed
 
 **With participants**
 - [ ] Names written on the key sheet (by hand)
 - [ ] Step 11: onboarding started (tab shows LIVE)
 - [ ] Audio sessions: headsets on → everyone through the briefing → all mic checks done → everyone clicked *I'm ready for the calibration* → calibration done, every margin 12 dB or more (or skipped with a reason) → *mics 4/4*
-- [ ] All seats ready → round 1 … round N
+- [ ] All seats ready → Practice → Setup 1 (rounds 1–3) → Setup 2 (rounds 1–3); each round resolves when everyone has locked in or the time runs out
 - [ ] Wrap-up 1: takedown cards handed out
 
 **Wrap-up**
@@ -235,15 +262,15 @@ flowchart TD
 | Step | What is different |
 | --- | --- |
 | **03 Who plays** | Choose **Simulated players**. Pick the **policy** for every seat (and, if you like, a different one per seat), the **pause** before each agent's turn (*Watchable* 0.8–2.5 s, *Quick*, *As fast as possible*, or custom), and a **seed**. Leave the seed empty to draw one; it is logged either way. Policy parameters go in the JSON box (the table under it lists them). The collapsed step reads *simulated · policy · pause*. |
-| **04 Seats & visibility** | As usual: seats, map views, what the agents see. |
+| **04 Seats & visibility** | As usual: seats, what the agents see. |
 | **05 Onboarding** | Skipped (`–`): agents have no consent, demographics or briefing. |
 | **07 Create session** | Creates the session in the *simulation database*. The session id starts with `SIM-`. |
 | **08 Simulated players** | Nothing to do: every seat already has an agent. No URLs, clients or participant codes. |
-| **09 Labels** | As usual. The agents see their own K/P labels only if the session shows them to players. |
+| **09 Labels** | As usual: which seat holds which power. Each agent gets its layer per stage, like a player. |
 | **10 Key sheet** | Skipped (`–`): no participants. |
-| **11 Start simulation** | Locks the seats and starts round 1 at once; the tab flips to **LIVE**, with a **SIMULATION** tag in the top bar. |
+| **11 Start simulation** | Locks the seats and starts round 1 (the practice round, if it is on) at once; the tab flips to **LIVE**, with a **SIMULATION** tag in the top bar. |
 
-In **LIVE** everything works as in a real session: the composite map, the mirrors (what each agent sees), pause/resume, end round, revoke, withdraw a seat (the agent stops), edit labels between rounds. The next round starts by your click or automatically, as set in step 02. If a policy keeps failing, its agent stops and a note in the event log says why. **Wrap-up** has two popups: export (to `exports/simulations/`) and close. There are no takedown cards.
+In **LIVE** everything works as in a real session: the composite map, the mirrors (what each agent sees), pause/resume, end round, withdraw a proposal, unlock a seat, withdraw a seat (the agent stops). The powers cannot be changed: round 1 starts with the simulation. The next round starts by your click or automatically, as set in step 02. If a policy keeps failing, its agent stops and a note in the event log says why. **Wrap-up** has two popups: export (to `exports/simulations/`) and close. There are no takedown cards.
 
 **Repeating a run.** With the pause set to *As fast as possible* (0 s), the same seed, settings and policy versions repeat exactly the same game. With longer pauses the agents' choices still follow the seed, but who acts first can vary slightly.
 
@@ -253,7 +280,7 @@ In **LIVE** everything works as in a real session: the composite map, the mirror
 
 ## 9. Testing without people: fake players
 
-To try a **real** session (consent screens, binding, LIVE, wrap-up, exports) without a group of people, let the server create **fake players**. A fake player is a test client that connects to the server like a player's browser and proposes and decides at random. You can mix them with real browsers, for example three fake players and yourself on the fourth seat.
+To try a **real** session (consent screens, binding, LIVE, wrap-up, exports) without a group of people, let the server create **fake players**. A fake player is a test client that connects to the server like a player's browser and proposes, plans its uses and locks in at random. You can mix them with real browsers, for example three fake players and yourself on the fourth seat.
 
 | Step | What to do |
 | --- | --- |

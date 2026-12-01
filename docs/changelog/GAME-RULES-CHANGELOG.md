@@ -2,6 +2,24 @@
 
 History of [GAME-RULES.md](../GAME-RULES.md). Newest first. How entries are written: [README.md](README.md).
 
+### 2026-11-29 · `c9be1c6` · Game UI as a table: board with droplets, forecast and power chips; cell card; round track; shared health; player mat
+
+- **Type:** Feature
+- **Change:** § 8 now describes the player's forecast (an implementation choice): level + weather + standing rule + the player's own plan, with the other roles unknown, computed in the browser from the player's own view and never recorded. § 11 names the skin's `mapIcons` field (themed or plain pictures).
+- **Reason:** The new game screen shows players where each cell is heading; the rules document says what it uses, that it reveals nothing new and that it is the same in both conditions.
+
+### 2026-11-29 · `9557147` · Docs for the water game: architecture, runbook, aesthetics, data, networking, transcription and README; change logs
+
+- **Type:** Bug fix
+- **Change:** § 11 now names the third kind of briefing placeholder, the session's settings (`{{config.game.roundsPerCondition}}`), and says that a placeholder naming nothing stops the session from being created.
+- **Reason:** The briefing written in `db88031` uses these placeholders, but the server did not pass the settings in, so creating a session failed; the fix and this sentence make the rule and the code agree.
+
+### 2026-11-29 · `db88031` · Docs and briefing for the water game: GAME-RULES rewritten, briefing composed per skin, generated docs
+
+- **Type:** Feature
+- **Change:** Document rewritten for the water game of the let-in branch (game design step AR-31): a session as practice, Setup 1 and Setup 2; the 6 × 6 map of farm and nature cells with water levels 1–5 in four provinces; the four powers and the four knowledge layers they need; a round (weather, plan, propose, lock in); the fixed resolution order with examples; the three bars, system health and the collapse line; what players see; board files, scenarios and skins; the code map and the data. The generated rule-set table now lists `let-in` v1 and every number of `LET_IN`.
+- **Reason:** The placeholder game of squares and sub-squares was replaced by the thesis game; the document must describe the rules actually played, and mark where a detail the design left open was decided in the implementation.
+
 ### 2026-11-20 · `00f87ef` · Docs: round rules are two functions, standardRules is a plain object, audio REST shapes are types (wave 1 drift)
 
 - **Type:** Risk mitigation

@@ -15,21 +15,25 @@ import {
   DatabaseExport,
   DiceFive,
   DoubleCheck,
+  Droplet,
   EditPencil,
   Expand,
   Eye,
   EyeClosed,
+  Farm,
   Fingerprint,
   Flask,
   Group,
   HalfMoon,
   Hashtag,
+  Heart,
   HelpCircle,
   Hourglass,
   InfoCircle,
   Journal,
   Key,
   Label,
+  Leaf,
   List,
   Lock,
   Map as MapIcon,
@@ -42,15 +46,20 @@ import {
   MultiplePages,
   NavArrowLeft,
   NavArrowRight,
+  OilIndustry,
   Pause,
+  PineTree,
   Play,
   Plus,
   Printer,
   Prohibition,
+  QuestionMark,
+  Rain,
   Refresh,
   Repeat,
   Reports,
   Search,
+  SeaWaves,
   Settings,
   ShieldCheck,
   SkipNext,
@@ -63,6 +72,7 @@ import {
   TextBox,
   Timer,
   Trash,
+  Trophy,
   Undo,
   User,
   UserPlus,
@@ -123,6 +133,18 @@ export const ICONS: Record<IconName, IconComponent> = {
   propose: MapPin,
   decide: DoubleCheck,
   revoke: Undo,
+  farm: Farm,
+  nature: PineTree,
+  water: Droplet,
+  wetter: Rain,
+  drier: SunLight,
+  rolePa: SeaWaves,
+  rolePb: OilIndustry,
+  rolePc: Leaf,
+  rolePd: Megaphone,
+  unknown: QuestionMark,
+  health: Heart,
+  score: Trophy,
   zoomIn: Plus,
   zoomOut: Minus,
   zoomReset: Expand,
@@ -174,6 +196,43 @@ export function Icon({ name, size = 16, label }: { name: IconName; size?: 16 | 2
       aria-hidden={label ? undefined : true}
       aria-label={label}
       role={label ? "img" : undefined}
+    />
+  );
+}
+
+/**
+ * An icon inside an SVG drawing (the map): placed at (x, y) with side `size` in the drawing's units,
+ * stroked in `color`. Same semantic names as <Icon>.
+ */
+export function SvgIcon({
+  name,
+  x,
+  y,
+  size,
+  color = "currentColor",
+  strokeWidth = 1.6,
+  className,
+}: {
+  name: IconName;
+  x: number;
+  y: number;
+  size: number;
+  color?: string;
+  strokeWidth?: number;
+  className?: string;
+}) {
+  const C = ICONS[name];
+  return (
+    <C
+      x={x}
+      y={y}
+      width={size}
+      height={size}
+      strokeWidth={strokeWidth}
+      color={color}
+      className={className}
+      aria-hidden
+      pointerEvents="none"
     />
   );
 }

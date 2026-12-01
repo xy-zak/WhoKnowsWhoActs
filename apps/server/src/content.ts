@@ -4,21 +4,24 @@ import path from "node:path";
 import {
   AUDIO_CONSENT_ITEM,
   AudioContentSchema,
+  BOARD_KEYS,
+  type BoardKey,
   ConsentFormSchema,
-  checkInitialScores,
+  composeBriefing,
   composeConsent,
   consentSections,
   DemographicsFormSchema,
-  K_LABELS,
+  type GameNumbers,
   type OnboardingContent,
   PREFER_NOT_TO_SAY,
-  regionsOf,
+  readScenarioBoards,
   type Scenario,
   ScenarioFileSchema,
   type ScenarioInfo,
-  ScoreMatricesSchema,
+  type SessionConfig,
+  type Skin,
+  SkinSchema,
   StudyConfigSchema,
-  scoresFromMatrices,
 } from "@wkwa/shared";
 
 export function sha256(text: string | Buffer): string {
@@ -28,35 +31,26 @@ export function sha256(text: string | Buffer): string {
 /* ─────────────────────────── Scenarios ─────────────────────────── */
 
 /**
- * Load `scenario.json` (+ its scores file): a grid board, one view per
- * knowledge type and the starting score of every sub-square. Throws with a
- * readable message when anything is missing or the sizes do not match.
+ * Load `scenario.json` and its three board files (practice, A, B). Throws with a readable message
+ * when a file is missing or a board is broken.
  */
 function loadScenario(dir: string): Scenario {
   const file = ScenarioFileSchema.parse(JSON.parse(readFileSync(path.join(dir, "scenario.json"), "utf8")));
-  for (const k of K_LABELS) {
-    if (!file.views[k])
-      throw new Error(`The scenario needs a view for every knowledge type; '${k}' is missing`);
+  const raw = {} as Record<BoardKey, unknown>;
+  for (const key of BOARD_KEYS) {
+    const f = path.join(dir, file.boards[key]);
+    if (!existsSync(f)) throw new Error(`Board '${key}': file ${file.boards[key]} not found`);
+    raw[key] = JSON.parse(readFileSync(f, "utf8"));
   }
-  const matrices = ScoreMatricesSchema.parse(
-    typeof file.scores === "string"
-      ? JSON.parse(readFileSync(path.join(dir, file.scores), "utf8"))
-      : file.scores,
-  );
-  const initialScores = scoresFromMatrices(file.board, matrices);
-  const problem = checkInitialScores(file.board, initialScores);
-  if (problem) throw new Error(problem);
+  const { files, boards } = readScenarioBoards(raw);
   const body = {
     id: file.id,
     title: file.title,
     version: file.version,
     description: file.description,
-    board: file.board,
-    views: file.views as Scenario["views"],
-    regions: regionsOf(file.board),
-    initialScores,
+    files,
   };
-  return { ...body, hash: sha256(JSON.stringify(body)) };
+  return { ...body, boards, hash: sha256(JSON.stringify(body)) };
 }
 
 export class ScenarioLibrary {
@@ -76,9 +70,8 @@ export class ScenarioLibrary {
           title: s.title,
           version: s.version,
           description: s.description,
-          board: s.board,
-          regionCount: s.regions.length,
-          viewIds: Object.keys(s.views),
+          board: s.boards.a.size,
+          boards: s.files,
         });
       } catch (e) {
         out.push({
@@ -87,8 +80,7 @@ export class ScenarioLibrary {
           version: "?",
           description: "",
           board: null,
-          regionCount: 0,
-          viewIds: [],
+          boards: null,
           error: String((e as Error).message),
         });
       }
@@ -112,6 +104,38 @@ export class ScenarioLibrary {
   }
 }
 
+/* ─────────────────────────── Skins ─────────────────────────── */
+
+/** The skins in config/skins/<id>.json (requirement T3: a skin is data, chosen per session). */
+export class SkinLibrary {
+  constructor(private readonly dir: string) {}
+
+  /** Every skin that loads (a broken one is left out; `problems` says why). */
+  list(): { skins: Skin[]; problems: Array<{ file: string; error: string }> } {
+    const skins: Skin[] = [];
+    const problems: Array<{ file: string; error: string }> = [];
+    if (!existsSync(this.dir)) return { skins, problems };
+    for (const f of readdirSync(this.dir)
+      .filter((x) => x.endsWith(".json"))
+      .sort()) {
+      try {
+        const skin = SkinSchema.parse(JSON.parse(readFileSync(path.join(this.dir, f), "utf8")));
+        if (`${skin.id}.json` !== f) throw new Error(`the file name must be ${skin.id}.json`);
+        skins.push(skin);
+      } catch (e) {
+        problems.push({ file: f, error: (e as Error).message });
+      }
+    }
+    return { skins, problems };
+  }
+
+  load(id: string): Skin {
+    const f = path.join(this.dir, `${id}.json`);
+    if (!/^[a-z0-9-]+$/.test(id) || !existsSync(f)) throw new Error(`Unknown skin '${id}'`);
+    return SkinSchema.parse(JSON.parse(readFileSync(f, "utf8")));
+  }
+}
+
 /* ─────────────────────────── Onboarding content ─────────────────────────── */
 
 /** Suffix of the consent form version in sessions that record audio (the text then has the audio section). */
@@ -119,7 +143,8 @@ const AUDIO_CONSENT_VERSION_SUFFIX = "+audio";
 
 /**
  * Load study info, consent form, demographics and briefing from config/ (and, for a session that
- * records audio, the mic check and calibration texts of `audio.json`). Loaded fresh whenever a
+ * records audio, the mic check and calibration texts of `audio.json`). The briefing is composed with
+ * the session's skin and the rules' numbers (composeBriefing), and hashed as composed. Loaded fresh whenever a
  * session is created or resumed, so edits apply without restarting the server.
  *
  * The consent form is composed for the session (`composeConsent`): the `<!-- if audio -->` blocks
@@ -128,7 +153,10 @@ const AUDIO_CONSENT_VERSION_SUFFIX = "+audio";
  * the study details, so the version and hash recorded in ConsentRecorded identify exactly what the
  * participant saw. Throws when a session with audio would not ask for the required audio item.
  */
-export function loadOnboardingContent(configDir: string, opts: { audio?: boolean } = {}): OnboardingContent {
+export function loadOnboardingContent(
+  configDir: string,
+  opts: { audio?: boolean; skin?: Skin; numbers?: GameNumbers; config?: SessionConfig } = {},
+): OnboardingContent {
   const audio = opts.audio === true;
   const read = (f: string) => readFileSync(path.join(configDir, f), "utf8");
   const study = StudyConfigSchema.parse(JSON.parse(read("study.json")));
@@ -147,7 +175,10 @@ export function loadOnboardingContent(configDir: string, opts: { audio?: boolean
   }
   // one sub-section per '## ' heading, each with its one statement: checked here, so a mismatch stops the session's creation
   consentSections(consent.markdown, consent.items);
-  const briefingMd = read(study.briefingMarkdownFile);
+  // the briefing names the skin's powers and layers ({{skin.powers.Pa.name}}, …) and the rules' numbers ({{numbers.collapseLine}}, …)
+  const briefingMd = opts.skin
+    ? composeBriefing(read(study.briefingMarkdownFile), opts.skin, opts.numbers, opts.config)
+    : read(study.briefingMarkdownFile);
   return {
     study,
     consent: {

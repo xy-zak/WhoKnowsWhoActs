@@ -5,7 +5,7 @@ export type { Bot };
 
 /**
  * Steps through the real UI, shared by the e2e specs and the screenshot scenarios: the
- * facilitator's setup walk, player PCs, onboarding, propose/decide, wrap-up. Specs call these
+ * facilitator's setup walk, player PCs, onboarding, plan / propose / lock in, wrap-up. Specs call these
  * instead of writing locators, so a UI change is fixed here once.
  *
  * The setup walk (`setupSession`) is driven by the expanded step's `data-step` key: each key
@@ -48,16 +48,27 @@ export const current = (fac: Page, key: string) =>
   expect(fac.locator(`.acc-step.current[data-step="${key}"]`)).toBeVisible();
 
 export interface Rounds {
-  rounds: number;
-  propose: number;
-  decide: number;
+  /** Uses of their power per player per round (default 2). */
+  uses?: number;
+  /** Proposals per player per round (default unlimited). */
+  propose?: number | null;
   timeLimitSec?: number;
 }
 
+export interface Game {
+  /** A practice round first (default: off, to keep tests short). */
+  practice?: boolean;
+  /** Rounds per setup (default 1: two rounds in all). */
+  roundsPerCondition?: number;
+  order?: "aligned-first" | "separated-first";
+}
+
 export interface SessionPlan {
-  /** Start of the scenario's name (default "Demo grid"). */
+  /** Start of the scenario's name (default "Let-in boards"). */
   scenario?: string;
-  /** Default: one round, one proposal and one decision per player. */
+  /** Default: no practice, one round per setup. */
+  game?: Game;
+  /** Default: 2 uses per player, unlimited proposals, the default time limit. */
   rounds?: Rounds;
   /** Simulated players (agents): pace and seed; no clients, onboarding or key sheet. */
   simulated?: { pace?: "watchable" | "quick"; seed?: string };
@@ -67,8 +78,8 @@ export interface SessionPlan {
   notes?: string;
   /** Seat the players (bind clients, fake players); the step's primary is then pressed. */
   connect?: (fac: Page) => Promise<void>;
-  /** K–P labels (default aligned: repeatable). */
-  labels?: "aligned" | { dissociated: number };
+  /** Powers per seat (default seat order: seat 1 holds the first power, …). */
+  labels?: "order" | "shuffle";
   /**
    * Called on every step once it is filled, before its primary button: extra actions or
    * screenshots of a step. Return "stop" to leave the walk on that step.
@@ -81,13 +92,22 @@ type StepHandler = (fac: Page, plan: SessionPlan, step: Locator) => Promise<void
 /** What to fill in per setup step (`data-step`); a step without a handler keeps its defaults. */
 const STEP_HANDLERS: Record<string, StepHandler> = {
   scenario: async (_fac, plan, step) => {
-    await step.getByRole("radio", { name: new RegExp(`^${plan.scenario ?? "Demo grid"}`) }).check();
+    await step.getByRole("radio", { name: new RegExp(`^${plan.scenario ?? "Let-in boards"}`) }).check();
+    const g = { practice: false, roundsPerCondition: 1, ...plan.game };
+    const practice = step.getByRole("checkbox", { name: /Practice round/ });
+    if ((await practice.isChecked()) !== g.practice) await practice.click();
+    await step.getByRole("spinbutton", { name: "Rounds per setup" }).fill(String(g.roundsPerCondition));
+    if (g.order) await step.getByRole("combobox", { name: "Order of the conditions" }).selectOption(g.order);
   },
   rounds: async (_fac, plan, step) => {
-    const r = plan.rounds ?? { rounds: 1, propose: 1, decide: 1 };
-    await step.getByRole("spinbutton", { name: "Number of rounds" }).fill(String(r.rounds));
-    await step.getByRole("spinbutton", { name: "Proposals per player" }).fill(String(r.propose));
-    await step.getByRole("spinbutton", { name: "Decisions per player" }).fill(String(r.decide));
+    const r = plan.rounds ?? {};
+    await step.getByRole("spinbutton", { name: "Uses per player per round" }).fill(String(r.uses ?? 2));
+    if (r.propose !== undefined && r.propose !== null) {
+      // proposals are unlimited by default: untick that first
+      const unlimited = step.getByRole("checkbox", { name: "unlimited" });
+      if (await unlimited.isChecked()) await unlimited.click();
+      await step.getByRole("spinbutton", { name: "Proposals per player" }).fill(String(r.propose));
+    }
     if (r.timeLimitSec)
       await step.getByRole("spinbutton", { name: "Time limit (seconds)" }).fill(String(r.timeLimitSec));
   },
@@ -108,17 +128,10 @@ const STEP_HANDLERS: Record<string, StepHandler> = {
   connect: async (fac, plan) => {
     if (!plan.simulated) await plan.connect?.(fac);
   },
-  // each seat keeps its K (seat 1 → Ka …); every choice is saved at once (no save button)
+  // which seat holds which power; every choice is saved at once (no save button)
   labels: async (_fac, plan, step) => {
-    const labels = plan.labels ?? "aligned";
-    if (labels === "aligned") await step.getByRole("radio", { name: /Aligned/ }).check();
-    else {
-      await step.getByRole("radio", { name: /Dissociated/ }).check();
-      const pick = step.getByRole("combobox", { name: "Dissociative pairing" });
-      await expect(pick).toBeVisible(); // shown once the drawn pairing is in force
-      await pick.selectOption(String(labels.dissociated));
-      await expect(step).toContainText(`In force: D${labels.dissociated}`);
-    }
+    await step.getByRole("button", { name: plan.labels === "shuffle" ? "Shuffle" : "Seat order" }).click();
+    await expect(step.getByText(/Saved; logged as/)).toBeVisible();
   },
   keysheet: async (_fac, _plan, step) => {
     const printed = step.getByRole("checkbox", { name: /key sheet is printed/ });
@@ -304,9 +317,12 @@ export async function openSkipMicCheck(fac: Page, seat: number, reason = "no wor
   await fac.locator(".popup").getByRole("textbox", { name: "Reason" }).fill(reason);
 }
 
-/** NEXT panel: start round `n` of `of` (waits until it can start). */
-export async function startRound(fac: Page, n: number, of: number) {
-  const start = fac.getByRole("button", { name: new RegExp(`Start round ${n} of ${of}`) });
+/**
+ * NEXT panel: start the next round ("Start Practice round", "Start Setup 1 · round 1 of 1 (aligned)" …;
+ * `label` narrows which one), waiting until it can start.
+ */
+export async function startRound(fac: Page, label: RegExp = /^Start (Practice|Setup)/) {
+  const start = fac.getByRole("button", { name: label });
   await expect(start).toBeEnabled({ timeout: 30_000 });
   await start.click();
 }
@@ -334,30 +350,60 @@ export async function endGameEarly(fac: Page) {
 /** The recording state shown to the player ("recording", "paused", …). */
 export const recTag = (page: Page, state: string) => page.locator(`.rec-tag.rec-${state}`).first();
 
-/** A square of the grid map ("C3"). */
-export const square = (page: Page, sq: string) =>
-  page.locator(`g[data-square="${sq}"] rect.grid-square`).first();
+/** A cell of the map ("C3"). */
+export const cell = (page: Page, id: string) => page.locator(`g[data-cell="${id}"] rect.map-cell`).first();
 
-export type ActKind = "Propose" | "Decide";
-
-/** Click a square, then Propose/Decide in its panel and confirm (lands on the seat's power-type sub-square). */
-export async function act(page: Page, kind: ActKind, sq: string) {
-  await square(page, sq).click();
-  await expect(screenTitle(page, `Square ${sq}`)).toBeVisible();
-  await page
-    .locator("aside")
-    .getByRole("button", { name: new RegExp(`^${kind} ${sq} · K[a-d]`) })
-    .click();
-  await page.keyboard.press("Enter");
-  await expect(page.locator("aside").getByRole("button", { name: /Confirm/ })).toHaveCount(0);
+/** Options of a drafted use: the rule (water board), the line and advice (farm advisory), the second cell (nature fund). */
+export interface UseOpts {
+  rule?: "Drain" | "Hold" | "Let in";
+  line?: RegExp;
+  advice?: string;
+  second?: string;
 }
 
-/** Several actions in a row, `gap` ms apart (spreads the marks on the timeline). */
-export async function acts(page: Page, list: Array<[ActKind, string]>, gap = 0) {
-  for (const [i, [kind, sq]] of list.entries()) {
-    if (i > 0 && gap) await page.waitForTimeout(gap);
-    await act(page, kind, sq);
-  }
+/** The popup that opens a new part of the game (a new map, the layer now held): "Got it". */
+export async function dismissStageIntro(page: Page) {
+  const notice = page.getByTestId("stage-notice");
+  if (await notice.count())
+    await popupFoot(page)
+      .getByRole("button", { name: /Got it/ })
+      .click();
+  await expect(notice).toHaveCount(0);
+}
+
+/** Click a cell, choose plan / propose in its card, set the options, confirm with Enter. */
+async function draft(page: Page, action: RegExp, at: string, o: UseOpts) {
+  await dismissStageIntro(page);
+  const card = page.getByTestId("cell-card");
+  if (await card.count()) await page.keyboard.press("Escape");
+  await cell(page, at).click();
+  await card.getByRole("button", { name: action }).click();
+  if (o.second) await cell(page, o.second).click();
+  const option = (text: string | RegExp) => card.locator(".tt-seg-btn", { hasText: text }).first().click();
+  if (o.rule) await option(new RegExp(`. ${o.rule}\\b`));
+  if (o.line) await option(o.line);
+  if (o.advice) await option(new RegExp(`. ${o.advice}$`));
+  await page.keyboard.press("Enter");
+  await expect(card).toHaveCount(0);
+}
+
+/** Plan the next empty use of the player's own power at cell `at` (with the power's options). */
+export const planUse = (page: Page, at: string, o: UseOpts = {}) => draft(page, /^Plan here/, at, o);
+
+/** Propose a use of the power the player's layer fits, at cell `at`. */
+export const proposeUse = (page: Page, at: string, o: UseOpts = {}) => draft(page, /^Propose for/, at, o);
+
+/** Lock in (and confirm): the player's uses are final for the round. */
+export async function lockIn(page: Page) {
+  await page
+    .locator("aside")
+    .getByRole("button", { name: /^Lock in$/ })
+    .click();
+  await popupFoot(page)
+    .getByRole("button", { name: /^Lock in$/ })
+    .click();
+  // locked in (or, when everyone else already was, the round has resolved at once)
+  await expect(page.locator("aside").getByRole("button", { name: /^Lock in$/ })).toHaveCount(0);
 }
 
 /** The participant's own DISPLAY panel (bottom right): open, change, close. */

@@ -1,12 +1,33 @@
 # How to play
 
-> **PLACEHOLDER TEXT** — replace with your game briefing.
+You and three other players look after the water in a fictional place. You share one map of 36 cells in four provinces. Every cell is **{{skin.land.farm}}** or **{{skin.land.nature}}** land and holds water from 1 ({{skin.levels.1}}) to 5 ({{skin.levels.5}}).
 
-- The map is a grid of **squares**. Every square has four **sub-squares**, one per knowledge type (Ka, Kb, Kc, Kd), each with a score from 0 to 10.
-- You only see the scores of **your own knowledge type**. The other players see other scores. The **map score** at the top is the average of all scores.
-- Click a square to see what *you* know about it.
-- Your proposals and decisions always land on the sub-square of **your power type**, in the square you choose.
-- **Propose** marks that sub-square for everyone (hatched). It changes no scores.
-- **Decide** fills it for everyone and changes the scores of that square: its score goes up, the other three sub-squares of the square go down.
-- Each round you have a limited number of proposals and decisions. The counters and the round number are at the top.
-- A round ends when everyone has used all their actions, or when the facilitator ends it.
+- {{skin.land.farm}} cells do well at levels **{{numbers.good.farm.min}}–{{numbers.good.farm.max}}**, {{skin.land.nature}} cells at **{{numbers.good.nature.min}}–{{numbers.good.nature.max}}**. A {{skin.land.nature}} cell that reaches 1 is {{skin.terms.lost}} for good.
+- Every round the weather makes some cells {{skin.terms.wetter}} (▲) and some {{skin.terms.drier}} (▼). You see it on the map as the round starts.
+
+## Your role
+
+Each of you has one role for the whole session:
+
+- **{{skin.powers.Pa.name}}**: {{skin.powers.Pa.description}}
+- **{{skin.powers.Pb.name}}**: {{skin.powers.Pb.description}}
+- **{{skin.powers.Pc.name}}**: {{skin.powers.Pc.description}}
+- **{{skin.powers.Pd.name}}**: {{skin.powers.Pd.description}}
+
+You also see **one layer of information** on the map that the others do not see. Each layer is made for one of the roles; the screen tells you which. Your layer may be made for your own role or for someone else's, and it can change between the parts of the game.
+
+## A round
+
+1. **Talk** with the others: you may say anything you like.
+2. **Plan** your {{config.defaultRound.quota.decide}} uses of your role with *Plan use*. You can change them until you lock in. With *Propose* you can show everyone a suggestion for the role your layer is made for; a proposal changes nothing on the map.
+3. **Lock in** when you are sure. Once everyone has locked in, or the time is up (then what you planned counts), all uses happen at the same time.
+4. A **summary** shows what everyone did and how the map changed.
+
+## Scores
+
+- **Your own score** comes only from how well you use your own role. You see your own score; everyone's is shown at the end of each part.
+- **{{skin.bars.health}}** is shared: it is the lowest of three bars, **{{skin.bars.groundwater}}**, **{{skin.bars.food}}** and **{{skin.bars.nature}}**. If it ends a part below the {{skin.terms.collapse}} ({{numbers.collapseLine}} %), **everyone loses that part**, whatever their own score. It starts just below the line: doing nothing loses.
+
+## The parts of the game
+
+After a short practice (if your session has one) come **{{skin.stages.setup1}}** and **{{skin.stages.setup2}}** of {{config.game.roundsPerCondition}} rounds each, each on a new map. Keys: <kbd>D</kbd> plan, <kbd>P</kbd> propose, <kbd>Enter</kbd> confirm, <kbd>Esc</kbd> cancel.

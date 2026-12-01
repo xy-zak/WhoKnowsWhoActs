@@ -2,7 +2,10 @@ import { z } from "zod";
 import { SessionConfigSchema } from "./config";
 import { EVENT_DEFS, EVENT_TYPES, EventEnvelopeSchema, type EventType, type PayloadOf } from "./events";
 import { EXPORT_FILES, type ExportFileDef, expandColumns } from "./exportColumns";
+import { BoardFileSchema } from "./game/boardFile";
+import { MapStateSchema } from "./game/resolve";
 import { DEFAULT_GAME_RULES, GAME_RULES } from "./game/rules";
+import { SkinSchema } from "./game/skin";
 import { CROCKFORD, normaliseParticipantCode } from "./ids";
 import { DISSOCIATED_PAIRINGS, K_LABELS, type LabelPairing, P_LABELS, pairedP, pairingPerm } from "./labels";
 import type { DataClass, RecordMeta } from "./meta";
@@ -37,12 +40,44 @@ function toJS(schema: z.ZodType, io: "input" | "output" = "output"): JS {
 const NAMED_TYPES: Array<{ name: string; link: string; keys: string }> = [
   { name: "SessionConfig", link: "#session-configuration", keys: keySig(toJS(SessionConfigSchema)) },
   { name: "TelemetryItem", link: "#telemetry-types", keys: keySig(toJS(TelemetryItemSchema)) },
+  {
+    name: "BoardFile",
+    link: "GAME-RULES.md#10-board-files-and-scenarios",
+    keys: keySig(toJS(BoardFileSchema)),
+  },
+  { name: "Skin", link: "GAME-RULES.md#11-skins", keys: keySig(toJS(SkinSchema)) },
+  { name: "MapState", link: "GAME-RULES.md#3-the-map", keys: keySig(toJS(MapStateSchema)) },
 ];
 
 function keySig(js: JS): string {
   return Object.keys(js.properties ?? {})
     .sort()
     .join(",");
+}
+
+/** Discriminated unions recognised by the values of their discriminator, rendered as a named type. */
+const NAMED_UNIONS: Array<{ name: string; link: string; key: string; values: string }> = [
+  {
+    name: "Use",
+    link: "GAME-RULES.md#4-powers-and-knowledge-layers",
+    key: "power",
+    values: "campaign,parcel,rule,well",
+  },
+  {
+    name: "CellChange",
+    link: "GAME-RULES.md#6-resolving-a-round",
+    key: "field",
+    values: "bought,land,lost,water",
+  },
+];
+
+function namedUnion(js: JS): (typeof NAMED_UNIONS)[number] | undefined {
+  const members: JS[] | undefined = js.oneOf ?? js.anyOf;
+  if (!Array.isArray(members)) return undefined;
+  return NAMED_UNIONS.find((u) => {
+    const values = members.map((m) => m.properties?.[u.key]?.const);
+    return values.every((v) => typeof v === "string") && [...values].sort().join(",") === u.values;
+  });
 }
 
 function namedType(js: JS): (typeof NAMED_TYPES)[number] | undefined {
@@ -97,12 +132,12 @@ export function typeString(js: JS, compactObjects = false, depth = 0): string {
 }
 
 function typeStringInner(js: JS, compactObjects: boolean, depth: number): string {
-  const named = namedType(js);
+  const named = namedType(js) ?? namedUnion(js);
   if (named) return named.name;
   if (js.enum) return js.enum.map((v: unknown) => JSON.stringify(v)).join(" | ");
   if (js.const !== undefined) return JSON.stringify(js.const);
-  if (Array.isArray(js.anyOf))
-    return js.anyOf.map((m: JS) => typeString(m, compactObjects, depth)).join(" | ");
+  const union: JS[] | undefined = js.anyOf ?? js.oneOf;
+  if (Array.isArray(union)) return union.map((m: JS) => typeString(m, compactObjects, depth)).join(" | ");
   if (js.type === undefined && js.format === "binary") return "binary";
   const t = Array.isArray(js.type) ? js.type.join(" | ") : js.type;
   switch (t) {
@@ -502,12 +537,11 @@ export function renderSimulationPolicies(): string {
 export function renderGameRules(): string {
   const out: string[] = [
     table(
-      ["Rules (`rules`)", "Version", "Name", "Score range", "What it does"],
+      ["Rules (`rules`)", "Version", "Name", "What it does"],
       GAME_RULES.map((r) => [
         `${code(r.id)}${r.id === DEFAULT_GAME_RULES ? " (default)" : ""}`,
         r.version,
         r.name,
-        `${r.scoreRange.min}–${r.scoreRange.max}`,
         r.summary,
       ]),
     ),
@@ -515,11 +549,11 @@ export function renderGameRules(): string {
   for (const r of GAME_RULES) {
     out.push(
       "",
-      `**${code(r.id)} numbers** (${code("packages/shared/src/game/rules.ts")}):`,
+      `**${code(r.id)} numbers** (${code("packages/shared/src/game/model.ts")}, ${code("LET_IN")}):`,
       "",
       table(
         ["Parameter", "Value"],
-        Object.entries(r.params).map(([k, v]) => [k, code(typeof v === "string" ? v : JSON.stringify(v))]),
+        Object.entries(r.params).map(([k, v]) => [k, String(v)]),
       ),
     );
   }

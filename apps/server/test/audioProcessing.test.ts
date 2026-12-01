@@ -385,6 +385,8 @@ describe("audio processing: jobs, derivatives, export", () => {
         end_server_ts: String(t0 + 900),
         duration_ms: "800",
         round: "1",
+        stage: "",
+        condition: "",
         phase: "round_active",
         paused: "0",
         recording_paused: "1",
