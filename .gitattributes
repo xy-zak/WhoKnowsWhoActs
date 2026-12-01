@@ -1,0 +1,4 @@
+# the design log's launchers break with the wrong line ends
+*.bat text eol=crlf
+*.command text eol=lf
+*.sh text eol=lf

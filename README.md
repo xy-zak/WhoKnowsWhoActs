@@ -98,6 +98,8 @@ CI (`.github/workflows/ci.yml`) runs `typecheck`, `lint`, `docs:check` and `npm 
 
 Each document has a change log (date, commit, change, reason) in [docs/changelog/](docs/changelog/README.md), maintained with the `/update-docs` skill.
 
+The **game design log** is separate from these: every design change to the game as a rapid Action Research step (Plan, Act, Observe, Reflect), drawn as a tree of branches, with the research variables and the game as it stands. It lives in [design-log/](design-log/Guide.md), a self-contained page (Python 3, no packages) published to GitHub Pages from `main`; double-click its `Edit Design Log` launcher to edit it on the page, or use the `/design-log` skill.
+
 ## Repository layout
 
 ```
@@ -108,6 +110,7 @@ config/            study info, consent, demographics, briefing, default session 
 scenarios/         fictional demo grids: demo (10 × 10) and demo-small (5 × 5), four placeholder knowledge types
 scripts/           doc generator, demo starting-score generator, dev and e2e helpers
 docs/              design documentation
+design-log/        the game design log: Action Research steps, design tree page and its editor (self-contained, Python)
 e2e/               Playwright tests
 ```
 

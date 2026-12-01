@@ -13,7 +13,8 @@
       "!coverage",
       "!.screenshots",
       "!docs/.obsidian",
-      "!.claude"
+      "!.claude",
+      "!design-log"
     ]
   },
   "formatter": {
