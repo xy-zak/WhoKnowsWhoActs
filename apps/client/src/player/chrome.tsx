@@ -1,6 +1,6 @@
 import { type PlayerView, STEP_LABEL } from "@wkwa/shared";
 import type { ReactNode } from "react";
-import { type IconName, Panel, type StepDef, Stepper } from "../ui";
+import { type IconName, Panel, rem, type StepDef, Stepper } from "../ui";
 
 /** Onboarding wayfinding: the steps this session uses, plus READY. */
 export function OnboardingStepper({ v, current }: { v: PlayerView; current: string }) {
@@ -57,7 +57,7 @@ export function Centered({
 }) {
   return (
     <div className="screen-center">
-      <Panel title={title} icon={icon} style={{ maxWidth: width, width: "100%", padding: "var(--s5)" }}>
+      <Panel title={title} icon={icon} style={{ maxWidth: rem(width), width: "100%", padding: "var(--s5)" }}>
         <div className="col" style={{ alignItems: "center", textAlign: "center", gap: "var(--s3)" }}>
           {children}
         </div>

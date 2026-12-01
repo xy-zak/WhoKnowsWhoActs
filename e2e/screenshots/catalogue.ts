@@ -614,9 +614,9 @@ export const SHOTS = [
   },
 
   // 13. display
-  { id: "server/theme-mocha", group: "display", title: "Mocha", size: "half" },
+  { id: "server/theme-mocha", group: "display", title: "Dark", size: "half" },
   { id: "server/theme-high-contrast", group: "display", title: "High contrast", size: "half" },
-  { id: "client/theme-mocha", group: "display", title: "Mocha", size: "half" },
+  { id: "client/theme-mocha", group: "display", title: "Dark (Mocha)", size: "half" },
   { id: "client/theme-high-contrast", group: "display", title: "High contrast", size: "half" },
   {
     id: "client/display-dyslexic-large",

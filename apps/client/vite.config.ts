@@ -29,6 +29,8 @@ export default defineConfig({
     strictPort: true,
     // dev server stays on localhost: through the proxy every client would look like "localhost"
     host: "127.0.0.1",
+    // reachable from other devices through `tailscale serve` (https://<machine>.<tailnet>.ts.net:5173)
+    allowedHosts: [".ts.net"],
     proxy: {
       "/socket.io": { target: SERVER, ws: true },
       "/api": SERVER,

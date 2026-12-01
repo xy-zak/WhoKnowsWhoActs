@@ -133,7 +133,7 @@ function NextPanel({
         </Button>
       );
     } else {
-      prompt = `Waiting for onboarding: ${waiting.map((s) => `seat ${s.seat} (${s.consent === "declined" ? "DECLINED" : nextOnboardingStep(st, s)})`).join(", ")}`;
+      prompt = `Waiting for onboarding: ${waiting.map((s) => `seat ${s.seat} (${s.consent === "declined" ? "declined" : nextOnboardingStep(st, s)})`).join(", ")}`;
       if (declined.length) {
         secondary = (
           <Callout tone="danger" icon="warning">
@@ -310,6 +310,7 @@ function ToolsPanel({
           onChange={(e) => setNote(e.target.value)}
           placeholder="Note for the log — never type names"
           icon="notes"
+          variant="add"
           disabled={!note.trim()}
           tip="Add a timestamped facilitator note to the event log; it is exported, so never type names"
           onSubmit={() =>
@@ -356,8 +357,8 @@ function ToolsPanel({
           )}
         </div>
         <details>
-          <summary className="small upper muted">Abort session…</summary>
-          <div className="row nowrap" style={{ marginTop: 6 }}>
+          <summary className="label">Abort session…</summary>
+          <div className="row nowrap" style={{ marginTop: "var(--s2)" }}>
             <input
               type="text"
               aria-label="Abort reason"
@@ -365,7 +366,7 @@ function ToolsPanel({
               maxLength={200}
               onChange={(e) => setAbortReason(e.target.value)}
               placeholder="Reason (no names)"
-              style={{ flex: 1 }}
+              className="grow"
             />
             <Button
               variant="danger"
@@ -448,6 +449,7 @@ function WrapUp({
       footer={
         <>
           <Button
+            variant="quiet"
             icon="back"
             disabled={step === 0}
             onClick={() => setStep(step - 1)}

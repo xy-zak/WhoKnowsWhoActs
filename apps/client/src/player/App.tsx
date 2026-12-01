@@ -1,11 +1,12 @@
 import type { PlayerView, TelemetryPayloadOf } from "@wkwa/shared";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useStore } from "../net/store";
 import {
   Icon,
   Popup,
   playerPrefs,
   StatusTag,
+  setUiLook,
   ToastView,
   TooltipLayer,
   useDisplayPrefs,
@@ -51,6 +52,8 @@ const KEEP_UNDER_CALIBRATION: ReadonlySet<Screen> = new Set(["demographics", "br
  * starts at the mic check, the last onboarding step, so only the screens after it have one.
  */
 const RECORDING_LINE: ReadonlySet<Screen> = new Set(["ready", "calibration"]);
+/** The screens of the play screen: the only ones in the terminal look. */
+const PLAY_SCREENS: ReadonlySet<Screen> = new Set(["game", "paused", "round_break"]);
 
 export function App({ conn }: { conn: PlayerConnection }) {
   const st = useStore(conn.store);
@@ -62,6 +65,10 @@ export function App({ conn }: { conn: PlayerConnection }) {
 
   // Display settings (colours, font, text size, animations): the participant's own choice, not logged.
   useDisplayPrefs(playerPrefs);
+  // The play screen (and its pause and round-break overlays) keeps the terminal look; every other
+  // screen uses the harness look (docs/AESTHETIC-RULES.md). Set before paint, so nothing flashes.
+  const look = PLAY_SCREENS.has(screen) ? "game" : "log";
+  useLayoutEffect(() => setUiLook(look), [look]);
 
   // screen_view telemetry
   const lastScreen = useRef<string | null>(null);
@@ -192,19 +199,8 @@ function EndScreen({ view, withdrawn }: { view: PlayerView; withdrawn: boolean }
       {!withdrawn && view.phase === "aborted" && <p className="muted">The session was ended early.</p>}
       {view.me.participantCode && (
         <>
-          <p className="muted upper small">Your personal participant code</p>
-          <div
-            className="strong"
-            style={{
-              fontSize: 32,
-              letterSpacing: "0.1em",
-              padding: "var(--s2) var(--s4)",
-              border: "1px dashed var(--control)",
-              color: "var(--primary)",
-            }}
-          >
-            {view.me.participantCode}
-          </div>
+          <p className="label">Your personal participant code</p>
+          <div className="participant-code strong mono">{view.me.participantCode}</div>
           <p className="small">
             {study?.takedownInstructions ??
               "Keep this code. Quote it if you want your data removed from the study."}

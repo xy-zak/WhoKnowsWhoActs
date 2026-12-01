@@ -2,6 +2,12 @@
 
 History of [AESTHETIC-RULES.md](../AESTHETIC-RULES.md). Newest first. How entries are written: [README.md](README.md).
 
+### 2026-12-01 · `ui/log-style` (not yet committed) · Harness restyle in the design log's look; UI rules
+
+- **Type:** Feature
+- **Change:** The document now describes two looks: the harness (`data-ui="log"`: the design log's white page, ink and hairlines, Allo, `[ quiet ]` controls and ruled action boxes, Allo's glyphs, Light / Dark / High contrast) and the play screen (the terminal look, unchanged). Every section gains its harness part, with generated token and contrast tables for the harness palette, a *Glyph (harness)* column in the icon table and § 6.1 on the kinds of controls. The harness look in detail moved to the new [UI-RULES.md](../UI-RULES.md), which this document links from each section.
+- **Reason:** Every screen except the play screen took on the design log's look, so that the harness has one look and the play screen, the research instrument, stays as it was.
+
 ### 2026-11-20 · `2a6c8a1` · Docs: audit fixes (log redaction, failed-export clean-up, admin token storage, offline facilitator commands, action resend, REST errors, verify warning, reason catalogue, layout classes); change logs
 
 - **Type:** Feature

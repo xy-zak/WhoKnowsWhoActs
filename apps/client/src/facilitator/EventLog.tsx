@@ -45,7 +45,7 @@ export function summarise(ev: StoredEvent, regionName: (id: string) => string): 
     case "LabelsAssigned":
       return `${ev.payload.assignments.map((a) => `${a.seat}:${a.k}/${a.p}`).join(" ")} (${ev.payload.method})`;
     case "SeatBound":
-      return `client ${ev.payload.terminal} → seat ${ev.payload.seat}${ev.payload.fake ? ` (FAKE player, ${ev.payload.fakePace ?? "normal"} pace)` : ""}`;
+      return `client ${ev.payload.terminal} → seat ${ev.payload.seat}${ev.payload.fake ? ` (fake player, ${ev.payload.fakePace ?? "normal"} pace)` : ""}`;
     case "AgentBound":
       return `agent ${ev.payload.policy} v${ev.payload.policyVersion} → seat ${ev.payload.seat} (seed ${ev.payload.seed})`;
     case "ConsentRecorded":
@@ -170,8 +170,7 @@ export const EventLog = memo(function EventLog({
             <Fragment key={e.seq}>
               <tr
                 onClick={() => setOpen(open === e.seq ? null : e.seq)}
-                className={e.seq === highlightSeq ? "selected" : ""}
-                style={{ cursor: "pointer" }}
+                className={e.seq === highlightSeq ? "selected clickable" : "clickable"}
               >
                 <td className="faint">{e.seq}</td>
                 <td className="mono small">{ms(e.serverTs)}</td>
@@ -204,7 +203,7 @@ export const EventLog = memo(function EventLog({
               {open === e.seq && (
                 <tr>
                   <td colSpan={7}>
-                    <pre className="mono small" style={{ margin: 0, whiteSpace: "pre-wrap" }}>
+                    <pre className="mono small m-0" style={{ whiteSpace: "pre-wrap" }}>
                       {JSON.stringify(e, null, 2)}
                     </pre>
                   </td>

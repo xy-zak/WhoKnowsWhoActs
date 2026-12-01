@@ -458,10 +458,10 @@ export function MapLegend({
   return (
     <div className="legend">
       <span>
-        <ActSwatch kind="propose" /> PROPOSED
+        <ActSwatch kind="propose" /> <span className="legend-word">Proposed</span>
       </span>
       <span>
-        <ActSwatch kind="decide" /> DECIDED
+        <ActSwatch kind="decide" /> <span className="legend-word">Decided</span>
       </span>
       {K_LABELS.map((k) => (
         <span key={k}>
@@ -497,10 +497,21 @@ export function MapScore({
       data-tip={`Score of the whole map: the average of every sub-square's score (0–${max})`}
       data-testid="map-score"
     >
-      <span className="strong upper">{label}</span>
+      <span className="strong upper map-score-label">{label}</span>
       <span className="ascii-progress">
-        <span className="on">{"▰".repeat(filled)}</span>
-        <span className="off">{"▱".repeat(n - filled)}</span>{" "}
+        {/* one element per cell: text cells in the terminal look, dots in the harness look */}
+        <span className="on">
+          {Array.from({ length: filled }, (_, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: identical cells
+            <i key={i}>▰</i>
+          ))}
+        </span>
+        <span className="off">
+          {Array.from({ length: n - filled }, (_, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: identical cells
+            <i key={i}>▱</i>
+          ))}
+        </span>{" "}
         <strong>{value === null ? "–" : value.toFixed(decimals)}</strong>/{max}
       </span>
     </span>

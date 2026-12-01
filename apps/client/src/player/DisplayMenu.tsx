@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "../net/store";
-import { Button, DisplaySettings, FONT_LABEL, playerPrefs, SCALE_LABEL, THEME_LABEL } from "../ui";
+import { Button, DisplaySettings, fontLabel, playerPrefs, SCALE_LABEL, THEME_LABEL, uiLook } from "../ui";
 
 /**
  * The participant's own display settings (accessibility): colours, font,
@@ -11,6 +11,7 @@ import { Button, DisplaySettings, FONT_LABEL, playerPrefs, SCALE_LABEL, THEME_LA
  */
 export function DisplayMenu() {
   const prefs = useStore(playerPrefs.store);
+  const look = useStore(uiLook);
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -35,14 +36,14 @@ export function DisplayMenu() {
     };
   }, [open]);
 
-  const summary = `${THEME_LABEL[prefs.theme]} · ${FONT_LABEL[prefs.font]} · ${SCALE_LABEL[prefs.scale]} text`;
+  const summary = `${THEME_LABEL[prefs.theme]} · ${fontLabel(prefs.font, look)} · ${SCALE_LABEL[prefs.scale]} text`;
   return (
     <div ref={wrap} className="display-menu">
       {open && (
         <section className="panel display-panel" role="dialog" aria-label="Display settings">
           <span className="panel-title">Display</span>
           <DisplaySettings prefs={prefs} onChange={playerPrefs.set} />
-          <p className="hint" style={{ margin: 0 }}>
+          <p className="hint m-0">
             Only on this screen. Not recorded. <kbd>Esc</kbd> closes.
           </p>
         </section>
@@ -50,6 +51,7 @@ export function DisplayMenu() {
       <Button
         ref={btn}
         size="sm"
+        variant="quiet"
         icon="display"
         aria-expanded={open}
         aria-label={`Display settings (${summary})`}

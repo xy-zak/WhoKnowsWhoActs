@@ -94,16 +94,16 @@ export function Timeline({
           {hasAudio && (
             <span>
               · mic lanes:{" "}
-              <svg width={16} height={8} aria-hidden="true" style={{ verticalAlign: "middle" }}>
-                <rect width={16} height={6} y={1} style={{ fill: "var(--live)" }} />
+              <svg width={16} height={8} aria-hidden="true" className="tl-swatch">
+                <rect width={16} height={6} y={1} className="tl-rec" />
               </svg>{" "}
               recording ·{" "}
-              <svg width={16} height={10} aria-hidden="true" style={{ verticalAlign: "middle" }}>
+              <svg width={16} height={10} aria-hidden="true" className="tl-swatch">
                 <rect width={16} height={10} style={{ fill: `url(#${uid}-rp)` }} />
               </svg>{" "}
               recording paused (striped) ·{" "}
-              <svg width={16} height={10} aria-hidden="true" style={{ verticalAlign: "middle" }}>
-                <rect x={1} y={1} width={14} height={8} style={{ fill: "none", stroke: "var(--text)" }} />
+              <svg width={16} height={10} aria-hidden="true" className="tl-swatch">
+                <rect x={1} y={1} width={14} height={8} className="tl-turn" />
               </svg>{" "}
               calibration turn
             </span>
@@ -114,7 +114,7 @@ export function Timeline({
             viewBox={`0 0 ${W} ${H}`}
             width={W}
             height={H}
-            style={{ display: "block", maxWidth: "100%" }}
+            className="tl-svg"
             role="img"
             aria-label="Timeline"
           >
@@ -128,7 +128,7 @@ export function Timeline({
                   height={4}
                   patternTransform="rotate(45)"
                 >
-                  <rect width={4} height={4} style={{ fill: "var(--panel)" }} />
+                  <rect width={4} height={4} className="tl-paper" />
                   <rect width={2} height={4} style={{ fill: `var(--k-${l})` }} />
                 </pattern>
               ))}
@@ -140,7 +140,7 @@ export function Timeline({
                 height={6}
                 patternTransform="rotate(45)"
               >
-                <rect width={3} height={6} style={{ fill: "var(--warn)", opacity: 0.55 }} />
+                <rect width={3} height={6} className="tl-stripe" />
               </pattern>
             </defs>
             {rounds.map((r) => (
@@ -150,9 +150,9 @@ export function Timeline({
                   y={top - 4}
                   width={Math.max(1, x(r.e ?? now) - x(r.s))}
                   height={H - top}
-                  style={{ fill: r.round % 2 ? "var(--sunken)" : "var(--hover)" }}
+                  className={r.round % 2 ? "tl-round odd" : "tl-round"}
                 />
-                <text x={x(r.s) + 3} y={13} style={{ fill: "var(--muted)", fontSize: "var(--fs-micro)" }}>
+                <text x={x(r.s) + 3} y={13} className="tl-label">
                   Round {r.round}
                 </text>
               </g>
@@ -164,7 +164,7 @@ export function Timeline({
                 y={top - 4}
                 width={Math.max(1, x(p.e ?? now) - x(p.s))}
                 height={hasAudio ? audioTop - 12 - (top - 4) : H - top}
-                style={{ fill: "var(--warn)", opacity: 0.18 }}
+                className="tl-pause"
               />
             ))}
             {seats.map((s, i) => (
@@ -174,23 +174,19 @@ export function Timeline({
                   x2={W - 10}
                   y1={top + i * laneH + laneH / 2}
                   y2={top + i * laneH + laneH / 2}
-                  style={{ stroke: "var(--frame)" }}
+                  className="tl-lane"
                   strokeDasharray="2 4"
                 />
                 <circle cx={12} cy={top + i * laneH + laneH / 2} r={6} style={{ fill: seatColour(s) }} />
-                <text
-                  x={22}
-                  y={top + i * laneH + laneH / 2 + 4}
-                  style={{ fill: "var(--text)", fontSize: "var(--fs-meta)" }}
-                >
+                <text x={22} y={top + i * laneH + laneH / 2 + 4} className="tl-seat">
                   seat {s}
                 </text>
               </g>
             ))}
             {hasAudio && (
               <g>
-                <text x={4} y={audioTop - 6} style={{ fill: "var(--muted)", fontSize: "var(--fs-micro)" }}>
-                  AUDIO
+                <text x={4} y={audioTop - 6} className="tl-label upper">
+                  Audio
                 </text>
                 {audio.pauses.map((p) => (
                   <rect
@@ -210,15 +206,11 @@ export function Timeline({
                       y={audioTop - 2}
                       width={Math.max(1, x(c.e ?? now) - x(c.s))}
                       height={seats.length * micH + 4}
-                      style={{ fill: "none", stroke: "var(--muted)" }}
+                      className="tl-cal"
                       strokeDasharray="3 3"
                       data-tip={c.cancelled ? "Calibration (cancelled)" : "Calibration"}
                     />
-                    <text
-                      x={x(c.s) + 3}
-                      y={audioTop - 6}
-                      style={{ fill: "var(--muted)", fontSize: "var(--fs-micro)" }}
-                    >
+                    <text x={x(c.s) + 3} y={audioTop - 6} className="tl-label">
                       calibration{c.cancelled ? " (cancelled)" : ""}
                     </text>
                   </g>
@@ -230,15 +222,11 @@ export function Timeline({
                       x2={W - 10}
                       y1={micY(i)}
                       y2={micY(i)}
-                      style={{ stroke: "var(--frame)" }}
+                      className="tl-lane"
                       strokeDasharray="2 4"
                     />
                     <circle cx={12} cy={micY(i)} r={4} style={{ fill: seatColour(s) }} />
-                    <text
-                      x={22}
-                      y={micY(i) + 4}
-                      style={{ fill: "var(--muted)", fontSize: "var(--fs-micro)" }}
-                    >
+                    <text x={22} y={micY(i) + 4} className="tl-label">
                       mic {s}
                     </text>
                   </g>
@@ -254,7 +242,7 @@ export function Timeline({
                       y={micY(lane) - 3}
                       width={Math.max(1, x(t.e ?? now) - x(t.s))}
                       height={6}
-                      style={{ fill: "var(--live)" }}
+                      className="tl-rec"
                       data-tip={tip}
                       aria-label={tip}
                     />
@@ -270,7 +258,7 @@ export function Timeline({
                       y={micY(lane) - micH / 2 + 2}
                       width={Math.max(2, x(t.e ?? now) - x(t.s))}
                       height={micH - 4}
-                      style={{ fill: "none", stroke: "var(--text)" }}
+                      className="tl-turn"
                       data-tip={`Calibration turn of seat ${t.seat}`}
                     />
                   );
@@ -312,13 +300,7 @@ export function Timeline({
             {[0, 0.25, 0.5, 0.75, 1].map((f) => {
               const ts = start + f * (end - start);
               return (
-                <text
-                  key={f}
-                  x={x(ts)}
-                  y={H - 2}
-                  style={{ fill: "var(--faint)", fontSize: "var(--fs-micro)" }}
-                  textAnchor="middle"
-                >
+                <text key={f} x={x(ts)} y={H - 2} className="tl-axis" textAnchor="middle">
                   {((ts - start) / 60_000).toFixed(1)}
                 </text>
               );
@@ -329,7 +311,7 @@ export function Timeline({
                 x2={x(cursorTs)}
                 y1={top - 6}
                 y2={H}
-                style={{ stroke: "var(--focus)" }}
+                className="tl-cursor"
                 strokeWidth={2}
               />
             )}

@@ -117,7 +117,7 @@ export function BindEditor({ conn, dash }: { conn: FacilitatorConnection; dash: 
           <tr key={s.seat}>
             <td>
               <span className="row nowrap">
-                <SeatDot seat={s.seat} /> <strong>SEAT {s.seat}</strong>
+                <SeatDot seat={s.seat} /> <strong>Seat {s.seat}</strong>
               </span>
             </td>
             <td>
@@ -149,6 +149,7 @@ export function BindEditor({ conn, dash }: { conn: FacilitatorConnection; dash: 
                     ))}
                   </select>
                   <Button
+                    variant="add"
                     size="sm"
                     icon="fake"
                     disabled={busy}
@@ -167,7 +168,7 @@ export function BindEditor({ conn, dash }: { conn: FacilitatorConnection; dash: 
                 (s.participantCode ?? <span className="faint">—</span>)
               )}
             </td>
-            <td style={{ textAlign: "right" }}>
+            <td className="num">
               {s.bound && (
                 <Button
                   size="sm"
@@ -201,7 +202,7 @@ export function AgentsTable({ st }: { st: ReadonlyGameState }) {
         <tr key={s.seat}>
           <td>
             <span className="row nowrap">
-              <SeatDot seat={s.seat} /> <strong>SEAT {s.seat}</strong>
+              <SeatDot seat={s.seat} /> <strong>Seat {s.seat}</strong>
             </span>
           </td>
           <td>
@@ -256,7 +257,7 @@ export function PairingMatrix({
         <tr>
           <th>Seat · knowledge (K)</th>
           {P_LABELS.map((p) => (
-            <th key={p} style={{ textAlign: "center" }}>
+            <th key={p} className="mid">
               <LabelTag label={p} filled />
             </th>
           ))}
@@ -273,7 +274,7 @@ export function PairingMatrix({
                 <span className="row nowrap">
                   {holder ? (
                     <>
-                      <SeatDot seat={holder.seat} /> SEAT {holder.seat}
+                      <SeatDot seat={holder.seat} /> Seat {holder.seat}
                     </>
                   ) : (
                     <span className="faint">no seat</span>
@@ -293,8 +294,7 @@ export function PairingMatrix({
                 return (
                   <td
                     key={p}
-                    className={on && holder ? "t-primary strong" : "faint"}
-                    style={{ textAlign: "center" }}
+                    className={on && holder ? "mid t-primary strong" : "mid faint"}
                     data-tip={
                       on && holder
                         ? `Seat ${holder.seat} acts as ${p}: its proposals and decisions land on the K${p[1]} sub-squares`
@@ -391,10 +391,10 @@ export function LabelsEditor({
   };
 
   return (
-    <div className="grid-2" style={{ alignItems: "start" }}>
+    <div className="grid-2 items-start">
       <div className="col">
-        <span className="small upper muted">K–P pairing</span>
-        <label className="check" style={{ alignItems: "center" }}>
+        <span className="label">K–P pairing</span>
+        <label className="check items-center">
           <input
             type="radio"
             name="pairing-mode"
@@ -405,7 +405,7 @@ export function LabelsEditor({
             <strong>Aligned</strong> <span className="muted">— Ka–Pa · Kb–Pb · Kc–Pc · Kd–Pd</span>
           </span>
         </label>
-        <label className="check" style={{ alignItems: "center" }}>
+        <label className="check items-center">
           <input
             type="radio"
             name="pairing-mode"
@@ -455,9 +455,7 @@ export function LabelsEditor({
         )}
       </div>
       <div className="col">
-        <span className="small upper muted">
-          Matrix {shown ? `· ${pairingName(shown)}` : "· no pairing yet"}
-        </span>
+        <span className="label">Matrix {shown ? `· ${pairingName(shown)}` : "· no pairing yet"}</span>
         <PairingMatrix
           pairing={shown}
           seats={held}
@@ -502,8 +500,8 @@ function MicColumn({
   const live = micHasLevel(cell.state);
   const age = live ? chunkAge(mic, serverNow) : { ageMs: null, stale: false };
   return (
-    <span className="col" style={{ gap: 2 }}>
-      <span className="row nowrap" style={{ gap: 6 }}>
+    <span className="col gap-1">
+      <span className="row nowrap gap-1">
         <RecTag compact state={cell.state} tip={cell.tip} />
         {meter && (
           <LevelMeter
@@ -518,17 +516,16 @@ function MicColumn({
       <span className="row nowrap small">
         {pending > 0 && (
           <span
-            className={`row nowrap ${pendingWarn ? "t-warn" : "muted"}`}
-            style={{ gap: 2 }}
+            className={`row nowrap gap-1 ${pendingWarn ? "t-warn" : "muted"}`}
             data-tip={`Upload backlog: ${plural(pending, "chunk")} (about ${pending * AUDIO_CHUNK_SECONDS} s of audio) recorded but not yet on the server${pendingWarn ? ". Growing or large: check this browser's network connection" : ""}`}
           >
-            <Icon name="upload" /> ↑ {pending}
+            <Icon name="upload" />
+            <span className="only-game">↑</span> {pending}
           </span>
         )}
         {age.ageMs !== null && (
           <span
-            className={age.stale ? "row nowrap t-warn" : "faint"}
-            style={{ gap: 2 }}
+            className={age.stale ? "row nowrap gap-1 t-warn" : "faint"}
             data-tip={
               age.stale
                 ? `No audio stored from this seat for more than ${STALE_CHUNK_MS / 1000} s although it says it records: check its browser and network`
@@ -706,7 +703,7 @@ export function SeatsPanel({
               )}
               <td className="small">
                 {st.round > 0 && s.bound ? (
-                  <span className="col" style={{ gap: 0 }}>
+                  <span className="col gap-0">
                     <span className="row nowrap gap-1" data-tip="Proposals used this round">
                       <ActSwatch kind="propose" k={s.p ? `K${s.p[1]}` : null} />
                       <AsciiProgress used={quotaUsed(st, s.seat, "propose")} limit={pLim} />
@@ -749,7 +746,7 @@ export function SeatsPanel({
                   <span className="faint">—</span>
                 )}
               </td>
-              <td style={{ textAlign: "right" }}>
+              <td className="num">
                 {st.phase !== "lobby" && s.bound && !s.withdrawn && !final && (
                   <Button
                     size="sm"

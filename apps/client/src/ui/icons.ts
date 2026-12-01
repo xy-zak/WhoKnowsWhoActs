@@ -1,14 +1,15 @@
 /**
- * Semantic icon table: every concept in the app has exactly ONE Iconoir icon.
- * Components never import iconoir-react directly; they use <Icon name="…"/>.
- * docs/AESTHETIC-RULES.md § Icons is generated from this table.
+ * Semantic icon table: every concept in the app has exactly ONE Iconoir icon (the play screen's
+ * terminal look) and at most one Allo glyph (the harness look, GLYPHS below). Components never
+ * import iconoir-react directly; they use <Icon name="…"/>, which shows whichever the look uses.
+ * docs/AESTHETIC-RULES.md § 5 (icons in both looks) is generated from these tables.
  */
 export const ICON_TABLE = {
   // navigation & structure
-  setup: { iconoir: "Settings", meaning: "SETUP tab, configuration" },
-  live: { iconoir: "AntennaSignal", meaning: "LIVE tab and indicator, running session" },
-  replay: { iconoir: "ClockRotateRight", meaning: "REPLAY tab" },
-  database: { iconoir: "Database", meaning: "DATABASE tab, stored sessions" },
+  setup: { iconoir: "Settings", meaning: "Setup tab, configuration" },
+  live: { iconoir: "AntennaSignal", meaning: "Live tab and indicator, running session" },
+  replay: { iconoir: "ClockRotateRight", meaning: "Replay tab" },
+  database: { iconoir: "Database", meaning: "Database tab, stored sessions" },
   next: { iconoir: "NavArrowRight", meaning: "Next step" },
   back: { iconoir: "NavArrowLeft", meaning: "Previous step" },
   close: { iconoir: "Xmark", meaning: "Close a popup or panel, cancel" },
@@ -62,7 +63,7 @@ export const ICON_TABLE = {
   telemetry: { iconoir: "Activity", meaning: "Live telemetry" },
   clock: { iconoir: "Clock", meaning: "Session clock" },
   // audio (microphone recording, § 8.1)
-  microphone: { iconoir: "Microphone", meaning: "Microphone being recorded ([REC]), mic OK" },
+  microphone: { iconoir: "Microphone", meaning: "Microphone being recorded (REC), mic OK" },
   microphoneOff: {
     iconoir: "MicrophoneMute",
     meaning: "Not recording: recording paused, audio off, mic skipped",
@@ -89,16 +90,61 @@ export const ICON_TABLE = {
   warning: { iconoir: "WarningTriangle", meaning: "Warning, destructive confirmation" },
   error: { iconoir: "XmarkCircle", meaning: "Error" },
   lock: { iconoir: "Lock", meaning: "Locked (step can no longer be changed)" },
-  themeLight: { iconoir: "SunLight", meaning: "Switch to the light theme (Latte)" },
-  themeDark: { iconoir: "HalfMoon", meaning: "Switch to the dark theme (Mocha)" },
+  themeLight: { iconoir: "SunLight", meaning: "Switch to the light theme" },
+  themeDark: { iconoir: "HalfMoon", meaning: "Switch to the dark theme" },
   themeContrast: { iconoir: "Brightness", meaning: "Switch to the high-contrast theme" },
   display: { iconoir: "Accessibility", meaning: "Display settings: colours, font, text size, animations" },
   font: { iconoir: "Text", meaning: "Font choice" },
   textSize: { iconoir: "TextArrowsUpDown", meaning: "Text size" },
   animations: {
     iconoir: "Sparks",
-    meaning: "Toggle animations (CRT-style screen switches, popups, connect/disconnect)",
+    meaning: "Toggle animations (screen switches, popups, connect/disconnect)",
   },
 } as const;
 
 export type IconName = keyof typeof ICON_TABLE;
+
+/**
+ * The harness look's icons: Allo's own glyphs, set like the text around them. Only the concepts
+ * Allo has a glyph for get one; every other icon is left out there, and its word carries the
+ * meaning (the map's own controls keep their line icons in both looks).
+ */
+/** Glyphs that mark a state (● ○): shown in status tags, never on a button. */
+export const STATE_GLYPHS: ReadonlySet<IconName> = new Set([
+  "connected",
+  "disconnected",
+  "idle",
+  "hidden",
+  "microphone",
+  "microphoneOff",
+]);
+
+export const GLYPHS: Partial<Record<IconName, string>> = {
+  next: "→",
+  back: "←",
+  close: "✕",
+  create: "+",
+  start: "▸",
+  endRound: "⇥",
+  resumeSession: "↩",
+  tag: "#",
+  connected: "●",
+  disconnected: "○",
+  idle: "○",
+  hidden: "○",
+  revoke: "↺",
+  zoomIn: "+",
+  zoomOut: "−",
+  microphone: "●",
+  microphoneOff: "○",
+  microphoneWarning: "⚠",
+  upload: "↑",
+  export: "↓",
+  search: "⌕",
+  refresh: "↻",
+  ok: "✓",
+  done: "✓",
+  warning: "⚠",
+  error: "✗",
+  lock: "■",
+};

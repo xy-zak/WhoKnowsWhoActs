@@ -45,13 +45,13 @@ function SquareComparison({
   const actions = state.actions.filter((a) => parseCellId(a.regionId)?.id === square);
   return (
     <div className="col">
-      <h3 style={{ margin: 0 }}>Square {square}</h3>
+      <h3 className="m-0">Square {square}</h3>
       <table className="grid">
         <thead>
           <tr>
             <th>Type</th>
-            <th style={{ textAlign: "right" }}>Score</th>
-            <th style={{ textAlign: "right" }}>Start</th>
+            <th className="num">Score</th>
+            <th className="num">Start</th>
             <th>Seen by</th>
             <th>Acted on by</th>
           </tr>
@@ -64,25 +64,18 @@ function SquareComparison({
             return (
               <tr key={k}>
                 <td>
-                  <span className="row nowrap" style={{ gap: 6 }}>
+                  <span className="row nowrap gap-1">
                     <LabelTag label={k} tip={scenario.views[k]?.description} />
                     <span className="muted small">{scenario.views[k]?.name}</span>
                   </span>
                 </td>
-                <td style={{ textAlign: "right" }} className="strong">
-                  {now ?? "–"}
-                </td>
-                <td
-                  style={{ textAlign: "right" }}
-                  className="muted"
-                  data-tip="Starting score (from the scenario)"
-                >
+                <td className="strong num">{now ?? "–"}</td>
+                <td className="num muted" data-tip="Starting score (from the scenario)">
                   {start ?? "–"}
                 </td>
                 <td>
                   <span
-                    className="row nowrap"
-                    style={{ gap: 3 }}
+                    className="row nowrap gap-1"
                     data-tip={`Seats whose view is ${k}: they see these scores`}
                   >
                     {seesK(k).map((s) => (
@@ -93,8 +86,7 @@ function SquareComparison({
                 </td>
                 <td>
                   <span
-                    className="row nowrap"
-                    style={{ gap: 3 }}
+                    className="row nowrap gap-1"
                     data-tip={`Seats whose actions land on ${k} sub-squares (game rules: power type)`}
                   >
                     {actsK(k).map((s) => (
@@ -108,7 +100,7 @@ function SquareComparison({
           })}
         </tbody>
       </table>
-      <span className="small upper muted">Actions on this square</span>
+      <span className="label">Actions on this square</span>
       {actions.length === 0 && <span className="small faint">none</span>}
       {actions.map((a) => (
         <div key={a.seq} className="row small">
@@ -225,7 +217,7 @@ export function CompositeMap({
             gap: "var(--s2)",
           }}
         >
-          <div style={{ height: 560 }}>
+          <div style={{ height: "35rem" }}>
             <MapView
               board={board}
               views={scenario.views}
@@ -256,7 +248,7 @@ export function CompositeMap({
                 />
               }
             >
-              <div style={{ overflow: "auto", maxHeight: 520 }}>
+              <div className="scroll-area" style={{ maxHeight: "32.5rem" }}>
                 <SquareComparison scenario={scenario} state={state} square={selected} onRevoke={onRevoke} />
               </div>
             </Panel>
@@ -306,13 +298,13 @@ export function PlayerMirrors({
             <div key={s.seat} className="col gap-1">
               <div className="row nowrap small">
                 <SeatDot seat={s.seat} />
-                <strong>SEAT {s.seat}</strong>
+                <strong>Seat {s.seat}</strong>
                 {s.k && <LabelTag label={s.k} tip={`Seat ${s.seat}'s knowledge type`} />}
                 {s.p && <LabelTag label={s.p} filled tip={`Seat ${s.seat}'s power type`} />}
                 <span className="spacer" />
                 <OccupantTags seat={s} />
               </div>
-              <div style={{ height: 220 }}>
+              <div style={{ height: "13.75rem" }}>
                 <MapView
                   board={board}
                   scores={pv?.scores ?? {}}

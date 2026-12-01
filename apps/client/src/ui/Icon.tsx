@@ -75,7 +75,7 @@ import {
   XmarkCircle,
 } from "iconoir-react";
 import type { ComponentType, SVGProps } from "react";
-import type { IconName } from "./icons";
+import { GLYPHS, type IconName, STATE_GLYPHS } from "./icons";
 
 type IconComponent = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -158,22 +158,33 @@ export const ICONS: Record<IconName, IconComponent> = {
   animations: Sparks,
 };
 
-/** Icon sizes: 16 inline (default), 20 buttons/headers, 24 popup titles. Stroke is always 1.5. */
+/**
+ * Icon sizes: 16 inline (default), 20 buttons/headers, 24 popup titles. Stroke is always 1.5.
+ * Renders the Iconoir icon for the play screen's look and, when the concept has one, the Allo glyph
+ * for the harness look; the stylesheet shows only the one the look uses (ui/log.css).
+ */
 export function Icon({ name, size = 16, label }: { name: IconName; size?: 16 | 20 | 24; label?: string }) {
   const C = ICONS[name];
+  const glyph = GLYPHS[name];
+  const a11y = label ? { role: "img" as const, "aria-label": label } : { "aria-hidden": true as const };
   return (
-    <C
-      width={size}
-      height={size}
-      style={{
-        width: `calc(${size}px * var(--icon-scale, 1))`,
-        height: `calc(${size}px * var(--icon-scale, 1))`,
-      }}
-      strokeWidth={1.5}
-      className="icon"
-      aria-hidden={label ? undefined : true}
-      aria-label={label}
-      role={label ? "img" : undefined}
-    />
+    <>
+      <C
+        width={size}
+        height={size}
+        style={{
+          width: `calc(${size}px * var(--icon-scale, 1))`,
+          height: `calc(${size}px * var(--icon-scale, 1))`,
+        }}
+        strokeWidth={1.5}
+        className="icon"
+        {...a11y}
+      />
+      {glyph && (
+        <span className={STATE_GLYPHS.has(name) ? "gicon gicon-state" : "gicon"} {...a11y}>
+          {glyph}
+        </span>
+      )}
+    </>
   );
 }

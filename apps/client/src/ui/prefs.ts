@@ -11,13 +11,29 @@ import { THEME_NAMES, type ThemeName } from "./tokens";
  * visual impairment or dyslexia (health data).
  */
 
+/**
+ * Which look a screen uses (docs/AESTHETIC-RULES.md): "log", the harness look, on every screen but
+ * the play screen, which uses "game", the terminal look. Set as data-ui on <html>; the pages start
+ * as "log" (their HTML), and the player app switches to "game" while the play screen shows.
+ */
+export type UiLook = "log" | "game";
+export const uiLook = new Store<UiLook>("log");
+export function setUiLook(look: UiLook) {
+  if (typeof document !== "undefined") document.documentElement.dataset.ui = look;
+  if (uiLook.get() !== look) uiLook.set(look);
+}
+
+/** The standard font is the look's own ("jetbrains" is its stored name): Allo, or JetBrains Mono on the play screen. */
 export const FONT_NAMES = ["jetbrains", "dyslexic", "system"] as const;
 export type FontName = (typeof FONT_NAMES)[number];
 export const FONT_LABEL: Record<FontName, string> = {
-  jetbrains: "JetBrains Mono",
+  jetbrains: "Allo",
   dyslexic: "OpenDyslexic",
   system: "System font",
 };
+/** A font's name in a look (the standard font differs). */
+export const fontLabel = (f: FontName, look: UiLook): string =>
+  f === "jetbrains" && look === "game" ? "JetBrains Mono" : FONT_LABEL[f];
 
 export const SCALE_NAMES = ["small", "large"] as const;
 export type ScaleName = (typeof SCALE_NAMES)[number];
@@ -36,7 +52,16 @@ export function applyAppearance(p: DisplayPrefs) {
   root.dataset.theme = p.theme;
   root.dataset.font = p.font;
   root.dataset.scale = p.scale;
-  root.dataset.crt = p.animations ? "on" : "off"; // CRT-style animations
+  root.dataset.crt = p.animations ? "on" : "off"; // animations (CRT-style on the play screen)
+}
+
+/** Whether things may move: the Animations setting is on and the OS does not ask for reduced motion. */
+export function motionAllowed(): boolean {
+  if (typeof window === "undefined") return false;
+  return (
+    document.documentElement.dataset.crt === "on" &&
+    !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+  );
 }
 
 /** Theme the OS asks for: high contrast if "more contrast" is requested, else dark/light. */

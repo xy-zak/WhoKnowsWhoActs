@@ -134,7 +134,7 @@ export function CalibrationCard({ st }: { st: ReadonlyGameState }) {
             </table>
             {advice.length > 0 && (
               <Callout tone="warn" icon="microphoneWarning">
-                <ul style={{ margin: 0, paddingLeft: "1.2em" }}>
+                <ul className="list m-0">
                   {advice.map((a) => (
                     <li key={a}>{a}</li>
                   ))}
@@ -289,7 +289,7 @@ export function AudioCheckView({ check }: { check: AudioCheck }) {
       {uploads.length > 0 ? (
         <Callout tone="warn" icon="upload">
           <strong>Audio still uploading: keep the players' browsers open.</strong>
-          <ul style={{ margin: "4px 0 0", paddingLeft: "1.2em" }}>
+          <ul className="list">
             {uploads.map((l) => (
               <li key={l.text}>{l.text}</li>
             ))}
@@ -311,7 +311,7 @@ export function AudioCheckView({ check }: { check: AudioCheck }) {
       {issues.length > 0 && (
         <Callout tone="warn" icon="microphoneWarning">
           <strong>Audio gaps in this session</strong> (kept as they are; note them for the analysis):
-          <ul style={{ margin: "4px 0 0", paddingLeft: "1.2em" }}>
+          <ul className="list">
             {issues.map((l) => (
               <li key={l.text}>{l.text}</li>
             ))}

@@ -59,13 +59,13 @@ export function CalibrationPendingScreen({ conn, view }: { conn: PlayerConnectio
       <StatusTag tone="live" icon="ok">
         part 1 · mic check done
       </StatusTag>
-      <h1 style={{ margin: 0 }}>Part 2: the calibration</h1>
-      <p style={{ margin: 0 }}>
+      <h1 className="m-0">Part 2: the calibration</h1>
+      <p className="m-0">
         Each player in turn reads <strong>one sentence aloud</strong> from their screen (about 6 seconds),
         while everyone else stays quiet. This measures how loud each voice is on each microphone.
       </p>
       <div className="row gap-3">
-        <span className="small upper muted">Your microphone</span>
+        <span className="label">Your microphone</span>
         <MicLevelMeter conn={conn} state={snap.status.state} />
       </div>
       {c.ready ? (
@@ -77,7 +77,7 @@ export function CalibrationPendingScreen({ conn, view }: { conn: PlayerConnectio
         </Callout>
       ) : (
         <>
-          <p className="muted" style={{ margin: 0 }}>
+          <p className="muted m-0">
             When you are seated with your headset on and ready to read, click the button. The calibration
             starts once every player has.
           </p>
@@ -120,22 +120,11 @@ export function CalibrationScreen({ conn, view }: { conn: PlayerConnection; view
     return (
       <Centered title="Calibration" icon="voice" width={760}>
         <TurnStepper view={view} last={last} />
-        <h1 style={{ margin: 0 }}>Your turn: read this sentence aloud</h1>
-        <blockquote
-          className="strong"
-          style={{
-            margin: 0,
-            padding: "var(--s4)",
-            borderLeft: "3px solid var(--live)",
-            background: "var(--sunken)",
-            fontSize: "var(--fs-title)",
-            width: "100%",
-            boxSizing: "border-box",
-          }}
-        >
+        <h1 className="m-0">Your turn: read this sentence aloud</h1>
+        <blockquote className="read-aloud live">
           {c.sentence ?? "One, two, three, four, five, six, seven, eight."}
         </blockquote>
-        <p className="muted" style={{ margin: 0 }}>
+        <p className="muted m-0">
           In your normal voice, facing your microphone
           {left !== null && (
             <>
@@ -153,7 +142,7 @@ export function CalibrationScreen({ conn, view }: { conn: PlayerConnection; view
   return (
     <Centered title="Calibration" icon="voice" width={760}>
       <TurnStepper view={view} last={last} />
-      <h1 style={{ margin: 0 }}>
+      <h1 className="m-0">
         {c.turnSeat !== null ? (
           <>
             Stay quiet: <SeatDot seat={c.turnSeat} /> seat {c.turnSeat} is reading
@@ -162,7 +151,7 @@ export function CalibrationScreen({ conn, view }: { conn: PlayerConnection; view
           "Stay quiet, please"
         )}
       </h1>
-      <p className="muted" style={{ margin: 0 }}>
+      <p className="muted m-0">
         {c.turnSeat === null && next !== null
           ? next === view.me.seat
             ? "Your turn is next: get ready to read a sentence aloud"

@@ -1,13 +1,23 @@
 import { type CSSProperties, useId } from "react";
-import { type DisplayPrefs, FONT_LABEL, FONT_NAMES, type FontName, SCALE_LABEL, SCALE_NAMES } from "./prefs";
+import { useStore } from "../net/store";
+import {
+  type DisplayPrefs,
+  FONT_NAMES,
+  type FontName,
+  fontLabel,
+  SCALE_LABEL,
+  SCALE_NAMES,
+  type UiLook,
+  uiLook,
+} from "./prefs";
 import { THEME_LABEL, THEME_NAMES } from "./tokens";
 
-/** Font stacks, also used to preview each font option in its own face. */
-export const FONT_STACK: Record<FontName, string> = {
-  jetbrains: '"JetBrains Mono", ui-monospace, monospace',
-  dyslexic: '"OpenDyslexic", "Comic Sans MS", sans-serif',
-  system: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-};
+/** Font stacks, also used to preview each font option in its own face (the standard font is the look's own). */
+export function fontStack(f: FontName, look: UiLook): string {
+  if (f === "dyslexic") return '"OpenDyslexic", "Comic Sans MS", sans-serif';
+  if (f === "system") return 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  return look === "game" ? '"JetBrains Mono", ui-monospace, monospace' : '"Allo", system-ui, sans-serif';
+}
 
 function Segmented<T extends string>({
   legend,
@@ -52,6 +62,7 @@ export function DisplaySettings({
   prefs: DisplayPrefs;
   onChange: (patch: Partial<DisplayPrefs>) => void;
 }) {
+  const look = useStore(uiLook);
   return (
     <div className="col display-settings">
       <Segmented
@@ -65,9 +76,9 @@ export function DisplaySettings({
         legend="Font"
         options={FONT_NAMES}
         value={prefs.font}
-        label={(f) => FONT_LABEL[f]}
+        label={(f) => fontLabel(f, look)}
         onChange={(font) => onChange({ font })}
-        preview={(f) => ({ fontFamily: FONT_STACK[f] })}
+        preview={(f) => ({ fontFamily: fontStack(f, look) })}
       />
       <Segmented
         legend="Text size"

@@ -60,8 +60,13 @@ function JsonField({
   }
   return (
     <details>
-      <summary className="small upper">{label}</summary>
-      <textarea aria-label={label} style={{ width: "100%", marginTop: 6 }} value={value} {...area} />
+      <summary className="label">{label}</summary>
+      <textarea
+        aria-label={label}
+        style={{ width: "100%", marginTop: "var(--s2)" }}
+        value={value}
+        {...area}
+      />
       {!ok && <span className="small t-danger">Not valid JSON.</span>}
       {children}
     </details>
@@ -102,7 +107,7 @@ export function ScenarioStep({
   const rules = getGameRules(d.config.rules);
 
   return (
-    <div className="grid-2" style={{ alignItems: "start" }}>
+    <div className="grid-2 items-start">
       <div className="col">
         <span className="hint">
           Choose the map: its size, knowledge types and starting scores. Scenarios live in{" "}
@@ -116,7 +121,7 @@ export function ScenarioStep({
               onClick={() => !s.error && upd({ scenarioId: s.id })}
               style={{ cursor: s.error ? "not-allowed" : "pointer" }}
             >
-              <td style={{ width: 24 }}>
+              <td style={{ width: "1.5rem" }}>
                 <input
                   type="radio"
                   name="scenario"
@@ -167,7 +172,7 @@ export function ScenarioStep({
         {preview ? (
           <>
             <div className="row">
-              <span className="small muted upper">Preview · starting scores</span>
+              <span className="label">Preview · starting scores</span>
               <select
                 aria-label="Preview scores of"
                 value={view}
@@ -226,7 +231,7 @@ function QuotaInput({
           type="number"
           min={0}
           aria-label={label}
-          style={{ width: 80 }}
+          style={{ width: "5rem" }}
           value={value ?? ""}
           disabled={value === null}
           onChange={(e) => onChange(Math.max(0, Number(e.target.value)))}
@@ -294,7 +299,7 @@ export function RoundsStep({ d, upd }: { d: Draft; upd: Upd }) {
                   type="number"
                   min={0}
                   aria-label="Auto-advance delay"
-                  style={{ width: 70 }}
+                  style={{ width: "4.5rem" }}
                   value={c.autoAdvanceDelaySec}
                   onChange={(e) => setCfg(d, upd, { autoAdvanceDelaySec: Number(e.target.value) })}
                 />
@@ -351,11 +356,10 @@ function PlayerModeChoice({ d, upd }: { d: Draft; upd: Upd }) {
         {PLAYER_MODES.map((m) => (
           <tr
             key={m.id}
-            className={mode === m.id ? "selected" : ""}
+            className={mode === m.id ? "selected clickable" : "clickable"}
             onClick={() => setCfg(d, upd, { players: m.id })}
-            style={{ cursor: "pointer" }}
           >
-            <td style={{ width: 24 }}>
+            <td style={{ width: "1.5rem" }}>
               <input
                 type="radio"
                 name="players"
@@ -393,7 +397,7 @@ function SimulationSettings({ d, upd }: { d: Draft; upd: Upd }) {
     set({ seatPolicies });
   };
   return (
-    <div className="grid-2" style={{ alignItems: "start" }}>
+    <div className="grid-2 items-start">
       <div className="col">
         <h3>
           <Icon name="agent" /> Agents
@@ -410,9 +414,9 @@ function SimulationSettings({ d, upd }: { d: Draft; upd: Upd }) {
         <GridTable>
           {Array.from({ length: c.seatCount }, (_, i) => i + 1).map((seat) => (
             <tr key={seat}>
-              <td style={{ width: 90 }}>
+              <td style={{ width: "5.75rem" }}>
                 <span className="row nowrap">
-                  <SeatDot seat={seat} /> <strong>SEAT {seat}</strong>
+                  <SeatDot seat={seat} /> <strong>Seat {seat}</strong>
                 </span>
               </td>
               <td>
@@ -441,10 +445,7 @@ function SimulationSettings({ d, upd }: { d: Draft; upd: Upd }) {
         <h3>
           <Icon name="clock" /> Pace &amp; seed
         </h3>
-        <Field
-          label="Pause before each agent's turn"
-          hint="Watch it live in LIVE, or run it as fast as possible."
-        >
+        <Field label="Pause before each agent's turn" hint="Watch it in Live, or run it as fast as possible.">
           <span className="row nowrap">
             <select
               value={pace}
@@ -467,7 +468,7 @@ function SimulationSettings({ d, upd }: { d: Draft; upd: Upd }) {
                   min={0}
                   step={100}
                   aria-label="Shortest pause (ms)"
-                  style={{ width: 80 }}
+                  style={{ width: "5rem" }}
                   value={sim.minDelayMs}
                   onChange={(e) => set({ minDelayMs: Math.max(0, Number(e.target.value)) })}
                 />
@@ -477,7 +478,7 @@ function SimulationSettings({ d, upd }: { d: Draft; upd: Upd }) {
                   min={0}
                   step={100}
                   aria-label="Longest pause (ms)"
-                  style={{ width: 80 }}
+                  style={{ width: "5rem" }}
                   value={sim.maxDelayMs}
                   onChange={(e) => set({ maxDelayMs: Math.max(0, Number(e.target.value)) })}
                 />
@@ -556,7 +557,7 @@ export function PlayersStep({ d, upd }: { d: Draft; upd: Upd }) {
     setCfg(d, upd, { visibility: { ...c.visibility, ...patch } });
   return (
     <div className="col gap-3">
-      <div className="grid-2" style={{ alignItems: "start" }}>
+      <div className="grid-2 items-start">
         <div className="col">
           <h3>Seats &amp; labels</h3>
           <Field label="Seats" hint="4 for real sessions; fewer for pilots.">
@@ -585,7 +586,7 @@ export function PlayersStep({ d, upd }: { d: Draft; upd: Upd }) {
             K and P labels are assigned in step 09: seat 1 holds Ka, seat 2 Kb and so on, and P follows from
             the pairing (aligned or fully dissociated D1–D6).
           </span>
-          <h3 style={{ marginTop: 8 }}>What players see</h3>
+          <h3 style={{ marginTop: "var(--s2)" }}>What players see</h3>
           <Check
             label="Which seat proposed / decided"
             checked={c.visibility.showActorToPlayers}
@@ -635,9 +636,8 @@ export function PlayersStep({ d, upd }: { d: Draft; upd: Upd }) {
               <h3>Player screens</h3>
               <Callout icon="display">
                 Display settings are <strong>each participant's own choice</strong>, made on their screen with
-                the <strong>DISPLAY</strong> button (bottom right): colours (Latte, Mocha, High contrast),
-                font (JetBrains Mono, OpenDyslexic, System font), text size (Small, Large) and animations
-                (on/off).
+                the <strong>Display</strong> button (bottom right): colours (light, dark, high contrast), font
+                (JetBrains Mono, OpenDyslexic, System font), text size (Small, Large) and animations (on/off).
               </Callout>
               <span className="hint">
                 They are accessibility settings, so they stay on that PC and are never sent to the server or
