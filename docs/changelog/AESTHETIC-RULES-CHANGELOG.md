@@ -2,7 +2,7 @@
 
 History of [AESTHETIC-RULES.md](../AESTHETIC-RULES.md). Newest first. How entries are written: [README.md](README.md).
 
-### 2026-12-01 · `ui/log-style-merge` (not yet committed) · Harness restyle merged with the water game
+### 2026-12-01 · `124caac` · Harness restyle merged with the water game
 
 - **Type:** Risk mitigation
 - **Change:** The two looks and the water game in one document: principles 1 and 7 keep the game table (§ 12) and the droplets and power colours; § 2.2's table has the harness's ink, `--add` and sign rules beside the game's map uses of `--danger`, `--focus`, `--k-a…d`, `--land-*` and `--water*`, and the seat colours of both looks; the map's "never by colour alone" table stays; § 8 names the game's stage rounds (`Onboarding → Practice → S1 R1 → … → Wrap-up`) and round track in sentence case; the keyboard table keeps **Propose for …** and **Plan here**; the generated icon table now lists the game's icons with their harness glyph (none: they show only on the play screen and the map).

@@ -2,7 +2,7 @@
 
 History of [UI-RULES.md](../UI-RULES.md). Newest first. How entries are written: [README.md](README.md).
 
-### 2026-12-01 · `ui/log-style-merge` (not yet committed) · Harness restyle merged with the water game
+### 2026-12-01 · `124caac` · Harness restyle merged with the water game
 
 - **Type:** Risk mitigation
 - **Change:** § 11.5 adds the health bars (dots with the collapse line `┃`, the percentage written); § 11.8 says the map's land and water tints are the game's values in both looks, along with the power and layer colours and the marks of proposals, planned and locked-in uses.
