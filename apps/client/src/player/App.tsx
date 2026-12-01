@@ -1,21 +1,10 @@
 import type { PlayerView, TelemetryPayloadOf } from "@wkwa/shared";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useStore } from "../net/store";
-import {
-  Icon,
-  Popup,
-  playerPrefs,
-  StatusTag,
-  setUiLook,
-  ToastView,
-  TooltipLayer,
-  useDisplayPrefs,
-  useSignalClass,
-} from "../ui";
+import { Icon, Popup, StatusTag, setUiLook, ToastView, TooltipLayer, useSignalClass } from "../ui";
 import { CalibrationPendingScreen, CalibrationScreen, isCalibrating } from "./CalibrationScreen";
 import { Centered, ReadyScreen } from "./chrome";
 import type { PlayerConnection } from "./connection";
-import { DisplayMenu } from "./DisplayMenu";
 import { Game, StageResultBlock } from "./Game";
 import { MicCheckScreen } from "./MicCheckScreen";
 import { BriefingScreen, ConsentScreen, DeclinedScreen, DemographicsScreen } from "./Onboarding";
@@ -63,8 +52,6 @@ export function App({ conn }: { conn: PlayerConnection }) {
   const screen: Screen = calibrating ? "calibration" : base;
   const keepBase = calibrating && KEEP_UNDER_CALIBRATION.has(base);
 
-  // Display settings (colours, font, text size, animations): the participant's own choice, not logged.
-  useDisplayPrefs(playerPrefs);
   // The play screen (and its pause and round-break overlays) keeps the terminal look; every other
   // screen uses the harness look (docs/AESTHETIC-RULES.md). Set before paint, so nothing flashes.
   const look = PLAY_SCREENS.has(screen) ? "game" : "log";
@@ -159,7 +146,6 @@ export function App({ conn }: { conn: PlayerConnection }) {
           </div>
         )}
       </div>
-      <DisplayMenu />
       <TooltipLayer />
       <ToastView toast={st.toast ? { text: st.toast, kind: "warn" } : null} />
     </>

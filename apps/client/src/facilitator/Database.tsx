@@ -413,87 +413,81 @@ export function Database({
         </div>
       </Panel>
 
-      <div className="grid-2 items-start">
-        {simulated ? (
-          <Panel title="Takedown / erasure" icon="erase">
-            <Callout icon="simulation">
-              The simulation database holds no participants, so there is nothing to look up or erase. Delete a
-              whole simulation from the session list instead.
-            </Callout>
-          </Panel>
-        ) : (
-          <ErasurePanel conn={conn} onDone={refresh} />
-        )}
-        <div className="col">
-          <Panel title={`2 · Exports · ${exportsShown.length}`} icon="register">
-            <GridTable empty={exportsShown.length === 0 && "No exports yet."} scroll={260}>
-              {exportsShown.map((x) => (
-                <tr key={x.id}>
-                  <td className="mono small">{x.id}</td>
-                  <td>
-                    <StatusTag
-                      tone={x.kind === "anonymised" || x.players === "simulated" ? "live" : "warn"}
-                      icon={x.kind === "anonymised" ? "anonymise" : "export"}
-                    >
-                      {x.players === "simulated" ? "simulation" : x.kind}
-                    </StatusTag>
+      {/* the numbered sections, top to bottom in their order */}
+      <Panel title={`2 · Exports · ${exportsShown.length}`} icon="register">
+        <GridTable empty={exportsShown.length === 0 && "No exports yet."} scroll={260}>
+          {exportsShown.map((x) => (
+            <tr key={x.id}>
+              <td className="mono small">{x.id}</td>
+              <td>
+                <StatusTag
+                  tone={x.kind === "anonymised" || x.players === "simulated" ? "live" : "warn"}
+                  icon={x.kind === "anonymised" ? "anonymise" : "export"}
+                >
+                  {x.players === "simulated" ? "simulation" : x.kind}
+                </StatusTag>
+              </td>
+              <td className="mono small">{x.sessionId}</td>
+              <td className="small">{when(x.createdWall)}</td>
+            </tr>
+          ))}
+        </GridTable>
+      </Panel>
+      {simulated ? (
+        <Panel title="3 · Takedown / erasure" icon="erase">
+          <Callout icon="simulation">
+            The simulation database holds no participants, so there is nothing to look up or erase. Delete a
+            whole simulation from the session list instead.
+          </Callout>
+        </Panel>
+      ) : (
+        <ErasurePanel conn={conn} onDone={refresh} />
+      )}
+      {!simulated && (
+        <Panel title={`4 · Erasure register · ${erasures.length}`} icon="register">
+          <div className="col">
+            <span className="hint">
+              Only SHA-256 hashes of erased codes, to re-apply erasures after restoring a backup.
+            </span>
+            <GridTable
+              head={["#", "Executed", "Code hash", "Rows", "Note"]}
+              empty={erasures.length === 0 && "Empty."}
+            >
+              {erasures.map((e) => (
+                <tr key={e.id}>
+                  <td>{e.id}</td>
+                  <td className="small">{when(e.executedWall)}</td>
+                  <td className="mono small">{e.codeSha256.slice(0, 12)}…</td>
+                  <td className="small">
+                    {e.rows.events} ev · {e.rows.telemetry} tel
+                    {e.rows.audioTracks ? ` · ${e.rows.audioTracks} audio tr` : ""}
                   </td>
-                  <td className="mono small">{x.sessionId}</td>
-                  <td className="small">{when(x.createdWall)}</td>
+                  <td className="small">{e.note}</td>
                 </tr>
               ))}
             </GridTable>
-          </Panel>
-          <Panel
-            title={`${simulated ? 3 : 5} · Session deletions · ${deletionsShown.length}`}
-            icon="register"
-          >
-            <div className="col">
-              <span className="hint">
-                Deleted sessions, kept to re-apply a deletion after restoring an older backup.
-              </span>
-              <GridTable empty={deletionsShown.length === 0 && "None."}>
-                {deletionsShown.map((d) => (
-                  <tr key={d.id}>
-                    <td className="mono small">{d.sessionId}</td>
-                    <td className="small">{when(d.deletedWall)}</td>
-                    <td className="small">
-                      {d.participants} participants · {d.rows.events} ev · {d.rows.telemetry} tel
-                      {d.rows.audioTracks ? ` · ${d.rows.audioTracks} audio tr` : ""}
-                    </td>
-                  </tr>
-                ))}
-              </GridTable>
-            </div>
-          </Panel>
-          {!simulated && (
-            <Panel title={`4 · Erasure register · ${erasures.length}`} icon="register">
-              <div className="col">
-                <span className="hint">
-                  Only SHA-256 hashes of erased codes, to re-apply erasures after restoring a backup.
-                </span>
-                <GridTable
-                  head={["#", "Executed", "Code hash", "Rows", "Note"]}
-                  empty={erasures.length === 0 && "Empty."}
-                >
-                  {erasures.map((e) => (
-                    <tr key={e.id}>
-                      <td>{e.id}</td>
-                      <td className="small">{when(e.executedWall)}</td>
-                      <td className="mono small">{e.codeSha256.slice(0, 12)}…</td>
-                      <td className="small">
-                        {e.rows.events} ev · {e.rows.telemetry} tel
-                        {e.rows.audioTracks ? ` · ${e.rows.audioTracks} audio tr` : ""}
-                      </td>
-                      <td className="small">{e.note}</td>
-                    </tr>
-                  ))}
-                </GridTable>
-              </div>
-            </Panel>
-          )}
+          </div>
+        </Panel>
+      )}
+      <Panel title={`${simulated ? 4 : 5} · Session deletions · ${deletionsShown.length}`} icon="register">
+        <div className="col">
+          <span className="hint">
+            Deleted sessions, kept to re-apply a deletion after restoring an older backup.
+          </span>
+          <GridTable empty={deletionsShown.length === 0 && "None."}>
+            {deletionsShown.map((d) => (
+              <tr key={d.id}>
+                <td className="mono small">{d.sessionId}</td>
+                <td className="small">{when(d.deletedWall)}</td>
+                <td className="small">
+                  {d.participants} participants · {d.rows.events} ev · {d.rows.telemetry} tel
+                  {d.rows.audioTracks ? ` · ${d.rows.audioTracks} audio tr` : ""}
+                </td>
+              </tr>
+            ))}
+          </GridTable>
         </div>
-      </div>
+      </Panel>
       {cardsFor && <CardsPopup conn={conn} sessionId={cardsFor} onClose={() => setCardsFor(null)} />}
       {audioFor && (
         <AudioPopup conn={conn} sessionId={audioFor} onClose={() => setAudioFor(null)} onChanged={refresh} />

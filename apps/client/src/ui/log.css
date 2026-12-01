@@ -90,6 +90,8 @@
   --statusbar-h: 2rem;
   --top-h: 3.5rem;
   --gutter: 1.0625rem;
+  /* a filled-in setup step (its closed section and its place in the wayfinder): the panel, lightly green */
+  --done-fill: color-mix(in srgb, var(--live) 9%, var(--panel));
   --shadow: 0 1.375rem 3.75rem -28px rgb(0 0 0 / 0.3), 0 0.5rem 1.5rem -1rem rgb(0 0 0 / 0.18);
   /* motion (§ 14) */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -343,9 +345,8 @@
     border: 0;
   }
 
-  /* Floating cards (popups, the participant's Display panel): the page's white, framed in ink, lifted */
-  .popup,
-  .display-panel {
+  /* Floating cards (popups): the page's white, framed in ink, lifted */
+  .popup {
     background: var(--panel);
     border: 1px solid var(--text);
     box-shadow: var(--shadow);
@@ -408,6 +409,43 @@
     font-size: clamp(2.75rem, min(7vw, 12vh), 6rem);
     line-height: 0.92;
     letter-spacing: 0;
+  }
+
+  /* ═══ facilitator title page, above the setup: the design log's title page, full bleed on paper,
+     filling the first screen; the title rests heavy and round (TitlePage.tsx thins it on scroll) ═══ */
+  .title-page {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: var(--s2);
+    min-height: calc(100svh - var(--top-h));
+    margin: calc(-1 * var(--s2)) calc(-1 * var(--gutter)) 0; /* up to the top bar, over the shell's gap */
+    padding: 8vh var(--gutter) calc(5vh + var(--statusbar-h)); /* clear of the status bar over the bottom */
+    background: var(--sunken);
+  }
+  .title-page-title {
+    margin: 0;
+    font-size: clamp(3rem, min(7.4vw, 13vh), 8.5rem);
+    line-height: 0.9;
+    font-weight: var(--fw-display);
+    letter-spacing: 0;
+    white-space: nowrap;
+    font-variation-settings:
+      "ROND" 100,
+      "opsz" 32;
+  }
+  .title-page-line {
+    display: block;
+  }
+  .title-page-sub {
+    margin: var(--s3) 0 0;
+    font-size: clamp(1.125rem, 2.2vw, 1.5rem);
+    font-weight: var(--fw-regular);
+    letter-spacing: -0.01em;
+  }
+  .title-page-intro {
+    margin: 0 0 var(--s4);
+    color: var(--muted);
   }
 
   /* ═══ sections (Panel): a title over a hairline, no box ═══ */
@@ -1213,6 +1251,24 @@
     border-top-color: var(--text);
     box-shadow: none;
   }
+  /* the open step sits between two heavy ink rules and ends on a gap, so it stands apart from the
+     closed steps after it */
+  .accordion > .acc-step.current {
+    margin-bottom: var(--s5);
+    border-top: 2px solid var(--text);
+    border-bottom: 2px solid var(--text);
+  }
+  /* a filled-in setup step, closed: a light green fill, full bleed like the open commit points */
+  .acc-step.done[data-step]:not(.skipped) {
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 0 var(--gutter);
+    background: var(--done-fill);
+  }
+  .accordion > .acc-step.accent.current {
+    margin-bottom: var(--s5); /* beats the full-bleed margin of the commit points, below */
+    border-top-color: var(--review);
+    border-bottom-color: var(--review);
+  }
   .acc-head {
     gap: var(--s3);
     padding: 0.875rem 0;
@@ -1286,7 +1342,7 @@
     color: var(--muted);
   }
 
-  /* ═══ display settings: options set like tabs (recipe above) ═══ */
+  /* ═══ segmented options (the audio popup): set like tabs (recipe above) ═══ */
   .segmented legend {
     margin-bottom: var(--s1);
     font-size: var(--fs-micro);
@@ -1309,17 +1365,6 @@
   .segmented-opt:has(input:focus-visible) {
     outline: var(--stroke) solid var(--focus);
     outline-offset: 0.1875rem;
-  }
-
-  /* ═══ participant: the Display button and its panel (a floating card), bottom right ═══ */
-  .display-menu {
-    right: var(--gutter);
-    bottom: var(--gutter);
-  }
-  .display-panel {
-    width: min(28rem, calc(100vw - 2 * var(--gutter)));
-    margin: 0;
-    padding: 0 1.25rem var(--s4);
   }
 
   /* ═══ setup wayfinder: a paper bar under the top bar; done steps ruled, the current one in ink ═══ */
@@ -1346,7 +1391,7 @@
     gap: 0 var(--s3);
   }
   .wayfinder-strip button {
-    padding: 0.3125rem 0 0;
+    padding: 0.3125rem var(--s2);
     font-size: var(--fs-meta);
     color: var(--faint);
     background: none;
@@ -1374,6 +1419,11 @@
   .wayfinder-strip button:hover:not(:disabled) {
     color: var(--text);
     background: none;
+  }
+  /* a filled-in step: the same light green as its closed section below (after hover, which keeps it) */
+  .wayfinder-strip button.done:not(.skipped),
+  .wayfinder-strip button.locked:not(.skipped) {
+    background: var(--done-fill);
   }
 
   /* ═══ audio: level meter (instant, never red) ═══ */

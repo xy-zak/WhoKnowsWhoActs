@@ -45,7 +45,7 @@ export const wanted = (id: string) => ONLY.size === 0 || ONLY.has(id);
 const SHOT_CSS = `
   .toasts { display: none !important; }
   html.shot-no-tip .tooltip { display: none !important; }
-  html.shot-crop .statusbar, html.shot-crop .display-menu { visibility: hidden !important; }
+  html.shot-crop .statusbar { visibility: hidden !important; }
 `;
 
 /** Call once per browser context, before the first goto. */

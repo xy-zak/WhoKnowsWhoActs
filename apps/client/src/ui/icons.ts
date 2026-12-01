@@ -112,16 +112,7 @@ export const ICON_TABLE = {
     iconoir: "Lock",
     meaning: "Locked: a setup step that can no longer change; uses locked in for the round (Lock in, Unlock)",
   },
-  themeLight: { iconoir: "SunLight", meaning: "Switch to the light theme" },
-  themeDark: { iconoir: "HalfMoon", meaning: "Switch to the dark theme" },
-  themeContrast: { iconoir: "Brightness", meaning: "Switch to the high-contrast theme" },
-  display: { iconoir: "Accessibility", meaning: "Display settings: colours, font, text size, animations" },
-  font: { iconoir: "Text", meaning: "Font choice" },
-  textSize: { iconoir: "TextArrowsUpDown", meaning: "Text size" },
-  animations: {
-    iconoir: "Sparks",
-    meaning: "Toggle animations (screen switches, popups, connect/disconnect)",
-  },
+  display: { iconoir: "Accessibility", meaning: "How the player screens look (one fixed display)" },
 } as const;
 
 export type IconName = keyof typeof ICON_TABLE;

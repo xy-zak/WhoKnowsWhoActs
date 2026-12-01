@@ -346,7 +346,7 @@ export function parseSessionConfig(input: unknown): SessionConfig {
   if (Array.isArray(obj.tags)) obj.tags = normaliseTags(obj.tags as string[]);
   delete obj.condition;
   // Display settings (colours, font, text size, animations) used to be partly a session setting
-  // (`appearance`); they are now each screen's own accessibility choice and never part of the config.
+  // (`appearance`); every screen now has one fixed display, so they are never part of the config.
   delete obj.appearance;
   return SessionConfigSchema.parse(obj);
 }

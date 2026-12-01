@@ -4,21 +4,12 @@ import { fmtDuration } from "../common/format";
 import { useStore } from "../net/store";
 import {
   Button,
-  DisplaySettings,
-  FONT_LABEL,
-  facilitatorPrefs,
   GridTable,
   Icon,
-  nextFont,
-  nextScale,
-  nextTheme,
   Popup,
-  SCALE_LABEL,
   StatusTag,
-  THEME_LABEL,
   ToastView,
   TooltipLayer,
-  useDisplayPrefs,
   useNow,
   useShortcuts,
   useSignalClass,
@@ -30,10 +21,10 @@ import { LiveStage } from "./live/LiveStage";
 import { Replay } from "./Replay";
 import { SetupStage } from "./setup/SetupStage";
 import { PHASE_LABEL, stageOf } from "./stage";
+import { TitlePage } from "./TitlePage";
 
 type Tab = "main" | "replay" | "database";
 
-const setPrefs = facilitatorPrefs.set;
 const TAB_LABEL = { setup: "Setup", live: "Live", replay: "Replay", database: "Database" } as const;
 
 const SHORTCUTS_HELP: Array<[string, string]> = [
@@ -42,11 +33,6 @@ const SHORTCUTS_HELP: Array<[string, string]> = [
   ["3", "Database tab"],
   ["N", "Next action (setup: resume the current step · live: the Next panel's action)"],
   ["P", "Pause / resume the round (live)"],
-  ["D", "Display settings (colours, font, text size, animations)"],
-  ["T", "Next colour theme: Light → Dark → High contrast"],
-  ["F", "Next font: Allo → OpenDyslexic → System font"],
-  ["S", "Text size: Small ↔ Large"],
-  ["A", "Animations on/off (tab switches, popups, roundness on hover)"],
   ["?", "This help"],
   ["Enter", "Primary action in a popup"],
   ["Esc", "Close a popup (setup progress is kept)"],
@@ -54,11 +40,9 @@ const SHORTCUTS_HELP: Array<[string, string]> = [
 
 export function App({ conn }: { conn: FacilitatorConnection }) {
   const fs = useStore(conn.store);
-  const prefs = useDisplayPrefs(facilitatorPrefs);
   const [tab, setTab] = useState<Tab>("main");
   const [replayId, setReplayId] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
-  const [display, setDisplay] = useState(false);
   const now = useNow();
   const st = fs.dashboard?.state ?? null;
   const stage = stageOf(st);
@@ -69,11 +53,6 @@ export function App({ conn }: { conn: FacilitatorConnection }) {
     { key: "1", label: "Setup/Live", run: () => setTab("main") },
     { key: "2", label: "Replay", run: () => setTab("replay") },
     { key: "3", label: "Database", run: () => setTab("database") },
-    { key: "t", label: "theme", run: () => setPrefs({ theme: nextTheme(prefs.theme) }) },
-    { key: "f", label: "font", run: () => setPrefs({ font: nextFont(prefs.font) }) },
-    { key: "s", label: "text size", run: () => setPrefs({ scale: nextScale(prefs.scale) }) },
-    { key: "a", label: "animations", run: () => setPrefs({ animations: !prefs.animations }) },
-    { key: "d", label: "display", run: () => setDisplay(true) },
     { key: "?", label: "help", run: () => setHelp(true) },
   ]);
 
@@ -165,7 +144,14 @@ export function App({ conn }: { conn: FacilitatorConnection }) {
       {/* key → remount on tab/stage change, which plays the CRT screen-switch animation */}
       <main key={`${tab}-${stage}`} className={`screen-switch ${signal}`}>
         {tab === "main" &&
-          (stage === "live" ? <LiveStage conn={conn} now={now} /> : <SetupStage conn={conn} />)}
+          (stage === "live" ? (
+            <LiveStage conn={conn} now={now} />
+          ) : (
+            <>
+              <TitlePage />
+              <SetupStage conn={conn} />
+            </>
+          ))}
         {tab === "replay" && (
           <Replay conn={conn} sessionId={replayId} onPick={(id) => setReplayId(id || null)} />
         )}
@@ -241,16 +227,6 @@ export function App({ conn }: { conn: FacilitatorConnection }) {
           </span>
         )}
         <span className="spacer" />
-        <button
-          type="button"
-          className="seg"
-          onClick={() => setDisplay(true)}
-          data-tip="Display settings (D): colours T · font F · text size S · animations A"
-        >
-          <Icon name="display" /> <kbd>D</kbd> {THEME_LABEL[prefs.theme]} · {FONT_LABEL[prefs.font]} ·{" "}
-          {SCALE_LABEL[prefs.scale]}
-          {prefs.animations ? "" : " · no animations"}
-        </button>
         <button type="button" className="seg" onClick={() => setHelp(true)} data-tip="Keyboard shortcuts (?)">
           <Icon name="help" /> <kbd>?</kbd> Help
         </button>
@@ -284,30 +260,6 @@ export function App({ conn }: { conn: FacilitatorConnection }) {
           </GridTable>
           <p className="small muted">
             Single-key shortcuts are ignored while you type in a field or while a popup is open.
-          </p>
-        </Popup>
-      )}
-      {display && (
-        <Popup
-          title="Display settings"
-          icon="display"
-          width={560}
-          onClose={() => setDisplay(false)}
-          footer={
-            <>
-              <span className="hint">Only in this browser. Shortcuts: T · F · S · A</span>
-              <span className="spacer" />
-              <Button variant="quiet" kbd="Esc" onClick={() => setDisplay(false)}>
-                Done
-              </Button>
-            </>
-          }
-          onPrimary={() => setDisplay(false)}
-        >
-          <DisplaySettings prefs={prefs} onChange={setPrefs} />
-          <p className="small muted">
-            Each player chooses their own display settings on their screen (the <strong>Display</strong>{" "}
-            button, bottom right). They are never sent to the server or recorded.
           </p>
         </Popup>
       )}

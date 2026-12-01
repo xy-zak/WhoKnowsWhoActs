@@ -1362,7 +1362,7 @@ table.grid tr.selected {
   font-weight: 400;
 }
 
-/* ─── display settings: segmented radio groups ─── */
+/* ─── segmented radio groups ─── */
 .segmented {
   border: none;
   margin: 0;
@@ -1419,25 +1419,6 @@ table.grid tr.selected {
 :root[data-scale="large"] .sq-type,
 :root[data-font="dyslexic"] .sq-type {
   flex-wrap: wrap;
-}
-
-/* ─── player: DISPLAY button + panel (bottom right, above popups) ─── */
-.display-menu {
-  position: fixed;
-  right: var(--s3);
-  bottom: var(--s3);
-  z-index: 150;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--s2);
-}
-.display-panel {
-  width: min(420px, calc(100vw - 2 * var(--s3)));
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
 }
 
 /* ─── setup wayfinder: pinned to the top while scrolling, filled with the primary colour ─── */

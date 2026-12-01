@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { emptyDraft, finalConfig } from "../src/facilitator/setup/draft";
+import { DEFAULT_GAME_RULES } from "@wkwa/shared";
+import { emptyDraft, finalConfig, reviveDraft } from "../src/facilitator/setup/draft";
 
 describe("setup draft", () => {
   it("keeps the facilitator's onboarding choices for a simulated session", () => {
@@ -20,5 +21,13 @@ describe("setup draft", () => {
     if (!("config" in real)) throw new Error(real.error);
     expect(real.config.onboarding.consent).toBe(true);
     expect(real.config.pauseOnDisconnect).toBe(true);
+  });
+
+  it("replaces game rules that no longer exist with the default (a draft saved before the water game)", () => {
+    const d = emptyDraft();
+    const old = JSON.parse(JSON.stringify({ ...d, config: { ...d.config, rules: "standard" } }));
+    const revived = reviveDraft(old);
+    expect(revived.config.rules).toBe(DEFAULT_GAME_RULES);
+    expect("config" in finalConfig(revived)).toBe(true);
   });
 });

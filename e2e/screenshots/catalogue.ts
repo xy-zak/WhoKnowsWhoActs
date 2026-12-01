@@ -161,16 +161,10 @@ export const GROUPS = [
   },
   {
     id: "display",
-    title: "Display and accessibility",
+    title: "Keyboard shortcuts",
     intro:
-      "Every screen picks its own colours, font, text size and animations; the choice is never recorded.",
-    sources: [
-      `${C}/ui/prefs.ts`,
-      `${C}/ui/DisplaySettings.tsx`,
-      `${C}/ui/tokens.ts`,
-      `${C}/player/DisplayMenu.tsx`,
-      `${C}/ui/shortcuts.ts`,
-    ],
+      "The facilitator's single-key shortcuts. Every screen has one fixed display: light, Allo, small text.",
+    sources: [`${C}/ui/prefs.ts`, `${C}/ui/tokens.ts`, `${C}/ui/shortcuts.ts`],
   },
 ] as const satisfies readonly GroupDef[];
 
@@ -619,26 +613,7 @@ export const SHOTS = [
     sources: [`${C}/player/Game.tsx`, `${C}/player/game/**`],
   },
 
-  // 13. display
-  { id: "server/theme-mocha", group: "display", title: "Dark", size: "half" },
-  { id: "server/theme-high-contrast", group: "display", title: "High contrast", size: "half" },
-  { id: "client/theme-mocha", group: "display", title: "Dark (Mocha)", size: "half" },
-  { id: "client/theme-high-contrast", group: "display", title: "High contrast", size: "half" },
-  {
-    id: "client/display-dyslexic-large",
-    group: "display",
-    title: "OpenDyslexic, large text",
-    size: "half",
-    sources: [`${C}/player/Game.tsx`, `${C}/player/game/**`],
-  },
-  {
-    id: "server/popup-display-settings",
-    group: "display",
-    title: "Display settings",
-    size: "half",
-    sources: [`${C}/facilitator/App.tsx`],
-  },
-  { id: "client/part-display-panel", group: "display", title: "DISPLAY panel", size: "small", width: 300 },
+  // 13. keyboard shortcuts
   {
     id: "server/popup-keyboard-shortcuts",
     group: "display",
@@ -668,10 +643,8 @@ export const GLOBAL_SOURCES = [
 export const REPRESENTATIVE: readonly ShotId[] = [
   "server/setup-scenario",
   "server/live-02-round",
-  "server/theme-mocha",
   "client/03-consent",
   "client/11-game-marks",
-  "client/theme-high-contrast",
 ];
 
 /** Files that can change what the UI shows; `plan` ignores everything else. */

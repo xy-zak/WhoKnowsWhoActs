@@ -736,14 +736,10 @@ export function PlayersStep({ d, upd }: { d: Draft; upd: Upd }) {
             <>
               <h3>Player screens</h3>
               <Callout icon="display">
-                Display settings are <strong>each participant's own choice</strong>, made on their screen with
-                the <strong>Display</strong> button (bottom right): colours (light, dark, high contrast), font
-                (JetBrains Mono, OpenDyslexic, System font), text size (Small, Large) and animations (on/off).
+                Every player screen looks the same: light colours, small text, animations on. Players have no
+                display settings to change.
               </Callout>
-              <span className="hint">
-                They are accessibility settings, so they stay on that PC and are never sent to the server or
-                recorded. Animations are always off when the PC's OS asks for reduced motion.
-              </span>
+              <span className="hint">Animations are off when the PC's OS asks for reduced motion.</span>
             </>
           )}
         </div>

@@ -190,7 +190,7 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
   const urls = info?.playerUrls ?? [];
   const landing = info?.landingUrls ?? [];
   const stepRefs = useRef<Array<HTMLElement | null>>([]);
-  const didMount = useRef(false);
+  const shownStep = useRef(step); // the step last brought into view (the first one is not scrolled to)
   const wayRef = useRef<HTMLElement | null>(null);
   const [wayH, setWayH] = useState(90);
   // the pinned wayfinder's height keeps scrolled-to steps clear of it (scroll-margin-top)
@@ -310,12 +310,11 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
     if (draft && i <= CREATE && i > draft.reached) upd({ reached: i });
   };
 
-  // bring the expanded step into view and focus its first field (not on the first render)
+  // bring the expanded step into view and focus its first field (not on the first render, nor when
+  // React runs the effect twice in development: only when the step really changes)
   useEffect(() => {
-    if (!didMount.current) {
-      didMount.current = true;
-      return;
-    }
+    if (shownStep.current === step) return;
+    shownStep.current = step;
     const el = stepRefs.current[step];
     if (!el) return;
     el.scrollIntoView({ block: "nearest", behavior: motionAllowed() ? "smooth" : "auto" });
@@ -660,11 +659,6 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
     <div className="col" style={{ gap: "var(--s3)", "--wayfinder-h": `${wayH}px` } as CSSProperties}>
       <nav ref={wayRef} className="wayfinder" aria-label="Session setup steps">
         <div className="row">
-          <Icon name="setup" />
-          <span className="strong">Session setup</span>
-          <span>
-            ▶ Step {stepNum(step)}/{STEP_COUNT} · {steps[step]!.title}
-          </span>
           {simulated && <StatusTag icon="simulation">simulated players</StatusTag>}
           <span className="spacer" />
           <span className="hint">

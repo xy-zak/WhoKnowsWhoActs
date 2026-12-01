@@ -1,8 +1,7 @@
 import type { LandingStatus } from "@wkwa/shared";
 import { useEffect, useState } from "react";
 import { Centered } from "../player/chrome";
-import { DisplayMenu } from "../player/DisplayMenu";
-import { Button, Callout, Icon, playerPrefs, StatusTag, TooltipLayer, useDisplayPrefs } from "../ui";
+import { Button, Callout, Icon, StatusTag, TooltipLayer } from "../ui";
 
 /** How often the page asks whether a session is open (ms). */
 const POLL_MS = 2000;
@@ -41,7 +40,6 @@ function useLandingStatus(): LandingStatus | null | "offline" {
  * shows (self-signed certificate) and why it is there.
  */
 export function Landing() {
-  useDisplayPrefs(playerPrefs);
   const status = useLandingStatus();
   const live = status !== null && status !== "offline" && status.live;
   return (
@@ -79,7 +77,6 @@ export function Landing() {
           </p>
         )}
       </Centered>
-      <DisplayMenu />
       <TooltipLayer />
     </>
   );

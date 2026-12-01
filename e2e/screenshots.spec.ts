@@ -24,7 +24,6 @@ import {
   type Player,
   panel,
   planUse,
-  playerDisplay,
   popupFoot,
   proposeUse,
   readyForCalibration,
@@ -82,10 +81,6 @@ scenario(
         for (let i = 0; i < 4; i++) players.push(await player(browser));
         const p1 = players[0]!.page;
         await shot(p1, "client/01-waiting-for-seat");
-        await p1.getByRole("button", { name: /Display settings/ }).click();
-        await crop(p1, "client/part-display-panel", p1.locator(".display-menu"), { fixed: true, pad: 16 });
-        await p1.keyboard.press("Escape");
-        await blur(p1);
         await shot(fac, "server/setup-connect");
         for (const [i, p] of players.entries()) await bind(fac, i + 1, p);
         await expect(currentStep(fac).getByText("4/4 seats bound")).toBeVisible();
@@ -269,28 +264,6 @@ scenario(
       .getByRole("button", { name: /Cancel/ })
       .click();
 
-    // colour themes and the accessible font
-    await blur(fac);
-    await fac.keyboard.press("t"); // Light → Dark
-    await shot(fac, "server/theme-mocha", { wait: 900 });
-    await fac.keyboard.press("t"); // → High contrast
-    await shot(fac, "server/theme-high-contrast", { wait: 900 });
-    await fac.keyboard.press("t"); // → Light
-    await playerDisplay(p1, (dp) => dp.getByText("Dark", { exact: true }).click());
-    await shot(p1, "client/theme-mocha", { wait: 900 });
-    await playerDisplay(p1, (dp) => dp.getByText("High contrast").click());
-    await shot(p1, "client/theme-high-contrast", { wait: 900 });
-    await playerDisplay(p1, async (dp) => {
-      await dp.getByText("Light", { exact: true }).click();
-      await dp.getByText("OpenDyslexic", { exact: true }).click();
-      await dp.getByText("Large", { exact: true }).click();
-    });
-    await shot(p1, "client/display-dyslexic-large", { wait: 900 });
-    await playerDisplay(p1, async (dp) => {
-      await dp.getByText("JetBrains Mono", { exact: true }).click();
-      await dp.getByText("Small", { exact: true }).click();
-    });
-
     // recording paused for everyone (TOOLS): confirmation, the paused state, what the player sees
     await crop(fac, "server/audio-status-bar", fac.locator(".statusbar"), { fixed: true, pad: 0 });
     await tools.getByRole("button", { name: "Pause recording" }).click();
@@ -412,16 +385,12 @@ scenario(
     await slider.fill(String(Math.round(max * 0.6)));
     await shot(fac, "server/replay-02-session");
 
-    /* ── help and display popups ── */
+    /* ── the help popup ── */
     await blur(fac);
     await fac.keyboard.press("1");
     await fac.keyboard.press("?");
     await expect(fac.locator(".popup")).toBeVisible();
     await shot(fac, "server/popup-keyboard-shortcuts");
-    await fac.keyboard.press("Escape");
-    await fac.keyboard.press("d");
-    await expect(fac.locator(".popup")).toBeVisible();
-    await shot(fac, "server/popup-display-settings");
     await fac.keyboard.press("Escape");
   },
 );

@@ -2,15 +2,15 @@
 
 A **research game harness** for a four-player, map-based serious game played on a local network, and the game it plays: four players manage water on a shared 6 × 6 map, each with one power and one piece of knowledge ([GAME-RULES.md](docs/GAME-RULES.md)). The harness provides everything *around* the game: networking, sessions with stages and rounds, a grid map where each player knows a different layer, propose / plan / lock-in interactions, pluggable game rules and skins, a facilitator manager, and a GDPR-aware data pipeline with rich, documented metadata.
 
-| Facilitator · LIVE (Catppuccin Mocha) | Facilitator · SETUP wizard (Catppuccin Latte) |
+| Facilitator · LIVE | Facilitator · SETUP wizard |
 | --- | --- |
-| ![Facilitator LIVE tab in Mocha: lifecycle stepper, NEXT and TOOLS panels, the seats table, the composite map and live mirrors of every player's screen](docs/img/server/theme-mocha.png) | ![Setup at step 01: scenario, game rules and a preview of the board](docs/img/server/setup-scenario.png) |
-| **Player · game (Latte)** | **Player · game (Mocha)** |
-| ![Player game screen in Latte (before the game-table redesign: see the screenshot gallery for the current one)](docs/img/client/11-game-marks.png) | ![The same player screen in Mocha](docs/img/client/theme-mocha.png) |
+| ![Facilitator LIVE tab during a round (an older screenshot, before the harness restyle): lifecycle stepper, NEXT and TOOLS panels, the seats table, the composite map and live mirrors of every player's screen](docs/img/server/live-02-round-v2.png) | ![Setup at step 01: scenario, game rules and a preview of the board](docs/img/server/setup-scenario.png) |
+| **Player · game** | **Player · consent** |
+| ![Player game screen (an older screenshot, before the game-table redesign: see the screenshot gallery for the current one)](docs/img/client/11-game-marks.png) | ![The consent screen, one fold-out section per part of the information letter (an older screenshot, before the harness restyle)](docs/img/client/03-consent-v2.png) |
 
 *Screenshots use scripted players, at full-screen size (1920 × 1080). **[All screenshots](docs/img/SCREENSHOTS.md)**, grouped by functionality: every setup step, the live panels, popups, wrap-up, database and replay (`docs/img/server/`), and every player screen (`docs/img/client/`).*
 
-*Every player and the facilitator choose their own display settings (colours, font, text size, animations) as accessibility settings; they are never recorded.*
+*Every screen has one fixed display: light colours, the look's own font, small text, animations on (none under reduced motion). There are no display settings to choose or record.*
 
 ## What it does
 
@@ -25,14 +25,13 @@ A **research game harness** for a four-player, map-based serious game played on 
 - **Microphone audio, optional.** In a session with audio (setup step 05, off by default) every participant's browser records its own microphone, after a separate required consent section and a mic check. The mic checks wait until every real seat has finished the briefing, so the questionnaire and the briefing are not recorded. A short calibration, which starts by itself once every player has clicked *I'm ready for the calibration*, and the recordings let the server work out **who spoke when** although all four players sit in one room, by comparing loudness across the mics (no voiceprints). Audio is stored in encrypted files (one key per file, erased by deleting the key), and leaves the store only through a registered *Export audio* action. Automatic transcription is researched only. See [docs/AUDIO.md](docs/AUDIO.md) and [docs/AUDIO-TRANSCRIPTION.md](docs/AUDIO-TRANSCRIPTION.md).
 - **Every interaction is recorded** in an append-only, event-sourced log with server and clock-corrected client timestamps. Fine-grained UI telemetry is recorded too: hover, inspect, pan/zoom, tool choice, confirm/cancel, focus, idle, and state acknowledgements for exact reaction times.
 - **Facilitator manager**, organised in order of use: **Setup | Live · Replay · Database** (keys `1`–`3`).
-  - **Setup** is 11 steps stacked as a vertical accordion (scenario → rounds → who plays → seats & visibility → onboarding → tags → create session → connect clients → labels → key sheet → start). The current step is expanded; finished steps collapse into a one-line summary, and a wayfinder strip stays pinned under the top bar while you scroll, so you always see where you are. Create session and start onboarding have their own colour.
+  - **Setup** opens on a title page (*Who Knows, Who Acts?*, thinning as you scroll on), then 11 steps stacked as a vertical accordion (scenario → rounds → who plays → seats & visibility → onboarding → tags → create session → connect clients → labels → key sheet → start). The current step is expanded; finished steps collapse into a one-line summary on a light green fill, and a wayfinder strip stays pinned under the top bar while you scroll, so you always see where you are. Create session and start onboarding have their own colour.
   - After *Start onboarding* the tab flips to **Live**, and a green **● LIVE** indicator appears. Live has a lifecycle stepper with every stage round, a Next section with the next action, the seats with their power, layer and lock-in state (and **Unlock**), the result of the latest round or stage, a composite map, player views, a timeline, the event log, live telemetry, and wrap-up popups (takedown cards → export → close).
-  - **Replay** plays any session back at 1 s per proposal, planned use and lock-in, pausing at each round end (about 2 minutes for a default session), or lets you step and scrub; **Database** holds exports, printables and takedown.
+  - **Replay** plays any session back at 1 s per proposal, planned use and lock-in, pausing at each round end (about 2 minutes for a default session), or lets you step and scrub; **Database** stacks its numbered sections in order: sessions (with printables), exports, takedown / erasure and the registers.
 - **Two intentional looks:**
   - **The harness** (the facilitator manager, the welcome page and every participant screen around the game) has the look of the [design log](design-log/): a white page with near-black ink and hairlines, the variable font **Allo** (its roundness is the only motion), `[ quiet ]` controls and ruled action boxes (teal `+` adds, red `−` takes out), and Allo's own glyphs as icons.
-  - **The play screen** keeps its calm terminal (TUI) look: Catppuccin **Latte** and **Mocha**, **JetBrains Mono**, **Iconoir** icons, box-drawn panels and CRT-style animations; the player's game screen is laid out as a game table inside it. The map is drawn the same in both.
-  - Light, dark and **high contrast** (WCAG AAA text) in each look, with contrast-tested tokens and keyboard shortcuts; no animation under reduced motion.
-  - **Display settings on every screen** (accessibility, never recorded): colours (light / dark / high contrast), font (the look's own / **OpenDyslexic** / system font), text size (Small / Large), animations on/off.
+  - **The play screen** keeps its calm terminal (TUI) look: Catppuccin **Latte**, **JetBrains Mono**, **Iconoir** icons, box-drawn panels and CRT-style animations; the player's game screen is laid out as a game table inside it. The map is drawn the same in both.
+  - **One fixed display** on every screen: light, the look's own font, small text, with contrast-tested tokens and keyboard shortcuts; no animation under reduced motion. Dark and high-contrast tokens are kept in the code but not offered.
   - The rules every screen follows are in [AESTHETIC-RULES.md](docs/AESTHETIC-RULES.md); the harness look in detail is in [UI-RULES.md](docs/UI-RULES.md).
 - **GDPR by design:**
   - in-game versioned consent, with the hash of the exact text shown, one fold-out section per part of the information letter, each confirmed by its own statement
@@ -76,7 +75,7 @@ For real sessions, follow the **[session runbook](docs/SESSION-RUNBOOK.md)**.
 | `npm run cli -- <command> [--sim]` | Data management: `sessions`, `lookup`, `export`, `anonymise`, `erase`, `erasures`, `delete-session`, `deletions`, `delete-audio`, `audio-deletions`, `backup`, `rekey`, `verify`; `--sim` works on the simulation database |
 | `npm test` | Unit and integration tests (game rules, full 7-round bot games, GDPR guarantees, docs drift) |
 | `npm run test:coverage` | The unit tests with a coverage summary (`coverage/`); speed checks are skipped, nothing is enforced |
-| `npm run test:e2e` | Playwright: a full session through the real UI (one player browser and three bots, both setups), a simulated session, audio with a fake microphone, display settings, plus a render check of every diagram |
+| `npm run test:e2e` | Playwright: a full session through the real UI (one player browser and three bots, both setups), a simulated session, audio with a fake microphone, the fixed display and the facilitator's title page, plus a render check of every diagram |
 | `npm run docs:generate` | Regenerate the schema-derived parts of `docs/` |
 | `npx tsx scripts/boards.ts [--check]` | Regenerate the `let-in` board files from their fixed seeds (`--check` fails if the files differ) |
 | `npm run screenshots -- <command>` | Versioned documentation screenshots: `plan` (what changed since the last review), `capture` (Playwright plays the sessions needed, on a temporary database), `publish` (new version `name-v2.png` … in `docs/img/`, gallery regenerated), `check`, `mark`. Not part of `test:e2e`; the `/screenshot-app` skill runs the whole workflow |

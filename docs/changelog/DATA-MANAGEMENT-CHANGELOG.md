@@ -2,6 +2,14 @@
 
 History of [DATA-MANAGEMENT.md](../DATA-MANAGEMENT.md). Newest first. How entries are written: [README.md](README.md).
 
+## Unreleased
+
+### 2026-12-01 · (not yet committed) · No display settings
+
+- **Type:** Risk mitigation
+- **Change:** The data inventory (§ 3) drops the row "Display settings chosen by a player", and the data-minimisation table (§ 8) adds a row saying there are no display settings, so there is no choice to store or send.
+- **Reason:** The inventory must list only what the software handles. A display choice such as high contrast or a dyslexia font could hint at health data; it was kept in the browser only, and is now not made at all.
+
 ### 2026-11-29 · `9557147` · Docs for the water game: architecture, runbook, aesthetics, data, networking, transcription and README; change logs
 
 - **Type:** Risk mitigation

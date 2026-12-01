@@ -1,8 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 
 /**
- * Display settings (accessibility): colours, font, text size, animations.
- * Each screen chooses its own; they persist in that browser only.
+ * One fixed display on every page: light colours, Allo (JetBrains Mono on the play screen), small
+ * text, animations on. There are no display options to choose from.
  */
 const root = (page: Page) =>
   page.evaluate(() => ({ ...document.documentElement.dataset }) as Record<string, string>);
@@ -11,53 +11,41 @@ const bodyStyle = (page: Page) =>
     const cs = getComputedStyle(document.body);
     return { size: cs.fontSize, family: cs.fontFamily };
   });
+const FIXED = { theme: "latte", font: "standard", scale: "small", crt: "on", ui: "log" };
 
-test("facilitator: shortcuts and the DISPLAY popup change font, size, colours; kept after reload", async ({
-  page,
-}) => {
+test("facilitator: the fixed display, no display settings or their shortcuts", async ({ page }) => {
   await page.goto("/facilitator");
   await page.waitForSelector(".acc-step.current");
+  expect(await root(page)).toMatchObject(FIXED);
   // the harness look: Allo on the design log's root size (16 px at this window size)
   expect(await bodyStyle(page)).toMatchObject({ size: "16px" });
   expect((await bodyStyle(page)).family).toContain("Allo");
 
-  await page.keyboard.press("s"); // text size → Large
-  await page.keyboard.press("f"); // font → OpenDyslexic
-  expect(await root(page)).toMatchObject({ scale: "large", font: "dyslexic" });
-  expect(await bodyStyle(page)).toMatchObject({ size: "20px" });
-  expect((await bodyStyle(page)).family).toContain("OpenDyslexic");
-
-  await page.keyboard.press("d");
-  const popup = page.getByRole("dialog", { name: "Display settings" });
-  await expect(popup).toBeVisible();
-  await popup.getByText("System font", { exact: true }).click();
-  await popup.getByText("High contrast").click();
-  await popup.locator(".segmented", { hasText: "Animations" }).getByText("Off", { exact: true }).click();
-  expect(await root(page)).toMatchObject({ font: "system", theme: "contrast", crt: "off" });
-  await popup.getByRole("button", { name: /Done/ }).click();
-
-  await page.reload();
-  await page.waitForSelector(".acc-step.current");
-  expect(await root(page)).toMatchObject({ font: "system", theme: "contrast", scale: "large", crt: "off" });
-  await expect(page.locator(".statusbar")).toContainText("System font");
+  for (const key of ["d", "t", "f", "s", "a"]) await page.keyboard.press(key);
+  expect(await root(page)).toMatchObject(FIXED);
+  await expect(page.locator(".popup")).toHaveCount(0);
+  await expect(page.getByText(/Display settings/)).toHaveCount(0);
 });
 
-test("player: the DISPLAY panel sets the participant's own display; kept after reload", async ({ page }) => {
+test("facilitator: the title page sits above the setup and its button goes there", async ({ page }) => {
+  await page.goto("/facilitator");
+  await page.waitForSelector(".acc-step.current");
+  const title = page.getByRole("heading", { level: 1, name: "Who Knows, Who Acts?" });
+  await expect(title).toBeInViewport();
+  await expect(page.locator(".wayfinder")).not.toBeInViewport();
+  await page.getByRole("button", { name: "Go to session setup" }).click();
+  await expect(title).not.toBeInViewport();
+  await expect(page.locator(".wayfinder")).toBeInViewport();
+});
+
+test("welcome and player pages: the fixed display, no Display button", async ({ page }) => {
+  await page.goto("/landing");
+  await expect(page.getByRole("heading", { name: "Who Knows, Who Acts?" })).toBeVisible();
+  expect(await root(page)).toMatchObject(FIXED);
+  await expect(page.getByRole("button", { name: /Display/ })).toHaveCount(0);
+
   await page.goto("/");
   await expect(page.getByText("Waiting for the facilitator to assign a seat")).toBeVisible();
-  const btn = page.getByRole("button", { name: /Display settings/ });
-  await btn.click();
-  const panel = page.getByRole("dialog", { name: "Display settings" });
-  await expect(panel).toBeVisible();
-  await panel.getByText("OpenDyslexic", { exact: true }).click();
-  await panel.getByText("Large", { exact: true }).click();
-  await panel.getByText("Light", { exact: true }).click();
-  expect(await root(page)).toMatchObject({ font: "dyslexic", scale: "large", theme: "latte" });
-  await page.keyboard.press("Escape");
-  await expect(panel).toHaveCount(0);
-
-  await page.reload();
-  await expect(page.getByText("Waiting for the facilitator to assign a seat")).toBeVisible();
-  expect(await root(page)).toMatchObject({ font: "dyslexic", scale: "large", theme: "latte", crt: "on" });
-  expect(await bodyStyle(page)).toMatchObject({ size: "20px" });
+  expect(await root(page)).toMatchObject(FIXED);
+  await expect(page.getByRole("button", { name: /Display/ })).toHaveCount(0);
 });

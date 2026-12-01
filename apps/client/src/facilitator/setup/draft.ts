@@ -1,4 +1,11 @@
-import { checkSimulationConfig, normaliseTags, parseSessionConfig, type SessionConfig } from "@wkwa/shared";
+import {
+  checkSimulationConfig,
+  DEFAULT_GAME_RULES,
+  getGameRules,
+  normaliseTags,
+  parseSessionConfig,
+  type SessionConfig,
+} from "@wkwa/shared";
 import { safeStorage } from "../../net/storage";
 
 /** The session being configured (setup steps 1–6), kept in localStorage so nothing is lost on reload. */
@@ -33,18 +40,27 @@ export function emptyDraft(defaults?: SessionConfig): Draft {
 export function loadDraft(): Draft | null {
   try {
     const raw = store.getItem(KEY);
-    if (!raw) return null;
-    const d = JSON.parse(raw) as Draft;
-    const config = parseSessionConfig(d.config);
-    // drafts saved before simulated players existed have no simParamsText
-    return {
-      ...d,
-      config,
-      simParamsText: d.simParamsText ?? JSON.stringify(config.simulation.params, null, 2),
-    };
+    return raw ? reviveDraft(JSON.parse(raw)) : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * A saved draft brought up to date with this version of the app. Game rules that no longer exist
+ * (a draft saved before the water game, with the old "standard" rules) become the default rules,
+ * so setup never offers a rule set the server would refuse at step 07.
+ */
+export function reviveDraft(saved: unknown): Draft {
+  const d = saved as Draft;
+  const parsed = parseSessionConfig(d.config);
+  const config = getGameRules(parsed.rules) ? parsed : { ...parsed, rules: DEFAULT_GAME_RULES };
+  // drafts saved before simulated players existed have no simParamsText
+  return {
+    ...d,
+    config,
+    simParamsText: d.simParamsText ?? JSON.stringify(config.simulation.params, null, 2),
+  };
 }
 
 export function saveDraft(d: Draft) {

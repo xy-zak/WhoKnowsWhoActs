@@ -2,6 +2,14 @@
 
 History of [ARCHITECTURE.md](../ARCHITECTURE.md). Newest first. How entries are written: [README.md](README.md).
 
+## Unreleased
+
+### 2026-12-01 · (not yet committed) · No display settings; facilitator title page
+
+- **Type:** Risk mitigation
+- **Change:** The module table says `ui/prefs.ts` holds the one fixed display (`DISPLAY`, `applyAppearance()`, `motionAllowed()`) instead of per-browser settings with `DisplaySettings.tsx`, drops the player's DISPLAY panel, and adds `facilitator/TitlePage.tsx`. The test table says the browser tests check the fixed display and the title page, not display and motion settings.
+- **Reason:** Keeps the module layout in line with the code after `DisplaySettings.tsx` and `DisplayMenu.tsx` were deleted and the title page was added.
+
 ### 2026-11-29 · `c9be1c6` · Game UI as a table: board with droplets, forecast and power chips; cell card; round track; shared health; player mat
 
 - **Type:** Feature

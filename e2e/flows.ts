@@ -406,16 +406,6 @@ export async function lockIn(page: Page) {
   await expect(page.locator("aside").getByRole("button", { name: /^Lock in$/ })).toHaveCount(0);
 }
 
-/** The participant's own DISPLAY panel (bottom right): open, change, close. */
-export async function playerDisplay(page: Page, pick: (panel: Locator) => Promise<void>) {
-  await page.getByRole("button", { name: /Display settings/ }).click();
-  const dp = page.getByRole("dialog", { name: "Display settings" });
-  await pick(dp);
-  await page.keyboard.press("Escape");
-  await expect(dp).toHaveCount(0);
-  await blur(page); // no focus ring left on the DISPLAY button
-}
-
 /* ─────────────────────────── facilitator: wrap-up, DATABASE ─────────────────────────── */
 
 /** Wrap-up popups: (takedown cards) → export → close. */

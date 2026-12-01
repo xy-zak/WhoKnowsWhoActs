@@ -2,6 +2,14 @@
 
 History of [AESTHETIC-RULES.md](../AESTHETIC-RULES.md). Newest first. How entries are written: [README.md](README.md).
 
+## Unreleased
+
+### 2026-12-01 · (not yet committed) · One fixed display, no display settings; setup steps stand apart
+
+- **Type:** Feature
+- **Change:** § 2.1 replaces "Who picks the display settings" with "One fixed display" (Light, the look's own font, Small text, animations on) and says the Dark and High contrast token values, and the OpenDyslexic, system-font and Large rules, are kept in the code but no screen offers them. The `D`, `T`, `F`, `S`, `A` display keys leave the keyboard table (§ 10), mentions of the font and size choices leave § 3, § 4, § 6, § 9 and § 12, and the checklist (§ 11) now asks for the fixed display and reduced motion. § 8 drops the wayfinder's step line and adds the open step's heavy rules (over and under, same weight) and gap and the light green fill of filled-in setup steps, in the accordion and the wayfinder strip (also added to the meaning of `--live`, § 2.2).
+- **Reason:** The display settings were removed from the code: every page now applies one display at start and stores nothing in the browser, so the rules must not promise choices that no longer exist. The setup changes make the open step and the part already done easier to see.
+
 ### 2026-12-01 · `124caac` · Harness restyle merged with the water game
 
 - **Type:** Risk mitigation
