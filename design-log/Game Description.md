@@ -1,6 +1,6 @@
 ---
 title: Game Description
-as-of: AR-46
+as-of: AR-52
 updated: 2026-12-02
 ---
 
@@ -31,7 +31,7 @@ This describes the kept design, then the steps still under test. It is rewritten
 | **Water board** (authority) | A standing rule on a whole province: Drain, Hold or Retain | Ground-type zones | Cells that match their ground's ideal |
 | **Water company** (organisation) | A well that pumps, with spill-over into nearby cells | A few well sites | Water delivered |
 | **Nature fund** (treasure) | Buys a two-cell parcel, which can't be undone | Habitat value per cell | Bought habitat still alive |
-| **Farm advisory** (nodality) | A campaign along a row or column, which only works where farmers follow the advice | Trust per 2 × 2 block | Farms that followed the advice |
+| **Farm advisory** (nodality) | A campaign along a row or column, which only works where farmers follow the advice (under test: crop advice, AR-47) | Trust per 2 × 2 block (under test: crop yield, AR-48) | Farms that followed the advice (under test: yield of farms doing well, AR-49) |
 
 - **No action is simply good or bad** (AR-18). Each player has one action, and its effect depends on where it lands, the state of the map and what the others do. For example, draining saves flooded farms but dries out nature.
 - **Aligned vs separated:**
@@ -72,12 +72,25 @@ Also open on the `let-in` branch. These steps change what players see and how th
 - **AR-38:** the move is **chosen in the action pool, then placed with a click**: Plan (a use of your own power) or Propose for (a use of the power your layer fits), then the power's options. A click plans the use straight into your next empty use; a proposal waits in the hand until you confirm it, because everyone sees it.
 - **AR-43:** cells are **tiles on an edge**, and a cell's water is **one droplet token per level it has**, with no outlines for the levels it does not have.
 - **AR-44:** pointing at a cell **lifts the tiles the use would reach**, on an edge in the power's colour, and **dims the rest of the board**. Where the use cannot go, the tiles stay down, washed red, and the hand says why. Pointing at a proposal or at one of your uses lifts its tiles the same way. Nothing is outlined.
-- **AR-39:** the cells a use reaches show **your own effect as a badge** (+1, −1, "+1?" where a campaign may not be followed, ◆ for a purchase), outlined while you are only pointing and filled once planned. The line in the hand says **where the pointed cell is heading**: the weather, the standing rule and your own uses, before the others act. It uses the real round rules and only your own uses, is the same in both conditions and is not recorded.
+- **AR-39:** the cells a use reaches show **your own effect as a badge** (+1, −1, "+1?" where a campaign may not be followed, ◆ for a purchase; for a crop see AR-52), outlined while you are only pointing and filled once planned. The line in the hand says **where the pointed cell is heading**: the weather, the standing rule and your own uses, before the others act. It uses the real round rules and only your own uses, is the same in both conditions and is not recorded.
 - **AR-40:** there are **no badges for the other powers**. A cell shows only your own effect.
 - **AR-45:** the other players' **proposals are see-through pieces**, and nothing on the board is dashed. A well no longer rings the cells it pumps from.
-- **AR-46:** the trust layer frames each 2 × 2 block with a **faint ruled line**, not a dashed one, with its level at the centre.
 - **AR-35:** players are shown **by their power's colour and icon**, not by a seat colour.
 - **AR-36:** a proposal made for you has a **Plan this** button, on the proposals card, that puts it into your next empty use in one click.
+
+### Crop advice for the farm advisory
+
+On the `crop-advice` branch, open. A review of the four powers found the campaign much harder to play than the others, so the farm advisory gets a power with the same form as the rest:
+
+- **AR-47:** the advisory **advises a Wet crop or a Dry crop for a 2 × 2 block**. For that round the block's farms do well at 3–4 (wet, the same as nature) or 1–2 (dry) instead of 2–3. The water does not change; the crop comes off at the next round unless the block is advised again. Its two uses must be for different blocks. If adopted, it replaces the campaign in the table above.
+- **AR-51:** a crop's piece is a **token on each farm of its block**, and after the round each farm on a crop shows ▲ or ▼ under its land icon. Nothing is drawn between the tiles.
+- **AR-52:** a crop's badge says **whether the farm will do well on it** (▲✓, ▼✗).
+
+Nested in it, on the `crop-yield` branch, open:
+
+- **AR-48:** the advisory's layer is **crop yield per 2 × 2 block**, 1–3: what a farm there that does well is worth. No layer decides any more whether a use works; each only sets what it is worth to its owner, so every player can forecast every use exactly.
+- **AR-49:** the advisory scores **the yield of every advised farm that ends the round doing well**.
+- **AR-50:** the yield shows as **one small square per point on the farms of each block**. It replaces AR-46's trust frames.
 
 On its own branch, `share-prompt`, also open:
 
@@ -95,5 +108,6 @@ On its own branch, `share-prompt`, also open:
 - **Forecast (AR-39):** whether players still plan with where a cell is heading now that it shows only for the cell under the pointer, and whether it makes it easier for one player to plan everyone's moves (AR-29).
 - **Whom to talk to (AR-40):** without a badge per power, whether players still know who can change a cell.
 - **Cards (AR-42):** whether players still check health and the others' state now that it takes pointing at a tab. Opening a card is not recorded, so the data cannot show who looked at what.
-- **Reading the board (AR-43 to AR-46):** whether players still read a cell's level from its tokens alone, can tell what a click reaches from lifted tiles as quickly as from outlines, still see what they need under the dimming, and still tell proposals from plans without dashes.
+- **Reading the board (AR-43 to AR-45, AR-50, AR-51):** whether players still read a cell's level from its tokens alone, can tell what a click reaches from lifted tiles as quickly as from outlines, still see what they need under the dimming, and still tell proposals from plans without dashes.
+- **Crop advice (AR-47 to AR-49):** whether a crop use weighs about as much as a well or a parcel (V2), whether crop yield is worth about as much as the other layers (V1), and whether the advisory's points are of the same order as the others'. Board A's farms hold 36 points of yield and board B's 34. The campaign's "depends on people following" kind of power (AR-23) is gone; this needs a decision. Sessions recorded before the change cannot be replayed with the new rules.
 - **Water board's private score:** it also moves with other players' actions. This is accepted and will be reported as a limitation (AR-25).

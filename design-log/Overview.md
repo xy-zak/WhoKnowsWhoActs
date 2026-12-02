@@ -85,7 +85,16 @@ gitGraph TB:
   commit id: "AR-43 Board look" type: NORMAL tag: "open"
   commit id: "AR-44 Reach display" type: NORMAL tag: "open"
   commit id: "AR-45 Pieces" type: NORMAL tag: "open"
-  commit id: "AR-46 Trust layer display" type: NORMAL tag: "open"
+  commit id: "AR-46 Trust layer display" type: NORMAL
+  branch crop-advice
+  commit id: "AR-47 Power set" type: NORMAL tag: "MAJOR · open"
+  branch crop-yield
+  commit id: "AR-48 Knowledge form" type: NORMAL tag: "MAJOR · open"
+  commit id: "AR-49 Private score measures" type: NORMAL tag: "open"
+  commit id: "AR-50 Crop yield display" type: NORMAL tag: "open"
+  checkout crop-advice
+  commit id: "AR-51 Pieces" type: NORMAL tag: "open"
+  commit id: "AR-52 Round forecast" type: NORMAL tag: "open"
 ```
 
 ## Current design
@@ -95,11 +104,11 @@ gitGraph TB:
 | Base game | Design from scratch | [[Game Design Changelog#AR-02 · Base game · Design from scratch\|AR-02]] | — |
 | Requirements | Minimum requirements before any rule | [[Game Design Changelog#AR-01 · Requirements · Minimum requirements before any rule\|AR-01]] | — |
 | Theme | Water management in a fictional place | [[Game Design Changelog#AR-03 · Theme · Water management in a fictional place\|AR-03]] | — |
-| Knowledge form | Each layer is a different view of the map | [[Game Design Changelog#AR-24 · Knowledge form · Each layer is a different view of the map\|AR-24]] | — |
+| Knowledge form | Each layer is a different view of the map | [[Game Design Changelog#AR-24 · Knowledge form · Each layer is a different view of the map\|AR-24]] | [[Game Design Changelog#AR-48 · Knowledge form · Farm advisory's layer is crop yield per block instead of trust\|AR-48]] Farm advisory's layer is crop yield per block instead of trust |
 | Map size | 6 × 6 cells | [[Game Design Changelog#AR-05 · Map size · 6 × 6 cells\|AR-05]] | — |
 | Cell state | Land use with five water levels | [[Game Design Changelog#AR-20 · Cell state · Land use with five water levels\|AR-20]] | — |
 | Shared score | System health is the weakest of three bars | [[Game Design Changelog#AR-22 · Shared score · System health is the weakest of three bars\|AR-22]] | — |
-| Power set | Each power acts at its own scale | [[Game Design Changelog#AR-23 · Power set · Each power acts at its own scale\|AR-23]] | [[Game Design Changelog#AR-27 · Power set · Water board rule becomes Drain, Hold or Let in\|AR-27]] Water board rule becomes Drain, Hold or Let in |
+| Power set | Each power acts at its own scale | [[Game Design Changelog#AR-23 · Power set · Each power acts at its own scale\|AR-23]] | [[Game Design Changelog#AR-27 · Power set · Water board rule becomes Drain, Hold or Let in\|AR-27]] Water board rule becomes Drain, Hold or Let in; [[Game Design Changelog#AR-47 · Power set · Farm advisory advises a wet or dry crop for a block instead of a row or column campaign\|AR-47]] Farm advisory advises a wet or dry crop for a block instead of a row or column campaign |
 | Private score basis | Only the effectiveness of one's own power | [[Game Design Changelog#AR-12 · Private score basis · Only the effectiveness of one's own power\|AR-12]] | — |
 | Uses per round | Two actions per player per round | [[Game Design Changelog#AR-10 · Uses per round · Two actions per player per round\|AR-10]] | — |
 | Round sequence | Talk, lock in, resolve together | [[Game Design Changelog#AR-11 · Round sequence · Talk, lock in, resolve together\|AR-11]] | — |
@@ -109,11 +118,11 @@ gitGraph TB:
 | Treasure budget | *(dropped)* | — | — |
 | Map grouping | Four provinces of 3 × 3 | [[Game Design Changelog#AR-19 · Map grouping · Four provinces of 3 × 3\|AR-19]] | — |
 | Weather | Per province per round, forecast a round ahead | [[Game Design Changelog#AR-21 · Weather · Per province per round, forecast a round ahead\|AR-21]] | [[Game Design Changelog#AR-31 · Weather · A random third wetter, a third drier each round\|AR-31]] A random third wetter, a third drier each round |
-| Private score measures | One measure per power, in its own terms | [[Game Design Changelog#AR-25 · Private score measures · One measure per power, in its own terms\|AR-25]] | — |
+| Private score measures | One measure per power, in its own terms | [[Game Design Changelog#AR-25 · Private score measures · One measure per power, in its own terms\|AR-25]] | [[Game Design Changelog#AR-49 · Private score measures · Farm advisory scores the yield of advised farms that do well\|AR-49]] Farm advisory scores the yield of advised farms that do well |
 | Starting board | *(new, under test)* | — | [[Game Design Changelog#AR-28 · Starting board · Wet and dry provinces at the start\|AR-28]] Wet and dry provinces at the start |
 | Starting health | *(new, under test)* | — | [[Game Design Changelog#AR-29 · Starting health · Just below the collapse line\|AR-29]] Just below the collapse line |
 | Action input | *(new, under test)* | — | [[Game Design Changelog#AR-38 · Action input · Choose the move under the board, then click a cell\|AR-38]] Choose the move under the board, then click a cell |
-| Round forecast | *(new, under test)* | — | [[Game Design Changelog#AR-39 · Round forecast · Your own effect on the board, and where the pointed cell is heading\|AR-39]] Your own effect on the board, and where the pointed cell is heading |
+| Round forecast | *(new, under test)* | — | [[Game Design Changelog#AR-39 · Round forecast · Your own effect on the board, and where the pointed cell is heading\|AR-39]] Your own effect on the board, and where the pointed cell is heading; [[Game Design Changelog#AR-52 · Round forecast · A crop's badge says whether the farm does well on it\|AR-52]] A crop's badge says whether the farm does well on it |
 | Others' badges | *(new, under test)* | — | [[Game Design Changelog#AR-40 · Others' badges · No badges for the other powers\|AR-40]] No badges for the other powers |
 | Player identity | *(new, under test)* | — | [[Game Design Changelog#AR-35 · Player identity · Players shown by their power's colour and icon\|AR-35]] Players shown by their power's colour and icon |
 | Proposal adoption | *(new, under test)* | — | [[Game Design Changelog#AR-36 · Proposal adoption · One click to plan a proposal made for you\|AR-36]] One click to plan a proposal made for you |
@@ -122,5 +131,6 @@ gitGraph TB:
 | Information cards | *(new, under test)* | — | [[Game Design Changelog#AR-42 · Information cards · Only icons round the board; pointing pulls a card up over it\|AR-42]] Only icons round the board; pointing pulls a card up over it |
 | Board look | *(new, under test)* | — | [[Game Design Changelog#AR-43 · Board look · Cells as tiles on an edge, water as droplet tokens\|AR-43]] Cells as tiles on an edge, water as droplet tokens |
 | Reach display | *(new, under test)* | — | [[Game Design Changelog#AR-44 · Reach display · The tiles a use reaches lift and the rest of the board dims\|AR-44]] The tiles a use reaches lift and the rest of the board dims |
-| Pieces | *(new, under test)* | — | [[Game Design Changelog#AR-45 · Pieces · Proposals see-through, nothing dashed, no rings round a well's cells\|AR-45]] Proposals see-through, nothing dashed, no rings round a well's cells |
-| Trust layer display | *(new, under test)* | — | [[Game Design Changelog#AR-46 · Trust layer display · Blocks framed by a faint ruled line instead of a dashed one\|AR-46]] Blocks framed by a faint ruled line instead of a dashed one |
+| Pieces | *(new, under test)* | — | [[Game Design Changelog#AR-45 · Pieces · Proposals see-through, nothing dashed, no rings round a well's cells\|AR-45]] Proposals see-through, nothing dashed, no rings round a well's cells; [[Game Design Changelog#AR-51 · Pieces · A crop is a token on each farm of its block, and the farm shows its crop after the round\|AR-51]] A crop is a token on each farm of its block, and the farm shows its crop after the round |
+| Trust layer display | *(dropped)* | — | — |
+| Crop yield display | *(new, under test)* | — | [[Game Design Changelog#AR-50 · Crop yield display · One small square per point, on the farms of each block\|AR-50]] One small square per point, on the farms of each block |

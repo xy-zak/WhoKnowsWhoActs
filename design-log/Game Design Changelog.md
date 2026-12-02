@@ -465,7 +465,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 ![After: the others' proposals as see-through pieces (the well at F2, the purchase of C2 and C3, the rule beside North-west), listed on the proposals card.](images/proposals-see-through.png)
 
 ### AR-46 · Trust layer display · Blocks framed by a faint ruled line instead of a dashed one
-> branch: let-in · scale: minor · parents: AR-45 · date: 2026-12-02 · evidence: desk analysis · status: open
+> branch: let-in · scale: minor · parents: AR-45 · date: 2026-12-02 · evidence: desk analysis · status: superseded by AR-50
 
 - **Plan:** The trust layer drew a dashed box round each 2 × 2 block, which added nine dotted boxes to the board for anyone who holds it. Keep the blocks readable with less on the board.
 - **Act:** Each block is framed by a solid line in Kd's colour at 35 % opacity, with the level's tag (H, M, L) at full strength at its centre, as before. What the layer says is unchanged.
@@ -475,3 +475,65 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 ![Before: dashed teal boxes round every 2 × 2 block.](images/own-effect-badges.png)
 
 ![After: faint ruled blocks with their level at the centre.](images/proposals-see-through.png)
+
+### AR-47 · Power set · Farm advisory advises a wet or dry crop for a block instead of a row or column campaign
+> branch: crop-advice · scale: major · parents: AR-46 · date: 2026-12-02 · evidence: desk analysis · status: open
+
+- **Plan:** In a review of the four powers the campaign was clearly the hardest to play: two options before a click (row or column, and the advice), an outcome that depended on whether farmers followed, and a reach that crossed three trust blocks. Give the farm advisory a power with the same form as the others (one click and at most one option, no condition on the outcome), and expect its uses to be as easy to plan and to propose as a well or a parcel.
+- **Act:** The advisory picks a 2 × 2 block and a Wet crop or a Dry crop. For that round the block's farms do well at 3–4 (wet, the same levels as nature) or at 1–2 (dry) instead of 2–3, and the water does not change; the crop comes off at the next resolution unless the block is advised again. Its two uses in a round must be for different blocks, and only farms take a crop (a farm bought in the same round has turned into nature first). Resolution step 4 is now the crops; lines are gone from the map; rule set `let-in` v2. Of AR-23's four kinds of reach and duration, "depends on people following" is gone: the crop lasts one round, like a well, and reaches a block (P2, P6).
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test whether advisory players plan their uses as quickly and confidently as the other roles, whether a crop use carries about the same weight as a well (V2), and whether the advisory now helps farms and nature want the same water (a wet crop's 3–4) or only lifts the farms bar.
+
+![Before: a campaign along row 5 lifts the whole row, nature cells included, and its line runs between the tiles.](images/reach-lifts.png)
+
+![After: a wet crop pointed at block E1:F2 lifts only the block's three farms; each badge says whether the farm will do well on it.](images/crop-reach.png)
+
+### AR-48 · Knowledge form · Farm advisory's layer is crop yield per block instead of trust
+> branch: crop-yield · scale: major · parents: AR-47 · date: 2026-12-02 · evidence: desk analysis · status: open
+
+- **Plan:** Trust was the only layer that decided whether a use worked at all; the others only set what a use is worth to its owner. Make the Kd layer work like the others, so a separated advisory without it can still forecast its uses exactly, and the holder's advice is about where a crop pays, not about whether it works.
+- **Act:** The layer is the crop yield of each 2 × 2 block, 1–3 (Low, Medium, High): what a farm there that does well is worth. It keeps the block resolution of AR-24's views. The boards draw it where trust was (three blocks of each level), so everything else on the boards stayed the same; the yield over the farms is 36 on board A and 34 on board B (V7). With no layer deciding what a use does, the forecast is the same for every player and the "+1?" of an uncertain campaign is gone (K5).
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test whether players holding crop yield in the separated condition turn it into advice ("advise a wet crop on E1:F2, it yields 3") as readily as the other layers, and whether yield is worth about as much as the other layers (V1).
+
+![After: the crop-yield squares (one per point) on the farms of each block, seen by the advisory.](images/crop-tokens.png)
+
+### AR-49 · Private score measures · Farm advisory scores the yield of advised farms that do well
+> branch: crop-yield · scale: minor · parents: AR-48 · date: 2026-12-02 · evidence: desk analysis · status: open
+
+- **Plan:** Keep the advisory's score in its own terms (AR-25) now that its power is a crop and its layer is yield.
+- **Act:** Each round the advisory earns the block's yield for every farm it advised that ends the round doing well on its crop; the resolution records the farms, the ones that did well and the points of every crop use. For example, a dry crop on a yield-2 block and a wet crop on a yield-3 block, each with two farms doing well, earn 2 × 2 + 2 × 3 = 10 points.
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test with agent runs whether the advisory's points per round are of the same order as the other roles' and move with the shared health as much as theirs do.
+
+### AR-50 · Crop yield display · One small square per point, on the farms of each block
+> branch: crop-yield · scale: minor · parents: AR-49 · date: 2026-12-02 · evidence: desk analysis · status: open
+
+- **Plan:** Show the new Kd layer inside the tiles, as the other layers are, with nothing drawn between the tiles.
+- **Act:** The advisory sees one small square per point of yield in the knowledge corner of every farm of a block, in Kd's colour; nature cells show none, because a crop never acts on them. The trust frames and the tags at the blocks' centres, which sat across the gaps between tiles (AR-46), are gone with the trust layer.
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test whether advisory players see which farms share a block and a yield without a frame round the block.
+
+![Before: the trust layer, a faint frame round each block with its level on a tag across the gap.](images/proposals-see-through.png)
+
+![After: crop yield as squares on the farms of each block.](images/crop-tokens.png)
+
+### AR-51 · Pieces · A crop is a token on each farm of its block, and the farm shows its crop after the round
+> branch: crop-advice · scale: minor · parents: AR-47 · date: 2026-12-02 · evidence: desk analysis · status: open
+
+- **Plan:** Draw the new use on the tiles it acts on, like a well's pump, instead of a campaign's line in the gaps between the tiles and a token by the axis.
+- **Act:** A crop use puts a token (▲ wet, ▼ dry) on each farm of its block, see-through when proposed, solid when planned, thick once locked in, with its slot number (AR-45). After the round every farm on a crop shows ▲ or ▼ at the foot of its land icon, in the advisory's colour, until the crop comes off.
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test whether players read a block's crop from tokens on its farms as quickly as they read a campaign's line, and whether a block's tokens crowd the tiles when a well is planned there too.
+
+![After: planned crops: dry on A5:B6, wet on E1:F2, a token on every farm.](images/crop-tokens.png)
+
+![After: between rounds the farms show the crop they were on (▲, ▼ under the land icon).](images/crop-on-tiles.png)
+
+### AR-52 · Round forecast · A crop's badge says whether the farm does well on it
+> branch: crop-advice · scale: minor · parents: AR-51 · date: 2026-12-02 · evidence: desk analysis · status: open
+
+- **Plan:** A crop changes no water, so AR-39's badges (+1, −1) would show nothing for it. Show what the crop does for each farm instead.
+- **Act:** On each farm a crop reaches, the badge reads ▲✓ or ▼✓ when the farm ends the round doing well on the crop (from the weather, the standing rule and the player's own uses, before the others act) and ▲✗ or ▼✗ when it does not; the line in the hand adds "on a wet crop it does (not do) well". The "+1?" of a campaign that might not be followed is gone (AR-48).
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test whether advisory players read ✓ and ✗ as "this farm will do well" rather than "this use is allowed", and whether they change a block's crop when the badge shows ✗.
