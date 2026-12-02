@@ -4,7 +4,7 @@ History of [AUDIO-TRANSCRIPTION.md](../AUDIO-TRANSCRIPTION.md). Newest first. Ho
 
 ## Unreleased
 
-### 2026-12-02 · (not yet committed) · The example seat holds crop yield
+### 2026-12-02 · `f455b71` · The example seat holds crop yield
 
 - **Type:** Risk mitigation
 - **Change:** The example table of seats names the Kd layer *crop yield* instead of *trust*.

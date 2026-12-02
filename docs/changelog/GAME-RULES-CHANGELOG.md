@@ -4,13 +4,13 @@ History of [GAME-RULES.md](../GAME-RULES.md). Newest first. How entries are writ
 
 ## Unreleased
 
-### 2026-12-02 · (not yet committed) · Crop advice replaces the campaign; crop yield replaces trust
+### 2026-12-02 · `f455b71` · Crop advice replaces the campaign; crop yield replaces trust
 
 - **Type:** Feature
 - **Change:** § 1, § 3, § 4 and § 6: the farm advisory now advises a wet or a dry crop for a 2 × 2 block; for the round, the block's farms do well at 3–4 or 1–2 instead of 2–3, and the water does not change (game design step AR-47). Its layer is crop yield per block, 1–3, and its points are the yield of the advised farms that end the round doing well (AR-48). The cell gets a `crop` field; resolution step 4 is `crops`; the advisory's two uses must be for different blocks; lines (rows and columns) are gone from the map. § 8: no layer changes what a use does any more, so the forecast is exact for every use (a crop shows `▲✓` / `▼✗`). § 10: board files have `yields` instead of `trust`; the let-in boards are version 2, with the yield drawn where trust was. § 11: skins name crops and yields instead of advice and trust. Generated: rule set `let-in` v2, its crop rows, the resolution order and the points.
 - **Reason:** The campaign was much harder to play than the other powers (two options, a conditional outcome, a layer that did not line up with its reach), and its trust layer was the only one that decided whether a use worked at all. The document must describe the rules now played.
 
-### 2026-12-02 · (not yet committed) · The roles: one file per power and its layer
+### 2026-12-02 · `f455b71` · The roles: one file per power and its layer
 
 - **Type:** Risk mitigation
 - **Change:** § 12: the code map starts with `packages/shared/src/game/roles/`, the one place where each seat's power and knowledge layer are defined (a file per role, the contract in `role.ts`, the list in `index.ts`), and names `numbers.ts`, `grid.ts` and the client's `roleLook.tsx`. *To change a number*, *what a power does* and *to add or replace a role* now point at the role files.

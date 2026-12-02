@@ -4,7 +4,7 @@ History of [DATA-TYPES.md](../DATA-TYPES.md). Newest first. How entries are writ
 
 ## Unreleased
 
-### 2026-12-02 · (not yet committed) · RoundResolved records by power; crops and yields
+### 2026-12-02 · `f455b71` · RoundResolved records by power; crops and yields
 
 - **Type:** Feature
 - **Change:** Generated: `Use` has a `crop` branch (`block`, `crop`) instead of `campaign`; `RoundResolved` records what each power's uses did in `records` (by power: `rule`, `well`, `parcel`, `crop`) instead of `ruleChanges`, `deliveries`, `follows` and `purchases`; a `CellChange` can be a `crop` change and a cell has a `crop`; board files have `yields` instead of `trust`; skins name `crops` and `yield` (and the term `block`) instead of `advice`, `trust`, `along`, `row`, `column`. Exports: `rounds.csv` gets `crops`, `cells.csv` gets `crop` and `yield` instead of `trust`, and `option` and `region_id` name crops and blocks.
