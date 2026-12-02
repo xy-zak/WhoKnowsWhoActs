@@ -217,7 +217,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept; lost nature carries damage from round to round.
 
 ### AR-21 · Weather · Per province per round, forecast a round ahead
-> branch: single-action · scale: minor · parents: AR-20 · date: 2026-11-27 · evidence: desk analysis · status: kept
+> branch: single-action · scale: minor · parents: AR-20 · date: 2026-11-27 · evidence: desk analysis · status: superseded by AR-31
 
 - **Plan:** Add an outside driver so the map changes even when nobody acts.
 - **Act:** Set wetter, normal or drier weather per province per round in the board file, shown to everyone one round ahead.
@@ -265,28 +265,28 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** The removal only works together with steps AR-27 to AR-30, and stays open until they are tested.
 
 ### AR-27 · Power set · Water board rule becomes Drain, Hold or Let in
-> branch: let-in · scale: major · parents: AR-26 · date: 2026-11-27 · evidence: desk analysis · status: open
+> branch: let-in · scale: major · parents: AR-26 · date: 2026-11-27 · evidence: feedback · status: kept
 
 - **Plan:** Give the system a source of water once weather is gone.
 - **Act:** Replaced Retain with Let in, which brings river water into a province.
-- **Observe:** The water board now controls the only tap, which may make it the hub of play by design (V5).
-- **Reflect:** Open; if agent runs show the board is central, nature parcels that hold water become a second source.
+- **Observe:** The water board now controls the only tap, which may make it the hub of play by design (V5); weather was brought back as a second source for that reason (AR-31), and Let in stayed through every later review of the board, now a ▲ chip on its province's tiles (AR-55).
+- **Reflect:** Kept; with weather back, nature parcels that hold water are not needed as a second source.
 
 ### AR-28 · Starting board · Wet and dry provinces at the start
-> branch: let-in · scale: minor · parents: AR-27 · date: 2026-11-27 · evidence: desk analysis · status: open
+> branch: let-in · scale: minor · parents: AR-27 · date: 2026-11-27 · evidence: playtest · status: kept
 
 - **Plan:** Give draining a purpose without weather to cause floods.
 - **Act:** Set some provinces to start wet or flooded and others dry, with dry-ground zones running through the wet ones.
-- **Observe:** The board now carries all the variety between provinces, which also makes boards easier to match across groups (V7).
-- **Reflect:** Open; the board must be solvable only with other players' knowledge.
+- **Observe:** The board now carries all the variety between provinces, which also makes boards easier to match across groups (V7). In playtesting the wet and dry provinces gave draining and letting in a purpose, and groups needed each other's knowledge to work the board.
+- **Reflect:** Kept; the boards keep their wet and dry provinces.
 
 ### AR-29 · Starting health · Just below the collapse line
-> branch: let-in · scale: minor · parents: AR-28 · date: 2026-11-27 · evidence: desk analysis · status: open
+> branch: let-in · scale: minor · parents: AR-28 · date: 2026-11-27 · evidence: playtest · status: discarded
 
 - **Plan:** Make doing nothing a losing strategy.
 - **Act:** Set system health at the start just below the collapse line, so the group must act to survive (V10).
-- **Observe:** Every action can now help as well as hurt, but a fully predictable map lets one player plan everyone's moves.
-- **Reflect:** Open; the paper tests watch for one player taking over.
+- **Observe:** Every action can now help as well as hurt, but a fully predictable map lets one player plan everyone's moves. Playtesting then found the 50 % line too hard to stay above, so it was lowered to 30 % (AR-67): the boards now start at 58.3 % and 57.8 %, above the line, and doing nothing no longer loses.
+- **Reflect:** Discarded for now; starting just below the line may come back if the boards are rebuilt for the 30 % line (AR-67).
 
 ### AR-30 · Shared score · Health is the lower of Food and Nature
 > branch: let-in · scale: minor · parents: AR-29 · date: 2026-11-27 · evidence: desk analysis · status: discarded
@@ -297,12 +297,12 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Open; it also takes one concept out of the briefing.
 
 ### AR-31 · Weather · A random third wetter, a third drier each round
-> branch: let-in · scale: minor · parents: AR-30 · date: 2026-11-29 · evidence: desk analysis · status: open
+> branch: let-in · scale: minor · parents: AR-30 · date: 2026-11-29 · evidence: feedback · status: kept
 
 - **Plan:** Bring back an outside source of water, so the water board no longer controls the only tap and is not the hub of play by design (V5).
 - **Act:** Each round, a new random draw makes 12 of the 36 cells wetter, 12 drier and leaves 12 the same, on top of the wet and dry provinces at the start (AR-28).
-- **Observe:** Water now reaches the map without any player, so Let in becomes one source among several and draining and holding matter again.
-- **Reflect:** Open; the paper tests check whether random weather still gives every group comparable rounds (V7) and fits the briefing.
+- **Observe:** Water now reaches the map without any player, so Let in becomes one source among several and draining and holding matter again. In the design review, weather that acted in the same resolution as the players' uses did not read as a forecast, so it now acts at the start of the next round (AR-59).
+- **Reflect:** Kept; it replaces AR-21's province weather, and whether every group gets comparable rounds (V7) is still to be checked.
 
 ### AR-32 · Action input · Act from a cell card
 > branch: let-in · scale: minor · parents: AR-31 · date: 2026-11-29 · evidence: desk analysis · status: superseded by AR-38
@@ -316,8 +316,11 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 
 ![After: clicking a cell opens its card, with "Plan here" and "Propose for the Water board".](images/cell-card.png)
 
+### Merge · let-in · Let in, the wet and dry boards and the random weather join the design
+> date: 2026-12-02
+
 ### AR-33 · Round forecast · Next round as a sum, with the other players unknown
-> branch: let-in · scale: minor · parents: AR-32 · date: 2026-11-29 · evidence: desk analysis · status: superseded by AR-39
+> branch: player-screen · scale: major · parents: AR-32 · date: 2026-11-29 · evidence: desk analysis · status: superseded by AR-39
 
 - **Plan:** Let players work out how a cell will change next round from what they know, while leaving the other players' moves unknown.
 - **Act:** The cell card adds up next round's water as badges (now, weather, standing rule, your own plan, and an unknown for the other three), worked out by the real round rules from the player's own uses only.
@@ -327,7 +330,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 ![The card for B2: 3 now − 1 weather − 1 for the drain being planned ± ? for the other three powers, heading for 1 ± ?.](images/cell-card-forecast.png)
 
 ### AR-34 · Others' badges · A "?" only where a power can still change the cell
-> branch: let-in · scale: minor · parents: AR-33 · date: 2026-11-29 · evidence: desk analysis · status: superseded by AR-40
+> branch: player-screen · scale: minor · parents: AR-33 · date: 2026-11-29 · evidence: desk analysis · status: superseded by AR-40
 
 - **Plan:** Show on each cell which other players could still change it, without showing what they will do.
 - **Act:** Each cell carries one badge per power: the player's own effect, and a "?" for each other power that can still reach it (campaigns skip nature, pumps and purchases skip bought land), hatched where that power has a proposal.
@@ -337,17 +340,17 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 ![Badges under each cell: "?" per other power that can still reach it, hatched where a proposal lands (B4, C4, D4).](images/others-badges.png)
 
 ### AR-35 · Player identity · Players shown by their power's colour and icon
-> branch: let-in · scale: minor · parents: AR-34 · date: 2026-11-29 · evidence: desk analysis · status: open
+> branch: player-screen · scale: minor · parents: AR-34 · date: 2026-11-29 · evidence: playtest · status: kept
 
 - **Plan:** Give each player one visual identity on the player screen instead of two competing ones.
 - **Act:** Removed seat colours from the player screen, so every player, proposal and piece on the board is marked by its power's colour and icon (letters in the abstract skin), with the seat number in small text.
-- **Observe:** The old screen showed a seat dot and a power swatch in different colours side by side, while one colour now links a player in Around the table to their pieces on the map and their uses in the results.
-- **Reflect:** Open; players are now known by their role first, which suits a study about who can act.
+- **Observe:** The old screen showed a seat dot and a power swatch in different colours side by side, while one colour now links a player in Around the table to their pieces on the map and their uses in the results. In playtesting players knew each other by role and matched players to their pieces and uses by colour and icon.
+- **Reflect:** Kept; players are known by their role first.
 
 ![Between rounds: each player, piece and use in the results carries its power's colour and icon.](images/role-colours-and-icons.png)
 
 ### AR-36 · Proposal adoption · One click to plan a proposal made for you
-> branch: let-in · scale: minor · parents: AR-35 · date: 2026-11-29 · evidence: desk analysis · status: open
+> branch: plan-this · scale: major · parents: AR-32 · date: 2026-11-29 · evidence: desk analysis · status: open
 
 - **Plan:** Make it easy to act on a proposal someone made for your power.
 - **Act:** Added a "Plan this" button next to each proposal made for you, which puts that use into the player's next empty use in one click.
@@ -357,68 +360,68 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 !["Proposed for you" under the player's uses, with the Plan this button.](images/plan-this-button.png)
 
 ### AR-37 · Sharing prompt · Separated players told to share what they know
-> branch: share-prompt · scale: major · parents: AR-36 · date: 2026-11-29 · evidence: desk analysis · status: open
+> branch: share-prompt · scale: major · parents: AR-32 · date: 2026-11-29 · evidence: desk analysis · status: open
 
 - **Plan:** Make sure a separated player knows their knowledge layer is useful to someone else.
 - **Act:** When a player's layer fits another role, the role card and the popup at the start of a setup say "tell them, and propose uses for them", which happens only in the separated condition.
 - **Observe:** Only one condition gets an instruction to communicate, so the prompt alone may raise talk and proposals in the separated condition.
-- **Reflect:** Open; to decide whether it stays, is worded neutrally, or gets an equal instruction in the aligned condition.
+- **Reflect:** Pending; decide before the next pilot whether it stays, is worded neutrally, or gets an equal instruction in the aligned condition, since only the separated condition gets it and it could skew the sessions.
 
 ### AR-38 · Action input · Choose the move under the board, then click a cell
-> branch: let-in · scale: minor · parents: AR-36 · date: 2026-12-02 · evidence: desk analysis · status: open
+> branch: player-screen · scale: minor · parents: AR-35 · date: 2026-12-02 · evidence: feedback · status: kept
 
 - **Plan:** Make it clear before the click what a use will do, and keep cards and popups off the board during play.
 - **Act:** Replaced the cell card with a bar under the board where the player picks Plan or Propose for the [power] (D, P) and their power's options first; pointing at a cell then outlines every cell the use would reach in the power's colour (red, with the reason written under the board, where it cannot go), a click plans the use at once into the next empty slot, and a proposal waits under the board for Propose (Enter) or Cancel (Esc) because everyone sees it.
-- **Observe:** The move is chosen before the click again, as before AR-32, so `tool_select` is again a mode switch (the plan or propose choice and the power's options under the board), `action_draft` opens and confirms in one click for a plan, and `region_inspect` is no longer sent because there is no card to open.
-- **Reflect:** Pending; test whether players can tell what a click will do without a card, and read these three events by date in the analysis (DATA-TYPES).
+- **Observe:** The move is chosen before the click again, as before AR-32, so `tool_select` is again a mode switch (the plan or propose choice and the power's options under the board), `action_draft` opens and confirms in one click for a plan, and `region_inspect` is no longer sent because there is no card to open. In the design review choosing the move first and placing it with one click stayed, but the dotted outlines of its reach made the board a mess, so the reach is now shown by lifting tiles (AR-44), and the choice moved into the action pool left of the board (AR-41).
+- **Reflect:** Kept; read `tool_select`, `action_draft` and `region_inspect` by date in the analysis (DATA-TYPES).
 
 ![Before: clicking a cell opens its card, with "Plan here" and "Propose for the Water board".](images/cell-card.png)
 
 ![After: the move is chosen under the board (Plan, Run a campaign, along a row, Irrigate); pointing at B2 outlines row 2 and the line under the board says what a click does.](images/choose-point-place.png)
 
 ### AR-39 · Round forecast · Your own effect on the board, and where the pointed cell is heading
-> branch: let-in · scale: minor · parents: AR-38 · date: 2026-12-02 · evidence: desk analysis · status: open
+> branch: player-screen · scale: minor · parents: AR-38 · date: 2026-12-02 · evidence: feedback · status: superseded by AR-68
 
 - **Plan:** Show what the player's own uses do to the board without a sum to read in a card.
 - **Act:** Removed the sum; each cell a use reaches gets a badge with the player's own effect (−1, +1, +1? where a campaign may not be followed, ◆ for a purchase), outlined while the use is only under the pointer and filled once planned, with hollow droplets for the levels it adds or takes, and the line under the board says where the pointed cell is heading ("heading for 2 (weather −1, rule 0), before the others act").
-- **Observe:** The forecast is worked out as in AR-33, by the real round rules from the player's own uses only, with the same uncertainty for a campaign without the trust layer; it now sits on the board and under it instead of in a card, and is still never recorded.
-- **Reflect:** Pending; test whether players still plan with where a cell is heading now that the full sum shows only for the cell under the pointer.
+- **Observe:** In the design review the hollow droplets for the player's own effect were confusing and went (AR-65), and a design run found that a tile mixed what the cell is now with what will happen to it and showed only the player's own share of the change, so the forecast became a next-round strip at the foot of every tile (AR-68).
+- **Reflect:** Superseded by AR-68; the forecast is still worked out by the real round rules from the player's own uses and never recorded.
 
 ![Before: the card for B2 adds up 3 now − 1 weather − 1 for the drain being planned ± ? for the other three powers.](images/cell-card-forecast.png)
 
 ![After: the planned campaign along row 2 shows filled +1 badges, the one under the pointer (row 5) outlined ones, and the line under the board where E5 is heading.](images/own-effect-badges.png)
 
 ### AR-40 · Others' badges · No badges for the other powers
-> branch: let-in · scale: minor · parents: AR-39 · date: 2026-12-02 · evidence: desk analysis · status: open
+> branch: player-screen · scale: minor · parents: AR-39 · date: 2026-12-02 · evidence: feedback · status: superseded by AR-69
 
 - **Plan:** Show less on each cell, so that the player's own effect is the one badge to read.
 - **Act:** Removed the "?" badge per other power from every cell; a cell carries only the player's own effect, and the other players' proposals show only as their dashed pieces on the board.
-- **Observe:** The board no longer says which other powers can still reach a cell, so players work that out from the rules or by asking, as before AR-34, in both conditions alike.
-- **Reflect:** Pending; test whether players still know whom to talk to about a cell without the hint.
+- **Observe:** In the design review a board with no mark for the others let players forget that the other players' uses also change a cell, so a grey ? came back in every next-round strip (AR-69), the same on every tile instead of one per power.
+- **Reflect:** Superseded by AR-69; the board still does not say which power can reach a cell, so whom to talk to is left to the players in both conditions.
 
 ![Before: a "?" per other power that can still reach each cell, hatched where a proposal lands.](images/others-badges.png)
 
 ![After: one badge per cell, the player's own effect; the other players' proposals are dashed pieces (the well at B1, the purchase at A5 and A6).](images/board-own-effect-only.png)
 
 ### AR-41 · Play screen layout · Shared information on top, the action pool at the left, the hand at the bottom
-> branch: let-in · scale: minor · parents: AR-40 · date: 2026-12-02 · evidence: desk analysis · status: open
+> branch: player-screen · scale: minor · parents: AR-40 · date: 2026-12-02 · evidence: feedback · status: kept
 
 - **Plan:** In the design review the board and the areas round it were crowded, with different kinds of information mixed together. Group the information by kind and give each kind a fixed place at the table, so that a player can tell what something is from where it sits, without a title.
 - **Act:** Split the play screen into three areas. Along the top, as the far side of the table, is what everyone shares: the round and its steps, the timer, system health, the other players, the round's results, messages and the key to the board. A rail left of the board is the action pool: plan or propose, the power's options, and the proposals lying on the table. Along the bottom is the player's own hand: their role, their knowledge and score, what a click does, their two uses and Lock in. The left column (health and players) and the right-hand mat are gone, and so is the legend under the board.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether players find health, the proposals and their own uses without being shown where they are.
+- **Observe:** The three places at the table stayed through the next review, which found that the areas round the board still took room from it, so they were cut down to icons whose cards pull up over the board (AR-42).
+- **Reflect:** Kept; the information cards build on this layout (AR-42).
 
 ![Before: health and the players in a column at the left, the mat at the right, the hand and the legend under the board.](images/own-effect-badges.png)
 
 ![After: shared information along the top, the action pool in a rail left of the board, the player's hand along the bottom.](images/reach-lifts.png)
 
 ### AR-42 · Information cards · Only icons round the board; pointing pulls a card up over it
-> branch: let-in · scale: minor · parents: AR-41 · date: 2026-12-02 · evidence: desk analysis · status: open
+> branch: player-screen · scale: minor · parents: AR-41 · date: 2026-12-02 · evidence: playtest · status: kept
 
 - **Plan:** Make the board bigger by keeping only icons round it, and show the details when the player asks for them, like picking up an information card at a real table.
 - **Act:** Every area round the board shows only tabs: an icon, and a number where one helps (health 44.4 %, 3 proposals, the score). Pointing at a tab or focusing it slides its card out over the board, and the card goes back when the pointer leaves. A click pins it open until it is clicked again, closed with ✕ or put back with Esc. Three cards open by themselves until put back: the knowledge card at the start of a part, the results between rounds and a new message from the facilitator. The cards of the pool's choices wait 0.35 s and let the pointer pass through to the board. At 1600 × 900 a cell grows from about 87 to about 98 px.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether players still check health and the others' state when it takes a point of the pointer. Opening a card is not recorded yet, so the analysis cannot see who looked at what.
+- **Observe:** In playtesting players checked health and the others' state by pointing at the tabs, without being shown how.
+- **Reflect:** Kept; opening a card is still not recorded, so the analysis cannot see who looked at what.
 
 ![The knowledge card pulled up by itself at the start of Setup 1, over the board's corner, with Got it.](images/knowledge-card-pulled-up.png)
 
@@ -427,24 +430,24 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 ![Pointing at the Row tile in the action pool slides out what it does.](images/action-pool-card.png)
 
 ### AR-43 · Board look · Cells as tiles on an edge, water as droplet tokens
-> branch: let-in · scale: minor · parents: AR-42 · date: 2026-12-02 · evidence: desk analysis · status: open
+> branch: player-screen · scale: minor · parents: AR-42 · date: 2026-12-02 · evidence: feedback · status: superseded by AR-53
 
 - **Plan:** Make the board read as tiles with tokens on them, and take the empty outlines off every cell so that there is less to read.
 - **Act:** Each cell is a tile with a 5-unit edge under it (its thickness). Its water shows only the droplets it has, one token per level, so the empty outlines of the levels it does not have are gone. Ghost droplets still show what the player's own uses add or take, and between rounds the droplets lost stay as faint ghosts. Nothing is dashed on a tile any more.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether players still read a cell's level (1 to 5) from the number of tokens without the empty slots.
+- **Observe:** In the design review the tiles on an edge stayed, but a tile's information came in five different forms, some of it outside the tile, so every tile got the same slots (AR-53); the droplets later went back into five fixed slots, with a faint dot for an empty one, to show the good levels (AR-70).
+- **Reflect:** Superseded by AR-53; the tiles and their edge remain.
 
 ![Before: five droplet slots per cell, empty ones outlined.](images/own-effect-badges.png)
 
 ![After: tiles on an edge carry only the droplets they have.](images/reach-lifts.png)
 
 ### AR-44 · Reach display · The tiles a use reaches lift and the rest of the board dims
-> branch: let-in · scale: minor · parents: AR-43 · date: 2026-12-02 · evidence: desk analysis · status: open
+> branch: player-screen · scale: minor · parents: AR-43 · date: 2026-12-02 · evidence: feedback · status: kept
 
 - **Plan:** In the design review the dotted outlines that showed a selection made the board a mess. Show what a use would reach without drawing any outline.
 - **Act:** Pointing at the board lifts the tiles the use would reach by 5 units, on an edge in the power's colour, and dims the rest of the board (60 % of the paper colour over it). Where the use cannot go, the tiles stay down, washed red on a red edge, and the line in the hand says why. Pointing at a proposal in a card or at a use in the hand lifts its tiles on an ink edge. This replaces AR-38's tinted, ruled reach (dashed for a proposal, dotted red where blocked) and the dotted highlight.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether players can tell what a click will reach as quickly as with the outlines, and whether the dimming hides the weather and rules they need while pointing.
+- **Observe:** The later reviews kept the lift and built on it: the chips on a tile lift with it (AR-54), and proposals open from small rings into chips when their tile lifts (AR-71).
+- **Reflect:** Kept; the lift is how the board shows a use's reach and the proposals on a tile.
 
 ![Before: the reach of a campaign along row 5, outlined in teal over every cell.](images/own-effect-badges.png)
 
@@ -453,36 +456,36 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 ![After: a third use cannot go anywhere: column A stays down, washed red, and the hand says why.](images/reach-blocked.png)
 
 ### AR-45 · Pieces · Proposals see-through, nothing dashed, no rings round a well's cells
-> branch: let-in · scale: minor · parents: AR-44 · date: 2026-12-02 · evidence: desk analysis · status: open
+> branch: player-screen · scale: minor · parents: AR-44 · date: 2026-12-02 · evidence: feedback · status: superseded by AR-54
 
 - **Plan:** Take the dashed lines and rings off the board while still telling a proposal from a planned use.
 - **Act:** A proposal is the same piece as a planned use but see-through (55 % opacity) and thinner, and it is no longer dashed: the pump, the fence round a parcel, the line along a campaign and the rule beside a province. Planned fences are solid. A well no longer draws a ring round the cells it pumps from, on any piece; the player's own pump shows its effect as badges, and pointing at a well's proposal lifts its cells (AR-44).
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether players still tell proposals from planned and locked-in uses, and still know which cells a proposed well would pump from.
+- **Observe:** In the design review a use's piece still sat on one tile, as a fence across two tiles or as a pill beside the province, and the cells beside a well carried nothing of it, so every use became a chip on each tile it reaches (AR-54); proposals stayed see-through, as outlined chips.
+- **Reflect:** Superseded by AR-54; nothing on the board is dashed.
 
 ![Before: dashed pieces for the others' proposals (the well at B1, the purchase at A5 and A6).](images/board-own-effect-only.png)
 
 ![After: the others' proposals as see-through pieces (the well at F2, the purchase of C2 and C3, the rule beside North-west), listed on the proposals card.](images/proposals-see-through.png)
 
 ### AR-46 · Trust layer display · Blocks framed by a faint ruled line instead of a dashed one
-> branch: let-in · scale: minor · parents: AR-45 · date: 2026-12-02 · evidence: desk analysis · status: superseded by AR-50
+> branch: player-screen · scale: minor · parents: AR-45 · date: 2026-12-02 · evidence: feedback · status: superseded by AR-50
 
 - **Plan:** The trust layer drew a dashed box round each 2 × 2 block, which added nine dotted boxes to the board for anyone who holds it. Keep the blocks readable with less on the board.
 - **Act:** Each block is framed by a solid line in Kd's colour at 35 % opacity, with the level's tag (H, M, L) at full strength at its centre, as before. What the layer says is unchanged.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether players holding the trust layer still see which four cells share a level.
+- **Observe:** The trust layer went with AR-48 before the frames could be tested, and the design review counted the level tags across the gaps between tiles among the information that sat outside the tiles (AR-53).
+- **Reflect:** Superseded by AR-50; the crop-yield layer is drawn inside the tiles instead.
 
 ![Before: dashed teal boxes round every 2 × 2 block.](images/own-effect-badges.png)
 
 ![After: faint ruled blocks with their level at the centre.](images/proposals-see-through.png)
 
 ### AR-47 · Power set · Farm advisory advises a wet or dry crop for a block instead of a row or column campaign
-> branch: crop-advice · scale: major · parents: AR-46 · date: 2026-12-02 · evidence: desk analysis · status: open
+> branch: crop-advice · scale: major · parents: AR-32 · date: 2026-12-02 · evidence: playtest · status: kept
 
 - **Plan:** In a review of the four powers the campaign was clearly the hardest to play: two options before a click (row or column, and the advice), an outcome that depended on whether farmers followed, and a reach that crossed three trust blocks. Give the farm advisory a power with the same form as the others (one click and at most one option, no condition on the outcome), and expect its uses to be as easy to plan and to propose as a well or a parcel.
 - **Act:** The advisory picks a 2 × 2 block and a Wet crop or a Dry crop. For that round the block's farms do well at 3–4 (wet, the same levels as nature) or at 1–2 (dry) instead of 2–3, and the water does not change; the crop comes off at the next resolution unless the block is advised again. Its two uses in a round must be for different blocks, and only farms take a crop (a farm bought in the same round has turned into nature first). Resolution step 4 is now the crops; lines are gone from the map; rule set `let-in` v2. Of AR-23's four kinds of reach and duration, "depends on people following" is gone: the crop lasts one round, like a well, and reaches a block (P2, P6).
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether advisory players plan their uses as quickly and confidently as the other roles, whether a crop use carries about the same weight as a well (V2), and whether the advisory now helps farms and nature want the same water (a wet crop's 3–4) or only lifts the farms bar.
+- **Observe:** The crop use stayed through every later review, drawn as tokens and then as chips on its block's farms (AR-51, AR-54); playtesting found the good levels too narrow, so a wet crop now does well at 2–4 instead of 3–4, with a dry crop still at 1–2 (AR-66).
+- **Reflect:** Kept, with AR-66's crop levels; whether a crop use weighs about as much as a well (V2) is still for agent runs.
 
 ![Before: a campaign along row 5 lifts the whole row, nature cells included, and its line runs between the tiles.](images/reach-lifts.png)
 
@@ -507,167 +510,170 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Pending; test with agent runs whether the advisory's points per round are of the same order as the other roles' and move with the shared health as much as theirs do.
 
 ### AR-50 · Crop yield display · One small square per point, on the farms of each block
-> branch: crop-yield · scale: minor · parents: AR-49 · date: 2026-12-02 · evidence: desk analysis · status: open
+> branch: crop-yield · scale: minor · parents: AR-49 · date: 2026-12-02 · evidence: feedback · status: kept
 
 - **Plan:** Show the new Kd layer inside the tiles, as the other layers are, with nothing drawn between the tiles.
 - **Act:** The advisory sees one small square per point of yield in the knowledge corner of every farm of a block, in Kd's colour; nature cells show none, because a crop never acts on them. The trust frames and the tags at the blocks' centres, which sat across the gaps between tiles (AR-46), are gone with the trust layer.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether advisory players see which farms share a block and a yield without a frame round the block.
+- **Observe:** In the design review every icon on the map became a chip or a round badge, so the yield squares now sit inside a round badge ringed in Kd's colour (AR-61), and the knowledge moved to the top right of the tile (AR-68).
+- **Reflect:** Kept; one square per point, inside the knowledge badge.
 
 ![Before: the trust layer, a faint frame round each block with its level on a tag across the gap.](images/proposals-see-through.png)
 
 ![After: crop yield as squares on the farms of each block.](images/crop-tokens.png)
 
 ### AR-51 · Pieces · A crop is a token on each farm of its block, and the farm shows its crop after the round
-> branch: crop-advice · scale: minor · parents: AR-47 · date: 2026-12-02 · evidence: desk analysis · status: open
+> branch: crop-advice · scale: minor · parents: AR-47 · date: 2026-12-02 · evidence: feedback · status: superseded by AR-54
 
 - **Plan:** Draw the new use on the tiles it acts on, like a well's pump, instead of a campaign's line in the gaps between the tiles and a token by the axis.
 - **Act:** A crop use puts a token (▲ wet, ▼ dry) on each farm of its block, see-through when proposed, solid when planned, thick once locked in, with its slot number (AR-45). After the round every farm on a crop shows ▲ or ▼ at the foot of its land icon, in the advisory's colour, until the crop comes off.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether players read a block's crop from tokens on its farms as quickly as they read a campaign's line, and whether a block's tokens crowd the tiles when a well is planned there too.
+- **Observe:** In the design review the token at the top of a tile sat over the weather icon, so the crop became a chip in the row of each farm it reaches (AR-54); the ▲ or ▼ a farm shows after the round stayed, as a round badge (AR-61).
+- **Reflect:** Superseded by AR-54.
 
 ![After: planned crops: dry on A5:B6, wet on E1:F2, a token on every farm.](images/crop-tokens.png)
 
 ![After: between rounds the farms show the crop they were on (▲, ▼ under the land icon).](images/crop-on-tiles.png)
 
 ### AR-52 · Round forecast · A crop's badge says whether the farm does well on it
-> branch: crop-advice · scale: minor · parents: AR-51 · date: 2026-12-02 · evidence: desk analysis · status: open
+> branch: crop-advice · scale: minor · parents: AR-51 · date: 2026-12-02 · evidence: feedback · status: kept
 
 - **Plan:** A crop changes no water, so AR-39's badges (+1, −1) would show nothing for it. Show what the crop does for each farm instead.
 - **Act:** On each farm a crop reaches, the badge reads ▲✓ or ▼✓ when the farm ends the round doing well on the crop (from the weather, the standing rule and the player's own uses, before the others act) and ▲✗ or ▼✗ when it does not; the line in the hand adds "on a wet crop it does (not do) well". The "+1?" of a campaign that might not be followed is gone (AR-48).
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether advisory players read ✓ and ✗ as "this farm will do well" rather than "this use is allowed", and whether they change a block's crop when the badge shows ✗.
+- **Observe:** The ✓ or ✗ stayed when the forecast moved into the next-round strip, where a crop use shows ▲ or ▼ with whether the farm does well on it (AR-68).
+- **Reflect:** Kept; it is how a crop's effect is forecast, since a crop changes no water.
 
 ### AR-53 · Board look · Every tile has the same slots and holds all it says
-> branch: crop-advice · scale: minor · parents: AR-52 · date: 2026-12-02 · evidence: feedback · status: open
+> branch: player-screen · scale: minor · parents: AR-46 · date: 2026-12-02 · evidence: feedback · status: superseded by AR-68
 
 - **Plan:** In the design review a tile's information came in five different forms, some of it outside the tile (trust tags between the tiles, rule banners, a fence across two tiles); give every tile the same fixed slots so that each square holds everything about its cell.
 - **Act:** Every tile has the same slots: the land at the top left with its state after it (◆ bought, in the nature fund's colour, instead of a frame round the tile; ▲ or ▼ the advised crop), the weather at the top right, the water tokens in the middle, a row of chips for the uses that act on it below them (AR-54), the player's knowledge at the bottom left and the effect badge at the bottom right. Nothing is drawn between or round the tiles except the provinces' frames and names and the column letters and row numbers.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether players find a cell's land, water, weather, knowledge and uses faster when every tile is laid out the same way, and whether a tile with three or more chips is still readable.
+- **Observe:** The fixed slots stayed through the next reviews (AR-61, AR-63) until a design run on one tile found that it mixed what the cell is now with what will happen to it, so the tile was split into the cell now on top and the next round in a strip at its foot (AR-68).
+- **Reflect:** Superseded by AR-68; each tile still holds everything about its cell.
 
 ![After: the water board's planned Drain of North-west (a chip on each of its tiles), its proposed Let in for South-east and the others' proposals (wells with arrows, a parcel, a crop), each on the tiles it acts on.](images/tile-chips-planned.png)
 
 ### AR-54 · Pieces · Every use is a chip on each tile it reaches
-> branch: crop-advice · scale: minor · parents: AR-53 · date: 2026-12-02 · evidence: feedback · status: open
+> branch: player-screen · scale: minor · parents: AR-53 · date: 2026-12-02 · evidence: feedback · status: superseded by AR-71
 
 - **Plan:** A use's piece sat on one tile at the top (over the weather icon), as a fence across two tiles or as a pill beside the province, and the cells beside a well carried nothing of the well that pumps them; show each use on every tile it acts on, in one form.
 - **Act:** A use is a chip in the row of every tile it reaches: a rule on all nine cells of its province, a well on its cell (the pump icon) and on each cell beside it (an arrow pointing to the well), a parcel on both its cells (no fence), a crop on the farms of its block. A proposal is an outlined, see-through chip with its proposer (S3, you), a planned use a filled chip with its slot (1, 2), a locked-in use a filled chip with an ink ring. Chips lift with their tiles (AR-44) and overlap when more than four reach one tile. This replaces AR-45's pump, fence and pill and AR-51's token at the top of the tile.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether players can tell which use a chip belongs to when several reach the same tile, and whether the arrows tell them where a well's water goes.
+- **Observe:** A design run found four overlapping chips on a busy tile, two of them only proposals, so on the play screen proposals became small rings (AR-71) and the player's own uses moved into the next-round strip (AR-68); the facilitator's maps keep every use as a chip.
+- **Reflect:** Superseded by AR-71 on the play screen.
 
 ![After: after the round, locked-in uses are ringed chips: the drain on North-west, wells at B6 and D3 with arrows on their neighbours, the parcels A5 + B5 and E1 + E2 (◆ after the land), the crops on C1:D2 and C3:D4.](images/tile-chips-after-round.png)
 
 ### AR-55 · Standing rule display · A chip on each tile of the province instead of a banner
-> branch: crop-advice · scale: minor · parents: AR-54 · date: 2026-12-02 · evidence: feedback · status: open
+> branch: player-screen · scale: minor · parents: AR-54 · date: 2026-12-02 · evidence: feedback · status: kept
 
 - **Plan:** The standing rule was a banner above or below the map, outside the tiles it acts on; show it on each tile of its province like every other use.
 - **Act:** A province's standing rule is a tinted chip with no border (▼ Drain, ▲ Let in, in the water board's colour) first in the row of each of its tiles; Hold does nothing and has no chip. The banners are gone and only the provinces' names stay outside the tiles; the line in the hand names the pointed cell's province and its rule.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether players still know each province's rule, and notice a Hold province, without a banner naming it.
+- **Observe:** The rule's chip stayed on every tile of its province and moved into the next-round strip, tinted while it stands and filled when it is the player's own (AR-68).
+- **Reflect:** Kept; no banner names a province's rule.
 
 ### AR-56 · Cell state · Six water levels, 0 to 5
-> branch: crop-advice · scale: minor · parents: AR-55 · date: 2026-12-02 · evidence: feedback · status: open
+> branch: crop-advice · scale: minor · parents: AR-52 · date: 2026-12-02 · evidence: playtest · status: kept
 
 - **Plan:** In the design review a dead cell was defined as one with no water left; give the scale a level below Parched for it.
 - **Act:** The water level runs from 0 (Dried out) to 5 (Flooded); Parched is now 1, one level above empty. Every change is kept within 0–5, a well takes nothing from a cell at 0, a cell at 0 shows no droplet, and board files may use 0–5. The boards keep the same starting water, so a cell must fall one level further than before to die.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test with agent runs whether the extra level makes losing cells too rare, and whether players read an empty tile as dried out.
+- **Observe:** The level below Parched stayed, and with it playtesting found the farms' good levels (2–3) too narrow, so farms now do well at 1–3 and nature at 3–5 (AR-66).
+- **Reflect:** Kept; the scale runs 0 to 5, with the good levels widened to fit it.
 
 ### AR-57 · Cell death · A cell dies when it is at 0 once the round's uses have acted
-> branch: crop-advice · scale: minor · parents: AR-56 · date: 2026-12-02 · evidence: feedback · status: open
+> branch: crop-advice · scale: minor · parents: AR-56 · date: 2026-12-02 · evidence: playtest · status: kept
 
 - **Plan:** In the design review a cell should die from what the players did, at the start of the next round, not from weather applied in the same resolution as their uses.
 - **Act:** The resolution now runs parcels, rules, crops and wells, counts the round's private points, then kills every cell at 0, then applies the weather (AR-59). A cell the weather takes to 0 is still alive and has the next round to be saved. A dead cell is lost for good: its water still changes but it never counts as alive or doing well again, cannot be bought and takes no crop. Rule set let-in version 3; the boards are unchanged (the generator keeps their old starting condition, and board B's search starts where version 2 found it).
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether players see a cell at 0 as one they must save this round, and whether cells die more or less often than before.
+- **Observe:** Playtesting showed that only nature could be lost, so farms now die the same way (AR-58), and the next-round strip warns before a cell dies: orange when it reaches 0 next round, solid red when it dies this round (AR-68).
+- **Reflect:** Kept; a cell at 0 once the uses have acted is lost for good, farm or nature.
 
 ![After: round 2: the cells that died in round 1 (E2, C4, B5) fade under red hatching; the rain and sun badges are the forecast for the start of round 3.](images/board-dead-cells.png)
 
 ### AR-58 · Farm death · Farms die too
-> branch: crop-advice · scale: minor · parents: AR-57 · date: 2026-12-02 · evidence: feedback · status: open
+> branch: crop-advice · scale: minor · parents: AR-57 · date: 2026-12-02 · evidence: playtest · status: open
 
-- **Plan:** In the design review every map area should be able to die, not only nature.
+- **Plan:** Playtesting showed that only nature could be lost, so farms carried no risk of their own; let every map area die.
 - **Act:** A farm at 0 once the uses have acted dies like nature (AR-57). The farms bar counts it as not doing well from then on, the farm advisory cannot advise a crop on it and the nature fund cannot buy it.
 - **Observe:** Not tested yet.
 - **Reflect:** Pending; test with agent runs whether the farms bar now falls much faster than nature, and whether the water company's wells, which can take a farm to 0, become a threat players talk about.
 
 ### AR-59 · Weather · The forecast acts at the start of the next round, and the last round has none
-> branch: crop-advice · scale: minor · parents: AR-58 · date: 2026-12-02 · evidence: feedback · status: open
+> branch: crop-advice · scale: minor · parents: AR-58 · date: 2026-12-02 · evidence: feedback · status: kept
 
 - **Plan:** In the design review the weather should act before any player goes, so that what players see during a round is a forecast for the start of the next one.
 - **Act:** Each round's weather draw (AR-31) is shown while the players plan and acts last in the resolution, after the uses and the deaths, so it opens the next round. The last round of a setup has no forecast and no weather after it, so the one-round practice has none. The hand's line for the pointed cell reads "after the uses N …, then the weather ±1: M next round", and the effect badges compare the levels once the uses have acted.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether players plan for the forecast as weather still to come, and whether a setup without weather in its last round is too easy to finish.
+- **Observe:** The forecast stayed a round ahead: it became a round badge at the top right of the tile (AR-61) and then the last term before the result in the next-round strip (AR-68).
+- **Reflect:** Kept; whether a setup's last round without weather is too easy to finish is still to be checked.
 
 ### AR-60 · Dead cell display · Faded under red hatching instead of a ✕
-> branch: crop-advice · scale: minor · parents: AR-59 · date: 2026-12-02 · evidence: feedback · status: open
+> branch: crop-advice · scale: minor · parents: AR-59 · date: 2026-12-02 · evidence: playtest · status: kept
 
 - **Plan:** In the design review the red ✕ across lost nature stood out more than anything else on the board.
 - **Act:** A dead cell, farm or nature, fades with everything on it under a hatching of thin red strokes; the ✕ is gone. The key shows a hatched swatch.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether players still notice when a cell dies, and can still read the chips on a dead tile.
+- **Observe:** In playtesting players noticed when a cell died and could still read the chips on a dead tile.
+- **Reflect:** Kept; a dead cell fades under red hatching.
 
 ### AR-61 · Tile icons · Round badges for what the map says, rounded-square chips for what players do
-> branch: crop-advice · scale: minor · parents: AR-60 · date: 2026-12-02 · evidence: feedback · status: open
+> branch: player-screen · scale: minor · parents: AR-55 · date: 2026-12-02 · evidence: feedback · status: kept
 
 - **Plan:** In the design review every icon on the map should be either a rounded-square chip or a round badge, like the chips of AR-54.
 - **Act:** The cell's state (◆ bought, ▲ or ▼ its crop) is a round badge filled in its power's colour at the top left; the weather forecast is a round badge at the top right, dark blue with a white rain icon or yellow with an ink sun; the player's knowledge is a round badge ringed in the layer's colour at the bottom left (a ground letter, a well site's dot, habitat dots, yield squares). Uses, standing rules and the effect badge stay rounded-square chips.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether players learn that round means "the map says" and square means "a player did", and whether the forecast badges are read as weather still to come.
+- **Observe:** The badges and chips stayed, with the knowledge badge moved to the top right (AR-68), but proposals are now small rings until their tile lifts (AR-71), so one round mark again stands for something a player did.
+- **Reflect:** Kept; check that the proposal rings are not read as something the map says.
 
 ### AR-62 · Land display · Land told by a stronger tint, no icon
-> branch: crop-advice · scale: minor · parents: AR-61 · date: 2026-12-02 · evidence: feedback · status: open
+> branch: player-screen · scale: minor · parents: AR-61 · date: 2026-12-02 · evidence: playtest · status: kept
 
 - **Plan:** In the design review the land icons could go if the farm and nature colours were stronger.
 - **Act:** The farm and tree icons (and the abstract skin's F and N) are gone. Farms are a stronger wheat and nature a stronger green, also apart in lightness for colour-blind players; the hand names the pointed cell's land. Land is now the one thing on a tile shown by colour alone.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether every player, including colour-blind players, tells farms from nature at a glance.
+- **Observe:** In playtesting players told farms from nature at a glance by the tint alone.
+- **Reflect:** Kept; confirm it with a colour-blind player if none has played yet.
 
 ### AR-63 · Board look · Rounded tiles with a firmer outline
-> branch: crop-advice · scale: minor · parents: AR-62 · date: 2026-12-02 · evidence: feedback · status: open
+> branch: player-screen · scale: minor · parents: AR-62 · date: 2026-12-02 · evidence: playtest · status: kept
 
 - **Plan:** In the design review the tiles should have rounded corners and a more prominent outline, to match the chips inside them.
 - **Act:** Tiles have rounded corners and a darker outline about as thick as a chip's; the province panels, the selection and the seat pointers are rounded to match.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether the board reads as one set of pieces.
+- **Observe:** In playtesting the rounded tiles and their chips read as one set of pieces.
+- **Reflect:** Kept; tiles and chips share one shape.
 
 ### AR-64 · Province spacing · Provinces only a little further apart than cells
-> branch: crop-advice · scale: minor · parents: AR-63 · date: 2026-12-02 · evidence: feedback · status: open
+> branch: player-screen · scale: minor · parents: AR-63 · date: 2026-12-02 · evidence: playtest · status: kept
 
 - **Plan:** In the design review the wide valleys between the provinces split the board.
 - **Act:** Provinces are 18 units apart instead of 42 (tiles inside a province 8), each on a rounded panel with its name above or below it.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether players still see the four provinces that the water board's rules act on.
+- **Observe:** In playtesting players still saw the four provinces that the water board's rules act on.
+- **Reflect:** Kept; provinces sit 18 units apart.
 
 ### AR-65 · Water display · One droplet per level and nothing else
-> branch: crop-advice · scale: minor · parents: AR-64 · date: 2026-12-02 · evidence: feedback · status: open
+> branch: player-screen · scale: minor · parents: AR-64 · date: 2026-12-02 · evidence: feedback · status: superseded by AR-70
 
 - **Plan:** In the design review the ring round a droplet, a ring with no droplet in it and the white droplets were confusing; show the water alone.
 - **Act:** A tile's middle shows one droplet per level it has and nothing else. The ground type's ideal level moves from a ring on the droplets into the water board's knowledge badge (P4: peat, ideal 4). The ghost droplets for what the player's own uses would add or take, and the faint ones lost last round, are gone; the effect badge at the bottom right says it. Between rounds the droplets gained still fall in.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether water board players still find the cells at their ideal level as quickly without the ring.
+- **Observe:** With only the droplets, the design run found that whether a cell counts as doing well could only be worked out from the rules, so the droplets went back into five fixed slots, with a faint dot for an empty one, on a band at the land's good levels (AR-70).
+- **Reflect:** Superseded by AR-70; the ideal level stays in the water board's badge and the ghost droplets stay gone.
 
 ![After: round 1 with the water board's two rules planned: droplets for the water only, ground badges with their ideal level (P4, C3, S2), the cells' state and the weather forecast in round badges, tiles in their land's tint.](images/board-round-badges.png)
 
-### AR-66 · Good levels · Farms do well at 1–3 and nature at 3–5
-> branch: crop-advice · scale: minor · parents: AR-65 · date: 2026-12-02 · evidence: feedback · status: open
+### Merge · player-screen · The table layout, the action pool, the lifting tiles and the tile badges and chips join the design
+> date: 2026-12-02
 
-- **Plan:** In the design review the good levels should be wider: farms good at 1, 2 or 3, nature at 3, 4 or 5.
+### AR-66 · Good levels · Farms do well at 1–3 and nature at 3–5
+> branch: crop-advice · scale: minor · parents: AR-60 · date: 2026-12-02 · evidence: playtest · status: open
+
+- **Plan:** Playtesting showed the good levels were too narrow to keep cells in; widen them: farms good at 1, 2 or 3, nature at 3, 4 or 5.
 - **Act:** Farms now do well at 1–3 instead of 2–3, nature at 3–5 instead of 3–4; only 3 still suits both. A wet crop does well at 2–4 and a dry crop at 1–2 (a crop's band never reaches 0, where a cell dies). Rule set let-in version 4.
 - **Observe:** Not tested yet.
 - **Reflect:** Pending; test with agent runs how much easier the farms bar and the farm advisory's points become, and whether the land still pulls players in two directions.
 
 ### AR-67 · Collapse line level · The collapse line at 30 % instead of 50 %
-> branch: crop-advice · scale: minor · parents: AR-66 · date: 2026-12-02 · evidence: feedback · status: open
+> branch: crop-advice · scale: minor · parents: AR-66 · date: 2026-12-02 · evidence: playtest · status: open
 
-- **Plan:** In the design review the failure line should be at 30 %.
+- **Plan:** Playtesting showed the 50 % line was too hard to stay above; set the failure line at 30 %.
 - **Act:** Everyone loses a setup that ends with health below 30 % instead of 50 % (AR-13). The boards are kept as they were. Worked out on the boards under the new numbers, board A starts at 58.3 % and board B at 57.8 %, and three rounds of nobody acting end at 50.0 % and 44.4 %, all above the line, so AR-29's "doing nothing loses" no longer holds; the briefing no longer says it.
 - **Observe:** Not tested yet.
 - **Reflect:** Pending; decide whether the boards should be rebuilt to start just below 30 % (AR-29) or whether starting above the line is now intended, and test with agent runs how often groups lose.
 
 ### AR-68 · Board look · Now over next: the cell now on top, the next round in a strip at its foot
-> branch: crop-advice · scale: minor · parents: AR-67 · date: 2026-12-02 · evidence: feedback · status: open
+> branch: now-next · scale: major · parents: AR-65 · date: 2026-12-02 · evidence: feedback · status: open
 
 - **Plan:** A design run on one tile found that it mixed what the cell is now with what will happen to it, and showed only the player's own share of the change; the user chose its option A.
 - **Act:** On the play screen a tile's top is the cell now: state badges at the top left, the player's knowledge at the top right, the droplets in the middle. A strip at its foot, on paper, is the next round: the province's rule (tinted standing, filled if it is the player's own), the player's own uses with what they do, the others (AR-69), the weather forecast, then → and where the cell ends up, orange if it is at 0 next round, solid red if it dies this round. Between rounds the strip shows the last round's change (4→3). The facilitator's maps keep every use as a chip.
@@ -679,7 +685,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 ![After: between rounds the strips show what the last round did (the weather and 4→3); unchanged tiles have none.](images/tile-last-round.png)
 
 ### AR-69 · Others' badges · A grey ? in every strip for the other players
-> branch: crop-advice · scale: minor · parents: AR-68 · date: 2026-12-02 · evidence: feedback · status: open
+> branch: now-next · scale: minor · parents: AR-68 · date: 2026-12-02 · evidence: feedback · status: open
 
 - **Plan:** In the design review the player should be reminded that the other players' uses also change a cell, before the weather acts.
 - **Act:** Every next-round strip has a grey ? chip before the weather: what the other players do, unknown until the round resolves and left out of the result. This brings back a mark for the others that AR-40 took away, now the same on every tile instead of one per power.
@@ -687,7 +693,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Pending; test whether the ? makes players ask the others what they plan, and whether they read the result as certain anyway.
 
 ### AR-70 · Good level display · A pale band behind the droplets at the land's good levels
-> branch: crop-advice · scale: minor · parents: AR-69 · date: 2026-12-02 · evidence: feedback · status: open
+> branch: now-next · scale: minor · parents: AR-69 · date: 2026-12-02 · evidence: feedback · status: open
 
 - **Plan:** The design run found that whether a cell counts as doing well could only be worked out from the rules.
 - **Act:** The droplets sit in five fixed slots, with a faint dot where a cell has none, on a pale band at the land's good levels (a farm on a crop: the crop's). The key explains the band.
@@ -695,7 +701,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Pending; test whether players see at a glance which cells are in their good band, and whether the empty-slot dots bring back the clutter AR-65 removed.
 
 ### AR-71 · Pieces · Proposals as small rings until a tile lifts
-> branch: crop-advice · scale: minor · parents: AR-70 · date: 2026-12-02 · evidence: feedback · status: open
+> branch: now-next · scale: minor · parents: AR-70 · date: 2026-12-02 · evidence: feedback · status: open
 
 - **Plan:** The design run found four overlapping chips on a busy tile, two of them only proposals.
 - **Act:** On the play screen proposals are small rings in their power's colour at the top of a tile; when the tile lifts (pointed at, or in a use's reach) they open into outlined chips with their proposer above the strip. Nothing is decided yet, so they never join the strip.
