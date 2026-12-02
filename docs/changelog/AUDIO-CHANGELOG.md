@@ -4,7 +4,7 @@ History of [AUDIO.md](../AUDIO.md). Newest first. How entries are written: [READ
 
 ## Unreleased
 
-### 2026-12-02 · (not yet committed) · Link to UI-RULES
+### 2026-12-02 · `d8724ef` · Link to UI-RULES
 
 - **Type:** Risk mitigation
 - **Change:** The UI primitives row links UI-RULES.md § 11.9 (audio indicators) instead of AESTHETIC-RULES.md § 8.1.

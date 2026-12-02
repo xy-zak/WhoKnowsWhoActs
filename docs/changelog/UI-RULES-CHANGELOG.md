@@ -4,19 +4,19 @@ History of [UI-RULES.md](../UI-RULES.md). Newest first. How entries are written:
 
 ## Unreleased
 
-### 2026-12-02 · (not yet committed) · The play screen as a table: shared, action pool, hand; cards over the board; lifted tiles
+### 2026-12-02 · `140c717` · The play screen as a table: shared, action pool, hand; cards over the board; lifted tiles
 
 - **Type:** Feature
 - **Change:** § 20 is rewritten for the new table (design log AR-41 to AR-46). § 20.1 now has three areas, told apart by where they sit: shared information along the top, the action pool left of the board and the player's hand along the bottom. Each area shows only tabs whose cards pull up over the board (`PullCard`), and three cards open by themselves. § 20.2 covers tiles on an edge, droplet tokens for the levels a cell has only, see-through proposals with nothing dashed, no ring round a well's cells, and trust blocks in a faint ruled frame. In § 20.3 the move is chosen from tiles in the pool, and the reach of a use lifts its tiles and dims the rest of the board instead of outlining it. § 20.4 describes the hand (the hint, the use cards, Lock in asked on a card). § 3.5, § 4, § 8.4, § 12.1, § 14 and the generated icon table (new `knowledge`, `legend`, `results`) follow.
 - **Reason:** In a design review the board and its surroundings were crowded, and the dotted outlines of selections made a mess. Grouping information by kind and place, and keeping it on cards, gives the board most of the screen and makes the game read as a board game.
 
-### 2026-12-02 · (not yet committed) · Printouts in Allo
+### 2026-12-02 · `d8724ef` · Printouts in Allo
 
 - **Type:** Feature
 - **Change:** § 2 says `code`, `pre` and `samp` take Allo too, and that the printouts (the key sheet and the takedown cards) are set in Allo, black on white, from two static instances of it in `apps/server/assets/fonts/`.
 - **Reason:** The printouts were the last place still set in JetBrains Mono, the font of the terminal look that was removed; a PDF cannot carry Allo's variable axes, so the server keeps two fixed cuts of it.
 
-### 2026-12-02 · (not yet committed) · One look for every screen; the play screen as a board game; AESTHETIC-RULES merged in
+### 2026-12-02 · `d8724ef` · One look for every screen; the play screen as a board game; AESTHETIC-RULES merged in
 
 - **Type:** Feature
 - **Change:** The document now covers every screen, the play screen included, and takes in what AESTHETIC-RULES.md held that is still true: the reserved colour meanings and the use patterns (new § 3.5), the generated token and contrast tables (§ 3.6, one palette instead of three themes in two looks), the icon table (§ 6.1, generated), the audio indicators (§ 11.9) and the keyboard (§ 16.1). § 6 says the play screen and the board's own controls show Iconoir line icons inside `<LineIcons>`, everything else Allo's glyphs. New § 20 describes the play screen as a board game: the table (top bar with a stepper, shared health and players at the left, the mat at the right), the board's cells (land, weather, droplets, the ringed ideal level, the player's knowledge, effect badges; no per-power chips, no forecast droplets on every cell, no tooltips on the board), the hand under the board (choose, point, place; a proposal waits to be confirmed), the mat (uses, lock-in asked in place, proposals for you, the start-of-part note, results between rounds) and the board's motion. § 14 adds the board's motions (pointer, press, placing, the round's result) and the rule that motion follows the player; § 12.1 says the play screen has no popups; § 19 describes one stylesheet (`theme.css`), `map/map.css` and `player/game/game.css`, without cascade layers or `data-ui`, and warns against `font: inherit` (it resets the roundness axis). Principle 10 (only what is needed, where it is used) is new.

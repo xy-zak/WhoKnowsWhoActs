@@ -4,7 +4,7 @@ History of [NETWORKING.md](../NETWORKING.md). Newest first. How entries are writ
 
 ## Unreleased
 
-### 2026-12-02 · (not yet committed) · Takedown cards in Allo
+### 2026-12-02 · `9019e4f` · Takedown cards in Allo
 
 - **Type:** Feature
 - **Change:** The REST table says the takedown-card PDF is set in Allo, the app's font, instead of JetBrains Mono.

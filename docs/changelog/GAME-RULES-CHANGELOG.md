@@ -4,7 +4,7 @@ History of [GAME-RULES.md](../GAME-RULES.md). Newest first. How entries are writ
 
 ## Unreleased
 
-### 2026-12-02 · (not yet committed) · The forecast on the board-game screen
+### 2026-12-02 · `d8724ef` · The forecast on the board-game screen
 
 - **Type:** Feature
 - **Change:** § 8 *The forecast* says how the new play screen shows it: where a cell is heading is written under the board for the cell under the pointer, and the player's own uses (planned, or under the pointer) show what they do as badges on the cells they reach; the other roles are no longer drawn as `?` chips. It links UI-RULES § 20 instead of AESTHETIC-RULES.

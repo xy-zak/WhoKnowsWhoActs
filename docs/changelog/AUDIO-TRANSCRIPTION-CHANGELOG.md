@@ -4,13 +4,13 @@ History of [AUDIO-TRANSCRIPTION.md](../AUDIO-TRANSCRIPTION.md). Newest first. Ho
 
 ## Unreleased
 
-### 2026-12-02 · (not yet committed) · The HTML transcript's font named
+### 2026-12-02 · `d8724ef` · The HTML transcript's font named
 
 - **Type:** Feature
 - **Change:** The planned HTML transcript names its bundled font: Allo, the app's font.
 - **Reason:** Every screen and printout is set in Allo; the transcript should be too.
 
-### 2026-12-02 · (not yet committed) · Links to UI-RULES
+### 2026-12-02 · `d8724ef` · Links to UI-RULES
 
 - **Type:** Risk mitigation
 - **Change:** The related documents, the marker legend of the mock-ups (§ 3.5 for the reserved meanings) and the mock-up section link UI-RULES.md instead of AESTHETIC-RULES.md.

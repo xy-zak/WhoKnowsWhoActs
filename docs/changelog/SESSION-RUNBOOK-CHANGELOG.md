@@ -4,13 +4,13 @@ History of [SESSION-RUNBOOK.md](../SESSION-RUNBOOK.md). Newest first. How entrie
 
 ## Unreleased
 
-### 2026-12-02 · (not yet committed) · What players see: the table with cards
+### 2026-12-02 · `140c717` · What players see: the table with cards
 
 - **Type:** Feature
 - **Change:** *What players see in the game* describes the new layout: shared tabs along the top (health, the other players, results, messages, the key), the action pool left of the board (Plan or Propose, the options, the proposals with Plan this) and the hand along the bottom (role, knowledge, score, the click line, the two uses, Lock in), with cards that pull up over the board. Tiles a use would reach lift and the rest dims; proposals are see-through. *Between rounds* and *Between setups* name the results card and the knowledge card that open by themselves, and the composite map's plans are no longer described as dashed.
 - **Reason:** The facilitator explains the screen to participants and answers their questions in the room, so the runbook must match it.
 
-### 2026-12-02 · (not yet committed) · What players see: the board game
+### 2026-12-02 · `d8724ef` · What players see: the board game
 
 - **Type:** Feature
 - **Change:** *What players see in the game* describes the new play screen: the top bar with the round's steps, the shared health and players at the left, the board with effect badges instead of power chips, the hand under the board (plan or propose, the options, point and click; a proposal confirmed with Enter), and the mat (uses with `✕`, Lock in asked in place, Proposed for you, the start-of-stage note). *Between rounds* and *Between setups* say the results appear on each player's mat and the board, with no popup to close; the background line links UI-RULES.md.

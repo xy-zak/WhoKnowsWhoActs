@@ -4,13 +4,13 @@ History of [ARCHITECTURE.md](../ARCHITECTURE.md). Newest first. How entries are 
 
 ## Unreleased
 
-### 2026-12-02 · (not yet committed) · The play screen's new modules
+### 2026-12-02 · `140c717` · The play screen's new modules
 
 - **Type:** Risk mitigation
 - **Change:** The `player/` row lists `TopBar.tsx` and `Shared.tsx` (shared band), `Pool.tsx` (action pool), `Hand.tsx` (the hand) and `Card.tsx` (cards over the board) instead of the table, the hand under the board (`ToolBar.tsx`) and the mat. The extension guide points to `Pool.tsx`, and the browser-test row names the action pool and the results card.
 - **Reason:** Keeps the module layout in line with the code after `Table.tsx`, `ToolBar.tsx` and `Mat.tsx` were replaced.
 
-### 2026-12-02 · (not yet committed) · One look; the play screen as a board game
+### 2026-12-02 · `d8724ef` · One look; the play screen as a board game
 
 - **Type:** Risk mitigation
 - **Change:** The module table describes `ui/` with one palette (`tokens.ts`), one stylesheet (`theme.css`), `Icon` with `LineIcons`, `Segmented`, and `prefs.ts` holding only `motionAllowed()`; `map/` adds `map.css` and the reach and effect of the use under the pointer instead of the forecast and power chips; `player/` lists the top bar, the table, the hand under the board (`ToolBar.tsx`, `tool.ts`), the mat and the results instead of the round track, cell card and player mat. The extension guides point to the hand and `ToolBar.tsx` instead of the cell card, and to UI-RULES § 3.5; the browser-test row names the round's results on the mat and the one look.
