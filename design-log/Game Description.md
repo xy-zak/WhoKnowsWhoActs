@@ -1,6 +1,6 @@
 ---
 title: Game Description
-as-of: AR-40
+as-of: AR-46
 updated: 2026-12-02
 ---
 
@@ -67,11 +67,17 @@ All open, on the `let-in` branch:
 
 Also open on the `let-in` branch. These steps change what players see and how they act, not the rules:
 
-- **AR-38:** the move is **chosen under the board, then placed with a click**: Plan (a use of your own power) or Propose for (a use of the power your layer fits), then the power's options. Pointing at a cell outlines every cell the use would reach, in the power's colour, or in red with the reason written under the board where it cannot go. A click plans the use straight into your next empty use; a proposal waits under the board until you confirm it, because everyone sees it. No card or popup opens on the board.
-- **AR-39:** the cells a use reaches show **your own effect as a badge** (+1, −1, "+1?" where a campaign may not be followed, ◆ for a purchase), outlined while you are only pointing and filled once planned. The line under the board says **where the pointed cell is heading**: the weather, the standing rule and your own uses, before the others act. It uses the real round rules and only your own uses, is the same in both conditions and is not recorded.
-- **AR-40:** there are **no badges for the other powers**. A cell shows only your own effect; the other players' proposals show as their dashed pieces on the board.
+- **AR-41:** the screen is **laid out like a table**, so where a thing sits says what it is. Along the top, the far side of the table, is what everyone shares: the round and its steps, the timer, system health, the other players, the round's results, messages and the key to the board. Left of the board is the **action pool**: plan or propose, the power's options and the proposals on the table. Along the bottom is the player's **own hand**: their role, their knowledge, their score, what a click does, their two uses and Lock in.
+- **AR-42:** round the board **only icons show**. Pointing at one pulls its **card up over the board**, and a click pins it open. The knowledge card opens by itself at the start of a part, the results between rounds, and a new message from the facilitator, each until the player puts it back. The board takes the space the side columns used to fill.
+- **AR-38:** the move is **chosen in the action pool, then placed with a click**: Plan (a use of your own power) or Propose for (a use of the power your layer fits), then the power's options. A click plans the use straight into your next empty use; a proposal waits in the hand until you confirm it, because everyone sees it.
+- **AR-43:** cells are **tiles on an edge**, and a cell's water is **one droplet token per level it has**, with no outlines for the levels it does not have.
+- **AR-44:** pointing at a cell **lifts the tiles the use would reach**, on an edge in the power's colour, and **dims the rest of the board**. Where the use cannot go, the tiles stay down, washed red, and the hand says why. Pointing at a proposal or at one of your uses lifts its tiles the same way. Nothing is outlined.
+- **AR-39:** the cells a use reaches show **your own effect as a badge** (+1, −1, "+1?" where a campaign may not be followed, ◆ for a purchase), outlined while you are only pointing and filled once planned. The line in the hand says **where the pointed cell is heading**: the weather, the standing rule and your own uses, before the others act. It uses the real round rules and only your own uses, is the same in both conditions and is not recorded.
+- **AR-40:** there are **no badges for the other powers**. A cell shows only your own effect.
+- **AR-45:** the other players' **proposals are see-through pieces**, and nothing on the board is dashed. A well no longer rings the cells it pumps from.
+- **AR-46:** the trust layer frames each 2 × 2 block with a **faint ruled line**, not a dashed one, with its level at the centre.
 - **AR-35:** players are shown **by their power's colour and icon**, not by a seat colour.
-- **AR-36:** a proposal made for you has a **Plan this** button that puts it into your next empty use in one click.
+- **AR-36:** a proposal made for you has a **Plan this** button, on the proposals card, that puts it into your next empty use in one click.
 
 On its own branch, `share-prompt`, also open:
 
@@ -83,9 +89,11 @@ On its own branch, `share-prompt`, also open:
 - **Balance:** whether one use of each power carries similar weight (V2), and whether each knowledge layer is worth about the same (V1). Agent runs are meant to check both.
 - **Uses per round:** whether two province-wide rules per round makes the water board too strong (AR-10).
 - **Last round:** it may turn into "how much can we still take", which affects both conditions equally (AR-14).
-- **Click events (AR-38):** `tool_select` is a mode switch under the board again, `action_draft` opens and confirms in one click for a plan, and `region_inspect` is no longer sent. The analysis must read these events by date.
+- **Click events (AR-38):** `tool_select` is a mode switch in the action pool again, `action_draft` opens and confirms in one click for a plan, and `region_inspect` is no longer sent. The analysis must read these events by date.
 - **Adoption (AR-36):** Plan this makes acting on a proposal cheaper than planning by hand, so it may raise adoption rates.
 - **Sharing prompt (AR-37):** an instruction to communicate that only the separated condition gets. It may stay, be worded neutrally, or get an equal instruction in the aligned condition.
 - **Forecast (AR-39):** whether players still plan with where a cell is heading now that it shows only for the cell under the pointer, and whether it makes it easier for one player to plan everyone's moves (AR-29).
 - **Whom to talk to (AR-40):** without a badge per power, whether players still know who can change a cell.
+- **Cards (AR-42):** whether players still check health and the others' state now that it takes pointing at a tab. Opening a card is not recorded, so the data cannot show who looked at what.
+- **Reading the board (AR-43 to AR-46):** whether players still read a cell's level from its tokens alone, can tell what a click reaches from lifted tiles as quickly as from outlines, still see what they need under the dimming, and still tell proposals from plans without dashes.
 - **Water board's private score:** it also moves with other players' actions. This is accepted and will be reported as a limitation (AR-25).

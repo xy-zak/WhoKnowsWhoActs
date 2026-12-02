@@ -80,6 +80,12 @@ gitGraph TB:
   commit id: "AR-38 Action input" type: NORMAL tag: "open"
   commit id: "AR-39 Round forecast" type: NORMAL tag: "open"
   commit id: "AR-40 Others' badges" type: NORMAL tag: "open"
+  commit id: "AR-41 Play screen layout" type: NORMAL tag: "open"
+  commit id: "AR-42 Information cards" type: NORMAL tag: "open"
+  commit id: "AR-43 Board look" type: NORMAL tag: "open"
+  commit id: "AR-44 Reach display" type: NORMAL tag: "open"
+  commit id: "AR-45 Pieces" type: NORMAL tag: "open"
+  commit id: "AR-46 Trust layer display" type: NORMAL tag: "open"
 ```
 
 ## Current design
@@ -112,3 +118,9 @@ gitGraph TB:
 | Player identity | *(new, under test)* | — | [[Game Design Changelog#AR-35 · Player identity · Players shown by their power's colour and icon\|AR-35]] Players shown by their power's colour and icon |
 | Proposal adoption | *(new, under test)* | — | [[Game Design Changelog#AR-36 · Proposal adoption · One click to plan a proposal made for you\|AR-36]] One click to plan a proposal made for you |
 | Sharing prompt | *(new, under test)* | — | [[Game Design Changelog#AR-37 · Sharing prompt · Separated players told to share what they know\|AR-37]] Separated players told to share what they know |
+| Play screen layout | *(new, under test)* | — | [[Game Design Changelog#AR-41 · Play screen layout · Shared information on top, the action pool at the left, the hand at the bottom\|AR-41]] Shared information on top, the action pool at the left, the hand at the bottom |
+| Information cards | *(new, under test)* | — | [[Game Design Changelog#AR-42 · Information cards · Only icons round the board; pointing pulls a card up over it\|AR-42]] Only icons round the board; pointing pulls a card up over it |
+| Board look | *(new, under test)* | — | [[Game Design Changelog#AR-43 · Board look · Cells as tiles on an edge, water as droplet tokens\|AR-43]] Cells as tiles on an edge, water as droplet tokens |
+| Reach display | *(new, under test)* | — | [[Game Design Changelog#AR-44 · Reach display · The tiles a use reaches lift and the rest of the board dims\|AR-44]] The tiles a use reaches lift and the rest of the board dims |
+| Pieces | *(new, under test)* | — | [[Game Design Changelog#AR-45 · Pieces · Proposals see-through, nothing dashed, no rings round a well's cells\|AR-45]] Proposals see-through, nothing dashed, no rings round a well's cells |
+| Trust layer display | *(new, under test)* | — | [[Game Design Changelog#AR-46 · Trust layer display · Blocks framed by a faint ruled line instead of a dashed one\|AR-46]] Blocks framed by a faint ruled line instead of a dashed one |

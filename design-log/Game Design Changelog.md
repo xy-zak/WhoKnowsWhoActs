@@ -399,3 +399,79 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 ![Before: a "?" per other power that can still reach each cell, hatched where a proposal lands.](images/others-badges.png)
 
 ![After: one badge per cell, the player's own effect; the other players' proposals are dashed pieces (the well at B1, the purchase at A5 and A6).](images/board-own-effect-only.png)
+
+### AR-41 · Play screen layout · Shared information on top, the action pool at the left, the hand at the bottom
+> branch: let-in · scale: minor · parents: AR-40 · date: 2026-12-02 · evidence: desk analysis · status: open
+
+- **Plan:** In the design review the board and the areas round it were crowded, with different kinds of information mixed together. Group the information by kind and give each kind a fixed place at the table, so that a player can tell what something is from where it sits, without a title.
+- **Act:** Split the play screen into three areas. Along the top, as the far side of the table, is what everyone shares: the round and its steps, the timer, system health, the other players, the round's results, messages and the key to the board. A rail left of the board is the action pool: plan or propose, the power's options, and the proposals lying on the table. Along the bottom is the player's own hand: their role, their knowledge and score, what a click does, their two uses and Lock in. The left column (health and players) and the right-hand mat are gone, and so is the legend under the board.
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test whether players find health, the proposals and their own uses without being shown where they are.
+
+![Before: health and the players in a column at the left, the mat at the right, the hand and the legend under the board.](images/own-effect-badges.png)
+
+![After: shared information along the top, the action pool in a rail left of the board, the player's hand along the bottom.](images/reach-lifts.png)
+
+### AR-42 · Information cards · Only icons round the board; pointing pulls a card up over it
+> branch: let-in · scale: minor · parents: AR-41 · date: 2026-12-02 · evidence: desk analysis · status: open
+
+- **Plan:** Make the board bigger by keeping only icons round it, and show the details when the player asks for them, like picking up an information card at a real table.
+- **Act:** Every area round the board shows only tabs: an icon, and a number where one helps (health 44.4 %, 3 proposals, the score). Pointing at a tab or focusing it slides its card out over the board, and the card goes back when the pointer leaves. A click pins it open until it is clicked again, closed with ✕ or put back with Esc. Three cards open by themselves until put back: the knowledge card at the start of a part, the results between rounds and a new message from the facilitator. The cards of the pool's choices wait 0.35 s and let the pointer pass through to the board. At 1600 × 900 a cell grows from about 87 to about 98 px.
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test whether players still check health and the others' state when it takes a point of the pointer. Opening a card is not recorded yet, so the analysis cannot see who looked at what.
+
+![The knowledge card pulled up by itself at the start of Setup 1, over the board's corner, with Got it.](images/knowledge-card-pulled-up.png)
+
+![Pointing at the health tab drops its card over the board.](images/shared-health-card.png)
+
+![Pointing at the Row tile in the action pool slides out what it does.](images/action-pool-card.png)
+
+### AR-43 · Board look · Cells as tiles on an edge, water as droplet tokens
+> branch: let-in · scale: minor · parents: AR-42 · date: 2026-12-02 · evidence: desk analysis · status: open
+
+- **Plan:** Make the board read as tiles with tokens on them, and take the empty outlines off every cell so that there is less to read.
+- **Act:** Each cell is a tile with a 5-unit edge under it (its thickness). Its water shows only the droplets it has, one token per level, so the empty outlines of the levels it does not have are gone. Ghost droplets still show what the player's own uses add or take, and between rounds the droplets lost stay as faint ghosts. Nothing is dashed on a tile any more.
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test whether players still read a cell's level (1 to 5) from the number of tokens without the empty slots.
+
+![Before: five droplet slots per cell, empty ones outlined.](images/own-effect-badges.png)
+
+![After: tiles on an edge carry only the droplets they have.](images/reach-lifts.png)
+
+### AR-44 · Reach display · The tiles a use reaches lift and the rest of the board dims
+> branch: let-in · scale: minor · parents: AR-43 · date: 2026-12-02 · evidence: desk analysis · status: open
+
+- **Plan:** In the design review the dotted outlines that showed a selection made the board a mess. Show what a use would reach without drawing any outline.
+- **Act:** Pointing at the board lifts the tiles the use would reach by 5 units, on an edge in the power's colour, and dims the rest of the board (60 % of the paper colour over it). Where the use cannot go, the tiles stay down, washed red on a red edge, and the line in the hand says why. Pointing at a proposal in a card or at a use in the hand lifts its tiles on an ink edge. This replaces AR-38's tinted, ruled reach (dashed for a proposal, dotted red where blocked) and the dotted highlight.
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test whether players can tell what a click will reach as quickly as with the outlines, and whether the dimming hides the weather and rules they need while pointing.
+
+![Before: the reach of a campaign along row 5, outlined in teal over every cell.](images/own-effect-badges.png)
+
+![After: the tiles of row 5 lift on a teal edge and the rest of the board dims.](images/reach-lifts.png)
+
+![After: a third use cannot go anywhere: column A stays down, washed red, and the hand says why.](images/reach-blocked.png)
+
+### AR-45 · Pieces · Proposals see-through, nothing dashed, no rings round a well's cells
+> branch: let-in · scale: minor · parents: AR-44 · date: 2026-12-02 · evidence: desk analysis · status: open
+
+- **Plan:** Take the dashed lines and rings off the board while still telling a proposal from a planned use.
+- **Act:** A proposal is the same piece as a planned use but see-through (55 % opacity) and thinner, and it is no longer dashed: the pump, the fence round a parcel, the line along a campaign and the rule beside a province. Planned fences are solid. A well no longer draws a ring round the cells it pumps from, on any piece; the player's own pump shows its effect as badges, and pointing at a well's proposal lifts its cells (AR-44).
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test whether players still tell proposals from planned and locked-in uses, and still know which cells a proposed well would pump from.
+
+![Before: dashed pieces for the others' proposals (the well at B1, the purchase at A5 and A6).](images/board-own-effect-only.png)
+
+![After: the others' proposals as see-through pieces (the well at F2, the purchase of C2 and C3, the rule beside North-west), listed on the proposals card.](images/proposals-see-through.png)
+
+### AR-46 · Trust layer display · Blocks framed by a faint ruled line instead of a dashed one
+> branch: let-in · scale: minor · parents: AR-45 · date: 2026-12-02 · evidence: desk analysis · status: open
+
+- **Plan:** The trust layer drew a dashed box round each 2 × 2 block, which added nine dotted boxes to the board for anyone who holds it. Keep the blocks readable with less on the board.
+- **Act:** Each block is framed by a solid line in Kd's colour at 35 % opacity, with the level's tag (H, M, L) at full strength at its centre, as before. What the layer says is unchanged.
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test whether players holding the trust layer still see which four cells share a level.
+
+![Before: dashed teal boxes round every 2 × 2 block.](images/own-effect-badges.png)
+
+![After: faint ruled blocks with their level at the centre.](images/proposals-see-through.png)
