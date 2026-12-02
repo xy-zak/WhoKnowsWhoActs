@@ -552,6 +552,16 @@ td button.ln:hover { border-color: var(--ink); }
 
 .lb-note.desc { width: auto; max-width: 70ch; max-height: none; overflow: visible; padding: 0; font-size: 0.9375rem; cursor: auto; }
 .lb-note.desc > :first-child { margin-top: 0; }
+/* the game tab: one section per h2, ruled off and spaced apart; lists and tables breathe */
+.lb-note.desc h2 { margin: 2.75rem 0 1rem; padding-top: 1.5rem; border-top: 0.0625rem solid var(--line); }
+.lb-note.desc h3 { margin: 1.75rem 0 .5rem; color: var(--faint); font-size: 0.8125rem; font-weight: 450; text-transform: uppercase; letter-spacing: .02em; }
+.lb-note.desc p, .lb-note.desc ul, .lb-note.desc ol, .lb-note.desc table { margin: 0 0 1.25rem; }
+.lb-note.desc li + li { margin-top: .45em; }
+.lb-note.desc ol { padding-left: 1.4em; }
+.lb-note.desc td { padding-top: .5rem; padding-bottom: .5rem; vertical-align: top; }
+.lb-note.desc p:has(> img) { margin: 1.5rem 0 0.5rem; }
+.lb-note.desc p > img { display: block; margin-bottom: .625rem; border: 0.0625rem solid var(--line); }
+.lb-note.desc p:has(> img) em { display: block; color: var(--faint); font-size: 0.8125rem; font-style: normal; line-height: 1.45; }
 #desc-meta { margin: 0 0 1rem; }
 #desc-meta .ref { text-transform: none; }
 
