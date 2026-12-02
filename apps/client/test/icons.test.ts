@@ -12,7 +12,7 @@ describe("semantic icon table", () => {
     }
   });
 
-  it("gives glyphs only from Allo's own symbols (the harness look's font has no others)", () => {
+  it("gives glyphs only from Allo's own symbols (the app's font has no others)", () => {
     // the symbols of apps/client/src/ui/fonts/AlloVariable.woff2 outside the letters (fc-query charset)
     const allo = new Set([..."+−#×→←↑↓↖↗↘↙↔↕↩↺↻⇥⌕⌫⏎■□▲▶▸▼◀◆○●★♥⚠✓✕✗‹›"]);
     for (const [name, glyph] of Object.entries(GLYPHS))

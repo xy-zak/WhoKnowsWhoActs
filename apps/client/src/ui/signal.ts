@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 
 /**
- * CRT connect/disconnect animation classes for a screen:
- *  - "signal-lost" while disconnected (flicker, then dimmed),
- *  - "signal-back" for a moment after reconnecting (power-on),
+ * Connect/disconnect classes for a screen:
+ *  - "signal-lost" while disconnected (greyed out, no flicker),
+ *  - "signal-back" for a moment after reconnecting (fades back in),
  *  - "" otherwise. Nothing happens before the first successful connection.
  */
 export function useSignalClass(connected: boolean): string {

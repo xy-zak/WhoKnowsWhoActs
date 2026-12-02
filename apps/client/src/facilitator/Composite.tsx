@@ -303,7 +303,7 @@ export function CompositeMap({
               actions={
                 <Button
                   iconOnly
-                  variant="ghost"
+                  variant="quiet"
                   icon="close"
                   title="Close"
                   tip="Close the cell panel"

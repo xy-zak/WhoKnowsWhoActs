@@ -37,7 +37,7 @@ export function ReadyScreen({
       <OnboardingStepper v={view} current="ready" />
       <h1>You're all set</h1>
       {children}
-      <p className="muted cursor">
+      <p className="muted">
         Waiting for the other players ({ready}/{total} ready) and for {waitingFor}
       </p>
     </Centered>

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
 import { DEFAULT_GAME_RULES } from "@wkwa/shared";
+import { describe, expect, it } from "vitest";
 import { emptyDraft, finalConfig, reviveDraft } from "../src/facilitator/setup/draft";
 
 describe("setup draft", () => {

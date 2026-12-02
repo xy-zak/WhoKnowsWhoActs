@@ -179,7 +179,7 @@ export function Replay({
   if (!data || !state)
     return (
       <Panel title="Replay" icon="replay">
-        <span className="cursor muted">Loading {sessionId}</span>
+        <span className="muted">Loading {sessionId}</span>
       </Panel>
     );
 

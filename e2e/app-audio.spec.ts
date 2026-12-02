@@ -99,7 +99,7 @@ test("audio: onboarding → hold → mic check → ready → calibration → rec
     planUse(p1, "B2", { rule: "Drain" }).then(() => lockIn(p1)),
     planUse(p2, "E5").then(() => lockIn(p2)),
   ]);
-  await expect(p1.getByText("Setup 1 · round 1 complete")).toBeVisible({ timeout: 30_000 });
+  await expect(p1.getByText("Round 1 results")).toBeVisible({ timeout: 30_000 });
   await startRound(fac, /^Start Setup 2/);
   await Promise.all([
     planUse(p1, "E5", { rule: "Let in" }).then(() => lockIn(p1)),

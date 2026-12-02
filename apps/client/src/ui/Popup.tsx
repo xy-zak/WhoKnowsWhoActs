@@ -50,8 +50,7 @@ const ConfirmPendingContext = createContext(false);
 /**
  * Modal popup: title bar (icon, title, step counter, ✕), optional
  * stepper, scrollable body, footer. Focus is trapped inside; Esc closes;
- * Enter triggers the primary action. Opens and closes with an animation when enabled
- * (CRT power-on/off on the play screen, a fade in the harness look).
+ * Enter triggers the primary action. Fades in and out, unless reduced motion is asked for.
  */
 export function Popup({
   title,
@@ -153,9 +152,7 @@ export function Popup({
         <div className="popup-head">
           <span className="popup-title">
             {icon && <Icon name={icon} size={20} />}
-            <span key={title} className="typed" style={{ "--chars": title.length } as React.CSSProperties}>
-              {title}
-            </span>
+            {title}
           </span>
           <span className="spacer" />
           {step && (
@@ -164,7 +161,7 @@ export function Popup({
             </span>
           )}
           {closable && onClose && (
-            <Button variant="ghost" iconOnly icon="close" title="Close (Esc)" onClick={requestClose} />
+            <Button variant="quiet" iconOnly icon="close" title="Close (Esc)" onClick={requestClose} />
           )}
         </div>
         {stepper && <div className="popup-stepper">{stepper}</div>}

@@ -1,7 +1,7 @@
 import type { PlayerView, TelemetryPayloadOf } from "@wkwa/shared";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useStore } from "../net/store";
-import { Icon, Popup, StatusTag, setUiLook, ToastView, TooltipLayer, useSignalClass } from "../ui";
+import { Icon, Popup, StatusTag, ToastView, TooltipLayer, useSignalClass } from "../ui";
 import { CalibrationPendingScreen, CalibrationScreen, isCalibrating } from "./CalibrationScreen";
 import { Centered, ReadyScreen } from "./chrome";
 import type { PlayerConnection } from "./connection";
@@ -41,8 +41,6 @@ const KEEP_UNDER_CALIBRATION: ReadonlySet<Screen> = new Set(["demographics", "br
  * starts at the mic check, the last onboarding step, so only the screens after it have one.
  */
 const RECORDING_LINE: ReadonlySet<Screen> = new Set(["ready", "calibration"]);
-/** The screens of the play screen: the only ones in the terminal look. */
-const PLAY_SCREENS: ReadonlySet<Screen> = new Set(["game", "paused", "round_break"]);
 
 export function App({ conn }: { conn: PlayerConnection }) {
   const st = useStore(conn.store);
@@ -51,11 +49,6 @@ export function App({ conn }: { conn: PlayerConnection }) {
   const calibrating = base !== "waiting" && isCalibrating(st.view);
   const screen: Screen = calibrating ? "calibration" : base;
   const keepBase = calibrating && KEEP_UNDER_CALIBRATION.has(base);
-
-  // The play screen (and its pause and round-break overlays) keeps the terminal look; every other
-  // screen uses the harness look (docs/AESTHETIC-RULES.md). Set before paint, so nothing flashes.
-  const look = PLAY_SCREENS.has(screen) ? "game" : "log";
-  useLayoutEffect(() => setUiLook(look), [look]);
 
   // screen_view telemetry
   const lastScreen = useRef<string | null>(null);
@@ -81,7 +74,7 @@ export function App({ conn }: { conn: PlayerConnection }) {
         return (
           <Centered title="Welcome" icon="seat">
             <h1>Seat {st.seat}</h1>
-            <p className="muted cursor">The session will start shortly. Please wait</p>
+            <p className="muted">The session will start shortly. Please wait</p>
           </Centered>
         );
       case "declined":
@@ -123,7 +116,7 @@ export function App({ conn }: { conn: PlayerConnection }) {
     <>
       {!st.connected && st.terminal !== null && (
         <Popup title="Connection lost" icon="disconnected" closable={false} width={480}>
-          <p className="cursor">Reconnecting to the game server. Please do not close this window</p>
+          <p>Reconnecting to the game server. Please do not close this window</p>
         </Popup>
       )}
       <div className="col" style={{ height: "100%", gap: 0 }}>
@@ -164,10 +157,7 @@ function Waiting({
   return (
     <Centered title="Client" icon="client" width={560}>
       <div className="client-number">{terminal ?? "··"}</div>
-      <p
-        key={connected ? "on" : "off"}
-        className={`conn-flicker ${connected ? "muted cursor" : "t-warn cursor"}`}
-      >
+      <p key={connected ? "on" : "off"} className={connected ? "muted" : "t-warn"}>
         {connected
           ? "Connected. Waiting for the facilitator to assign a seat"
           : "Connecting to the game server"}
@@ -199,7 +189,7 @@ function EndScreen({ view, withdrawn }: { view: PlayerView; withdrawn: boolean }
           )}
         </>
       )}
-      <p className="muted cursor">You may now let the facilitator know you are finished</p>
+      <p className="muted">You may now let the facilitator know you are finished</p>
     </Centered>
   );
 }

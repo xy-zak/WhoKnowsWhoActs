@@ -52,7 +52,7 @@ export function Landing() {
           and decide whether you want to take part.
         </p>
         {status === null ? (
-          <p className="muted cursor">Connecting to the game server</p>
+          <p className="muted">Connecting to the game server</p>
         ) : status === "offline" ? (
           <StatusTag tone="warn" icon="disconnected">
             cannot reach the game server: please tell the researcher
@@ -71,7 +71,7 @@ export function Landing() {
             </Button>
           </>
         ) : (
-          <p className="muted cursor">
+          <p className="muted">
             The session has not started yet. Keep this page open: a button to join appears here as soon as the
             researcher starts it
           </p>

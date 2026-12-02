@@ -7,7 +7,7 @@ import type { PlayerConnection } from "./connection";
 import { needsClick, type RecordingSnapshot, recStateFor } from "./recording";
 
 /*
- * The player's recording indicator (docs/AESTHETIC-RULES.md § 8.1): calm, static, never a red
+ * The player's recording indicator (docs/UI-RULES.md § 11.9): calm, static, never a red
  * REC dot. RecordingLine is the slim line on the onboarding screens; RecordingTag sits in the
  * game's status line; RecordingProblem is the game's non-blocking banner when the microphone
  * needs the participant (blocked, unplugged, silent, or the browser waits for a click).

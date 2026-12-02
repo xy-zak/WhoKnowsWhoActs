@@ -1,0 +1,367 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+ * The board (MapView.tsx): drawn the same wherever it appears (the play
+ * screen, the facilitator's composite map and mirrors, the setup preview, the
+ * replay), on the page's tokens and in Allo. docs/UI-RULES.md § 20.
+ * Sizes are SVG units (the drawing scales as a whole); strokes keep their
+ * width when it scales (vector-effect).
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+.map-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 10rem;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+  background: var(--sunken);
+  border: 1px solid var(--frame);
+}
+.map-wrap svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+:where(.map-wrap) :where(rect, circle, line, path) {
+  vector-effect: non-scaling-stroke;
+}
+.map-wrap text {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── cells: a tile on an edge (its thickness) that answers the pointer (an ink outline), the press
+   (it sinks a little) and a use's reach (it lifts off the board, its edge in the power's colour) ── */
+.map-province-frame {
+  fill: var(--panel);
+  stroke: var(--frame);
+}
+.map-cell {
+  stroke: var(--map-stroke);
+  stroke-width: 1;
+  transition:
+    stroke var(--t-color),
+    stroke-width var(--t-color);
+}
+.map-cell-edge {
+  fill: var(--map-stroke);
+  transition: fill var(--t-color);
+}
+.map-tile {
+  transition: transform var(--t-fade) var(--ease);
+}
+.map-cell-hit.lit:not(.blocked) .map-tile {
+  transform: translateY(-5px);
+}
+.map-cell-hit.lit .map-cell-edge {
+  fill: var(--edge);
+}
+.map-blocked-wash {
+  fill: color-mix(in srgb, var(--danger) 16%, transparent);
+  animation: map-fade var(--t-fade) var(--ease) both;
+}
+/* while tiles are lifted, the rest of the board dims */
+.map-dim {
+  fill: var(--sunken);
+  opacity: 0.6;
+  animation: map-dim-in var(--t-fade) var(--ease) both;
+}
+.map-cell-hit.interactive {
+  cursor: pointer;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform var(--t-press) var(--ease);
+}
+.map-cell-hit.interactive:hover:not(.lit) .map-cell {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+.map-cell-hit.interactive:active {
+  transform: scale(0.96);
+}
+.map-wrap.blocked .map-cell-hit.interactive {
+  cursor: not-allowed;
+}
+.map-wrap.blocked .map-cell-hit.interactive:active {
+  transform: none;
+}
+.map-land {
+  fill: var(--muted);
+  font-size: 20px;
+  font-weight: var(--fw-strong);
+}
+.map-weather {
+  fill: var(--text);
+  font-size: 18px;
+}
+.map-lost line {
+  stroke: var(--danger);
+  stroke-width: 2.5;
+}
+.map-bought {
+  fill: none;
+  stroke-width: 2.5;
+}
+
+/* ── water: one droplet token per level the cell has (no empty ones). Ghosts in the power's colour:
+   what the viewer's uses would add (lightly filled) or take (hollowed). Between rounds the droplets
+   gained fall in, and the ones lost stay as a ghost ── */
+.map-drop {
+  stroke-width: 1.25;
+}
+.map-drop.full {
+  fill: var(--water-drop);
+  stroke: var(--water-drop);
+}
+.map-drop.empty {
+  fill: none;
+  stroke: var(--faint);
+  stroke-width: 1;
+}
+.map-drop.empty.coming {
+  fill: color-mix(in srgb, var(--water-drop) 30%, transparent);
+  stroke-width: 1.75;
+}
+.map-drop.full.leaving {
+  fill: var(--panel);
+  stroke-width: 1.75;
+}
+.map-drop.coming,
+.map-drop.leaving {
+  animation: map-fade var(--t-fade) var(--ease) both;
+}
+.map-drop.full.new {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+  animation: map-drop-in 0.5s var(--ease) both;
+}
+.map-drop.empty.gone {
+  stroke: var(--faint);
+  stroke-width: 1.25;
+}
+
+/* ── knowledge: the viewer's layer, in its colour ── */
+.map-layer {
+  font-size: 16px;
+  font-weight: var(--fw-strong);
+}
+.map-ideal {
+  fill: none;
+  stroke-width: 1.75;
+}
+.map-site circle:first-child {
+  fill: none;
+  stroke-width: 1.75;
+}
+/* trust per 2 × 2 block: a faint ruled frame, the level's tag at its centre (no dashes) */
+.map-trust rect {
+  fill: none;
+  stroke-width: 1.25;
+  stroke-opacity: 0.35;
+}
+.map-trust rect.map-trust-tag {
+  fill: var(--panel);
+  stroke-width: 1.5;
+  stroke-opacity: 1;
+}
+.map-trust text {
+  font-size: 17px;
+  font-weight: var(--fw-strong);
+  stroke: none;
+}
+
+/* ── provinces: a name and the standing rule above (north) or below (south) ── */
+.map-province-name {
+  fill: var(--muted);
+  font-size: 17px;
+}
+.map-rule rect {
+  fill: var(--panel);
+  stroke: var(--rule);
+  stroke-width: 1.5;
+}
+.map-rule.drain rect,
+.map-rule.letin rect {
+  fill: var(--rule);
+}
+.map-rule text {
+  fill: var(--muted);
+  font-size: 15px;
+  font-weight: var(--fw-label);
+}
+.map-rule.drain text,
+.map-rule.letin text {
+  fill: var(--k-a-on);
+}
+.map-rule-piece text {
+  font-size: 13px;
+  font-weight: var(--fw-strong);
+}
+
+/* ── badges (bottom right of a cell): what the viewer's uses do (filled in the power's colour;
+   outlined while the use is only under the pointer), or between rounds what changed (ink) ── */
+.map-badge {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: map-pop var(--t-fade) var(--ease) both;
+}
+.map-badge rect {
+  stroke-width: 1.5;
+}
+.map-badge text {
+  font-size: 15px;
+  font-weight: var(--fw-strong);
+}
+.map-badge.mine rect {
+  fill: var(--k);
+  stroke: var(--k);
+}
+.map-badge.mine text {
+  fill: var(--k-on);
+}
+.map-badge.preview rect {
+  fill: var(--panel);
+  stroke: var(--k);
+}
+.map-badge.change rect {
+  fill: var(--panel);
+  stroke: var(--text);
+}
+.map-badge.preview text,
+.map-badge.change text {
+  fill: var(--text);
+}
+
+/* ── pieces: a use in its power's colour; it pops in when placed. A proposal is see-through ── */
+.map-piece,
+.map-rule-piece,
+.map-fence,
+.map-line {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: map-pop 0.3s var(--ease) both;
+}
+.map-piece.proposal,
+.map-rule-piece.proposal,
+.map-fence.proposal,
+.map-line.proposal {
+  opacity: 0.55;
+}
+.map-fence.proposal,
+.map-line.proposal {
+  stroke-width: 2;
+}
+.map-piece-glyph {
+  font-size: 15px;
+  font-weight: var(--fw-strong);
+}
+.map-piece-label rect {
+  fill: var(--panel);
+  stroke-width: 1.25;
+}
+.map-piece-label text {
+  font-size: 13px;
+  font-weight: var(--fw-strong);
+}
+.map-fence {
+  fill: none;
+}
+
+/* ── pointers on the facilitator's maps: a selected cell, where seats are hovering ── */
+.map-selected {
+  fill: none;
+  stroke: var(--focus);
+  stroke-width: 3;
+}
+.map-presence {
+  fill: none;
+  stroke-width: 3;
+  stroke-dasharray: 2 4;
+  stroke-linecap: round;
+}
+.map-axis {
+  fill: var(--faint);
+  font-size: 18px;
+  pointer-events: none;
+}
+
+/* ── the board's own controls: small ruled boxes with line icons ── */
+.map-controls {
+  position: absolute;
+  right: var(--s2);
+  top: var(--s2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+.map-controls .btn {
+  padding: var(--s1);
+  border: 1px solid var(--control);
+  background: var(--panel);
+  color: var(--text);
+}
+.map-controls .btn:hover:not(:disabled) {
+  border-color: var(--text);
+  background: var(--panel);
+  color: var(--text);
+}
+
+/* ── legend ── */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s4);
+  font-size: var(--fs-meta);
+  color: var(--muted);
+}
+.legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.legend-icon {
+  flex: none;
+  vertical-align: middle;
+}
+.map-sw {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5em;
+  height: 1.5em;
+  border: 1px solid var(--map-stroke);
+  color: var(--muted);
+}
+.legend-frame {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  border: 2px solid;
+}
+.legend-badge {
+  padding: 0 0.35em;
+  font-weight: var(--fw-strong);
+}
+
+@keyframes map-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes map-dim-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes map-pop {
+  from {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+@keyframes map-drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-40%) scale(0.6);
+  }
+}

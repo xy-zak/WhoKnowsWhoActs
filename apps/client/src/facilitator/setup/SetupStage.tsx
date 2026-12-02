@@ -459,7 +459,7 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
   /* step bodies */
   const body = (i: number) => {
     if (simulated && lobby && (i === CONNECT || i === KEYSHEET || i === START)) return simulatedBody(i);
-    if (i <= CREATE && !draft) return <span className="muted cursor">Loading defaults</span>;
+    if (i <= CREATE && !draft) return <span className="muted">Loading defaults</span>;
     const d = draft!;
     switch (i) {
       case 0:

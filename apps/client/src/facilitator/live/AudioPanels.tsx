@@ -22,7 +22,7 @@ import { CalibrationTag } from "./AudioControls";
 
 /*
  * LIVE audio monitoring beside the NEXT panel: the calibration quality card, the TOOLS panel's
- * recording pause, and the wrap-up audio check. Rules: docs/AESTHETIC-RULES.md § 8.1.
+ * recording pause, and the wrap-up audio check. Rules: docs/UI-RULES.md § 11.9.
  */
 
 /* ─────────────────────────── calibration quality ─────────────────────────── */

@@ -21,7 +21,7 @@ import { StatusTag } from "./components";
 /*
  * Audio indicators: the microphone level meter, the recording-state tag and
  * the player's recording banner. Static by design: nothing pulses, blinks or
- * transitions, and levels redraw instantly (docs/AESTHETIC-RULES.md § 8.1).
+ * transitions, and levels redraw instantly (docs/UI-RULES.md § 11.9).
  */
 
 const LEVEL_HINT = { quiet: "too quiet", clipping: "clipping" } as const;
@@ -37,10 +37,9 @@ function meterTip(quietDb: number | null, clipPeakDb: number | null): string {
 }
 
 /**
- * `▮▮▮▮▮▮▮▯▯▯▯▯ −24 dB`: a microphone level as a terminal-style bar. The cells
- * are drawn with CSS in the shape of ▮/▯ (no bundled font has those glyphs, and
- * the fallbacks differ per OS and font: tiny in OpenDyslexic), so the bar looks
- * and measures the same in every font and text size. Neutral normally;
+ * `▮▮▮▮▮▮▮▯▯▯▯▯ −24 dB`: a microphone level as a bar of thin cells. The cells
+ * are drawn with CSS (Allo has no ▮/▯, and the fallbacks differ per OS), so the
+ * bar looks and measures the same at every text size. Neutral normally;
  * warn when too quiet (below −50 dBFS) or clipping (peak ≥ −1 dBFS), never red.
  * `peakDb` marks the recent peak with a bright hollow cell above the level.
  * `quietDb` / `clipPeakDb` move the warn thresholds; `quietDb={null}` drops the

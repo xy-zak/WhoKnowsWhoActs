@@ -217,23 +217,22 @@ export const SHOTS = [
 
   // 4. map
   { id: "client/07-game-round-start", group: "map", title: "Start of round 1", size: "half" },
-  { id: "client/08-game-square-selected", group: "map", title: "Cell card", size: "half" },
+  { id: "client/08-game-square-selected", group: "map", title: "Pointing at the board", size: "half" },
   { id: "client/part-status-line", group: "map", title: "Round track", size: "full" },
   { id: "client/part-map-detail", group: "map", title: "Map close-up", size: "small" },
-  { id: "client/part-square-panel", group: "map", title: "Cell card: the next-round sum", size: "small" },
+  { id: "client/part-square-panel", group: "map", title: "The action pool beside the board", size: "small" },
   {
     id: "client/part-map-tooltip",
     group: "map",
-    title: "Hover info",
+    title: "A cell in words, in the hand",
     size: "small",
-    sources: [`${C}/ui/Tooltip.tsx`],
   },
 
   // 5. actions
   { id: "client/part-tool-bar", group: "actions", title: "Shared health", size: "small" },
-  { id: "client/10-game-propose-tool", group: "actions", title: "Proposing from a cell", size: "half" },
-  { id: "client/09-game-confirm", group: "actions", title: "Planning a use", size: "half" },
-  { id: "client/part-confirm-prompt", group: "actions", title: "A use's options", size: "small" },
+  { id: "client/10-game-propose-tool", group: "actions", title: "A proposal to confirm", size: "half" },
+  { id: "client/09-game-confirm", group: "actions", title: "A planned use and the next one", size: "half" },
+  { id: "client/part-confirm-prompt", group: "actions", title: "The board and the hand", size: "small" },
   { id: "client/11-game-marks", group: "actions", title: "Pieces on the board", size: "half" },
 
   // 6. following
@@ -631,7 +630,6 @@ export type ShotId = (typeof SHOTS)[number]["id"];
  */
 export const GLOBAL_SOURCES = [
   `${C}/ui/theme.css`,
-  `${C}/ui/crt.css`,
   `${C}/ui/components.tsx`,
   `${C}/ui/icons.ts`,
   `${C}/ui/Icon.tsx`,

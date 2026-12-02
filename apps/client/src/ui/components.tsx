@@ -1,4 +1,11 @@
-import type { ButtonHTMLAttributes, CSSProperties, InputHTMLAttributes, ReactNode, Ref } from "react";
+import {
+  type ButtonHTMLAttributes,
+  type CSSProperties,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type Ref,
+  useId,
+} from "react";
 import { Icon } from "./Icon";
 import type { IconName } from "./icons";
 
@@ -41,31 +48,19 @@ export function Panel({
 /* ─────────────────────────── Button ─────────────────────────── */
 
 /**
- * Button kinds (docs/UI-RULES.md § 7, docs/AESTHETIC-RULES.md § 6.1). In the harness look: `secondary` (the default) is an
- * action box, a change; `quiet` is `[ Label ]`, which only moves, shows or closes; `add` (teal +)
- * puts something in; `danger` (red −) takes something out or ends it; `primary` is the view's one
- * filled box. `ghost` is drawn as `quiet` in the harness and as a borderless box on the play
- * screen. The play screen's terminal look draws them all as `[ LABEL ]`.
+ * Button kinds (docs/UI-RULES.md § 7): `secondary` (the default) is an action box, a change;
+ * `quiet` is `[ Label ]`, which only moves, shows or closes; `add` (teal +) puts something in;
+ * `danger` (red −) takes something out or ends it; `primary` is the view's one filled box.
  */
-export type ButtonVariant =
-  | "primary"
-  | "secondary"
-  | "quiet"
-  | "add"
-  | "live"
-  | "danger"
-  | "danger-solid"
-  | "ghost";
+export type ButtonVariant = "primary" | "secondary" | "quiet" | "add" | "danger" | "danger-solid";
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
   primary: "btn-primary",
   secondary: "",
   quiet: "btn-quiet",
   add: "btn-add",
-  live: "btn-live",
   danger: "btn-danger",
   "danger-solid": "btn-danger-solid",
-  ghost: "btn-ghost btn-quiet",
 };
 
 export function Button({
@@ -116,7 +111,7 @@ export function Button({
       aria-description={tipText !== label ? tipText : undefined}
       {...rest}
     >
-      {icon && <Icon name={icon} size={size === "lg" ? 20 : 16} />}
+      {icon && <Icon name={icon} size={size === "lg" ? 20 : 16} fallback={iconOnly} />}
       {children && <span>{children}</span>}
       {kbd && <kbd>{kbd}</kbd>}
     </button>
@@ -163,7 +158,7 @@ export function Chip({ children }: { children: ReactNode }) {
 }
 
 /**
- * `▰▰▰▱▱ 3/5` — quota / progress bar in text form. At most `width` cells (fewer for a smaller
+ * `●●●○○ 3/5` — a quota or progress bar as dots, the numbers written. At most `width` cells (fewer for a smaller
  * limit). `label` makes it a `role="progressbar"` with that name and its values; without a label
  * and without text it is decorative (hidden from screen readers). `text` replaces `used/limit`
  * (null: no text), `filled` the rounded count of lit cells, `color` the lit cells' colour.
@@ -214,7 +209,7 @@ export function AsciiProgress({
       : {};
   return (
     <span className={`ascii-progress${used >= limit ? " full" : ""} ${className}`.trim()} {...a11y}>
-      {/* one element per cell: text cells in the terminal look, dots in the harness look */}
+      {/* one element per cell, drawn as a dot */}
       <span className="on" style={color ? { color } : undefined}>
         {Array.from({ length: on }, (_, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: identical cells
@@ -272,9 +267,8 @@ export function LabelTag({ label, tip, filled = false }: { label: string; tip?: 
 }
 
 /**
- * The map's propose/decide mark as a small swatch: hatched = proposed,
- * filled = decided, in the colour of the sub-square's knowledge type (or the
- * text colour when no type is given, e.g. in a legend).
+ * A use's mark as a small swatch (the replay timeline's legend): hatched = proposed, filled =
+ * locked in, in a knowledge type's colour (or ink when no type is given).
  */
 export function ActSwatch({ kind, k }: { kind: "propose" | "decide"; k?: string | null }) {
   return (
@@ -481,6 +475,48 @@ export function Check({
   );
 }
 
+/**
+ * Two to four options worth seeing at once, set like tabs (docs/UI-RULES.md § 8.4): each a word,
+ * the chosen one in ink and underlined. Radios underneath, so the arrow keys move between them.
+ */
+export function Segmented<T extends string>({
+  legend,
+  options,
+  value,
+  onChange,
+}: {
+  legend?: string;
+  options: ReadonlyArray<{ value: T; label: ReactNode; tip?: string; disabled?: boolean }>;
+  value: T;
+  onChange: (v: T) => void;
+}) {
+  const name = useId();
+  return (
+    <fieldset className="segmented">
+      {legend && <legend>{legend}</legend>}
+      <div className="segmented-opts">
+        {options.map((o) => (
+          <label
+            key={o.value}
+            className={`segmented-opt${o.value === value ? " on" : ""}`}
+            data-tip={o.tip}
+            aria-description={o.tip}
+          >
+            <input
+              type="radio"
+              name={name}
+              checked={o.value === value}
+              disabled={o.disabled}
+              onChange={() => onChange(o.value)}
+            />
+            {o.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 export function Callout({
   tone = "primary",
   icon = "info",
@@ -500,15 +536,13 @@ export function Callout({
   );
 }
 
-/** [ONLINE] / [OFFLINE] tag that flickers (CRT) whenever the connection state changes. */
+/** ● ONLINE / ⚠ OFFLINE: a seat's connection. */
 export function ConnTag({ connected, withdrawn = false }: { connected: boolean; withdrawn?: boolean }) {
   if (withdrawn) return <StatusTag>withdrawn</StatusTag>;
   return connected ? (
-    <StatusTag key="on" tone="live" className="conn-flicker">
-      online
-    </StatusTag>
+    <StatusTag tone="live">online</StatusTag>
   ) : (
-    <StatusTag key="off" tone="danger" icon="disconnected" className="conn-flicker">
+    <StatusTag tone="danger" icon="disconnected">
       offline
     </StatusTag>
   );

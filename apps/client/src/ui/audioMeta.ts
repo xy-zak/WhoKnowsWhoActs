@@ -6,7 +6,7 @@ import type { IconName } from "./icons";
  * Pure helpers and the state table behind the audio indicators (ui/audio.tsx):
  * the level meter's maths and what each recording state looks like.
  * No React, no DOM, so they are unit-tested directly (test/audioMeta.test.ts).
- * Rules: docs/AESTHETIC-RULES.md § 8.1 Audio indicators.
+ * Rules: docs/UI-RULES.md § 11.9 Audio indicators.
  */
 
 /* ─────────────────────────── level meter ─────────────────────────── */
@@ -119,7 +119,7 @@ export interface RecStateMeta {
   /** Reserved-meaning tone (§ 2.2): live = recording, warn = needs attention, danger = error. */
   tone: Extract<Tone, "neutral" | "live" | "warn" | "danger">;
   icon: IconName;
-  /** Tag text (shown in UPPERCASE by the tag style, except with OpenDyslexic). */
+  /** Tag text (shown in UPPERCASE by the tag style). */
   text: string;
   /** Short tag text for table cells (compact). */
   short: string;

@@ -113,7 +113,7 @@ export function MicCheckScreen({ conn, view }: { conn: PlayerConnection; view: P
         }
       >
         <h2 className="m-0">Waiting for the other players to finish the briefing</h2>
-        <p className="muted cursor">
+        <p className="muted">
           The microphones stay off until everyone in the room is ready. Then you check your microphone (part
           1) and the room does a short calibration together (part 2)
         </p>

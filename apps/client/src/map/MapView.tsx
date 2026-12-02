@@ -3,12 +3,10 @@ import {
   type Board,
   blockOf,
   blocksOf,
-  type CellForecast,
   type CellState,
   cellAt,
   cellsOfBlock,
   cellsOfProvince,
-  cellsOfUse,
   columnLetter,
   keyOfUse,
   type LayerView,
@@ -21,6 +19,7 @@ import {
   type Use,
 } from "@wkwa/shared";
 import {
+  type CSSProperties,
   type PointerEvent,
   type ReactNode,
   useCallback,
@@ -31,7 +30,7 @@ import {
   useState,
 } from "react";
 import { Button, kColour, kOnColour, seatColour } from "../ui/components";
-import { SvgIcon } from "../ui/Icon";
+import { LineIcons, SvgIcon } from "../ui/Icon";
 import type { IconName } from "../ui/icons";
 import {
   groundLetter,
@@ -43,28 +42,28 @@ import {
   ruleName,
   skinOr,
 } from "./names";
+import "./map.css";
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * THE BOARD — the shared 6 × 6 map of the water game, drawn as a game board.
- *
- * Every cell is a tile in three bands:
- *   top     its land (farm / tree icon, or F / N), this round's weather badge
- *           (rain +1 / sun −1) and the viewer's knowledge layer, in its colour
- *   middle  its water: one droplet per level (1–5), with the level written as a
- *           small number; with a forecast, the droplets it gains or loses by
- *           the end of the round (weather + standing rule + the viewer's plan)
- *   bottom  one chip per power (Pa–Pd): the viewer's own shows what their plan
- *           does here, the other three are grey "?" (unknown until the round
- *           resolves; hatched when someone proposed a use here). A chip only
- *           shows where that power can still change the cell.
- * Provinces are framed, with a banner for their standing rule (and any rule
- * proposed or planned for them). Uses are pieces: a pump on a well, a fence
- * round a parcel, an arrow along a campaign's line. Proposals are dashed,
- * planned uses solid, locked-in uses solid and thick.
- * Colours: docs/AESTHETIC-RULES.md § 2.2. Nothing is shown by colour alone.
+ * THE BOARD — the shared 6 × 6 map of the water game, drawn as a board game
+ * (docs/UI-RULES.md § 20). Every cell is a square tile with an edge under it:
+ *   top      its land (farm / tree, or F / N) at the left, this round's weather
+ *            (rain +1 / sun −1) at the right
+ *   middle   its water: one droplet token per level (1–5), only the levels it
+ *            has; the viewer's ideal level ringed (ground types)
+ *   bottom   the viewer's knowledge (ground letter, well site, habitat dots) at
+ *            the left; at the right, what the viewer's own uses do here (a
+ *            badge in their power's colour), or between rounds what changed
+ * Provinces are framed, with a banner for their standing rule. Uses are
+ * pieces in their power's colour: a pump on a well, a fence round a parcel,
+ * a line along a campaign; rules go in the banners. Proposals are see-through,
+ * planned and locked-in uses solid; nothing is dashed. The use under the
+ * pointer shows its reach before it is placed: the tiles it would change lift
+ * off the board and the rest of the board dims (red where it cannot go).
+ * Nothing is shown by colour alone.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
-export interface ViewChange {
+interface ViewChange {
   x: number;
   y: number;
   w: number;
@@ -77,11 +76,34 @@ export interface MapUse {
   use: Use;
   /** The power of the use (its colour). */
   power: PLabel;
-  /** proposal: dashed piece · plan: solid · locked: solid and thick. */
+  /** proposal: see-through piece · plan: solid · locked: solid and thick. */
   style: "proposal" | "plan" | "locked";
   /** Short label next to the piece, e.g. "2" (a slot) or "S3" (a proposer). */
   label?: string;
   seat?: number | null;
+}
+
+/** What the viewer's own uses do to a cell by the end of the round (a badge and ghost droplets). */
+export interface CellEffect {
+  power: PLabel;
+  /** Change of the water level (after clamping to 1–5). */
+  delta: number;
+  /** The use buys this cell (the nature fund). */
+  bought?: boolean;
+  /** Only if the farm follows (a campaign, without the trust layer). */
+  uncertain?: boolean;
+  /** The use under the pointer, not placed yet. */
+  preview?: boolean;
+}
+
+/** The cells the use under the pointer would reach: they lift, on an edge in its power's colour. */
+export interface MapReach {
+  cells: readonly string[];
+  power: PLabel;
+  /** A proposal (see-through, like its piece). */
+  proposal: boolean;
+  /** The use cannot be placed here: the tiles stay down, washed in the danger colour. */
+  blocked: boolean;
 }
 
 export interface MapViewProps {
@@ -94,26 +116,24 @@ export interface MapViewProps {
   /** Knowledge layers drawn on the map (a player: their own; the facilitator: the ones chosen). */
   layers?: readonly LayerView[];
   uses?: readonly MapUse[];
-  /** Cells the drafted use would change (outlined). */
-  preview?: readonly string[] | null;
-  /** Cells that can be picked in the current step (e.g. the second cell of a parcel). */
-  pick?: readonly string[] | null;
-  /** Cells to point out (e.g. the cells of a proposal the pointer is on). */
+  /** The reach of the use under the pointer (the play screen). */
+  reach?: MapReach | null;
+  /** What the viewer's own uses do, by cell (the play screen). */
+  effects?: Readonly<Record<string, CellEffect>> | null;
+  /** Cells to point out (e.g. the cells of a proposal the pointer is on): they lift, on an ink edge. */
   highlight?: readonly string[] | null;
   selectedCell?: string | null;
-  /** The player's forecast for the end of the round (droplets gained / lost, their chip). */
-  forecast?: Readonly<Record<string, CellForecast>> | null;
-  /** Draw the four power chips on every cell, from this viewer's point of view. */
-  chipsFor?: PLabel | null;
   /** Between rounds: the net change of the cells that changed (before → after). */
   changes?: Readonly<Record<string, { from: CellState; to: CellState }>> | null;
   /** Live "who is hovering where" markers (facilitator mirrors and composite), by cell. */
   hoverMarkers?: Array<{ seat: number; regionId: string }>;
   /** Column letters and row numbers around the grid. */
   showAxes?: boolean;
-  /** Small maps (mirrors): no province names, no layer details, no chips. */
+  /** Small maps (mirrors): no province names, no labels, no badges. */
   compact?: boolean;
   interactive?: boolean;
+  /** The pointer can place nothing here right now (a not-allowed cursor). */
+  blocked?: boolean;
   zoomable?: boolean;
   onCellClick?: (cell: string) => void;
   onCellEnter?: (cell: string) => void;
@@ -122,6 +142,8 @@ export interface MapViewProps {
   onViewChange?: (v: ViewChange) => void;
   /** Extra hover text per cell. */
   tip?: (cell: string) => string | undefined;
+  /** Hover text on the cells (the play screen shows it under the board instead, out of the way). */
+  cellTips?: boolean;
 }
 
 /* Geometry in SVG user units. */
@@ -130,7 +152,9 @@ const GAP = 8; // gap between cells
 const PGAP = 34; // extra gap between provinces (room for the trust tags of blocks across them)
 const AXIS = 34; // room for column letters / row numbers (and campaign pieces)
 const BAND = 44; // room above the grid for the northern provinces' banners, and below it for the southern ones
-const P_ORDER: PLabel[] = ["Pa", "Pb", "Pc", "Pd"];
+const DROP_STEP = 21; // droplets: one per level, side by side
+const DROP_SIZE = 19;
+const EDGE = 5; // a tile's edge (its thickness, under it), and how far a tile lifts
 export const ROLE_ICON: Record<PLabel, IconName> = {
   Pa: "rolePa",
   Pb: "rolePb",
@@ -147,24 +171,44 @@ function layout(board: Pick<Board, "cols" | "rows">, axes: boolean) {
   const y = (row: number) => top + row * (S + GAP) + (row >= halfR ? PGAP : 0);
   const width = x(board.cols - 1) + S + 8;
   const height = y(board.rows - 1) + S + BAND + 6;
-  return { x, y, width, height, top, left };
+  return { x, y, width, height };
 }
 
-export function boardBox(
-  board: Pick<Board, "cols" | "rows">,
-  axes: boolean,
-): [number, number, number, number] {
+function boardBox(board: Pick<Board, "cols" | "rows">, axes: boolean): [number, number, number, number] {
   const l = layout(board, axes);
   return [0, 0, l.width, l.height];
 }
 
 /** Description of a cell for its hover text: id, land, level, state. */
-export function cellSummary(skin: Skin | null, id: string, c: CellState | undefined): string {
+function cellSummary(skin: Skin | null, id: string, c: CellState | undefined): string {
   if (!c) return id;
   const sk = skinOr(skin);
-  const parts = [id, sk.land[c.land], `${c.water} ${levelName(skin, c.water)}`];
+  const parts = [id, sk.land[c.land], `${sk.terms.water} ${c.water} (${levelName(skin, c.water)})`];
   if (c.lost) parts.push(sk.terms.lost);
   if (c.bought) parts.push(sk.terms.bought);
+  return parts.join(" · ");
+}
+
+/** What is on a cell, in words: id, land, level, state, weather, the change this round, the layers. */
+export function describeCell(
+  skin: Skin | null,
+  id: string,
+  m: Pick<MapViewProps, "cells" | "weather" | "layers" | "changes">,
+): string {
+  const sk = skinOr(skin);
+  const parts = [cellSummary(skin, id, m.cells?.[id])];
+  if (m.weather?.wetter.includes(id)) parts.push(`weather: ${sk.terms.wetter} (+1)`);
+  if (m.weather?.drier.includes(id)) parts.push(`weather: ${sk.terms.drier} (−1)`);
+  const ch = m.changes?.[id];
+  if (ch) parts.push(`this round: ${ch.from.water} → ${ch.to.water}`);
+  for (const l of m.layers ?? []) {
+    const name = layerName(skin, l.k);
+    if (l.layer === "ground" && l.ground[id])
+      parts.push(`${name}: ${sk.ground[l.ground[id]!]} (ideal level ${l.ideals[l.ground[id]!]})`);
+    if (l.layer === "sites" && l.sites.includes(id)) parts.push(sk.terms.wellSite);
+    if (l.layer === "habitat") parts.push(`${name}: ${l.habitat[id] ?? 0} of 3`);
+    if (l.layer === "trust") parts.push(`${name}: ${sk.trust[l.trust[blockOf(id)] ?? "low"]}`);
+  }
   return parts.join(" · ");
 }
 
@@ -174,37 +218,24 @@ export function signed(n: number): string {
   return v > 0 ? `+${v}` : v < 0 ? `−${-v}` : "0";
 }
 
-/** Could power `p` still change this cell this round? (Where it can't, the cell shows no chip for it.) */
-export function powerReaches(p: PLabel, c: CellState): boolean {
-  switch (p) {
-    case "Pa":
-      return true; // a rule acts on every cell (Let in raises bought land too)
-    case "Pb":
-      return !c.bought; // wells never lower bought land
-    case "Pc":
-      return !c.bought; // a cell is bought once
-    case "Pd":
-      return c.land === "farm"; // campaigns move farms only
-  }
+/** The text of an effect badge: "−1", "+1?" (if the farm follows), "◆" (bought). */
+function effectText(e: CellEffect): string {
+  if (e.bought) return "◆";
+  return `${signed(e.delta)}${e.uncertain && e.delta !== 0 ? "?" : ""}`;
 }
 
-/** A droplet in a 20 × 20 box at (x, y). */
+/** A well site: a ring round a dot, in the layer's colour. */
+function SiteMark({ x, y, colour }: { x: number; y: number; colour: string }) {
+  return (
+    <g className="map-site" style={{ stroke: colour }}>
+      <circle cx={x} cy={y} r={8} />
+      <circle cx={x} cy={y} r={3} style={{ fill: colour }} />
+    </g>
+  );
+}
+
+/** A droplet in a 20 × 20 box. */
 const DROP = "M10 1.5 C10 1.5 3.2 9.6 3.2 13.4 a6.8 6.8 0 0 0 13.6 0 C16.8 9.6 10 1.5 10 1.5 Z";
-
-/** The value written on the viewer's own chip on a cell (null: their plan does not reach it). */
-export function myChipText(p: PLabel, f: CellForecast | undefined): string | null {
-  if (!f?.touched) return null;
-  switch (p) {
-    case "Pa":
-      return f.ruleMine ? signed(f.rule) : null;
-    case "Pc":
-      return f.bought ? "◆" : null;
-    case "Pd":
-      return `${signed(f.mine)}${f.mineUncertain && f.mine !== 0 ? "?" : ""}`;
-    default:
-      return signed(f.mine);
-  }
-}
 
 export function MapView(props: MapViewProps) {
   const {
@@ -215,18 +246,18 @@ export function MapView(props: MapViewProps) {
     weather = null,
     layers = [],
     uses = [],
-    preview = null,
-    pick = null,
+    reach = null,
+    effects = null,
     highlight = null,
     selectedCell = null,
-    forecast = null,
-    chipsFor = null,
     changes = null,
     hoverMarkers = [],
     showAxes = true,
     compact = false,
     interactive = false,
+    blocked = false,
     zoomable = false,
+    cellTips = true,
   } = props;
   const { cols, rows } = board;
   const geo = useMemo(() => layout({ cols, rows }, showAxes), [cols, rows, showAxes]);
@@ -328,15 +359,11 @@ export function MapView(props: MapViewProps) {
     }
   };
 
-  const uid = useId().replace(/:/g, "");
-  const hatchId = (p: PLabel) => `${uid}-hatch-${p}`;
-  const fontSize = (px: number) => `calc(${px}px * var(--map-text, 1))`;
   const sk = skinOr(skin);
   const themed = sk.mapIcons !== "plain";
 
-  const all: Array<{ id: string; col: number; row: number }> = [];
-  for (let row = 0; row < rows; row++)
-    for (let col = 0; col < cols; col++) all.push({ id: cellAt(col, row), col, row });
+  const all: string[] = [];
+  for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) all.push(cellAt(col, row));
   const xy = (id: string): [number, number] | null => {
     const c = parseCell(id);
     return c && c.col < cols && c.row < rows ? [geo.x(c.col), geo.y(c.row)] : null;
@@ -351,129 +378,73 @@ export function MapView(props: MapViewProps) {
   const habitat = layer("habitat");
   const trust = layer("trust");
 
-  // proposals per cell and power (hatched chips)
-  const proposed = new Map<string, Set<PLabel>>();
-  for (const u of uses)
-    if (u.style === "proposal")
-      for (const id of cellsOfUse(board, u.use)) {
-        const s = proposed.get(id) ?? new Set<PLabel>();
-        s.add(u.power);
-        proposed.set(id, s);
-      }
+  const tipText = (id: string): string =>
+    [describeCell(skin, id, { cells, weather, layers, changes }), props.tip?.(id)]
+      .filter(Boolean)
+      .join(" · ");
 
-  const tipText = (id: string): string => {
-    const c = cells?.[id];
-    const parts = [cellSummary(skin, id, c)];
-    if (wetter.has(id)) parts.push(`weather: ${sk.terms.wetter} (+1)`);
-    if (drier.has(id)) parts.push(`weather: ${sk.terms.drier} (−1)`);
-    const f = forecast?.[id];
-    if (f && f.next !== f.now) parts.push(`heading for ${f.next} before the others act`);
-    const ch = changes?.[id];
-    if (ch) parts.push(`this round: ${ch.from.water} → ${ch.to.water}`);
-    if (ground)
-      parts.push(
-        `${layerName(skin, ground.k)}: ${sk.ground[ground.ground[id]!]} (ideal ${ground.ideals[ground.ground[id]!]})`,
-      );
-    if (sites?.sites.includes(id)) parts.push(sk.terms.wellSite);
-    if (habitat) parts.push(`${layerName(skin, habitat.k)}: ${habitat.habitat[id] ?? 0}`);
-    if (trust) parts.push(`${layerName(skin, trust.k)}: ${sk.trust[trust.trust[blockOf(id)] ?? "low"]}`);
-    const extra = props.tip?.(id);
-    if (extra) parts.push(extra);
-    return parts.join(" · ");
-  };
-
-  // province frames
   const provinceBox = (p: Province) => {
-    const ids = cellsOfProvince(board, p);
-    const pts = ids.map((id) => xy(id)!).filter(Boolean);
+    const pts = cellsOfProvince(board, p)
+      .map((id) => xy(id))
+      .filter((q): q is [number, number] => q !== null);
     const x0 = Math.min(...pts.map((q) => q[0]));
     const y0 = Math.min(...pts.map((q) => q[1]));
-    const x1 = Math.max(...pts.map((q) => q[0])) + S;
-    const y1 = Math.max(...pts.map((q) => q[1])) + S;
-    return { x0, y0, x1, y1 };
+    return { x0, y0, x1: Math.max(...pts.map((q) => q[0])) + S, y1: Math.max(...pts.map((q) => q[1])) + S };
   };
 
-  /* ── pieces: a pump on a well, a fence round a parcel, an arrow along a campaign; rules go in the banners ── */
+  /* ── pieces: a pump on a well, a fence round a parcel, a line along a campaign; rules go in the banners ── */
   const pieces: ReactNode[] = [];
   const ruleUses = new Map<Province, MapUse[]>();
   const tokenCount = new Map<string, number>();
-  const stroke = (u: MapUse) => (u.style === "proposal" ? 2.5 : u.style === "plan" ? 3.5 : 5);
-  const dash = (u: MapUse) => (u.style === "proposal" ? "7 5" : undefined);
-  const token = (u: MapUse, cx: number, cy: number, key: string, glyph?: string) => (
-    <g key={key} className={`map-piece ${u.style}`}>
-      <circle
-        cx={cx}
-        cy={cy}
-        r={13}
-        style={{
-          fill: u.style === "proposal" ? "var(--panel)" : kColour(u.power),
-          stroke: kColour(u.power),
-          strokeWidth: stroke(u),
-          strokeDasharray: dash(u),
-        }}
-      />
-      {glyph ? (
-        <text
-          x={cx}
-          y={cy + 5}
-          textAnchor="middle"
+  const strokeOf = (u: MapUse) => (u.style === "locked" ? 4 : 2.5);
+  const token = (u: MapUse, cx: number, cy: number, key: string, glyph?: string) => {
+    const hollow = u.style === "proposal";
+    const ink = hollow ? kColour(u.power) : kOnColour(u.power);
+    return (
+      <g key={key} className={`map-piece ${u.style}`}>
+        <circle
+          cx={cx}
+          cy={cy}
+          r={14}
           style={{
-            fontSize: fontSize(15),
-            fontWeight: 700,
-            fill: u.style === "proposal" ? kColour(u.power) : kOnColour(u.power),
+            fill: hollow ? "var(--panel)" : kColour(u.power),
+            stroke: kColour(u.power),
+            strokeWidth: strokeOf(u),
           }}
-        >
-          {glyph}
-        </text>
-      ) : themed ? (
-        <SvgIcon
-          name={ROLE_ICON[u.power]}
-          x={cx - 9}
-          y={cy - 9}
-          size={18}
-          color={u.style === "proposal" ? kColour(u.power) : kOnColour(u.power)}
-          strokeWidth={2}
         />
-      ) : (
-        <text
-          x={cx}
-          y={cy + 6}
-          textAnchor="middle"
-          style={{
-            fontSize: fontSize(17),
-            fontWeight: 700,
-            fill: u.style === "proposal" ? kColour(u.power) : kOnColour(u.power),
-          }}
-        >
-          {u.power.charAt(1)}
-        </text>
-      )}
-      {u.label && !compact && (
-        <g className="map-piece-label">
-          <rect
-            x={cx - 15 - (10 + u.label.length * 9)}
-            y={cy - 10}
-            width={10 + u.label.length * 9}
-            height={20}
-            rx={6}
-            style={{ fill: "var(--panel)", stroke: kColour(u.power) }}
-          />
-          <text
-            x={cx - 15 - (10 + u.label.length * 9) / 2}
-            y={cy + 5}
-            textAnchor="middle"
-            style={{
-              fontSize: fontSize(14),
-              fontWeight: 700,
-              fill: u.style === "proposal" && u.seat ? seatColour(u.seat) : "var(--text)",
-            }}
-          >
-            {u.label}
+        {glyph ? (
+          <text x={cx} y={cy + 5} textAnchor="middle" className="map-piece-glyph" style={{ fill: ink }}>
+            {glyph}
           </text>
-        </g>
-      )}
-    </g>
-  );
+        ) : themed ? (
+          <SvgIcon name={ROLE_ICON[u.power]} x={cx - 9} y={cy - 9} size={18} color={ink} strokeWidth={1.8} />
+        ) : (
+          <text x={cx} y={cy + 6} textAnchor="middle" className="map-piece-glyph" style={{ fill: ink }}>
+            {u.power.charAt(1)}
+          </text>
+        )}
+        {u.label && !compact && (
+          <g className="map-piece-label">
+            <rect
+              x={cx + 16}
+              y={cy - 10}
+              width={8 + u.label.length * 9}
+              height={20}
+              style={{ stroke: kColour(u.power) }}
+            />
+            <text
+              x={cx + 20 + (u.label.length * 9) / 2}
+              y={cy + 5}
+              textAnchor="middle"
+              style={{ fill: u.style === "proposal" && u.seat ? seatColour(u.seat) : "var(--text)" }}
+            >
+              {u.label}
+            </text>
+          </g>
+        )}
+      </g>
+    );
+  };
   for (const u of uses) {
     const key = `${u.style}-${keyOfUse(u.use)}-${u.label ?? ""}`;
     const colour = kColour(u.power);
@@ -489,24 +460,7 @@ export function MapView(props: MapViewProps) {
         if (!p) break;
         const n = tokenCount.get(u.use.cell) ?? 0;
         tokenCount.set(u.use.cell, n + 1);
-        // the cells it pumps from: a thin ring
-        for (const id of cellsOfUse(board, u.use)) {
-          const q = xy(id);
-          if (!q) continue;
-          pieces.push(
-            <rect
-              key={`${key}-${id}`}
-              className={`map-reach ${u.style}`}
-              x={q[0] + 3}
-              y={q[1] + 3}
-              width={S - 6}
-              height={S - 6}
-              rx={10}
-              style={{ stroke: colour, strokeDasharray: dash(u) ?? (id === u.use.cell ? undefined : "2 5") }}
-            />,
-          );
-        }
-        pieces.push(token(u, p[0] + S - 20 - n * 30, p[1] + 75, `${key}-t`));
+        pieces.push(token(u, p[0] + S / 2 - n * 32, p[1] + 20, `${key}-t`));
         break;
       }
       case "parcel": {
@@ -524,14 +478,13 @@ export function MapView(props: MapViewProps) {
             y={y0 + 2}
             width={x1 - x0 - 4}
             height={y1 - y0 - 4}
-            rx={12}
-            style={{ stroke: colour, strokeWidth: stroke(u) + 1, strokeDasharray: dash(u) ?? "14 4 2 4" }}
+            style={{ stroke: colour, strokeWidth: strokeOf(u) + 1 }}
           />,
         );
         const anchor = xy(anchorOfUse(board, u.use))!;
         const n = tokenCount.get(u.use.cells[0]) ?? 0;
         tokenCount.set(u.use.cells[0], n + 1);
-        pieces.push(token(u, anchor[0] + S - 20 - n * 30, anchor[1] + 75, `${key}-t`));
+        pieces.push(token(u, anchor[0] + S / 2 - n * 32, anchor[1] + 20, `${key}-t`));
         break;
       }
       case "campaign": {
@@ -544,6 +497,7 @@ export function MapView(props: MapViewProps) {
         tokenCount.set(`line-${line.axis}-${line.index}`, n + 1);
         const off = n * 7;
         const advice = u.use.advice === "irrigate" ? "▲" : "▼";
+        const at = (v: number) => (showAxes ? AXIS - 17 : 16) + v;
         if (along) {
           const yy = first[1] - GAP / 2 + off;
           pieces.push(
@@ -554,10 +508,10 @@ export function MapView(props: MapViewProps) {
               y1={yy}
               x2={last[0] + S - 4}
               y2={yy}
-              style={{ stroke: colour, strokeWidth: stroke(u), strokeDasharray: dash(u) }}
+              style={{ stroke: colour, strokeWidth: strokeOf(u) }}
             />,
           );
-          pieces.push(token(u, showAxes ? AXIS - 17 : 16, yy, `${key}-t`, advice));
+          pieces.push(token(u, at(0), yy, `${key}-t`, advice));
         } else {
           const xx = first[0] - GAP / 2 + off;
           pieces.push(
@@ -568,73 +522,110 @@ export function MapView(props: MapViewProps) {
               y1={first[1] + 4}
               x2={xx}
               y2={last[1] + S - 4}
-              style={{ stroke: colour, strokeWidth: stroke(u), strokeDasharray: dash(u) }}
+              style={{ stroke: colour, strokeWidth: strokeOf(u) }}
             />,
           );
-          pieces.push(token(u, xx, showAxes ? AXIS - 16 : 16, `${key}-t`, advice));
+          pieces.push(token(u, xx, at(1), `${key}-t`, advice));
         }
         break;
       }
     }
   }
 
-  const pickSet = new Set(pick ?? []);
-  const previewSet = new Set(preview ?? []);
-  const highlightSet = new Set(highlight ?? []);
+  /* ── the tiles that lift: the reach of the use under the pointer (on an edge in its power's colour,
+     or washed red and left down where it cannot go), else the cells pointed out (on an ink edge) ── */
+  const lit = new Map<string, { edge: string; blocked: boolean }>();
+  for (const id of highlight ?? []) lit.set(id, { edge: "var(--text)", blocked: false });
+  for (const id of reach?.cells ?? [])
+    lit.set(id, { edge: reach!.blocked ? "var(--danger)" : kColour(reach!.power), blocked: reach!.blocked });
+  const maskId = `map-dim-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
 
   /* ── one cell ── */
   const drawCell = (id: string) => {
     const [x, y] = xy(id)!;
     const c = cells?.[id];
-    const f = forecast?.[id];
     const ch = changes?.[id];
-    const dropY = y + (compact ? 44 : 38);
+    const fx = effects?.[id];
+    const dropY = y + (compact ? 46 : 44);
+    const x0 = x + (S - 5 * DROP_STEP) / 2 + (DROP_STEP - DROP_SIZE) / 2;
     const drops = (() => {
       if (!c) return null;
       const now = c.water;
-      const next = f ? f.next : now;
       const before = ch ? ch.from.water : null;
-      const size = compact ? 22 : 20;
-      const step = compact ? 22 : 21;
-      const x0 = x + (S - 5 * step) / 2 + (step - size) / 2;
+      const next = fx && !fx.bought ? Math.max(1, Math.min(5, now + Math.round(fx.delta))) : now;
       return [1, 2, 3, 4, 5].map((i) => {
         const filled = i <= now;
-        // forecast: droplets the cell gains (dashed, filled light) or loses (filled, struck through)
+        // what the viewer's uses do: droplets gained (ghosts in the power's colour) or lost (hollowed)
         const gain = !filled && i <= next;
         const loss = filled && i > next;
-        // between rounds: droplets it gained or lost this round
+        // between rounds: droplets gained (they fill in) or lost (dashed) this round
         const gotNow = before !== null && filled && i > before;
         const lostNow = before !== null && !filled && i <= before;
-        const dx = x0 + (i - 1) * step;
+        // a tile carries only the tokens it has: an empty level is drawn only as a ghost
+        if (!filled && !gain && !lostNow) return null;
         const cls = filled
           ? `map-drop full${loss ? " leaving" : ""}${gotNow ? " new" : ""}`
           : `map-drop empty${gain ? " coming" : ""}${lostNow ? " gone" : ""}`;
-        return themed ? (
-          <path
+        const colour = gain || loss ? { stroke: kColour(fx!.power) } : undefined;
+        return (
+          <g
             key={`d${i}`}
-            className={cls}
-            d={DROP}
-            transform={`translate(${dx} ${dropY}) scale(${size / 20})`}
-          />
-        ) : (
-          <circle
-            key={`d${i}`}
-            className={cls}
-            cx={dx + size / 2}
-            cy={dropY + size / 2 + 1}
-            r={size / 2 - 2}
-          />
+            transform={`translate(${x0 + (i - 1) * DROP_STEP} ${dropY}) scale(${DROP_SIZE / 20})`}
+          >
+            {themed ? (
+              <path className={cls} d={DROP} style={colour} />
+            ) : (
+              <circle className={cls} cx={10} cy={11} r={8} style={colour} />
+            )}
+          </g>
         );
       });
     })();
     const ideal = ground?.ground[id] ? ground.ideals[ground.ground[id]!] : null;
-    const myText = chipsFor && f ? myChipText(chipsFor, f) : null;
+    const changed = ch
+      ? ch.to.water !== ch.from.water
+        ? signed(ch.to.water - ch.from.water)
+        : ch.to.bought && !ch.from.bought
+          ? "◆"
+          : null
+      : null;
+    const badge = !compact && c ? (fx ? effectText(fx) : changed) : null;
+    // the viewer's knowledge marks, side by side from the bottom left
+    const knowledge: ReactNode[] = [];
+    let mx = x + 10;
+    const by = y + S - 18;
+    if (c && ground?.ground[id]) {
+      knowledge.push(
+        <text key="g" className="map-layer" x={mx} y={y + S - 12} style={{ fill: kColour(ground.k) }}>
+          {groundLetter(skin, ground.ground[id]!)}
+        </text>,
+      );
+      mx += 18;
+    }
+    if (c && sites?.sites.includes(id)) {
+      knowledge.push(<SiteMark key="s" x={mx + 8} y={by} colour={kColour(sites.k)} />);
+      mx += 22;
+    }
+    if (c && habitat)
+      for (let i = 0; i < (habitat.habitat[id] ?? 0); i++)
+        knowledge.push(
+          <circle
+            key={`h${i}`}
+            className="map-habitat"
+            cx={mx + 5 + i * 13}
+            cy={by + 1}
+            r={compact ? 6 : 5}
+            style={{ fill: kColour(habitat.k) }}
+          />,
+        );
+    const up = lit.get(id);
     return (
       <g
         key={id}
         data-cell={id}
-        data-tip={interactive ? tipText(id) : undefined}
-        className={`map-cell-hit${interactive ? " interactive" : ""}`}
+        data-tip={interactive && cellTips ? tipText(id) : undefined}
+        className={`map-cell-hit${interactive ? " interactive" : ""}${up ? (up.blocked ? " lit blocked" : " lit") : ""}`}
+        style={up ? ({ "--edge": up.edge } as CSSProperties) : undefined}
         onClick={() => {
           if (suppressClick.current || !interactive) return;
           props.onCellClick?.(id);
@@ -642,214 +633,104 @@ export function MapView(props: MapViewProps) {
         onPointerEnter={() => props.onCellEnter?.(id)}
         onPointerLeave={() => props.onCellLeave?.(id)}
       >
-        <rect
-          className={`map-cell${c?.lost ? " lost" : ""}`}
-          x={x}
-          y={y}
-          width={S}
-          height={S}
-          rx={12}
-          style={{ fill: c ? (c.lost ? "var(--sunken)" : `var(--land-${c.land})`) : "var(--panel)" }}
-        />
-        {c && (
-          <g pointerEvents="none">
-            {/* top band: land, layer, weather */}
-            {themed ? (
-              <SvgIcon
-                name={c.land === "farm" ? "farm" : "nature"}
-                x={x + 7}
-                y={y + 6}
-                size={compact ? 26 : 22}
-                color="var(--muted)"
-              />
-            ) : (
-              <text
-                className="map-land"
-                x={x + 9}
-                y={y + 25}
-                style={{ fontSize: fontSize(compact ? 22 : 18) }}
-              >
-                {landLetter(skin, c.land)}
-              </text>
-            )}
-            {(wetter.has(id) || drier.has(id)) && (
-              <g className="map-weather">
-                <rect
-                  x={x + S - (compact ? 34 : 60)}
-                  y={y + 6}
-                  width={compact ? 28 : 54}
-                  height={24}
-                  rx={12}
+        <rect className="map-cell-edge" x={x} y={y + EDGE} width={S} height={S} />
+        <g className="map-tile">
+          <rect
+            className={`map-cell${c?.lost ? " lost" : ""}`}
+            x={x}
+            y={y}
+            width={S}
+            height={S}
+            style={{ fill: c ? (c.lost ? "var(--sunken)" : `var(--land-${c.land})`) : "var(--panel)" }}
+          />
+          {up?.blocked && (
+            <rect className="map-blocked-wash" x={x} y={y} width={S} height={S} pointerEvents="none" />
+          )}
+          {c && (
+            <g pointerEvents="none">
+              {/* top: land, weather */}
+              {themed ? (
+                <SvgIcon
+                  name={c.land === "farm" ? "farm" : "nature"}
+                  x={x + 8}
+                  y={y + 8}
+                  size={compact ? 26 : 22}
+                  color="var(--muted)"
                 />
-                {themed ? (
+              ) : (
+                <text className="map-land" x={x + 10} y={y + 27}>
+                  {landLetter(skin, c.land)}
+                </text>
+              )}
+              {(wetter.has(id) || drier.has(id)) &&
+                (themed ? (
                   <SvgIcon
                     name={wetter.has(id) ? "wetter" : "drier"}
-                    x={x + S - (compact ? 29 : 57)}
+                    x={x + S - (compact ? 34 : 30)}
                     y={y + 8}
-                    size={20}
+                    size={compact ? 26 : 22}
                     color="var(--text)"
                   />
                 ) : (
-                  <text
-                    x={x + S - (compact ? 20 : 47)}
-                    y={y + 25}
-                    textAnchor="middle"
-                    style={{ fontSize: fontSize(15) }}
-                  >
+                  <text className="map-weather" x={x + S - 12} y={y + 27} textAnchor="end">
                     {wetter.has(id) ? "▲" : "▼"}
                   </text>
-                )}
-                {!compact && (
-                  <text
-                    x={x + S - 11}
-                    y={y + 24}
-                    textAnchor="end"
-                    style={{ fontSize: fontSize(14), fontWeight: 700 }}
-                  >
-                    {wetter.has(id) ? "+1" : "−1"}
+                ))}
+              {/* middle: water, the ideal level ringed */}
+              {drops}
+              {ideal !== null && (
+                <circle
+                  className="map-ideal"
+                  cx={x0 + (ideal - 1) * DROP_STEP + DROP_SIZE / 2}
+                  cy={dropY + DROP_SIZE * 0.58}
+                  r={DROP_SIZE * 0.68}
+                  style={{ stroke: kColour(ground!.k) }}
+                />
+              )}
+              {c.lost && (
+                <g className="map-lost">
+                  <line x1={x + 16} y1={y + 16} x2={x + S - 16} y2={y + S - 16} />
+                  <line x1={x + S - 16} y1={y + 16} x2={x + 16} y2={y + S - 16} />
+                </g>
+              )}
+              {c.bought && (
+                <rect
+                  className="map-bought"
+                  x={x + 4}
+                  y={y + 4}
+                  width={S - 8}
+                  height={S - 8}
+                  style={{ stroke: kColour("Pc") }}
+                />
+              )}
+              {/* bottom left: the viewer's knowledge */}
+              {knowledge}
+              {/* bottom right: what the viewer's uses do here, or what changed this round */}
+              {badge !== null && (
+                <g
+                  key={`${badge}-${fx?.preview ? "p" : "f"}`}
+                  className={`map-badge${fx ? (fx.preview ? " preview" : " mine") : " change"}`}
+                  style={
+                    fx
+                      ? { ["--k" as string]: kColour(fx.power), ["--k-on" as string]: kOnColour(fx.power) }
+                      : undefined
+                  }
+                >
+                  <rect x={x + S - 44} y={y + S - 30} width={36} height={22} />
+                  <text x={x + S - 26} y={y + S - 14} textAnchor="middle">
+                    {badge}
                   </text>
-                )}
-              </g>
-            )}
-            {ground?.ground[id] && (
-              <text
-                className="map-layer"
-                x={x + 42}
-                y={y + 25}
-                textAnchor="middle"
-                style={{ fontSize: fontSize(17), fill: kColour(ground.k) }}
-              >
-                {groundLetter(skin, ground.ground[id]!)}
-              </text>
-            )}
-            {sites?.sites.includes(id) && (
-              <text
-                className="map-layer"
-                x={x + 46 + (ground ? 20 : 0)}
-                y={y + 27}
-                textAnchor="middle"
-                style={{ fontSize: fontSize(24), fill: kColour(sites.k) }}
-              >
-                ◎
-              </text>
-            )}
-            {/* middle: water */}
-            {drops}
-            {ideal !== null && !compact && (
-              <g className="map-ideal" style={{ fill: kColour(ground!.k) }}>
-                <path d={`M ${x + (S - 5 * 21) / 2 + (ideal - 1) * 21 + 10.5} ${dropY + 22} l -6 8 h 12 z`} />
-              </g>
-            )}
-            {c.lost && (
-              <g className="map-lost">
-                <line x1={x + 14} y1={y + 14} x2={x + S - 14} y2={y + S - 14} />
-                <line x1={x + S - 14} y1={y + 14} x2={x + 14} y2={y + S - 14} />
-              </g>
-            )}
-            {c.bought && (
-              <g className="map-bought" style={{ stroke: kColour("Pc") }}>
-                <rect x={x + 5} y={y + 5} width={S - 10} height={S - 10} rx={9} />
-              </g>
-            )}
-            {/* the level as a number (and where it is heading / where it came from) */}
-            {!compact && (
-              <text className="map-num" x={x + 9} y={y + 82} style={{ fontSize: fontSize(15) }}>
-                {ch ? (
-                  <>
-                    <tspan className="faint">{ch.from.water}→</tspan>
-                    {c.water}
-                  </>
-                ) : f && f.next !== f.now ? (
-                  <>
-                    {c.water}
-                    <tspan className="map-num-next">→{f.next}</tspan>
-                  </>
-                ) : (
-                  c.water
-                )}
-                {c.bought && <tspan style={{ fill: kColour("Pc") }}> ◆</tspan>}
-              </text>
-            )}
-            {habitat && (habitat.habitat[id] ?? 0) > 0 && (
-              <text
-                className="map-layer"
-                x={x + S - 9}
-                y={y + 82}
-                textAnchor="end"
-                style={{ fontSize: fontSize(compact ? 18 : 14), fill: kColour(habitat.k) }}
-              >
-                {"●".repeat(habitat.habitat[id] ?? 0)}
-              </text>
-            )}
-            {/* bottom: one chip per power */}
-            {chipsFor &&
-              !compact &&
-              P_ORDER.map((p, i) => {
-                const cx = x + 6 + i * 27;
-                const cy = y + 90;
-                const mine = p === chipsFor;
-                const reaches = powerReaches(p, c);
-                const prop = proposed.get(id)?.has(p) ?? false;
-                if (mine) {
-                  if (myText === null)
-                    return reaches ? (
-                      <rect
-                        key={p}
-                        className="map-chip mine-idle"
-                        x={cx}
-                        y={cy}
-                        width={25}
-                        height={23}
-                        rx={6}
-                        style={{ stroke: kColour(p) }}
-                      />
-                    ) : null;
-                  return (
-                    <g key={p} className="map-chip mine">
-                      <rect
-                        x={cx}
-                        y={cy}
-                        width={25}
-                        height={23}
-                        rx={6}
-                        style={{ fill: kColour(p), stroke: kColour(p) }}
-                      />
-                      <text
-                        x={cx + 12.5}
-                        y={cy + 17}
-                        textAnchor="middle"
-                        style={{ fontSize: fontSize(myText.length > 2 ? 11 : 14), fill: kOnColour(p) }}
-                      >
-                        {myText}
-                      </text>
-                    </g>
-                  );
-                }
-                if (!reaches && !prop) return null;
-                return (
-                  <g key={p} className={`map-chip other${prop ? " proposed" : ""}`}>
-                    <rect
-                      x={cx}
-                      y={cy}
-                      width={25}
-                      height={23}
-                      rx={6}
-                      style={prop ? { fill: `url(#${hatchId(p)})`, stroke: kColour(p) } : undefined}
-                    />
-                    <text x={cx + 12.5} y={cy + 17} textAnchor="middle" style={{ fontSize: fontSize(14) }}>
-                      ?
-                    </text>
-                  </g>
-                );
-              })}
-          </g>
-        )}
+                </g>
+              )}
+            </g>
+          )}
+        </g>
       </g>
     );
   };
 
   return (
-    <div className="map-wrap">
+    <div className={`map-wrap${blocked ? " blocked" : ""}`}>
       <svg
         ref={svgRef}
         viewBox={vb.join(" ")}
@@ -861,24 +742,8 @@ export function MapView(props: MapViewProps) {
         role="img"
         aria-label={`Map: ${cols} × ${rows} cells in four provinces`}
       >
-        <defs>
-          {P_ORDER.map((p) => (
-            <pattern
-              key={p}
-              id={hatchId(p)}
-              patternUnits="userSpaceOnUse"
-              width={8}
-              height={8}
-              patternTransform="rotate(45)"
-            >
-              <rect width={8} height={8} style={{ fill: "var(--panel)" }} />
-              <rect width={3} height={8} style={{ fill: kColour(p) }} />
-            </pattern>
-          ))}
-        </defs>
-
         {showAxes && (
-          <g className="map-axis" style={{ fontSize: fontSize(20) }}>
+          <g className="map-axis">
             {Array.from({ length: cols }, (_, col) => columnLetter(col)).map((letter, col) => (
               <text key={letter} x={geo.x(col) + S / 2} y={AXIS - 10} textAnchor="middle">
                 {letter}
@@ -896,44 +761,41 @@ export function MapView(props: MapViewProps) {
         <g pointerEvents="none">
           {PROVINCES.map((p) => {
             const b = provinceBox(p);
-            const rule = rules?.[p];
             return (
               <rect
                 key={p}
-                className={`map-province-frame ${rule ?? ""}`}
+                className="map-province-frame"
                 x={b.x0 - 7}
                 y={b.y0 - 7}
                 width={b.x1 - b.x0 + 14}
                 height={b.y1 - b.y0 + 14}
-                rx={16}
               />
             );
           })}
         </g>
 
-        {all.map(({ id }) => drawCell(id))}
+        {all.map(drawCell)}
 
-        {/* provinces: banner with the standing rule (northern ones above the map, southern ones below) */}
+        {/* provinces: a banner with the standing rule (northern ones above the map, southern ones below) */}
         <g pointerEvents="none">
           {PROVINCES.map((p) => {
             const b = provinceBox(p);
             const rule = rules?.[p];
-            const north = p.startsWith("N");
-            const yy = north ? b.y0 - 40 : b.y1 + 12;
-            const label = compact ? p : `${provinceName(skin, p)}`;
+            const yy = p.startsWith("N") ? b.y0 - 40 : b.y1 + 12;
+            const effect = rule === "drain" ? " −1" : rule === "letin" ? " +1" : " ±0";
             const ruleText = rule
-              ? `${RULE_GLYPH[rule]} ${compact ? "" : ruleName(skin, rule).toUpperCase()}`
+              ? compact
+                ? RULE_GLYPH[rule]
+                : `${RULE_GLYPH[rule]} ${ruleName(skin, rule)}${effect}`
               : "";
-            const effect =
-              rule && !compact ? (rule === "drain" ? " −1" : rule === "letin" ? " +1" : " ±0") : "";
-            const ruleW = rule ? (compact ? 34 : 18 + (ruleText.length + effect.length) * 10) : 0;
-            // the rule's pill sits at the right end of the province; rules proposed or planned for it to its left
+            const ruleW = rule ? (compact ? 34 : 22 + ruleText.length * 9) : 0;
+            // the standing rule sits at the right end of the province; rules proposed or planned for it to its left
             const ruleX = b.x1 + 4 - ruleW;
             let px = ruleX - 6;
             return (
               <g key={p} className="map-province">
-                <text x={b.x0 - 2} y={yy + 21} style={{ fontSize: fontSize(compact ? 22 : 17) }}>
-                  <tspan className="map-province-id">{label}</tspan>
+                <text x={b.x0 - 4} y={yy + 21} className="map-province-name">
+                  {compact ? p : provinceName(skin, p)}
                 </text>
                 {rule && (
                   <g
@@ -941,27 +803,20 @@ export function MapView(props: MapViewProps) {
                     data-rule={rule}
                     style={{ ["--rule" as string]: rule === "hold" ? "var(--muted)" : kColour("Pa") }}
                   >
-                    <rect x={ruleX} y={yy} width={ruleW} height={30} rx={15} />
-                    <text
-                      x={ruleX + ruleW / 2}
-                      y={yy + 21}
-                      textAnchor="middle"
-                      textLength={ruleW - 16}
-                      lengthAdjust="spacingAndGlyphs"
-                      style={{ fontSize: fontSize(compact ? 18 : 15) }}
-                    >
+                    <rect x={ruleX} y={yy} width={ruleW} height={30} />
+                    <text x={ruleX + ruleW / 2} y={yy + 21} textAnchor="middle">
                       {ruleText}
-                      {effect}
                     </text>
                   </g>
                 )}
                 {!compact &&
                   (ruleUses.get(p) ?? []).map((u) => {
                     if (u.use.power !== "rule") return null;
-                    const t = `${u.label ? `${u.label} ` : ""}${RULE_GLYPH[u.use.rule]} ${ruleName(skin, u.use.rule)}`;
-                    const w = 26 + t.length * 9;
+                    const t = `${u.label ? `${u.label} · ` : ""}${RULE_GLYPH[u.use.rule]} ${ruleName(skin, u.use.rule)}`;
+                    const w = 22 + t.length * 8.5;
                     const x0 = px - w;
                     px = x0 - 6;
+                    const hollow = u.style === "proposal";
                     return (
                       <g key={`${u.style}-${u.label}-${u.use.rule}`} className={`map-rule-piece ${u.style}`}>
                         <rect
@@ -969,33 +824,17 @@ export function MapView(props: MapViewProps) {
                           y={yy + 2}
                           width={w}
                           height={26}
-                          rx={13}
                           style={{
-                            fill: u.style === "proposal" ? `url(#${hatchId("Pa")})` : kColour("Pa"),
+                            fill: hollow ? "var(--panel)" : kColour("Pa"),
                             stroke: kColour("Pa"),
-                            strokeWidth: stroke(u),
-                            strokeDasharray: dash(u),
+                            strokeWidth: strokeOf(u),
                           }}
-                        />
-                        <rect
-                          x={x0 + 4}
-                          y={yy + 5}
-                          width={w - 8}
-                          height={20}
-                          rx={10}
-                          style={{ fill: u.style === "proposal" ? "var(--panel)" : kColour("Pa") }}
                         />
                         <text
                           x={x0 + w / 2}
                           y={yy + 20}
                           textAnchor="middle"
-                          textLength={w - 18}
-                          lengthAdjust="spacingAndGlyphs"
-                          style={{
-                            fontSize: fontSize(13),
-                            fontWeight: 700,
-                            fill: u.style === "proposal" ? "var(--text)" : kOnColour("Pa"),
-                          }}
+                          style={{ fill: hollow ? "var(--text)" : kOnColour("Pa") }}
                         >
                           {t}
                         </text>
@@ -1025,15 +864,9 @@ export function MapView(props: MapViewProps) {
                     y={first[1] + 2}
                     width={last[0] + S - first[0] - 4}
                     height={last[1] + S - first[1] - 4}
-                    rx={12}
                   />
-                  <rect x={cx - 16} y={cy - 14} width={32} height={28} rx={8} className="map-trust-tag" />
-                  <text
-                    x={cx}
-                    y={cy + 7}
-                    textAnchor="middle"
-                    style={{ fontSize: fontSize(18), fill: kColour(trust.k), stroke: "none" }}
-                  >
+                  <rect x={cx - 15} y={cy - 14} width={30} height={28} className="map-trust-tag" />
+                  <text x={cx} y={cy + 7} textAnchor="middle" style={{ fill: kColour(trust.k) }}>
                     {sk.trust[level].charAt(0).toUpperCase()}
                   </text>
                 </g>
@@ -1044,66 +877,49 @@ export function MapView(props: MapViewProps) {
 
         <g pointerEvents="none">{pieces}</g>
 
+        {/* the rest of the board dims while tiles are lifted (a veil with holes where they are) */}
+        {lit.size > 0 && (
+          <g pointerEvents="none">
+            <mask id={maskId}>
+              <rect x={0} y={0} width={geo.width} height={geo.height} fill="white" />
+              {[...lit.keys()].map((id) => {
+                const p = xy(id);
+                return p ? (
+                  <rect
+                    key={id}
+                    x={p[0] - GAP / 2}
+                    y={p[1] - EDGE - GAP / 2}
+                    width={S + GAP}
+                    height={S + 2 * EDGE + GAP}
+                    fill="black"
+                  />
+                ) : null;
+              })}
+            </mask>
+            <rect
+              className="map-dim"
+              x={0}
+              y={0}
+              width={geo.width}
+              height={geo.height}
+              mask={`url(#${maskId})`}
+            />
+          </g>
+        )}
+
         <g pointerEvents="none">
-          {[...highlightSet].map((id) => {
-            const p = xy(id);
-            return p ? (
-              <rect
-                key={`hl-${id}`}
-                className="map-highlight"
-                x={p[0] - 3}
-                y={p[1] - 3}
-                width={S + 6}
-                height={S + 6}
-                rx={14}
-              />
-            ) : null;
-          })}
-          {[...pickSet].map((id) => {
-            const p = xy(id);
-            return p ? (
-              <rect
-                key={`pk-${id}`}
-                className="map-pick"
-                x={p[0] + 2}
-                y={p[1] + 2}
-                width={S - 4}
-                height={S - 4}
-                rx={11}
-              />
-            ) : null;
-          })}
-          {[...previewSet].map((id) => {
-            const p = xy(id);
-            return p ? (
-              <rect
-                key={`pv-${id}`}
-                className="map-preview"
-                x={p[0] - 2}
-                y={p[1] - 2}
-                width={S + 4}
-                height={S + 4}
-                rx={13}
-              />
-            ) : null;
-          })}
           {hoverMarkers.map((h) => {
             const p = xy(h.regionId);
             if (!p) return null;
             return (
               <rect
                 key={`hover-${h.seat}`}
+                className="map-presence"
                 x={p[0] - 3}
                 y={p[1] - 3}
                 width={S + 6}
                 height={S + 6}
-                rx={14}
-                fill="none"
                 style={{ stroke: seatColour(h.seat) }}
-                strokeWidth={3.5}
-                strokeDasharray="2 4"
-                strokeLinecap="round"
-                vectorEffect="non-scaling-stroke"
               />
             );
           })}
@@ -1111,39 +927,34 @@ export function MapView(props: MapViewProps) {
             (() => {
               const p = xy(selectedCell);
               return p ? (
-                <rect
-                  className="map-selected"
-                  x={p[0] - 5}
-                  y={p[1] - 5}
-                  width={S + 10}
-                  height={S + 10}
-                  rx={15}
-                />
+                <rect className="map-selected" x={p[0] - 5} y={p[1] - 5} width={S + 10} height={S + 10} />
               ) : null;
             })()}
         </g>
       </svg>
       {zoomable && (
-        <div className="map-controls">
-          <Button
-            iconOnly
-            icon="zoomIn"
-            title="Zoom in"
-            tip="Zoom in (or scroll on the map)"
-            onClick={() => zoomBy(1.4)}
-          />
-          <Button iconOnly icon="zoomOut" title="Zoom out" tip="Zoom out" onClick={() => zoomBy(1 / 1.4)} />
-          <Button
-            iconOnly
-            icon="zoomReset"
-            title="Reset view"
-            tip="Show the whole map again"
-            onClick={() => {
-              setVb(base);
-              emitView(base);
-            }}
-          />
-        </div>
+        <LineIcons>
+          <div className="map-controls">
+            <Button
+              iconOnly
+              icon="zoomIn"
+              title="Zoom in"
+              tip="Zoom in (or scroll on the map)"
+              onClick={() => zoomBy(1.4)}
+            />
+            <Button iconOnly icon="zoomOut" title="Zoom out" tip="Zoom out" onClick={() => zoomBy(1 / 1.4)} />
+            <Button
+              iconOnly
+              icon="zoomReset"
+              title="Reset view"
+              tip="Show the whole map again"
+              onClick={() => {
+                setVb(base);
+                emitView(base);
+              }}
+            />
+          </div>
+        </LineIcons>
       )}
     </div>
   );
@@ -1153,28 +964,18 @@ export function MapView(props: MapViewProps) {
 export function MapLegend({
   skin,
   layers = [],
-  chips = null,
+  effects = null,
 }: {
   skin: Skin | null;
   layers?: readonly LayerView[];
-  /** Explain the power chips and the forecast (the player's board, whose power this is). */
-  chips?: PLabel | null;
+  /** Explain the effect badge (the play screen: the viewer's power). */
+  effects?: PLabel | null;
 }) {
   const sk = skinOr(skin);
   const themed = sk.mapIcons !== "plain";
-  const drop = (cls: string) =>
-    themed ? (
-      <svg width="1.1em" height="1.1em" viewBox="0 0 20 20" aria-hidden className="legend-icon">
-        <path className={`map-drop ${cls}`} d={DROP} />
-      </svg>
-    ) : (
-      <svg width="1.1em" height="1.1em" viewBox="0 0 20 20" aria-hidden className="legend-icon">
-        <circle className={`map-drop ${cls}`} cx={10} cy={11} r={8} />
-      </svg>
-    );
   const icon = (name: IconName, letter: string) =>
     themed ? (
-      <svg width="1.3em" height="1.3em" viewBox="0 0 24 24" aria-hidden className="legend-icon">
+      <svg width="1.2em" height="1.2em" viewBox="0 0 24 24" aria-hidden className="legend-icon">
         <SvgIcon name={name} x={0} y={0} size={24} />
       </svg>
     ) : (
@@ -1182,56 +983,73 @@ export function MapLegend({
     );
   return (
     <div className="legend">
-      <span data-tip={`A ${sk.land.farm.toLowerCase()} cell`}>
+      <span>
         <span className="map-sw" style={{ background: "var(--land-farm)" }}>
           {icon("farm", landLetter(skin, "farm"))}
         </span>
         {sk.land.farm}
       </span>
-      <span data-tip={`A ${sk.land.nature.toLowerCase()} cell`}>
+      <span>
         <span className="map-sw" style={{ background: "var(--land-nature)" }}>
           {icon("nature", landLetter(skin, "nature"))}
         </span>
         {sk.land.nature}
       </span>
-      <span data-tip="One droplet per level (1–5); the small number is the level">
-        {drop("full")}
-        {sk.terms.water} 1–5
+      <span data-tip="One droplet per level, 1 to 5">
+        <svg width="1em" height="1em" viewBox="0 0 20 20" aria-hidden className="legend-icon">
+          {themed ? (
+            <path className="map-drop full" d={DROP} />
+          ) : (
+            <circle className="map-drop full" cx={10} cy={11} r={8} />
+          )}
+        </svg>
+        1 {sk.terms.water.toLowerCase()} level
       </span>
-      {chips && (
-        <span data-tip="Where the level is heading by the end of the round, from the weather, the standing rule and your own plan">
-          {drop("empty coming")} coming {drop("full leaving")} leaving
-        </span>
-      )}
-      <span data-tip={`This round's weather: ${sk.terms.wetter} (+1) or ${sk.terms.drier} (−1)`}>
-        {icon("wetter", "▲")} +1 {icon("drier", "▼")} −1
+      <span>
+        {icon("wetter", "▲")} {sk.terms.wetter} +1
       </span>
-      <span data-tip={`◆ ${sk.terms.bought} · ✕ ${sk.terms.lost}`}>
-        ◆ {sk.terms.bought} · ✕ {sk.terms.lost}
+      <span>
+        {icon("drier", "▼")} {sk.terms.drier} −1
       </span>
-      {chips && (
-        <span data-tip="The four chips at the bottom of a cell, one per role: yours shows what your plan does there; the others are unknown (?) until the round ends, hatched when someone proposed a use there">
-          <span
-            className="legend-chip mine"
-            style={{ background: kColour(chips), borderColor: kColour(chips), color: kOnColour(chips) }}
-          >
+      <span>
+        <span className="legend-frame" style={{ borderColor: kColour("Pc") }} /> {sk.terms.bought}
+      </span>
+      <span>
+        <span className="t-danger">✕</span> {sk.terms.lost}
+      </span>
+      {effects && (
+        <span data-tip="What your planned uses do to a cell by the end of the round (? if the farm may not follow)">
+          <span className="legend-badge" style={{ background: kColour(effects), color: kOnColour(effects) }}>
             −1
-          </span>{" "}
-          yours <span className="legend-chip">?</span> others
+          </span>
+          your uses
         </span>
       )}
-      {layers.map((l) => (
-        <span key={l.k} style={{ color: kColour(l.k) }} data-tip={sk.layers[l.k].description}>
-          {l.layer === "ground"
-            ? "P/C/S ▲ideal"
-            : l.layer === "sites"
-              ? "◎"
-              : l.layer === "habitat"
-                ? "●"
-                : "▢ H/M/L"}{" "}
-          {layerName(skin, l.k)}
-        </span>
-      ))}
+      {layers.map((l) => {
+        const colour = kColour(l.k);
+        const swatch = (children: ReactNode) => (
+          <svg width="1.1em" height="1.1em" viewBox="0 0 20 20" aria-hidden className="legend-icon">
+            {children}
+          </svg>
+        );
+        return (
+          <span key={l.k} data-tip={sk.layers[l.k].description}>
+            <span className="strong" style={{ color: colour }}>
+              {l.layer === "ground" && (
+                <>
+                  {(["peat", "clay", "sand"] as const).map((g) => groundLetter(skin, g)).join(" ")}{" "}
+                  {swatch(<circle className="map-ideal" cx={10} cy={10} r={7} style={{ stroke: colour }} />)}
+                </>
+              )}
+              {l.layer === "sites" && swatch(<SiteMark x={10} y={10} colour={colour} />)}
+              {l.layer === "habitat" && "●●●"}
+              {l.layer === "trust" && "H M L"}
+            </span>
+            {layerName(skin, l.k)}
+            {l.layer === "ground" && " (ringed: the ideal level)"}
+          </span>
+        );
+      })}
     </div>
   );
 }

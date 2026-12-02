@@ -386,7 +386,7 @@ export function LabelsEditor({
 /**
  * A seat's microphone in the seats table: recording state, level, upload backlog (`↑ n`), age of
  * the last stored chunk (warn when stale while recording), audio stored so far and, during
- * onboarding, the mic check status. Static: nothing animates (AESTHETIC-RULES § 8.1).
+ * onboarding, the mic check status. Static: nothing animates (UI-RULES § 11.9).
  */
 function MicColumn({
   st,
@@ -429,8 +429,7 @@ function MicColumn({
             className={`row nowrap gap-1 ${pendingWarn ? "t-warn" : "muted"}`}
             data-tip={`Upload backlog: ${plural(pending, "chunk")} (about ${pending * AUDIO_CHUNK_SECONDS} s of audio) recorded but not yet on the server${pendingWarn ? ". Growing or large: check this browser's network connection" : ""}`}
           >
-            <Icon name="upload" />
-            <span className="only-game">↑</span> {pending}
+            <Icon name="upload" /> {pending}
           </span>
         )}
         {age.ageMs !== null && (

@@ -169,7 +169,7 @@ export function App({ conn }: { conn: FacilitatorConnection }) {
       </main>
 
       <footer className="statusbar">
-        <span className="seg conn-flicker" key={fs.connected ? "on" : "off"}>
+        <span className="seg">
           <strong className={fs.connected ? "t-live" : "t-danger"}>
             <Icon name={fs.connected ? "connected" : "disconnected"} />{" "}
             {fs.connected ? "Online" : "Offline, reconnecting"}

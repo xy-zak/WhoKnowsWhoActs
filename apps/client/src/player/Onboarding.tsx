@@ -262,7 +262,7 @@ export function DeclinedScreen() {
     <Centered title="Thank you" icon="info">
       <h1>You chose not to take part</h1>
       <p>No game or interaction data will be collected from you.</p>
-      <p className="muted cursor">Please let the facilitator know</p>
+      <p className="muted">Please let the facilitator know</p>
     </Centered>
   );
 }

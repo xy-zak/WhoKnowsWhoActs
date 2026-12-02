@@ -3,6 +3,7 @@ import {
   Activity,
   AntennaSignal,
   Archive,
+  Book,
   Check,
   CheckCircle,
   Clock,
@@ -32,6 +33,7 @@ import {
   Key,
   Label,
   Leaf,
+  LightBulb,
   List,
   Lock,
   Map as MapIcon,
@@ -61,6 +63,7 @@ import {
   Settings,
   ShieldCheck,
   SkipNext,
+  StatsReport,
   SunLight,
   SystemRestart,
   TestTube,
@@ -79,7 +82,7 @@ import {
   Xmark,
   XmarkCircle,
 } from "iconoir-react";
-import type { ComponentType, SVGProps } from "react";
+import { type ComponentType, createContext, type ReactNode, type SVGProps, useContext } from "react";
 import { GLYPHS, type IconName, STATE_GLYPHS } from "./icons";
 
 type IconComponent = ComponentType<SVGProps<SVGSVGElement>>;
@@ -140,6 +143,9 @@ export const ICONS: Record<IconName, IconComponent> = {
   unknown: QuestionMark,
   health: Heart,
   score: Trophy,
+  knowledge: LightBulb,
+  legend: Book,
+  results: StatsReport,
   zoomIn: Plus,
   zoomOut: Minus,
   zoomReset: Expand,
@@ -169,35 +175,48 @@ export const ICONS: Record<IconName, IconComponent> = {
   display: Accessibility,
 };
 
+/** Which icons a part of the page shows: Allo's glyphs (the default) or the Iconoir line icons. */
+const LineIconContext = createContext(false);
+
 /**
- * Icon sizes: 16 inline (default), 20 buttons/headers, 24 popup titles. Stroke is always 1.5.
- * Renders the Iconoir icon for the play screen's look and, when the concept has one, the Allo glyph
- * for the harness look; the stylesheet shows only the one the look uses (ui/log.css).
+ * The play screen (and the board's own controls) show the Iconoir line icons: the game needs more
+ * pictures than Allo has glyphs. Everything inside this provider does; portals (popups, tooltips)
+ * opened from inside it too.
  */
-export function Icon({ name, size = 16, label }: { name: IconName; size?: 16 | 20 | 24; label?: string }) {
-  const C = ICONS[name];
+export function LineIcons({ children }: { children: ReactNode }) {
+  return <LineIconContext.Provider value={true}>{children}</LineIconContext.Provider>;
+}
+
+/**
+ * A concept's icon (docs/UI-RULES.md § 6). Inside <LineIcons>: its Iconoir icon, `size` px at a
+ * 16 px root (in rem, so it grows with the text), stroke 1.5. Elsewhere: its Allo glyph, set like the
+ * text around it, or nothing when Allo has none (the word carries the meaning), unless `fallback`
+ * asks for the line icon then (an icon-only button must show something).
+ */
+export function Icon({
+  name,
+  size = 16,
+  label,
+  fallback = false,
+}: {
+  name: IconName;
+  size?: 16 | 20 | 24;
+  label?: string;
+  fallback?: boolean;
+}) {
+  const line = useContext(LineIconContext);
   const glyph = GLYPHS[name];
   const a11y = label ? { role: "img" as const, "aria-label": label } : { "aria-hidden": true as const };
-  return (
-    <>
-      <C
-        width={size}
-        height={size}
-        style={{
-          width: `calc(${size}px * var(--icon-scale, 1))`,
-          height: `calc(${size}px * var(--icon-scale, 1))`,
-        }}
-        strokeWidth={1.5}
-        className="icon"
-        {...a11y}
-      />
-      {glyph && (
-        <span className={STATE_GLYPHS.has(name) ? "gicon gicon-state" : "gicon"} {...a11y}>
-          {glyph}
-        </span>
-      )}
-    </>
-  );
+  if (!line && glyph)
+    return (
+      <span className={STATE_GLYPHS.has(name) ? "gicon gicon-state" : "gicon"} {...a11y}>
+        {glyph}
+      </span>
+    );
+  if (!line && !fallback) return null;
+  const C = ICONS[name];
+  const side = `${size / 16}rem`;
+  return <C width={side} height={side} strokeWidth={1.5} className="icon" {...a11y} />;
 }
 
 /**

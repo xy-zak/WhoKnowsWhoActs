@@ -1,11 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 
 /**
- * Motion (docs/AESTHETIC-RULES.md § 9). The facilitator is in the harness look: screens and popups
- * fade in, hovered things round off (Allo's ROND axis), and there are no CRT effects (no scanlines,
- * glow or CRT keyframes). With reduced motion, nothing animates or transitions at all.
+ * Motion (docs/UI-RULES.md § 14): screens and popups fade in, hovered things round off (Allo's ROND
+ * axis), and nothing glows. With reduced motion, nothing animates or transitions at all.
  */
-const scanlines = (page: Page) => page.evaluate(() => getComputedStyle(document.body, "::after").content);
 const style = (page: Page, sel: string) =>
   page
     .locator(sel)
@@ -19,16 +17,11 @@ const style = (page: Page, sel: string) =>
       };
     });
 
-test("with motion allowed: the harness look fades screens and popups in, without CRT effects", async ({
-  page,
-}) => {
+test("with motion allowed: screens and popups fade in, hovered things round off", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/facilitator");
   await page.waitForSelector(".acc-step.current");
-  const root = await page.evaluate(() => ({ ...document.documentElement.dataset }));
-  expect(root).toMatchObject({ crt: "on", ui: "log" });
-  expect(await scanlines(page)).toBe("none");
-  expect((await style(page, "main.screen-switch")).animation).toBe("log-in");
+  expect((await style(page, "main.screen-switch")).animation).toBe("fade-in");
   const glow = await page.locator(".tab.active").evaluate((el) => getComputedStyle(el).textShadow);
   expect(glow).toBe("none");
   // roundness is the motion: a hovered tab rounds off, and the change is a transition
@@ -45,7 +38,7 @@ test("with motion allowed: the harness look fades screens and popups in, without
     .toContain('"ROND" 100');
   await page.keyboard.press("?");
   await page.waitForSelector(".popup");
-  expect((await style(page, ".popup")).animation).toBe("log-pop");
+  expect((await style(page, ".popup")).animation).toBe("pop-in");
 });
 
 test("reduced motion disables every animation and transition", async ({ page }) => {

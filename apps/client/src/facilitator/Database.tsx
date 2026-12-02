@@ -295,7 +295,7 @@ export function Database({
                   ) : (
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="quiet"
                       icon="voice"
                       tip={
                         s.audioTracks
@@ -557,7 +557,7 @@ function CardsPopup({
         One A6 PDF per participant ({sessionId}). Print each and hand it to the participant of that seat. The
         PDFs contain the participant code: delete the downloaded files after printing.
       </p>
-      {seats === null && <span className="muted cursor">Loading</span>}
+      {seats === null && <span className="muted">Loading</span>}
       {seats?.length === 0 && <span className="faint">No seat has a participant code in this session.</span>}
       {seats && <TakedownCardList conn={conn} sessionId={sessionId} seats={seats} />}
     </Popup>

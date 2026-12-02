@@ -271,7 +271,7 @@ export function AudioPopup({
       done
     >
       <div className="col gap-3">
-        {!view && !loadError && <span className="muted cursor">Loading</span>}
+        {!view && !loadError && <span className="muted">Loading</span>}
         <ErrorText text={loadError} />
         {view && (
           <>

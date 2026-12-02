@@ -1,28 +1,31 @@
 import { expect, type Page, test } from "@playwright/test";
 
 /**
- * One fixed display on every page: light colours, Allo (JetBrains Mono on the play screen), small
- * text, animations on. There are no display options to choose from.
+ * One look on every page (docs/UI-RULES.md): light colours, Allo on the design log's root size,
+ * no display settings and no switches on <html>.
  */
 const root = (page: Page) =>
   page.evaluate(() => ({ ...document.documentElement.dataset }) as Record<string, string>);
 const bodyStyle = (page: Page) =>
   page.evaluate(() => {
     const cs = getComputedStyle(document.body);
-    return { size: cs.fontSize, family: cs.fontFamily };
+    return { size: cs.fontSize, family: cs.fontFamily, background: cs.backgroundColor };
   });
-const FIXED = { theme: "latte", font: "standard", scale: "small", crt: "on", ui: "log" };
 
-test("facilitator: the fixed display, no display settings or their shortcuts", async ({ page }) => {
+async function expectTheLook(page: Page) {
+  expect(await root(page)).toEqual({});
+  const body = await bodyStyle(page);
+  // Allo on the design log's root size (16 px at this window size), on the white page
+  expect(body).toMatchObject({ size: "16px", background: "rgb(255, 255, 255)" });
+  expect(body.family).toContain("Allo");
+}
+
+test("facilitator: the one look, no display settings or their shortcuts", async ({ page }) => {
   await page.goto("/facilitator");
   await page.waitForSelector(".acc-step.current");
-  expect(await root(page)).toMatchObject(FIXED);
-  // the harness look: Allo on the design log's root size (16 px at this window size)
-  expect(await bodyStyle(page)).toMatchObject({ size: "16px" });
-  expect((await bodyStyle(page)).family).toContain("Allo");
-
+  await expectTheLook(page);
   for (const key of ["d", "t", "f", "s", "a"]) await page.keyboard.press(key);
-  expect(await root(page)).toMatchObject(FIXED);
+  expect(await root(page)).toEqual({});
   await expect(page.locator(".popup")).toHaveCount(0);
   await expect(page.getByText(/Display settings/)).toHaveCount(0);
 });
@@ -38,14 +41,14 @@ test("facilitator: the title page sits above the setup and its button goes there
   await expect(page.locator(".wayfinder")).toBeInViewport();
 });
 
-test("welcome and player pages: the fixed display, no Display button", async ({ page }) => {
+test("welcome and player pages: the one look, no Display button", async ({ page }) => {
   await page.goto("/landing");
   await expect(page.getByRole("heading", { name: "Who Knows, Who Acts?" })).toBeVisible();
-  expect(await root(page)).toMatchObject(FIXED);
+  await expectTheLook(page);
   await expect(page.getByRole("button", { name: /Display/ })).toHaveCount(0);
 
   await page.goto("/");
   await expect(page.getByText("Waiting for the facilitator to assign a seat")).toBeVisible();
-  expect(await root(page)).toMatchObject(FIXED);
+  await expectTheLook(page);
   await expect(page.getByRole("button", { name: /Display/ })).toHaveCount(0);
 });

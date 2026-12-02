@@ -139,7 +139,7 @@ describe("meterValue", () => {
   });
 });
 
-describe("recording states (AESTHETIC-RULES § 8.1)", () => {
+describe("recording states (UI-RULES § 11.9)", () => {
   it("describes every state", () => {
     for (const s of REC_STATES) {
       const m = REC_STATE_META[s];
@@ -174,7 +174,7 @@ describe("recording states (AESTHETIC-RULES § 8.1)", () => {
     const expected = [...MIC_LEVEL_STATES.filter((s) => s !== "idle"), "off", "skipped"];
     expect([...REC_STATES].sort()).toEqual(expected.sort());
   });
-  it("writes tag text in lower case (the tag style upper-cases it, except with OpenDyslexic)", () => {
+  it("writes tag text in lower case (the tag style upper-cases it)", () => {
     for (const s of REC_STATES) {
       expect(REC_STATE_META[s].text, s).toBe(REC_STATE_META[s].text.toLowerCase());
       expect(REC_STATE_META[s].short, s).toBe(REC_STATE_META[s].short.toLowerCase());

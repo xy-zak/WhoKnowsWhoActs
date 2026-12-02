@@ -1,8 +1,8 @@
 /**
- * Semantic icon table: every concept in the app has exactly ONE Iconoir icon (the play screen's
- * terminal look) and at most one Allo glyph (the harness look, GLYPHS below). Components never
- * import iconoir-react directly; they use <Icon name="…"/>, which shows whichever the look uses.
- * docs/AESTHETIC-RULES.md § 5 (icons in both looks) is generated from these tables.
+ * Semantic icon table: every concept in the app has exactly ONE Iconoir icon (the play screen and
+ * the board's controls, inside <LineIcons>) and at most one Allo glyph (everywhere else, GLYPHS
+ * below). Components never import iconoir-react directly; they use <Icon name="…"/>, which shows
+ * whichever the part of the page uses. docs/UI-RULES.md § 6 is generated from these tables.
  */
 export const ICON_TABLE = {
   // navigation & structure
@@ -73,6 +73,9 @@ export const ICON_TABLE = {
   unknown: { iconoir: "QuestionMark", meaning: "Not known yet: what another player will do" },
   health: { iconoir: "Heart", meaning: "System health: the shared score" },
   score: { iconoir: "Trophy", meaning: "A private score" },
+  knowledge: { iconoir: "LightBulb", meaning: "A player's knowledge layer (their card in the hand)" },
+  legend: { iconoir: "Book", meaning: "The key to the board's symbols" },
+  results: { iconoir: "StatsReport", meaning: "A round's results" },
   zoomIn: { iconoir: "Plus", meaning: "Zoom in" },
   zoomOut: { iconoir: "Minus", meaning: "Zoom out" },
   zoomReset: { iconoir: "Expand", meaning: "Reset map view" },
@@ -117,11 +120,6 @@ export const ICON_TABLE = {
 
 export type IconName = keyof typeof ICON_TABLE;
 
-/**
- * The harness look's icons: Allo's own glyphs, set like the text around them. Only the concepts
- * Allo has a glyph for get one; every other icon is left out there, and its word carries the
- * meaning (the map's own controls keep their line icons in both looks).
- */
 /** Glyphs that mark a state (● ○): shown in status tags, never on a button. */
 export const STATE_GLYPHS: ReadonlySet<IconName> = new Set([
   "connected",
@@ -132,6 +130,10 @@ export const STATE_GLYPHS: ReadonlySet<IconName> = new Set([
   "microphoneOff",
 ]);
 
+/**
+ * Allo's own glyphs, set like the text around them, outside <LineIcons>. Only the concepts Allo
+ * has a glyph for get one; elsewhere the word carries the meaning.
+ */
 export const GLYPHS: Partial<Record<IconName, string>> = {
   next: "→",
   back: "←",

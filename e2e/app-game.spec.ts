@@ -60,7 +60,7 @@ test("full session: setup → one player browser + three bots → both setups �
     await onboard(p);
     // Setup 1 (aligned): seat 1 is the water board and sees the ground types, the layer of its own power
     await startRound(fac);
-    await expect(p.getByTestId("stage")).toHaveText("Setup 1 · round 1/1");
+    await expect(p.getByTestId("stage")).toHaveText("Setup 1 · round 1 of 1");
     await expect(p.getByTestId("stage-notice")).toContainText("Ground types");
     await planUse(p, "B2", { rule: "Drain" });
     await proposeUse(p, "E5", { rule: "Let in" });
@@ -69,15 +69,14 @@ test("full session: setup → one player browser + three bots → both setups �
     await expect(p.getByTestId("slot-1")).toContainText("Drain North-west");
     await expect(p.getByTestId("slot-2")).toContainText("Let in South-east");
     await lockIn(p);
-    // the bots lock in too: the round resolves and the summary opens, with the end of Setup 1
-    await expect(p.getByText("Setup 1 · round 1 complete")).toBeVisible({ timeout: 30_000 });
+    // the bots lock in too: the round resolves and the mat shows its results, with the end of Setup 1
+    await expect(p.getByText("Round 1 results")).toBeVisible({ timeout: 30_000 });
     await expect(p.getByTestId("stage-result")).toContainText("Setup 1 is over");
-    await p.getByRole("button", { name: "Look at the map" }).click();
     await expect(fac.getByText(/Result of Setup 1/)).toBeVisible();
 
     // Setup 2 (separated): a fresh map, and seat 1 now sees another layer
     await startRound(fac);
-    await expect(p.getByTestId("stage")).toHaveText("Setup 2 · round 1/1");
+    await expect(p.getByTestId("stage")).toHaveText("Setup 2 · round 1 of 1");
     await expect(p.getByTestId("stage-notice")).not.toContainText("Ground types");
     await planUse(p, "C3", { rule: "Hold" });
     await lockIn(p);

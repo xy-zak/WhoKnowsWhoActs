@@ -1,68 +1,27 @@
 import { table } from "@wkwa/shared";
 import { GLYPHS, ICON_TABLE, type IconName } from "./icons";
-import {
-  CONTRAST_PAIRS,
-  contrast,
-  LOG_CONTRAST_PAIRS,
-  LOG_THEMES,
-  LOG_TOKEN_DOCS,
-  THEMES,
-  TOKEN_DOCS,
-} from "./tokens";
+import { CONTRAST_PAIRS, contrast, TOKEN_DOCS, TOKENS } from "./tokens";
 
-/** Generated blocks for docs/AESTHETIC-RULES.md (pure data, no DOM). */
-export const AESTHETIC_BLOCKS: Record<string, () => string> = {
-  "aesthetic-log-tokens": () =>
+/** Generated blocks for docs/UI-RULES.md (pure data, no DOM). */
+export const UI_BLOCKS: Record<string, () => string> = {
+  "ui-tokens": () =>
     table(
-      ["Token", "Role", "Light", "Dark", "High contrast"],
-      LOG_TOKEN_DOCS.map((d) => [
-        `\`${d.token}\``,
-        d.role,
-        `\`${d.latte}\``,
-        `\`${d.mocha}\``,
-        `\`${d.contrast}\``,
-      ]),
+      ["Token", "Role", "Value (source)"],
+      TOKEN_DOCS.map((d) => [`\`${d.token}\``, d.role, `\`${d.value}\``]),
     ),
-  "aesthetic-log-contrast": () =>
+  "ui-contrast": () =>
     table(
-      ["Foreground", "Background", "Minimum", "Light", "Dark", "High contrast"],
-      [...CONTRAST_PAIRS, ...LOG_CONTRAST_PAIRS]
-        .filter(([fg]) => !fg.startsWith("k-"))
-        .map(([fg, bg, min]) => [
-          `\`--${fg}\``,
-          `\`--${bg}\``,
-          `${min}:1`,
-          ...(["latte", "mocha", "contrast"] as const).map(
-            (t) => `${contrast(LOG_THEMES[t][fg]!, LOG_THEMES[t][bg]!).toFixed(2)}:1`,
-          ),
-        ]),
-    ),
-  "aesthetic-tokens": () =>
-    table(
-      ["Token", "Role", "Latte (light)", "Mocha (dark)", "High contrast"],
-      TOKEN_DOCS.map((d) => [
-        `\`${d.token}\``,
-        d.role,
-        `\`${d.latte}\``,
-        `\`${d.mocha}\``,
-        `\`${d.contrast}\``,
-      ]),
-    ),
-  "aesthetic-contrast": () =>
-    table(
-      ["Foreground", "Background", "Minimum", "Latte", "Mocha", "High contrast"],
+      ["Foreground", "Background", "Minimum", "Ratio"],
       CONTRAST_PAIRS.map(([fg, bg, min]) => [
         `\`--${fg}\``,
         `\`--${bg}\``,
         `${min}:1`,
-        `${contrast(THEMES.latte[fg]!, THEMES.latte[bg]!).toFixed(2)}:1`,
-        `${contrast(THEMES.mocha[fg]!, THEMES.mocha[bg]!).toFixed(2)}:1`,
-        `${contrast(THEMES.contrast[fg]!, THEMES.contrast[bg]!).toFixed(2)}:1`,
+        `${contrast(TOKENS[fg]!, TOKENS[bg]!).toFixed(2)}:1`,
       ]),
     ),
-  "aesthetic-icons": () =>
+  "ui-icons": () =>
     table(
-      ["Name (`<Icon name>`)", "Glyph (harness)", "Iconoir icon (play screen)", "Used for"],
+      ["Name (`<Icon name>`)", "Glyph", "Line icon (Iconoir: play screen, board controls)", "Used for"],
       Object.entries(ICON_TABLE).map(([k, v]) => [
         `\`${k}\``,
         GLYPHS[k as IconName] ? `\`${GLYPHS[k as IconName]}\`` : "—",

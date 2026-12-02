@@ -353,57 +353,58 @@ export const recTag = (page: Page, state: string) => page.locator(`.rec-tag.rec-
 /** A cell of the map ("C3"). */
 export const cell = (page: Page, id: string) => page.locator(`g[data-cell="${id}"] rect.map-cell`).first();
 
-/** Options of a drafted use: the rule (water board), the line and advice (farm advisory), the second cell (nature fund). */
+/** Options of a use: the rule (water board), the line and advice (farm advisory), the second cell (nature fund). */
 export interface UseOpts {
   rule?: "Drain" | "Hold" | "Let in";
+  /** The campaign's line: /^row/ or /^column/ (the clicked cell picks which row or column). */
   line?: RegExp;
   advice?: string;
+  /** The parcel's other cell, right of or below `at`. */
   second?: string;
 }
 
-/** The popup that opens a new part of the game (a new map, the layer now held): "Got it". */
+/** The note that opens a new part of the game (a new map, the layer now held): "Got it". */
 export async function dismissStageIntro(page: Page) {
   const notice = page.getByTestId("stage-notice");
-  if (await notice.count())
-    await popupFoot(page)
-      .getByRole("button", { name: /Got it/ })
-      .click();
+  if (await notice.count()) await notice.getByRole("button", { name: /Got it/ }).click();
   await expect(notice).toHaveCount(0);
 }
 
-/** Click a cell, choose plan / propose in its card, set the options, confirm with Enter. */
-async function draft(page: Page, action: RegExp, at: string, o: UseOpts) {
+/** The action pool left of the board: choose plan or propose and the power's options (tiles), then click a cell. */
+async function place(page: Page, kind: "Plan" | "Propose", at: string, o: UseOpts) {
   await dismissStageIntro(page);
-  const card = page.getByTestId("cell-card");
-  if (await card.count()) await page.keyboard.press("Escape");
+  const pool = page.locator(".gm-pool");
+  const option = (name: RegExp) => pool.getByRole("radio", { name }).first().click();
+  await option(new RegExp(`^${kind}`));
+  if (o.rule) await option(new RegExp(`^${o.rule}$`));
+  if (o.line) await option(o.line.source.includes("row") ? /^Row$/ : /^Column$/);
+  if (o.advice) await option(new RegExp(`^${o.advice}$`));
+  if (o.second) await option(o.second[0] === at[0] ? /^Down$/ : /^Across$/);
   await cell(page, at).click();
-  await card.getByRole("button", { name: action }).click();
-  if (o.second) await cell(page, o.second).click();
-  const option = (text: string | RegExp) => card.locator(".tt-seg-btn", { hasText: text }).first().click();
-  if (o.rule) await option(new RegExp(`. ${o.rule}\\b`));
-  if (o.line) await option(o.line);
-  if (o.advice) await option(new RegExp(`. ${o.advice}$`));
-  await page.keyboard.press("Enter");
-  await expect(card).toHaveCount(0);
+  if (kind === "Propose") {
+    await expect(page.getByTestId("pending-proposal")).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("pending-proposal")).toHaveCount(0);
+  }
 }
 
 /** Plan the next empty use of the player's own power at cell `at` (with the power's options). */
-export const planUse = (page: Page, at: string, o: UseOpts = {}) => draft(page, /^Plan here/, at, o);
+export async function planUse(page: Page, at: string, o: UseOpts = {}) {
+  const planned = () => page.locator(".gm-slot.filled").count();
+  const before = await planned();
+  await place(page, "Plan", at, o);
+  await expect.poll(planned).toBe(before + 1);
+}
 
 /** Propose a use of the power the player's layer fits, at cell `at`. */
-export const proposeUse = (page: Page, at: string, o: UseOpts = {}) => draft(page, /^Propose for/, at, o);
+export const proposeUse = (page: Page, at: string, o: UseOpts = {}) => place(page, "Propose", at, o);
 
 /** Lock in (and confirm): the player's uses are final for the round. */
 export async function lockIn(page: Page) {
-  await page
-    .locator("aside")
-    .getByRole("button", { name: /^Lock in$/ })
-    .click();
-  await popupFoot(page)
-    .getByRole("button", { name: /^Lock in$/ })
-    .click();
+  await page.getByRole("button", { name: /^Lock in$/ }).click();
+  await page.getByRole("button", { name: /^Lock in now/ }).click();
   // locked in (or, when everyone else already was, the round has resolved at once)
-  await expect(page.locator("aside").getByRole("button", { name: /^Lock in$/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Lock in/ })).toHaveCount(0);
 }
 
 /* ─────────────────────────── facilitator: wrap-up, DATABASE ─────────────────────────── */

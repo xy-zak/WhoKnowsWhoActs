@@ -66,7 +66,7 @@ export interface ShotOpts {
   tip?: boolean;
   /** Leave the pointer where it is (default: moved to the top edge, so nothing is hovered). */
   keepMouse?: boolean;
-  /** Keep the fixed status bar and DISPLAY button in a crop (default: hidden). */
+  /** Keep the fixed status bar in a crop (default: hidden). */
   fixed?: boolean;
   /** Extra wait before the capture, e.g. after a theme change. */
   wait?: number;
