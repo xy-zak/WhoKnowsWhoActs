@@ -4,6 +4,24 @@ History of [ARCHITECTURE.md](../ARCHITECTURE.md). Newest first. How entries are 
 
 ## Unreleased
 
+### 2026-12-02 · (not yet committed) · Collapse line at 30 %
+
+- **Type:** Feature
+- **Change:** The glossary's *System health*: the collapse line is 30 %.
+- **Reason:** The rules changed (game design step AR-67).
+
+### 2026-12-02 · (not yet committed) · Water levels 0–5; dead cells; board checks
+
+- **Type:** Feature
+- **Change:** The glossary's *Cell*: water level 0–5, and lost means dead (at 0 once a round's uses have acted, farm or nature). The scenario check no longer refuses nature starting at 1.
+- **Reason:** The rules changed (game design steps AR-56 to AR-58).
+
+### 2026-12-02 · (not yet committed) · Uses drawn as chips; where their glyphs are
+
+- **Type:** Feature
+- **Change:** The client's `map/` row says the board draws every use and standing rule as a chip on each tile it acts on (no rule banners); adding a use's look now means a glyph in `map/roleLook.tsx` (`OPTION_LOOK`, `chipGlyph`).
+- **Reason:** `MapView.tsx` no longer draws each power's piece by hand; the generic chip row reads the use's reach and its glyph from `roleLook.tsx`.
+
 ### 2026-12-02 · `f455b71` · Crop advice and crop yield
 
 - **Type:** Feature

@@ -4,6 +4,84 @@ History of [UI-RULES.md](../UI-RULES.md). Newest first. How entries are written:
 
 ## Unreleased
 
+### 2026-12-02 · (not yet committed) · Proposals as rings until a tile lifts
+
+- **Type:** Feature
+- **Change:** § 20.2: on the play screen a tile's proposals are small rings in their power's colour at the top centre; when the tile lifts they open into outlined chips with their proposer, above the strip.
+- **Reason:** Proposals are not decided, so they stay out of the next round's strip and take little room (AR-71).
+
+### 2026-12-02 · (not yet committed) · The good levels as a band behind the droplets
+
+- **Type:** Feature
+- **Change:** § 20.2: the droplets sit in five fixed slots (a faint dot where a cell has none) on a pale band at the land's good levels (a farm on a crop: the crop's). The key explains the band.
+- **Reason:** Whether a cell counts for the farms bar or is doing well could only be worked out from the rules (AR-70).
+
+### 2026-12-02 · (not yet committed) · A grey ? for the other players
+
+- **Type:** Feature
+- **Change:** § 20.2: every next-round strip has a grey `?` chip before the weather: what the other players do, unknown until the round resolves and left out of the result. The key explains it.
+- **Reason:** So players remember to count on the others' uses when they read the result (AR-69).
+
+### 2026-12-02 · (not yet committed) · The play screen's tile: now over next
+
+- **Type:** Feature
+- **Change:** § 20.2: on the play screen a tile's top is the cell now (state badges top left, knowledge badges top right, droplets in the middle) and a strip at its foot is the next round: the rule, the player's own uses, the others, the weather, `→` and the result (orange at 0 next round, red if it dies). Between rounds the strip shows the last round's change (`4→3`). The chip row, the effect badge and the weather in the corner stay only on the facilitator's maps.
+- **Reason:** The tile mixed what is now with what is projected, and showed only the player's own share of the change (AR-68).
+
+### 2026-12-02 · (not yet committed) · Droplets show only the water
+
+- **Type:** Feature
+- **Change:** § 20.2: a tile's middle shows one droplet per level it has and nothing else: the ideal level's ring is gone (the ground badge now reads `P4`: the letter and its ideal level), and so are the ghost droplets of the player's own uses and of last round's losses; the effect chip at the bottom right says what the uses do.
+- **Reason:** In the design review the rings, empty rings and white droplets were hard to read, and the badges already said the same (game design step AR-65).
+
+### 2026-12-02 · (not yet committed) · Provinces closer together
+
+- **Type:** Feature
+- **Change:** § 20.2: provinces are 18 units apart instead of 42 (8 between tiles), each on a rounded panel; the board is smaller and the tiles larger in the same space.
+- **Reason:** The wide valleys between the provinces took space and split the board (AR-64).
+
+### 2026-12-02 · (not yet committed) · Rounded tiles with a firmer outline
+
+- **Type:** Feature
+- **Change:** § 20.2: tiles have rounded corners (10 units) and a 1.75 outline in a darker `--map-stroke`, as firm as their chips'; the province frames, the lifted reach's hole, the seat pointers and the selection are rounded to match.
+- **Reason:** To match the chips and badges on them (AR-63).
+
+### 2026-12-02 · (not yet committed) · Land by its tint, no land icon
+
+- **Type:** Feature
+- **Change:** § 3.5 and § 20.2: the farm and tree icons (and the `plain` skin's F and N) are gone; `--land-farm` (wheat) and `--land-nature` (green) are stronger and differ in lightness too. The power colours no longer have to reach 3:1 on the land (every mark is on a badge or chip), so those contrast pairs are replaced by the droplets', the weather badges' and their icons'. Generated: the token table.
+- **Reason:** The land icon took the top-left slot and repeated what the tint says (AR-62).
+
+### 2026-12-02 · (not yet committed) · Two shapes: round badges and rounded-square chips
+
+- **Type:** Feature
+- **Change:** § 20.2: every icon on a tile is a round badge (what the map says: the state `◆` and `▲` / `▼` filled in their power's colour at the top left, the weather forecast at the top right in new `--weather-wet` / `--weather-dry` badges, the player's knowledge at the bottom left, ringed in the layer's colour) or a rounded-square chip (what players do: uses, standing rules, the effect chip). The key shows the same badges.
+- **Reason:** The weather, the state and the knowledge marks were drawn in three other ways (AR-61).
+
+### 2026-12-02 · (not yet committed) · Dead cells hatched, no ✕
+
+- **Type:** Feature
+- **Change:** § 3.5 and § 20.2: a dead cell (farm or nature) fades, with everything on it, under a hatching of `--danger` strokes; the ✕ across lost nature is gone. The key shows a hatched swatch.
+- **Reason:** The ✕ stood out more than anything else on the board (AR-60); farms can now die too (GAME-RULES § 3).
+
+### 2026-12-02 · (not yet committed) · Every tile has the same slots; a cell's state after its land
+
+- **Type:** Feature
+- **Change:** § 20.2: the tile's slots are fixed: land and its state at the top left, weather at the top right, water in the middle, a row of chips below it, knowledge at the bottom left, the effect badge at the bottom right. Bought land is a `◆` in Pc's colour after the land (no frame round the tile), next to the crop glyph. A tile holds all it says: nothing is drawn between or round the tiles except the provinces' frames and names and the axes.
+- **Reason:** The board showed a cell's information in five different ways and in places outside the tile; one layout per tile makes every tile read the same way (game design step AR-53).
+
+### 2026-12-02 · (not yet committed) · Uses are chips on every tile they reach
+
+- **Type:** Feature
+- **Change:** § 3.5 and § 20.2: a use is no longer a token at the top of one tile, a fence across two or a pill by the province, but a chip in the row of every tile it acts on: a rule on its province's nine cells, a well on its cell (the pump) and the cells beside it (an arrow to the well), a parcel on both cells, a crop on the block's farms. A proposal is outlined and see-through, a planned use filled, a locked-in one ringed in ink; the label (slot, proposer) is inside the chip. Chips lift with their tiles.
+- **Reason:** The tokens sat on top of the weather icon, the fence and the pills were drawn outside the tiles, and a well's neighbours carried nothing of the well that acts on them (AR-54).
+
+### 2026-12-02 · (not yet committed) · The standing rule on its tiles, no banners
+
+- **Type:** Feature
+- **Change:** § 3.5 and § 20.2: a province's standing rule is a tinted chip with no border (`▼` Drain, `▲` Let in, in Pa's colour) on each of its tiles; Hold does nothing and has no chip. The banners above and below the map are gone, leaving only the provinces' names; the hand writes the pointed cell's province and rule.
+- **Reason:** The rule acts on every cell of its province, so each tile shows it where it acts, like every other use (AR-55).
+
 ### 2026-12-02 · `f455b71` · Crop advice on the board: tokens on the farms, yield squares, ▲✓ badges
 
 - **Type:** Feature

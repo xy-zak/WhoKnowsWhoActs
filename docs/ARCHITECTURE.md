@@ -68,13 +68,13 @@ Design principles:
 | **Condition** | How layers are paired with powers in a stage: *aligned* (every seat holds the layer of its own power) or *separated* (a fixed 4-cycle D1–D6: every layer fits another seat's power). Setup 1 and Setup 2 have one condition each; players never see which. |
 | **Scenario** | The set of boards one group plays: a practice board and two matched boards, A and B (`scenarios/<id>/`). |
 | **Board** | One board file: the starting map (land use and water level of every cell) and all four knowledge layers, plus the seed of its weather. |
-| **Cell** | One square of the map, e.g. `C3` (column C, row 3). Every cell has a public state: land use, water level 1–5, lost, bought. Four 3 × 3 *provinces* (`NW` … `SE`) each have a standing rule. |
+| **Cell** | One square of the map, e.g. `C3` (column C, row 3). Every cell has a public state: land use, water level 0–5, lost (dead: at 0 once a round's uses have acted, farm or nature), bought. Four 3 × 3 *provinces* (`NW` … `SE`) each have a standing rule. |
 | **Use (region)** | One use of a power, e.g. a well at `B2`. Its target is a text id that is the same in every skin: a province (`NW`), a cell (`C3`), a parcel (`C3+C4`) or a line (`row 3`, `col C`). Events, exports and the `action_draft` telemetry call the target the *region id*; hover and inspect telemetry name the cell. |
 | **Plan, lock in** | A seat *plans* uses of its power into its slots (2 per round by default) and changes them freely, then *locks in* (`DecisionMade` per use, then `SeatLockedIn`). A locked-in use is a *decision*. |
 | **Proposal** | A use of the power the proposer's layer fits, shown to everyone at once (`ProposalMade`). It changes nothing. |
 | **Game rules** | The rule set of a session (`let-in`): which uses are allowed, how a round resolves, the bars, system health and private points ([GAME-RULES.md](GAME-RULES.md)). |
 | **Resolution** | The result of one round, worked out once by the server when the round ends and recorded in `RoundResolved`: every change to the map and why, the bars, system health and every seat's points. |
-| **System health** | The lowest of three bars (groundwater, farms at a good level, nature alive). Checked against the collapse line (50 %) once, at the end of each stage. |
+| **System health** | The lowest of three bars (groundwater, farms at a good level, nature alive). Checked against the collapse line (30 %) once, at the end of each stage. |
 | **Skin** | Every name a player sees, and nothing else (`config/skins/<id>.json`): `water` (themed) or `abstract`. Chosen per session and recorded in `SessionCreated`. |
 | **Intent** | A request from a client: propose a use, plan a use into a slot, or lock in. It may be accepted or rejected. |
 | **Event** | An immutable record in the session log (`ProposalMade`, `RoundStarted`, …). |
@@ -223,7 +223,7 @@ flowchart TB
 | `apps/client/src/player/` | Player screens (waiting, onboarding with stepper: consent as an accordion of sections, **Mic check & calibration** in two parts; game, a board game on the page: `Game.tsx` holds the state and telemetry, `game/` the shared band along the top (`TopBar.tsx`, `Shared.tsx`: health, the players, results, messages, the key), the action pool left of the board (`Pool.tsx`; `tool.ts`: the use under the pointer, its checks and its effect), the player's hand along the bottom (`Hand.tsx`), the cards that pull up over the board (`Card.tsx`) and the results; end: the last stage's result) |
 | `apps/client/src/landing/` | The welcome page (`Landing.tsx`, entry `apps/client/landing.html`): title, welcome, **Join live session** and the certificate note; it reads `GET /api/landing` every 2 s |
 | `apps/client/src/audio/` | Browser capture engine (`MicRecorder`, AudioWorklet, resampler, chunker, send queue, speech detector); no socket or UI code. `player/recording.ts` connects it to the socket; its states and transitions are in `player/recordingMachine.ts`, and `player/micCheckAttempt.ts` runs one mic-check attempt (pass, hold, submit, give up) for `MicCheckScreen.tsx` |
-| `apps/client/src/` (other) | `map/` (`MapView.tsx` + `map.css`: the board in SVG with land, water droplets, lost and bought cells, provinces and their rule banners, the weather, knowledge layers, uses as pieces, the reach and effect of the player's use under the pointer, and its legend; `HealthBars.tsx`: the three bars and the collapse line; `names.ts`: names from the skin; themed via CSS variables), `net/` (typed sockets, `delivery.ts`: the seat gate and its delivery policies, clock sync, telemetry, `storage.ts`), `player/connection.ts` (the player's socket, seat and onboarding requests; it is given its socket and storage, so tests run it on a fake socket) |
+| `apps/client/src/` (other) | `map/` (`MapView.tsx` + `map.css`: the board in SVG with land, water droplets, lost and bought cells, provinces, the weather, knowledge layers, every use and standing rule as a chip on each tile it acts on, the reach and effect of the player's use under the pointer, and its legend; `HealthBars.tsx`: the three bars and the collapse line; `names.ts`: names from the skin; themed via CSS variables), `net/` (typed sockets, `delivery.ts`: the seat gate and its delivery policies, clock sync, telemetry, `storage.ts`), `player/connection.ts` (the player's socket, seat and onboarding requests; it is given its socket and storage, so tests run it on a fake socket) |
 | `config/` | `study.json`, `consent.json` + `consent.md` (each statement names the `## ` section it confirms; audio item and section only in audio sessions), `demographics.json`, `briefing.md` (with `{{skin.…}}`, `{{numbers.…}}` and `{{config.…}}` placeholders, filled by `composeBriefing`), `skins/` (`water.json`, `abstract.json`), `audio.json` (mic-check phrase, calibration sentences), `session.default.json` |
 | `scenarios/<id>/` | `scenario.json` (names the three board files), `practice.json`, `board-a.json`, `board-b.json` (board files). Only `let-in` ships |
 | `scripts/boards.ts` | Generates the `let-in` boards from fixed seeds (`npx tsx scripts/boards.ts`; `--check` fails if the files differ) |
@@ -533,7 +533,7 @@ Labels and the stage are available in the state (`state.seats[seat].k` / `.p`, `
 1. Add the kind to the `intent` message's `kind` in `protocol.ts`, to `IntentKind` in `rules/validators.ts` and to `IntentRejected.kind`. If it is recorded as an action, add it to `ACTION_KINDS` in `labels.ts`, and a quota field to `RoundSpecSchema.quota` if it needs a cap.
 2. Add an event definition (`VetoMade`) to `EVENT_DEFS` with metadata and an example, and build its payload in `game/flow.ts`.
 3. Handle it in `SessionManager.processIntent` and in the reducer. TypeScript's exhaustiveness check flags the missing `case`.
-4. Give it a choice in the player's action pool and a piece on the map (`player/game/Pool.tsx`, `map/MapView.tsx`), with a colour or pattern from [UI-RULES.md § 3.5](UI-RULES.md#35-reserved-meanings).
+4. Give it a choice in the player's action pool and a glyph for its chips on the map (`map/roleLook.tsx`: `OPTION_LOOK`, `chipGlyph`), with a colour or pattern from [UI-RULES.md § 3.5](UI-RULES.md#35-reserved-meanings).
 5. Include it in `actions.csv` (`exportColumns.ts` `kind` description and the exporter).
 6. Regenerate the docs and update the briefing text (`config/briefing.md`).
 
@@ -572,7 +572,7 @@ scenarios/<id>/
 ```
 
 - The three boards must have the same size, even in both directions (provinces are quarters, crop yield is per 2 × 2 block), at most 26 × 26 cells. The `let-in` boards are 6 × 6.
-- The server checks every board when it loads the scenario (sizes, characters, well sites on the map, no nature starting Parched). A broken scenario is listed with its error in setup step 01 and cannot be chosen.
+- The server checks every board when it loads the scenario (sizes, characters, well sites on the map). A broken scenario is listed with its error in setup step 01 and cannot be chosen.
 - The `let-in` boards are generated by `npx tsx scripts/boards.ts` from fixed seeds; edit the script rather than the files, and run it with `--check` to compare. Board files are excluded from the formatter (`biome.json`), so the rows stay one per line.
 - Details: [GAME-RULES.md § 10](GAME-RULES.md#10-board-files-and-scenarios).
 - Bump `version` whenever you change a board or the scenario. The board files are stored whole in `SessionCreated`, with the scenario's hash, anyway.

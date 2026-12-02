@@ -269,7 +269,7 @@ Columns shared by every event row:
 | [`CalibrationChecked`](#calibrationchecked) | Quick quality check of the calibration: per seat, how much louder its own voice was on its own microphone than on the loudest other one. | system | yes | pseudonymous | 1 per CalibrationCompleted |
 | [`CalibrationSkipped`](#calibrationskipped) | The facilitator skipped (or cancelled) the calibration; speaker attribution then assumes a conservative default leakage between microphones. Logged by the server with `cancelled: true` when it had to stop a running calibration itself (recording paused, server restart): the calibration is then back to not done and has to be run (or skipped) again. | facilitator, system | yes | non-personal | 0–1 per session (audio sessions only), plus 1 per cancelled run |
 | [`StageStarted`](#stagestarted) | A stage began (the practice, Setup 1 or Setup 2): a fresh map from its board, with its condition and pairing. The players see only the stage's name, never its condition. | system | yes | non-personal | 1 per stage (3 per session with the practice on) |
-| [`RoundStarted`](#roundstarted) | A round began, with this round's weather shown to everyone: players may now talk, propose and plan their uses. | facilitator, system | yes | non-personal | roundCount per session (default 7: 1 practice + 2 × 3) |
+| [`RoundStarted`](#roundstarted) | A round began, with the weather forecast for the start of the next round shown to everyone: players may now talk, propose and plan their uses. | facilitator, system | yes | non-personal | roundCount per session (default 7: 1 practice + 2 × 3) |
 | [`UsePlanned`](#useplanned) | A player planned (or cleared) one of their uses this round. Plans can change freely until the player locks in; only the player and the facilitator see them. | player | yes | pseudonymous | a few per seat per round |
 | [`ProposalMade`](#proposalmade) | A player proposed a use of the power their knowledge layer fits (their own power when aligned, another seat's when separated). Shown to everyone at once; changes nothing. | player | yes | pseudonymous | unlimited by default (quota.propose) |
 | [`DecisionMade`](#decisionmade) | One use of a player's own power, locked in. It takes effect when the round resolves (RoundResolved), together with every other seat's uses. | player, system, facilitator | yes | pseudonymous | ≤ quota.decide × seats × rounds (default 2 × 4 × 7 = 56) |
@@ -575,6 +575,7 @@ A new session was created with a scenario and configuration.
         "nature": "Nature"
       },
       "levels": {
+        "0": "Dried out",
         "1": "Parched",
         "2": "Dry",
         "3": "Moist",
@@ -1812,7 +1813,7 @@ A stage began (the practice, Setup 1 or Setup 2): a fresh map from its board, wi
 
 ### `RoundStarted`
 
-A round began, with this round's weather shown to everyone: players may now talk, propose and plan their uses.
+A round began, with the weather forecast for the start of the next round shown to everyone: players may now talk, propose and plan their uses.
 
 |  |  |
 | --- | --- |
@@ -1836,9 +1837,9 @@ A round began, with this round's weather shown to everyone: players may now talk
 | `spec.quota.propose` | `integer ≥ 0 \| null` | Max proposals per player in this round (null = unlimited) |
 | `spec.quota.decide` | `integer ≥ 0 \| null` | Uses of their own power each player plans and locks in this round (1–5; the water game uses 2) |
 | `spec.timeLimitSec` | `integer > 0 \| null` | Time limit in seconds (null = none). When it runs out, every seat that has not locked in is locked in with what it planned, and the round resolves |
-| `weather` | `object` | This round's weather (drawn from the board's seed, shown before anyone acts) |
-| `weather.wetter` | `array<string (pattern)>` | Cells that get wetter (+1) this round |
-| `weather.drier` | `array<string (pattern)>` | Cells that get drier (−1) this round |
+| `weather` | `object` | The weather forecast for the start of the next round (drawn from the board's seed, shown while the players act; it acts at the end of this round's resolution; empty in a stage's last round) |
+| `weather.wetter` | `array<string (pattern)>` | Cells that get wetter (+1) at the start of the next round |
+| `weather.drier` | `array<string (pattern)>` | Cells that get drier (−1) at the start of the next round |
 | `startedBy` | `"facilitator" \| "auto"` | Started by the facilitator, or automatically (roundAdvance = auto) |
 
 <details><summary>Example row</summary>
@@ -2301,20 +2302,20 @@ Every locked-in use of the round took effect at once, in the fixed order (parcel
 | `records.crop[].farms` | `array<string (pattern)>` | The block's farms, which took the crop |
 | `records.crop[].good` | `array<string (pattern)>` | Those that ended the round doing well on it |
 | `records.crop[].points` | `number` | Their yield: the advisory's points for this use |
-| `losses` | `array<string (pattern)>` | Nature lost for good this round |
+| `losses` | `array<string (pattern)>` | Cells that died this round (at 0 once the uses had acted) |
 | `map` | `MapState` | The map after the round |
 | `bars` | `object` | The three bars of system health (0–100) |
 | `bars.groundwater` | `number` | Total water on the map as a share of the maximum (%) |
-| `bars.food` | `number` | Share of farms at a good water level: 2–3, or their crop's (%) |
+| `bars.food` | `number` | Share of farms at a good water level: 1–3, or their crop's (%) |
 | `bars.nature` | `number` | Share of nature still alive (%) |
 | `health` | `number` | System health after the round: the lowest bar (%) |
 | `points` | `map<string, number>` | Private points earned this round, per power |
 | `round` | `integer ≥ 1` | Round resolved |
 | `stage` | `"practice" \| "setup1" \| "setup2"` | Part of the session: 'practice', 'setup1' or 'setup2' |
 | `stageRound` | `integer ≥ 1` | Round within the stage |
-| `weather` | `object` | The weather that was applied |
-| `weather.wetter` | `array<string (pattern)>` | Cells that get wetter (+1) this round |
-| `weather.drier` | `array<string (pattern)>` | Cells that get drier (−1) this round |
+| `weather` | `object` | The weather that was applied, last (the forecast of this round) |
+| `weather.wetter` | `array<string (pattern)>` | Cells that get wetter (+1) at the start of the next round |
+| `weather.drier` | `array<string (pattern)>` | Cells that get drier (−1) at the start of the next round |
 | `seatPoints` | `map<string, number>` | Private points earned this round, keyed by seat number |
 | `seatTotals` | `map<string, number>` | Private score in the stage after this round, keyed by seat number |
 
@@ -2346,18 +2347,10 @@ Every locked-in use of the round took effect at once, in the fixed order (parcel
     "changes": [
       {
         "cell": "A1",
-        "step": "weather",
-        "field": "water",
-        "from": 3,
-        "to": 4,
-        "seqs": []
-      },
-      {
-        "cell": "A1",
         "step": "rules",
         "field": "water",
-        "from": 4,
-        "to": 3,
+        "from": 3,
+        "to": 2,
         "seqs": [
           88
         ]
@@ -2386,11 +2379,27 @@ Every locked-in use of the round took effect at once, in the fixed order (parcel
         "cell": "A2",
         "step": "wells",
         "field": "water",
-        "from": 2,
-        "to": 1,
+        "from": 1,
+        "to": 0,
         "seqs": [
           90
         ]
+      },
+      {
+        "cell": "A2",
+        "step": "loss",
+        "field": "lost",
+        "from": false,
+        "to": true,
+        "seqs": []
+      },
+      {
+        "cell": "A1",
+        "step": "weather",
+        "field": "water",
+        "from": 2,
+        "to": 3,
+        "seqs": []
       }
     ],
     "records": {
@@ -2435,7 +2444,7 @@ Every locked-in use of the round took effect at once, in the fixed order (parcel
         },
         "A2": {
           "land": "nature",
-          "water": 1,
+          "water": 0,
           "lost": true,
           "bought": false
         },
@@ -2470,11 +2479,11 @@ Every locked-in use of the round took effect at once, in the fixed order (parcel
       }
     },
     "bars": {
-      "groundwater": 45,
+      "groundwater": 40,
       "food": 100,
       "nature": 50
     },
-    "health": 45,
+    "health": 40,
     "points": {
       "Pa": 2,
       "Pb": 9,
@@ -2579,7 +2588,7 @@ A stage ended: the collapse line is checked once (if health ended below it, ever
 | `condition` | `"practice" \| "aligned" \| "separated"` | Condition of a stage: 'practice', 'aligned' or 'separated' (never shown to players) |
 | `bars` | `object` | The three bars of system health (0–100) |
 | `bars.groundwater` | `number` | Total water on the map as a share of the maximum (%) |
-| `bars.food` | `number` | Share of farms at a good water level: 2–3, or their crop's (%) |
+| `bars.food` | `number` | Share of farms at a good water level: 1–3, or their crop's (%) |
 | `bars.nature` | `number` | Share of nature still alive (%) |
 | `health` | `number` | System health at the end of the stage (%) |
 | `collapseLine` | `number` | The collapse line (%) |
@@ -3978,11 +3987,11 @@ What every round did to the shared map: its weather, the standing rules after it
 | `condition` | string | Condition of that stage: practice \| aligned \| separated (players never saw this) | StageStarted.condition / config.game |
 | `round` | integer | Round number in the session | RoundResolved.round |
 | `stage_round` | integer | Round within the stage (1-based) | RoundStarted.stageRound |
-| `wetter` | string | Cells this round's weather made wetter, space-separated | RoundResolved.weather |
+| `wetter` | string | Cells the weather made wetter at the end of this round (the forecast shown during it), space-separated | RoundResolved.weather |
 | `drier` | string | Cells it made drier, space-separated | RoundResolved.weather |
 | `rules_after` | json | Standing rule of every province after the round, e.g. {"NW":"drain",…} | RoundResolved.map.rules |
 | `uses` | integer | Uses locked in this round (all seats) | DecisionMade |
-| `losses` | string | Nature lost for good this round, space-separated cells | RoundResolved.losses |
+| `losses` | string | Cells that died this round (at 0 once the uses had acted), space-separated | RoundResolved.losses |
 | `purchases` | string | Parcels bought this round, e.g. 'C3+C4 E5+E6' | RoundResolved.records.parcel |
 | `crops` | string | Crops advised this round, block and crop, e.g. 'A1:B2 wet C3:D4 dry' | RoundResolved.records.crop |
 | `groundwater` | number | Groundwater bar after the round (%) | RoundResolved.bars |
@@ -4024,8 +4033,8 @@ The public map, cell by cell, at the start of every stage and after every round,
 | `cell` | string | Cell id, e.g. C3 | board |
 | `province` | string | NW \| NE \| SW \| SE | geometry |
 | `land` | string | farm \| nature | map |
-| `water` | integer | Water level 1–5 | map |
-| `lost` | bool01 | 1 if nature was lost for good | map |
+| `water` | integer | Water level 0–5 | map |
+| `lost` | bool01 | 1 if the cell is dead (lost for good) | map |
 | `bought` | bool01 | 1 if bought by the nature fund | map |
 | `crop` | string | Crop the farm advisory advised for the round: wet \| dry; empty = the usual crop | map |
 | `rule` | string | Standing rule of the cell's province | map.rules |

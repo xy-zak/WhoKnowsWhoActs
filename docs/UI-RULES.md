@@ -140,19 +140,20 @@ Selections are ink with white text (`::selection`). The page under a popup is ve
 | `--primary`, `--focus` (both ink) | The one filled action box of a view, the current step; the keyboard focus outline | Status, decoration |
 | `--live` (green) | Live, running, OK, connected, a step done (and the light fill of a filled-in setup step), a seat that has locked in, microphone recording (`● REC`, § 11.9) | Anything that is not "running / OK" |
 | `--warn` (orange) | Needs attention: paused, waiting, still planning, no mic signal, a level too quiet or clipping | Errors |
-| `--danger` (red) | Destructive actions and errors, **always with a sign** (`−`, `⚠`, `✗`). On the board also a loss: the ✕ across nature lost for good, a bar or health below the collapse line (always with its number and the `┃` line), and the reach of a use that cannot go where the pointer is | Emphasis |
+| `--danger` (red) | Destructive actions and errors, **always with a sign** (`−`, `⚠`, `✗`). On the board also a loss: the red hatching over a dead cell, a bar or health below the collapse line (always with its number and the `┃` line), and the reach of a use that cannot go where the pointer is | Emphasis |
 | `--add` (teal) | An action that puts something in: a session, a fake player, a note. Always with `+` | Status. Teal `+` is not "OK"; that is green |
 | `--review` / `--review-bg` (violet) | The two **commit points** of setup: 07 create session and 11 start onboarding | Anything else |
 | `--k-a…d` (blue, amber, red, teal) | **Powers and layers.** Each power and the layer that fits it share the colour of their letter (Pa and Ka blue, Pb and Kb amber, Pc and Kc red, Pd and Kd teal). On the board: the pieces of uses, the reach and the effect badges of the use under the pointer, the marks of a layer, a province's Drain or Let in rule (Pa's colour), and bought cells (Pc's colour). On the play screen also the **role badge** of each player: players are told apart by their power, not by a seat colour. Elsewhere: timeline marks and the swatch next to every K or P label | Status, chrome, emphasis. Kc's red is the nature fund and habitat value, not danger: it never appears without its label, piece or mark. Kd's teal is not the `+` of add |
 | `--k-a-on…d-on` | Text on a filled power colour (an effect badge, a filled piece, a role badge) | Anything else |
-| `--land-farm`, `--land-nature` | The land of a board cell, **always with its icon** (farm, tree) **or letter** (a `plain` skin: F, N) | Anything else |
+| `--land-farm`, `--land-nature` | The land of a board cell, by its tint alone (AR-62): wheat and lighter for a farm, green and darker for nature, so they also differ in lightness; the hand names the land of the pointed cell | Anything else |
 | `--water-drop` | A filled droplet on the board, one per level | Anything else |
-| `--map-stroke` | The hairline round each board cell | Anything else |
+| `--map-stroke` | The outline (1.75) and edge of each board tile | Anything else |
+| `--weather-wet`, `--weather-dry` (with `-on`, `-ring`) | The weather forecast's round badge: rain dark blue with a white icon, sun yellow with an ink icon and a darker ring | Anything else |
 | `--seat-1…4` (orange, cyan, green, violet) | A seat's identity, **always next to the seat number**: the facilitator's screens, a seat's live pointer on the facilitator's maps, and the `S3` tag of a proposal's piece | Status. Seat 3's green is an identity, not "OK" |
 
-The power and layer colours come from a validated categorical palette: every pair stays apart for the common colour-vision deficiencies, each reaches 3:1 on the panel and on both land tints, and text on each fill reaches 4.5:1 (§ 3.6). The seat colours follow the hue order of the Okabe–Ito colour-blind-safe palette.
+The power and layer colours come from a validated categorical palette: every pair stays apart for the common colour-vision deficiencies, each reaches 3:1 on the panel, and text on each fill reaches 4.5:1 (§ 3.6). On the board no power colour sits on the land itself: every mark is on its own badge or chip. The seat colours follow the hue order of the Okabe–Ito colour-blind-safe palette.
 
-**Pattern = what kind of use, colour = which power.** On the board a use is a **piece** in its power's colour: **see-through** (55 %, thinner, a white token), never dashed, when it is a **proposal** (its proposer on a tag: `S3`, or `you`); **solid** when it is **planned** (its slot on the tag: `1`, `2`); **solid and thick** when it is **locked in**. In the timeline a proposal is **hatched** and a locked-in use **filled** (`ActSwatch`). In a label, a power's swatch is **filled** and a layer's an **outline** (`LabelTag`); the label's text stays in ink.
+**Pattern = what kind of use, colour = which power.** On the board a use is a **chip** in its power's colour on every tile it acts on: **outlined and see-through** (60 %, a white chip), never dashed, when it is a **proposal** (its proposer in the chip: `S3`, or `you`); **filled** when it is **planned** (its slot in the chip: `1`, `2`); **filled with an ink ring** when it is **locked in**. A province's **standing rule** is a **tinted chip with no border** on each of its tiles. In the timeline a proposal is **hatched** and a locked-in use **filled** (`ActSwatch`). In a label, a power's swatch is **filled** and a layer's an **outline** (`LabelTag`); the label's text stays in ink.
 
 ### 3.6 Tokens and contrast
 
@@ -185,10 +186,14 @@ Generated from `ui/tokens.ts` (`npm run docs:generate`). The power and layer col
 | `--seat-2` | Seat 2 identity colour | `#0093c1 (cyan)` |
 | `--seat-3` | Seat 3 identity colour | `#289c00 (green)` |
 | `--seat-4` | Seat 4 identity colour | `#8a3ffc (violet)` |
-| `--land-farm` | Board: a farm cell (always with its icon or letter F) | `#f5eee2 (paper + wheat)` |
-| `--land-nature` | Board: a nature cell (always with its icon or letter N) | `#e7f1e3 (paper + green)` |
+| `--land-farm` | Board: a farm cell (its tint alone; lighter than nature) | `#efdcb4 (wheat)` |
+| `--land-nature` | Board: a nature cell (its tint alone; darker than a farm) | `#bfd8af (green)` |
 | `--water-drop` | Board: a filled water droplet, one per level | `#0373a0 (sky, darkened)` |
-| `--map-stroke` | Board: outline of each cell | `#cbc8c0 (warm grey)` |
+| `--map-stroke` | Board: outline and edge of each tile | `#a7a296 (warm grey)` |
+| `--weather-wet` | Board: the rain forecast's round badge (+1) | `#0373a0 (the droplets' blue)` |
+| `--weather-wet-on` | Board: the rain icon on its badge | `#ffffff (white)` |
+| `--weather-dry` | Board: the sun forecast's round badge (−1) | `#f2c94c (sun yellow)` |
+| `--weather-dry-ring` | Board: the ring of the sun's badge | `#8f6b00 (sun yellow, darkened)` |
 
 <!-- END GENERATED: ui-tokens -->
 
@@ -228,27 +233,25 @@ Every pair that carries text or meaning is checked by a unit test (`apps/client/
 | `--seat-2` | `--panel` | 3:1 | 3.53:1 |
 | `--seat-3` | `--panel` | 3:1 | 3.59:1 |
 | `--seat-4` | `--panel` | 3:1 | 5.00:1 |
-| `--text` | `--land-farm` | 4.5:1 | 15.55:1 |
-| `--text` | `--land-nature` | 4.5:1 | 15.44:1 |
-| `--muted` | `--land-farm` | 4.5:1 | 7.33:1 |
-| `--muted` | `--land-nature` | 4.5:1 | 7.28:1 |
-| `--water-drop` | `--land-farm` | 3:1 | 4.59:1 |
-| `--water-drop` | `--land-nature` | 3:1 | 4.56:1 |
+| `--text` | `--land-farm` | 4.5:1 | 13.29:1 |
+| `--text` | `--land-nature` | 4.5:1 | 11.66:1 |
+| `--muted` | `--land-farm` | 4.5:1 | 6.27:1 |
+| `--muted` | `--land-nature` | 4.5:1 | 5.50:1 |
+| `--water-drop` | `--land-farm` | 3:1 | 3.93:1 |
+| `--water-drop` | `--land-nature` | 3:1 | 3.45:1 |
+| `--weather-wet` | `--land-farm` | 3:1 | 3.93:1 |
+| `--weather-wet` | `--land-nature` | 3:1 | 3.45:1 |
+| `--weather-dry-ring` | `--land-farm` | 3:1 | 3.64:1 |
+| `--weather-dry-ring` | `--land-nature` | 3:1 | 3.20:1 |
+| `--weather-wet-on` | `--weather-wet` | 3:1 | 5.30:1 |
+| `--text` | `--weather-dry` | 4.5:1 | 11.30:1 |
 | `--k-a` | `--panel` | 3:1 | 5.33:1 |
-| `--k-a` | `--land-farm` | 3:1 | 4.62:1 |
-| `--k-a` | `--land-nature` | 3:1 | 4.59:1 |
 | `--k-a-on` | `--k-a` | 4.5:1 | 5.33:1 |
 | `--k-b` | `--panel` | 3:1 | 3.54:1 |
-| `--k-b` | `--land-farm` | 3:1 | 3.07:1 |
-| `--k-b` | `--land-nature` | 3:1 | 3.05:1 |
 | `--k-b-on` | `--k-b` | 4.5:1 | 5.07:1 |
 | `--k-c` | `--panel` | 3:1 | 5.17:1 |
-| `--k-c` | `--land-farm` | 3:1 | 4.48:1 |
-| `--k-c` | `--land-nature` | 3:1 | 4.45:1 |
 | `--k-c-on` | `--k-c` | 4.5:1 | 5.17:1 |
 | `--k-d` | `--panel` | 3:1 | 3.97:1 |
-| `--k-d` | `--land-farm` | 3:1 | 3.44:1 |
-| `--k-d` | `--land-nature` | 3:1 | 3.42:1 |
 | `--k-d-on` | `--k-d` | 4.5:1 | 4.52:1 |
 
 <!-- END GENERATED: ui-contrast -->
@@ -837,24 +840,27 @@ flowchart TB
 
 ### 20.2 The board
 
-Every cell is a square tile on the board's paper, in its land's tint, with a hairline (`--map-stroke`) and an **edge** under it (5 units, in `--map-stroke`), so it reads as a tile lying on the board:
+Every cell is a **rounded tile** (corner 10 units) on the board's paper, in its land's tint, with a firm outline (1.75, `--map-stroke`, as firm as its chips') and an **edge** under it (5 units), so it reads as a tile lying on the board. A tile has **no land icon**: its tint says farm or nature (AR-62). Every icon on a tile has one of **two shapes** (AR-61): a **round badge** for what the map says about the cell (its state, the weather forecast, the player's knowledge), a **rounded-square chip** for what the players do to it (uses, standing rules, the result).
+
+On the **play screen** a tile reads **now over next** (AR-68): its top two thirds are the cell as it is, a strip at its foot is the next round. What is now and what is projected never share a slot.
 
 | Where on the cell | What | Never by colour alone |
 | --- | --- | --- |
-| Top left | Its land: the farm or tree icon (a `plain` skin: F or N) | the icon or letter |
-| Top right | This round's weather: rain (`+1`) or sun (`−1`) (`plain`: ▲ / ▼) | the icon |
-| Middle | Its water: **one droplet token per level it has** (1–5), side by side; no outlines for the levels it does not have | the count |
-| Middle, ringed | The player's ideal level (ground types: the place of the ground's ideal, ringed in Ka's colour) | the ring |
-| Bottom left | What the player knows there: the ground's letter (P, C, S), a well site (a ring round a dot), habitat value (one dot per point), crop yield (one small square per point, on the block's farms). Each layer's mark is its look in `apps/client/src/map/roleLook.tsx` | letter, shape, count |
-| Bottom right | What the player's own uses do here by the end of the round: a badge in their power's colour (`−1`, `+1`, `◆` bought, `▲✓` / `▼✗` a crop the farm does or does not do well on); outlined while the use is only under the pointer. Between rounds: the cell's change this round, in ink | the number, the ✓ / ✗ |
-| Top left, after the land | A farm on a crop the farm advisory advised for the round: `▲` wet, `▼` dry, in Pd's colour | the glyph |
-| Across | Nature lost for good: ✕ in `--danger`. Bought land: a frame in Pc's colour | the ✕, the frame |
+| Top left | **Now:** its state, in round badges filled in their power's colour: `◆` bought (Pc); `▲` wet / `▼` dry, a crop the farm advisory advised for the round (Pd) | the glyph |
+| Top centre | Proposals on the tile, one small ring per proposal in its power's colour (up to four). When the tile lifts (pointed at, or in a reach) they open into outlined, see-through chips above the strip, with their proposer (`S3`). Nothing is decided yet, so they never join the strip | the ring; the chip's label |
+| Top right | **Now:** what the player knows there, one round badge per layer, ringed in its colour: the ground's letter and its ideal level (`P4`, `C3`, `S2`), a well site (a dot), habitat value (one dot per point), crop yield (one small square per point, on the block's farms). Each layer's mark is its look in `apps/client/src/map/roleLook.tsx` | letter, number, shape, count |
+| Middle | **Now:** its water, one droplet per level in five fixed slots (a faint dot where it has none), on a pale band at the land's **good levels** (farms 1–3 or their crop's, nature 3–5) | the count, the place |
+| Strip (foot) | **Next round**, on `--sunken` paper under a hairline, labelled `next`: what will act, in the order it acts, then `→` and where the cell ends up: the province's rule (tinted when it is the standing rule, filled when it is the player's own planned rule, ringed once locked in; Hold, or a rule that does not act here, has none), the player's own uses here (filled, with what they do: `◎−1`, `◆`, `▲✓`; outlined while only under the pointer), a grey **`?`** for **what the other players do** (always: it is unknown until the round resolves, and the result leaves it out), and the **weather forecast** as a small round badge. The **result**: ink when it is fine; **orange** when it is 0 next round (the cell dies unless it is saved then); **solid red** when it is 0 once the uses have acted (it dies; the weather after it is left out) | the order, the `?`, the number |
+| Strip, between rounds | White, labelled `last round`: the weather that acted and the change, `4→3`. Only on cells that changed | the numbers |
+| Across | A **dead** cell (at 0 once a round's uses have acted, farm or nature): the tile and all on it fade, under a hatching of `--danger` strokes (AR-60). It has no band and no strip | the hatching |
 
-- **Ghost droplets** in the power's colour show what the player's own uses would add (lightly filled) or take (hollowed). Between rounds the droplets gained fall in, and the ones lost stay as faint ghosts.
-- **Provinces** are framed, with their name and their standing rule as a pill (`▼ Drain −1`, `■ Hold ±0`, `▲ Let in +1`; Drain and Let in filled in Pa's colour); rules planned or proposed for a province sit beside it (`1 · ▼ Drain`, `S1 · ▲ Let in`).
-- **Every piece and every mark sits on the tiles it is about.** Nothing is drawn in the gaps between tiles (the trust tags and campaign lines that were there are gone with the campaign, AR-47).
-- **Pieces** (§ 3.5): a pump token on a well's cell, a fence round a parcel, a crop token (`▲` wet, `▼` dry) on each farm of an advised block. A **proposal** is the same piece, see-through (55 %) and thinner; planned pieces are solid, locked-in ones thicker. **Nothing on the board is dashed or dotted**, and a well draws no ring round the cells it pumps from.
-- **No forecast on every cell.** Only the player's own uses show what they do. Where a cell is heading in all (level + weather + rule + your uses, before the others act; `forecastRound`) is written in the hand for the cell under the pointer.
+On the **facilitator's maps** (the composite, the mirrors, the setup preview, the replay) a tile shows every seat's uses instead of one player's next round: the weather forecast at the top right, a row of chips below the water with **every use that acts on the tile** (the province's standing rule tinted, with no border, then the proposals, planned and locked-in uses, § 3.5; each with its option's glyph, on a cell beside a well an arrow to the well, and its label `1`, `2`, `S3`; overlapping when more than fit), the knowledge badges at the bottom left and, between rounds, the change in an ink chip at the bottom right. The droplets, the good band, the state badges and the hatching are the same.
+
+- Between rounds the droplets gained fall in.
+- **Provinces** sit only a little further apart than the tiles inside them (18 units instead of 8; AR-64), each on a rounded panel with its name above or below it.
+- **A tile holds all it says.** Every tile has the same slots, and everything about a cell, and every use acting on it, is inside its tile: nothing is drawn in the gaps between tiles or round the board, except the provinces' frames and names and the column letters and row numbers. A province's standing rule is a term in the strip of each of its tiles (on the facilitator's maps a chip), not a banner; the pointed cell's province and rule are also written in the hand.
+- **Reach** (§ 3.5): a use acts on, and shows on, every tile it reaches: a rule on its province's nine cells, a well on its cell (the pump) and on the cells beside it (an arrow to the well), a parcel on both cells, a crop on the farms of its block. A chip lifts with its tile. **Nothing on the board is dashed or dotted**.
+- **The forecast is the strip.** It is `forecastRound` with the player's own plan (and the use under the pointer): level + rule + their uses, whether it then dies, then the weather; the `?` stands for the other players, whose uses it leaves out. The hand writes the same for the cell under the pointer, in words.
 - **No tooltips on the board.** What the pointer is on is written in the hand instead (`describeCell`), so nothing covers the cells next to it. The facilitator's maps keep their tooltips (`cellTips`).
 - The board's own zoom buttons (top right: `+`, `−`, fit) are small ruled boxes with line icons; drag pans, the wheel zooms.
 
