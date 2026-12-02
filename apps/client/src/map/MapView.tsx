@@ -1,12 +1,11 @@
 import {
   anchorOfUse,
   type Board,
-  blockOf,
-  blocksOf,
   type CellState,
+  type Crop,
   cellAt,
-  cellsOfBlock,
   cellsOfProvince,
+  cellsOfUse,
   columnLetter,
   keyOfUse,
   type LayerView,
@@ -15,6 +14,7 @@ import {
   type Province,
   type ProvinceRule,
   parseCell,
+  roleOfLayer,
   type Skin,
   type Use,
 } from "@wkwa/shared";
@@ -32,16 +32,8 @@ import {
 import { Button, kColour, kOnColour, seatColour } from "../ui/components";
 import { LineIcons, SvgIcon } from "../ui/Icon";
 import type { IconName } from "../ui/icons";
-import {
-  groundLetter,
-  landLetter,
-  layerName,
-  levelName,
-  provinceName,
-  RULE_GLYPH,
-  ruleName,
-  skinOr,
-} from "./names";
+import { landLetter, layerName, levelName, provinceName, ruleName, skinOr } from "./names";
+import { CROP_GLYPH, LAYER_LOOK, layerKey, layerMark, pieceGlyph, ROLE_ICON, RULE_GLYPH } from "./roleLook";
 import "./map.css";
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -51,12 +43,15 @@ import "./map.css";
  *            (rain +1 / sun −1) at the right
  *   middle   its water: one droplet token per level (1–5), only the levels it
  *            has; the viewer's ideal level ringed (ground types)
- *   bottom   the viewer's knowledge (ground letter, well site, habitat dots) at
- *            the left; at the right, what the viewer's own uses do here (a
- *            badge in their power's colour), or between rounds what changed
+ *   bottom   the viewer's knowledge (its layer's mark: ground letter, well site,
+ *            habitat dots, crop-yield squares; roleLook.tsx) at the left; at
+ *            the right, what the viewer's own uses do here (a badge in their
+ *            power's colour), or between rounds what changed
+ * A farm on an advised crop shows ▲ (wet) or ▼ (dry) next to its land.
  * Provinces are framed, with a banner for their standing rule. Uses are
  * pieces in their power's colour: a pump on a well, a fence round a parcel,
- * a line along a campaign; rules go in the banners. Proposals are see-through,
+ * a crop token on each farm of an advised block; rules go in the banners.
+ * Every piece sits on the tiles it acts on. Proposals are see-through,
  * planned and locked-in uses solid; nothing is dashed. The use under the
  * pointer shows its reach before it is placed: the tiles it would change lift
  * off the board and the rest of the board dims (red where it cannot go).
@@ -90,8 +85,9 @@ export interface CellEffect {
   delta: number;
   /** The use buys this cell (the nature fund). */
   bought?: boolean;
-  /** Only if the farm follows (a campaign, without the trust layer). */
-  uncertain?: boolean;
+  /** The crop the use puts the farm on (the farm advisory), and whether it does well on it. */
+  crop?: Crop | null;
+  good?: boolean;
   /** The use under the pointer, not placed yet. */
   preview?: boolean;
 }
@@ -149,18 +145,14 @@ export interface MapViewProps {
 /* Geometry in SVG user units. */
 const S = 120; // cell side
 const GAP = 8; // gap between cells
-const PGAP = 34; // extra gap between provinces (room for the trust tags of blocks across them)
-const AXIS = 34; // room for column letters / row numbers (and campaign pieces)
+const PGAP = 34; // extra gap between provinces
+const AXIS = 34; // room for column letters / row numbers
 const BAND = 44; // room above the grid for the northern provinces' banners, and below it for the southern ones
 const DROP_STEP = 21; // droplets: one per level, side by side
 const DROP_SIZE = 19;
 const EDGE = 5; // a tile's edge (its thickness, under it), and how far a tile lifts
-export const ROLE_ICON: Record<PLabel, IconName> = {
-  Pa: "rolePa",
-  Pb: "rolePb",
-  Pc: "rolePc",
-  Pd: "rolePd",
-};
+
+export { ROLE_ICON } from "./roleLook";
 
 function layout(board: Pick<Board, "cols" | "rows">, axes: boolean) {
   const left = axes ? AXIS : 6;
@@ -186,6 +178,7 @@ function cellSummary(skin: Skin | null, id: string, c: CellState | undefined): s
   const parts = [id, sk.land[c.land], `${sk.terms.water} ${c.water} (${levelName(skin, c.water)})`];
   if (c.lost) parts.push(sk.terms.lost);
   if (c.bought) parts.push(sk.terms.bought);
+  if (c.crop) parts.push(sk.crops[c.crop]);
   return parts.join(" · ");
 }
 
@@ -202,12 +195,8 @@ export function describeCell(
   const ch = m.changes?.[id];
   if (ch) parts.push(`this round: ${ch.from.water} → ${ch.to.water}`);
   for (const l of m.layers ?? []) {
-    const name = layerName(skin, l.k);
-    if (l.layer === "ground" && l.ground[id])
-      parts.push(`${name}: ${sk.ground[l.ground[id]!]} (ideal level ${l.ideals[l.ground[id]!]})`);
-    if (l.layer === "sites" && l.sites.includes(id)) parts.push(sk.terms.wellSite);
-    if (l.layer === "habitat") parts.push(`${name}: ${l.habitat[id] ?? 0} of 3`);
-    if (l.layer === "trust") parts.push(`${name}: ${sk.trust[l.trust[blockOf(id)] ?? "low"]}`);
+    const text = roleOfLayer(l.k).layer.textAt(sk, l, id);
+    if (text) parts.push(l.layer === "sites" ? text : `${layerName(skin, l.k)}: ${text}`);
   }
   return parts.join(" · ");
 }
@@ -218,20 +207,11 @@ export function signed(n: number): string {
   return v > 0 ? `+${v}` : v < 0 ? `−${-v}` : "0";
 }
 
-/** The text of an effect badge: "−1", "+1?" (if the farm follows), "◆" (bought). */
+/** The text of an effect badge: "−1", "◆" (bought), "▲✓" / "▲✗" (a crop: the farm does well on it or not). */
 function effectText(e: CellEffect): string {
   if (e.bought) return "◆";
-  return `${signed(e.delta)}${e.uncertain && e.delta !== 0 ? "?" : ""}`;
-}
-
-/** A well site: a ring round a dot, in the layer's colour. */
-function SiteMark({ x, y, colour }: { x: number; y: number; colour: string }) {
-  return (
-    <g className="map-site" style={{ stroke: colour }}>
-      <circle cx={x} cy={y} r={8} />
-      <circle cx={x} cy={y} r={3} style={{ fill: colour }} />
-    </g>
-  );
+  if (e.crop) return `${CROP_GLYPH[e.crop]}${e.good ? "✓" : "✗"}`;
+  return signed(e.delta);
 }
 
 /** A droplet in a 20 × 20 box. */
@@ -371,12 +351,7 @@ export function MapView(props: MapViewProps) {
 
   const wetter = new Set(weather?.wetter ?? []);
   const drier = new Set(weather?.drier ?? []);
-  const layer = <L extends LayerView["layer"]>(name: L) =>
-    layers.find((l): l is Extract<LayerView, { layer: L }> => l.layer === name);
-  const ground = layer("ground");
-  const sites = layer("sites");
-  const habitat = layer("habitat");
-  const trust = layer("trust");
+  const ground = layers.find((l): l is Extract<LayerView, { layer: "ground" }> => l.layer === "ground");
 
   const tipText = (id: string): string =>
     [describeCell(skin, id, { cells, weather, layers, changes }), props.tip?.(id)]
@@ -392,7 +367,7 @@ export function MapView(props: MapViewProps) {
     return { x0, y0, x1: Math.max(...pts.map((q) => q[0])) + S, y1: Math.max(...pts.map((q) => q[1])) + S };
   };
 
-  /* ── pieces: a pump on a well, a fence round a parcel, a line along a campaign; rules go in the banners ── */
+  /* ── pieces: a pump on a well, a fence round a parcel, a crop token on each farm of a block; rules go in the banners ── */
   const pieces: ReactNode[] = [];
   const ruleUses = new Map<Province, MapUse[]>();
   const tokenCount = new Map<string, number>();
@@ -487,45 +462,16 @@ export function MapView(props: MapViewProps) {
         pieces.push(token(u, anchor[0] + S / 2 - n * 32, anchor[1] + 20, `${key}-t`));
         break;
       }
-      case "campaign": {
-        const line = u.use.line;
-        const along = line.axis === "row";
-        const first = along ? xy(cellAt(0, line.index)) : xy(cellAt(line.index, 0));
-        const last = along ? xy(cellAt(cols - 1, line.index)) : xy(cellAt(line.index, rows - 1));
-        if (!first || !last) break;
-        const n = tokenCount.get(`line-${line.axis}-${line.index}`) ?? 0;
-        tokenCount.set(`line-${line.axis}-${line.index}`, n + 1);
-        const off = n * 7;
-        const advice = u.use.advice === "irrigate" ? "▲" : "▼";
-        const at = (v: number) => (showAxes ? AXIS - 17 : 16) + v;
-        if (along) {
-          const yy = first[1] - GAP / 2 + off;
+      case "crop": {
+        // a token on every farm of the block (the cells the crop acts on)
+        for (const cell of cellsOfUse(board, u.use, cells)) {
+          const p = xy(cell);
+          if (!p) continue;
+          const n = tokenCount.get(cell) ?? 0;
+          tokenCount.set(cell, n + 1);
           pieces.push(
-            <line
-              key={`${key}-line`}
-              className={`map-line ${u.style}`}
-              x1={first[0] + 4}
-              y1={yy}
-              x2={last[0] + S - 4}
-              y2={yy}
-              style={{ stroke: colour, strokeWidth: strokeOf(u) }}
-            />,
+            token(u, p[0] + S / 2 - n * 32, p[1] + 20, `${key}-${cell}-t`, pieceGlyph(u.use) ?? undefined),
           );
-          pieces.push(token(u, at(0), yy, `${key}-t`, advice));
-        } else {
-          const xx = first[0] - GAP / 2 + off;
-          pieces.push(
-            <line
-              key={`${key}-line`}
-              className={`map-line ${u.style}`}
-              x1={xx}
-              y1={first[1] + 4}
-              x2={xx}
-              y2={last[1] + S - 4}
-              style={{ stroke: colour, strokeWidth: strokeOf(u) }}
-            />,
-          );
-          pieces.push(token(u, xx, at(1), `${key}-t`, advice));
         }
         break;
       }
@@ -590,34 +536,24 @@ export function MapView(props: MapViewProps) {
           : null
       : null;
     const badge = !compact && c ? (fx ? effectText(fx) : changed) : null;
-    // the viewer's knowledge marks, side by side from the bottom left
+    // the viewer's knowledge marks, side by side from the bottom left (each layer's look: roleLook.tsx)
     const knowledge: ReactNode[] = [];
     let mx = x + 10;
-    const by = y + S - 18;
-    if (c && ground?.ground[id]) {
-      knowledge.push(
-        <text key="g" className="map-layer" x={mx} y={y + S - 12} style={{ fill: kColour(ground.k) }}>
-          {groundLetter(skin, ground.ground[id]!)}
-        </text>,
-      );
-      mx += 18;
-    }
-    if (c && sites?.sites.includes(id)) {
-      knowledge.push(<SiteMark key="s" x={mx + 8} y={by} colour={kColour(sites.k)} />);
-      mx += 22;
-    }
-    if (c && habitat)
-      for (let i = 0; i < (habitat.habitat[id] ?? 0); i++)
-        knowledge.push(
-          <circle
-            key={`h${i}`}
-            className="map-habitat"
-            cx={mx + 5 + i * 13}
-            cy={by + 1}
-            r={compact ? 6 : 5}
-            style={{ fill: kColour(habitat.k) }}
-          />,
-        );
+    if (c)
+      for (const l of layers) {
+        const m = layerMark(l, {
+          id,
+          x: mx,
+          y: y + S - 18,
+          colour: kColour(l.k),
+          skin,
+          compact,
+          land: c.land,
+        });
+        if (!m) continue;
+        knowledge.push(<g key={l.k}>{m.node}</g>);
+        mx += m.width + 4;
+      }
     const up = lit.get(id);
     return (
       <g
@@ -660,6 +596,17 @@ export function MapView(props: MapViewProps) {
               ) : (
                 <text className="map-land" x={x + 10} y={y + 27}>
                   {landLetter(skin, c.land)}
+                </text>
+              )}
+              {c.crop && (
+                <text
+                  className="map-crop"
+                  x={x + (compact ? 30 : 27)}
+                  y={y + (compact ? 40 : 37)}
+                  style={{ fill: kColour("Pd") }}
+                  data-crop={c.crop}
+                >
+                  {CROP_GLYPH[c.crop]}
                 </text>
               )}
               {(wetter.has(id) || drier.has(id)) &&
@@ -846,35 +793,6 @@ export function MapView(props: MapViewProps) {
           })}
         </g>
 
-        {/* trust per 2 × 2 block: outline and level at the block's centre */}
-        {trust && (
-          <g pointerEvents="none" className="map-trust" style={{ stroke: kColour(trust.k) }}>
-            {blocksOf(board).map((b) => {
-              const ids = cellsOfBlock(b);
-              const first = xy(ids[0]!);
-              const last = xy(ids[3]!);
-              if (!first || !last) return null;
-              const cx = (first[0] + last[0] + S) / 2;
-              const cy = (first[1] + last[1] + S) / 2;
-              const level = trust.trust[b] ?? "low";
-              return (
-                <g key={b}>
-                  <rect
-                    x={first[0] + 2}
-                    y={first[1] + 2}
-                    width={last[0] + S - first[0] - 4}
-                    height={last[1] + S - first[1] - 4}
-                  />
-                  <rect x={cx - 15} y={cy - 14} width={30} height={28} className="map-trust-tag" />
-                  <text x={cx} y={cy + 7} textAnchor="middle" style={{ fill: kColour(trust.k) }}>
-                    {sk.trust[level].charAt(0).toUpperCase()}
-                  </text>
-                </g>
-              );
-            })}
-          </g>
-        )}
-
         <g pointerEvents="none">{pieces}</g>
 
         {/* the rest of the board dims while tiles are lifted (a veil with holes where they are) */}
@@ -1017,39 +935,29 @@ export function MapLegend({
       <span>
         <span className="t-danger">✕</span> {sk.terms.lost}
       </span>
+      <span data-tip="A farm on a crop the farm advisory advised for this round">
+        <span className="strong" style={{ color: kColour("Pd") }}>
+          {CROP_GLYPH.wet} {CROP_GLYPH.dry}
+        </span>{" "}
+        {sk.crops.wet}, {sk.crops.dry}
+      </span>
       {effects && (
-        <span data-tip="What your planned uses do to a cell by the end of the round (? if the farm may not follow)">
+        <span data-tip="What your planned uses do to a cell by the end of the round (a crop: ✓ if the farm does well on it)">
           <span className="legend-badge" style={{ background: kColour(effects), color: kOnColour(effects) }}>
             −1
           </span>
           your uses
         </span>
       )}
-      {layers.map((l) => {
-        const colour = kColour(l.k);
-        const swatch = (children: ReactNode) => (
-          <svg width="1.1em" height="1.1em" viewBox="0 0 20 20" aria-hidden className="legend-icon">
-            {children}
-          </svg>
-        );
-        return (
-          <span key={l.k} data-tip={sk.layers[l.k].description}>
-            <span className="strong" style={{ color: colour }}>
-              {l.layer === "ground" && (
-                <>
-                  {(["peat", "clay", "sand"] as const).map((g) => groundLetter(skin, g)).join(" ")}{" "}
-                  {swatch(<circle className="map-ideal" cx={10} cy={10} r={7} style={{ stroke: colour }} />)}
-                </>
-              )}
-              {l.layer === "sites" && swatch(<SiteMark x={10} y={10} colour={colour} />)}
-              {l.layer === "habitat" && "●●●"}
-              {l.layer === "trust" && "H M L"}
-            </span>
-            {layerName(skin, l.k)}
-            {l.layer === "ground" && " (ringed: the ideal level)"}
+      {layers.map((l) => (
+        <span key={l.k} data-tip={sk.layers[l.k].description}>
+          <span className="strong" style={{ color: kColour(l.k) }}>
+            {layerKey(l, skin, kColour(l.k))}
           </span>
-        );
-      })}
+          {layerName(skin, l.k)}
+          {LAYER_LOOK[l.layer].note ?? ""}
+        </span>
+      ))}
     </div>
   );
 }

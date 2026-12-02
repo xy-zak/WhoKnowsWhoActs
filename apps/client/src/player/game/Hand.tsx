@@ -196,7 +196,7 @@ export function Hand({
                 key={`slot-${n}`}
                 className={`gm-slot${u ? " filled" : ""}${me.lockedIn ? " locked" : ""}`}
                 data-testid={`slot-${n}`}
-                onPointerEnter={() => u && onHighlight(cellsOfUse(view.map.board, u))}
+                onPointerEnter={() => u && onHighlight(cellsOfUse(view.map.board, u, view.map.cells))}
                 onPointerLeave={() => onHighlight(null)}
               >
                 <span className="gm-slot-n">{me.lockedIn ? <Icon name="lock" /> : n}</span>

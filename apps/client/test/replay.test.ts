@@ -7,7 +7,7 @@ const SAMPLE: Record<PLabel, Use> = {
   Pa: { power: "rule", province: "NW", rule: "drain" },
   Pb: { power: "well", cell: "B2" },
   Pc: { power: "parcel", cells: ["C2", "D2"] },
-  Pd: { power: "campaign", line: { axis: "row", index: 0 }, advice: "irrigate" },
+  Pd: { power: "crop", block: "A1:B2", crop: "wet" },
 };
 
 /** Two stages of one round each: two proposals (a note between them), then the facilitator ends the round. */

@@ -417,7 +417,8 @@ function writeExport(
       rules_after: Object.fromEntries(Object.entries(r.map.rules).map(([p, x]) => [p, x.rule])),
       uses: final.actions.filter((a) => a.kind === "decide" && a.round === r.round && !a.revoked).length,
       losses: r.losses.join(" "),
-      purchases: r.purchases.map((x) => x.cells.join("+")).join(" "),
+      purchases: r.records.parcel.map((x) => x.cells.join("+")).join(" "),
+      crops: r.records.crop.map((x) => `${x.block} ${x.crop}`).join(" "),
       groundwater: r.bars.groundwater,
       food: r.bars.food,
       nature: r.bars.nature,
@@ -476,11 +477,12 @@ function writeExport(
           water: c.water,
           lost: c.lost,
           bought: c.bought,
+          crop: c.crop ?? null,
           rule: snap.map.rules[province]?.rule ?? null,
           ground: board.ground[cell] ?? null,
           well_site: board.wellSites.includes(cell),
           habitat: board.habitat[cell] ?? null,
-          trust: board.trust[blockOf(cell)] ?? null,
+          yield: board.yields[blockOf(cell)] ? Number(board.yields[blockOf(cell)]) : null,
         });
       }
   }

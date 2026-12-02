@@ -4,6 +4,7 @@ import { EVENT_DEFS, EVENT_TYPES, EventEnvelopeSchema, type EventType, type Payl
 import { EXPORT_FILES, type ExportFileDef, expandColumns } from "./exportColumns";
 import { BoardFileSchema } from "./game/boardFile";
 import { MapStateSchema } from "./game/resolve";
+import { POWERS } from "./game/roles";
 import { DEFAULT_GAME_RULES, GAME_RULES } from "./game/rules";
 import { SkinSchema } from "./game/skin";
 import { CROCKFORD, normaliseParticipantCode } from "./ids";
@@ -61,13 +62,13 @@ const NAMED_UNIONS: Array<{ name: string; link: string; key: string; values: str
     name: "Use",
     link: "GAME-RULES.md#4-powers-and-knowledge-layers",
     key: "power",
-    values: "campaign,parcel,rule,well",
+    values: [...POWERS].sort().join(","),
   },
   {
     name: "CellChange",
     link: "GAME-RULES.md#6-resolving-a-round",
     key: "field",
-    values: "bought,land,lost,water",
+    values: "bought,crop,land,lost,water",
   },
 ];
 

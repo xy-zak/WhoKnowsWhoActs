@@ -27,8 +27,8 @@ describe("skins (config/skins)", () => {
   it("names every use in the skin's words", () => {
     const water = skins.find((s) => s.skin.id === "water")!.skin;
     expect(describeUse(water, { power: "rule", province: "NW", rule: "letin" })).toBe("Let in North-west");
-    expect(describeUse(water, { power: "campaign", line: { axis: "col", index: 2 }, advice: "drain" })).toBe(
-      "Drain ditches along column C",
+    expect(describeUse(water, { power: "crop", block: "C3:D4", crop: "wet" })).toBe(
+      "Wet crop in block C3:D4",
     );
     const abstract = skins.find((s) => s.skin.id === "abstract")!.skin;
     expect(describeUse(abstract, { power: "parcel", cells: ["C3", "C4"] })).toBe("Claim C3 + C4");

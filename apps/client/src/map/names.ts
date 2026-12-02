@@ -1,15 +1,13 @@
 import {
-  type Advice,
+  type Crop,
   describeUse,
   EXAMPLE_SKIN,
-  type GroundType,
   type KLabel,
   type Level,
-  lineName,
   type PLabel,
-  POWER_OF,
   type Province,
   type ProvinceRule,
+  pOfPower,
   type Skin,
   type StageId,
   type Use,
@@ -31,30 +29,17 @@ export const levelName = (skin: Skin | null | undefined, level: Level | number):
   skinOr(skin).levels[String(level) as "1"] ?? String(level);
 export const provinceName = (skin: Skin | null | undefined, p: Province): string => skinOr(skin).provinces[p];
 export const ruleName = (skin: Skin | null | undefined, r: ProvinceRule): string => skinOr(skin).rules[r];
-export const adviceName = (skin: Skin | null | undefined, a: Advice): string => skinOr(skin).advice[a];
+export const cropName = (skin: Skin | null | undefined, c: Crop): string => skinOr(skin).crops[c];
 export const stageName = (skin: Skin | null | undefined, s: StageId | null | undefined): string =>
   s ? skinOr(skin).stages[s] : "";
 export const textOfUse = (skin: Skin | null | undefined, use: Use): string => describeUse(skinOr(skin), use);
-export const lineText = (skin: Skin | null | undefined, line: Parameters<typeof lineName>[1]): string =>
-  lineName(skinOr(skin), line);
 
 /** First letter of a land use's name in the skin (written in every cell: colour is never the only cue). */
 export const landLetter = (skin: Skin | null | undefined, land: "farm" | "nature"): string =>
   skinOr(skin).land[land].charAt(0).toUpperCase();
 
-/**
- * Letter of a ground type on the map: the first letter of the last word of its name in the skin,
- * so "Peat" gives P and "Type P" gives P (the letters stay distinct in both skins).
- */
-export const groundLetter = (skin: Skin | null | undefined, ground: GroundType): string =>
-  (skinOr(skin).ground[ground].trim().split(/\s+/).pop() ?? "").charAt(0).toUpperCase();
-
-/** Glyph of a province rule on the map: ▼ drain, ■ hold, ▲ let in. */
-export const RULE_GLYPH: Record<ProvinceRule, string> = { drain: "▼", hold: "■", letin: "▲" };
-
 /** The power a use belongs to. */
-export const powerOfUse = (use: Use): PLabel =>
-  (Object.entries(POWER_OF).find(([, id]) => id === use.power)?.[0] ?? "Pa") as PLabel;
+export const powerOfUse = (use: Use): PLabel => pOfPower(use.power);
 
 /** "12.5" / "50" — a percentage with at most one decimal. */
 export const pct = (v: number): string => String(Math.round(v * 10) / 10);

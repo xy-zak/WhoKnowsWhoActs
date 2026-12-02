@@ -22,7 +22,7 @@ import { endRound, lock, plan, playRound, propose, readySession, startRound } fr
 const drainNW: Use = { power: "rule", province: "NW", rule: "drain" };
 const wellB2: Use = { power: "well", cell: "B2" };
 const parcelC2: Use = { power: "parcel", cells: ["C2", "D2"] };
-const irrigateRow1: Use = { power: "campaign", line: { axis: "row", index: 0 }, advice: "irrigate" };
+const wetA1: Use = { power: "crop", block: "A1:B2", crop: "wet" };
 
 describe("session setup", () => {
   it("binds seats, gives every seat its power and completes onboarding", () => {
@@ -101,7 +101,7 @@ describe("stages: practice, then the two conditions", () => {
     const st = log.state.stages[0]!;
     expect(st.result).not.toBeNull();
     expect(st.result!.collapsed).toBe(st.result!.health < 50);
-    expect(st.result!.totals[2]).toBe(log.state.resolutions[0]!.deliveries[0]!.delivered);
+    expect(st.result!.totals[2]).toBe(log.state.resolutions[0]!.records.well[0]!.delivered);
     const v = playerView(log.state, 1, null, 0);
     expect(v.stageResult?.totals).toEqual(st.result!.totals);
     playRound(log);
@@ -161,7 +161,7 @@ describe("rounds: plan, lock in, resolve", () => {
     const v1 = playerView(log.state, 1, null, 0);
     const p = v1.me.proposesFor!;
     expect(p.power).not.toBe("Pa");
-    const use: Use = { Pa: drainNW, Pb: wellB2, Pc: parcelC2, Pd: irrigateRow1 }[p.power];
+    const use: Use = { Pa: drainNW, Pb: wellB2, Pc: parcelC2, Pd: wetA1 }[p.power];
     expect(propose(log, 1, drainNW.power === use.power ? wellB2 : drainNW)).toMatchObject({ reason: "rule" });
     expect(propose(log, 1, use).ok).toBe(true);
     const made = log.events.at(-1)!;
@@ -189,7 +189,7 @@ describe("rounds: plan, lock in, resolve", () => {
       regionId: "B2",
       lockedBy: "time_limit",
     });
-    expect(log.state.resolutions[0]?.deliveries[0]).toMatchObject({ seat: 2, site: true });
+    expect(log.state.resolutions[0]?.records.well[0]).toMatchObject({ seat: 2, site: true });
   });
 
   it("unlocking a seat undoes its locked-in uses", () => {
@@ -291,7 +291,7 @@ describe("rounds: plan, lock in, resolve", () => {
 describe("replay determinism", () => {
   it("reduceEvents reproduces the live state (the resolution is replayed, never recomputed)", () => {
     const log = readySession();
-    playRound(log, { 1: [drainNW], 2: [wellB2], 3: [parcelC2], 4: [irrigateRow1] });
+    playRound(log, { 1: [drainNW], 2: [wellB2], 3: [parcelC2], 4: [wetA1] });
     startRound(log);
     propose(log, 1, drainNW);
     expect(reduceEvents(log.events)).toEqual(log.state);
@@ -304,7 +304,7 @@ describe("player projection (information asymmetry)", () => {
   it("contains the public map and only the player's own knowledge layer", () => {
     const log = readySession();
     startRound(log);
-    const layers = ["ground", "sites", "habitat", "trust"];
+    const layers = ["ground", "sites", "habitat", "yield"];
     for (let seat = 1; seat <= 4; seat++) {
       const v = playerView(log.state, seat, null, 0);
       expect(v.map.layer?.layer).toBe(layers[seat - 1]);
@@ -341,7 +341,7 @@ describe("player projection (information asymmetry)", () => {
     const v2 = playerView(log.state, 2, null, 0);
     expect(v2.summary!.uses.find((u) => u.mine)?.effect).toMatch(/well site/);
     // private scores: only one's own until the stage ends
-    const delivered = log.state.resolutions[0]!.deliveries[0]!.delivered; // C2 is bought first: no spill-over there
+    const delivered = log.state.resolutions[0]!.records.well[0]!.delivered; // C2 is bought first: no spill-over there
     expect(delivered).toBe(12);
     expect(v2.me.score).toEqual({ total: delivered, lastRound: delivered });
     expect(v1.me.score).toEqual({ total: v1.me.score!.total, lastRound: v1.me.score!.total });

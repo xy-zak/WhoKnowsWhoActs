@@ -21,8 +21,8 @@
     },
     "Pd": {
       "name": "Player D",
-      "action": "Send a line signal",
-      "description": "Signals every F cell along one row or column to go up or down one level. Cells only respond where their rating is high enough."
+      "action": "Set a block mode",
+      "description": "Sets the F cells of one block of 2 × 2 cells to the Up or the Down mode for this round: in Up mode an F cell counts as good one level higher than usual, in Down mode one level lower. The levels do not change."
     }
   },
   "layers": {
@@ -34,19 +34,19 @@
     "Kc": { "name": "Cell values", "description": "A value for every cell, from 0 to 3." },
     "Kd": {
       "name": "Block ratings",
-      "description": "A rating for each block of 2 × 2 cells: low, medium or high."
+      "description": "A rating for each block of 2 × 2 cells: low, medium or high. A good F cell in the block is worth that much."
     }
   },
   "land": { "farm": "F cell", "nature": "N cell" },
   "levels": { "1": "Level 1", "2": "Level 2", "3": "Level 3", "4": "Level 4", "5": "Level 5" },
   "provinces": { "NW": "Zone NW", "NE": "Zone NE", "SW": "Zone SW", "SE": "Zone SE" },
   "rules": { "drain": "Lower", "hold": "Hold", "letin": "Raise" },
-  "advice": { "irrigate": "Up", "drain": "Down" },
+  "crops": { "wet": "Up mode", "dry": "Down mode" },
   "ground": { "peat": "Type P", "clay": "Type C", "sand": "Type S" },
-  "trust": { "low": "Low", "medium": "Medium", "high": "High" },
+  "yield": { "1": "Low", "2": "Medium", "3": "High" },
   "bars": {
     "groundwater": "Total level",
-    "food": "F cells at 2–3",
+    "food": "F cells at a good level",
     "nature": "N cells active",
     "health": "Health"
   },
@@ -55,9 +55,7 @@
     "wellSite": "site",
     "buy": "claim",
     "parcel": "claim",
-    "along": "along",
-    "row": "row",
-    "column": "column",
+    "block": "block",
     "water": "units",
     "points": "points",
     "lost": "inactive",

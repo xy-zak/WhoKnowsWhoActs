@@ -3,6 +3,7 @@ import {
   AUDIO_STOP_REASON_DEFS,
   EVENT_TYPES,
   formatPercent,
+  optionOfUse,
   type ReadonlyGameState,
   SEATS,
   type StoredEvent,
@@ -24,12 +25,12 @@ export function summarise(ev: StoredEvent, regionName: (id: string) => string): 
   switch (ev.type) {
     case "ProposalMade": {
       const p = ev.payload;
-      const option = "rule" in p.use ? ` ${p.use.rule}` : "advice" in p.use ? ` ${p.use.advice}` : "";
+      const option = optionOfUse(p.use) ? ` ${optionOfUse(p.use)}` : "";
       return `${p.use.power} ${regionName(p.regionId)}${option} → ${p.power} (seat ${p.forSeat ?? "–"}) · ${p.quotaUsed}/${p.quotaLimit ?? "∞"}${p.priorProposals.length ? ` — proposed before by ${p.priorProposals.join(",")}` : ""}`;
     }
     case "DecisionMade": {
       const p = ev.payload;
-      const option = "rule" in p.use ? ` ${p.use.rule}` : "advice" in p.use ? ` ${p.use.advice}` : "";
+      const option = optionOfUse(p.use) ? ` ${optionOfUse(p.use)}` : "";
       return `use ${p.slot}: ${p.use.power} ${regionName(p.regionId)}${option} (${p.lockedBy})${p.priorProposals.length ? ` — proposed by ${p.priorProposals.join(",")}` : ""}`;
     }
     case "UsePlanned":

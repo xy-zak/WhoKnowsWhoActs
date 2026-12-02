@@ -641,7 +641,7 @@ function RoundResult({ st }: { st: ReadonlyGameState }) {
         <span className="hint">
           Weather: ▲ {res.weather.wetter.length} wetter, ▼ {res.weather.drier.length} drier ·{" "}
           {res.changes.length} changes · lost: {res.losses.join(" ") || "none"} · bought:{" "}
-          {res.purchases.map((p) => p.cells.join("+")).join(" ") || "none"} ·{" "}
+          {res.records.parcel.map((p) => p.cells.join("+")).join(" ") || "none"} ·{" "}
           {roundCountOf(st.config) - st.round} round{roundCountOf(st.config) - st.round === 1 ? "" : "s"} left
         </span>
       </div>

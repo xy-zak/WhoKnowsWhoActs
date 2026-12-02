@@ -1,14 +1,18 @@
-import { type GameNumbers, LET_IN } from "./model";
+import { type GameNumbers, LET_IN } from "./numbers";
+import { RESOLUTION_STEPS, ROLE_LIST } from "./roles";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * GAME RULES — the registry of rule sets a session can be played with.
  *
  * The rules themselves are pure code in this folder:
  *
- *   model.ts     the map model and every number (LET_IN)
- *   uses.ts      what each power can do, and which uses are allowed
+ *   roles/       the four roles: each power and the knowledge layer that fits it,
+ *                with its numbers, uses, resolution step and points (roles/index.ts)
+ *   model.ts     the map model and the map's numbers
+ *   numbers.ts   every number in one table (LET_IN)
+ *   uses.ts      uses of any power (dispatched to its role)
  *   weather.ts   the random weather of each round
- *   resolve.ts   how a round resolves: the map after it, bars, health, private points
+ *   resolve.ts   how a round resolves: the steps in order, the bars, health, private points
  *
  * How it fits together (docs/GAME-RULES.md has the full picture):
  *   - The server resolves a round ONCE, when it ends, and records the whole
@@ -36,32 +40,33 @@ export interface GameRules {
 
 const n = LET_IN;
 
+const STEP_TEXT: Record<(typeof RESOLUTION_STEPS)[number], string> = {
+  parcels: "parcels",
+  weather: "weather",
+  rules: "province rules",
+  crops: "crops",
+  wells: "wells",
+  loss: "nature at 1 is lost",
+};
+
 export const letInRules: GameRules = {
   id: "let-in",
-  version: "1",
-  name: "Water game (let-in branch, AR-31)",
+  version: "2",
+  name: "Water game (let-in branch, crop advice AR-47)",
   summary:
-    "Four seats manage water on a shared 6 × 6 map of farms and nature. The water board sets standing province rules (Drain, Hold, Let in), the water company drills wells, the nature fund buys parcels and the farm advisory runs campaigns along rows or columns. Each round every seat plans and locks in its uses, and they all resolve at once after the round's random weather. System health is the lowest of three bars (groundwater, farms at a good level, nature alive); below the collapse line at the end of a setup, everyone loses.",
+    "Four seats manage water on a shared 6 × 6 map of farms and nature. The water board sets standing province rules (Drain, Hold, Let in), the water company drills wells, the nature fund buys parcels and the farm advisory advises a wet or dry crop for a 2 × 2 block of farms. Each round every seat plans and locks in its uses, and they all resolve at once after the round's random weather. System health is the lowest of three bars (groundwater, farms at a good level, nature alive); below the collapse line at the end of a setup, everyone loses.",
   numbers: n,
   params: {
     "water levels": "1 Parched … 5 Flooded",
-    "good level: farm": `${n.good.farm.min}–${n.good.farm.max}`,
+    "good level: farm": `${n.good.farm.min}–${n.good.farm.max} (or its crop's, for the round it is advised)`,
     "good level: nature": `${n.good.nature.min}–${n.good.nature.max} (nature at 1 is lost for good)`,
-    "ground ideal: peat / clay / sand": `${n.groundIdeal.peat} / ${n.groundIdeal.clay} / ${n.groundIdeal.sand}`,
-    "province rule per round: drain / hold / let in": `${n.rule.drain} / ${n.rule.hold} / +${n.rule.letin} per cell (drain skips bought cells)`,
-    "starting rule": n.startRule,
-    "well: pumped per cell": `${n.well.pump} level from the well cell and each side neighbour (not Parched or bought cells)`,
-    "well: water delivered per level": `${n.well.yieldAtSite} at a well site, ${n.well.yieldElsewhere} elsewhere`,
-    "campaign: change of a farm that follows": `irrigate +${n.campaign.irrigate}, drain ditches ${n.campaign.drain}`,
-    "campaign: who follows": "trust High always; Medium if it takes the farm no further from 2–3; Low never",
-    parcel: "two side-by-side cells, not bought before; a bought farm turns into nature",
+    ...Object.assign({}, ...ROLE_LIST.map((r) => r.params(n))),
     "weather each round": `${Math.round(n.weather.wetterShare * 100)} % of cells +${n.weather.step}, ${Math.round(n.weather.drierShare * 100)} % −${n.weather.step} (seeded per board and round)`,
-    "resolution order": "parcels → weather → province rules → campaigns → wells → nature at 1 is lost",
-    bars: "groundwater = total water ÷ (cells × 5); farms = farms at 2–3 ÷ farms; nature = live nature ÷ nature",
+    "resolution order": RESOLUTION_STEPS.map((s) => STEP_TEXT[s]).join(" → "),
+    bars: "groundwater = total water ÷ (cells × 5); farms = farms at a good level ÷ farms; nature = live nature ÷ nature",
     "system health": "the lowest bar",
     "collapse line": `${n.collapseLine} %, checked once at the end of each setup`,
-    "private points per round":
-      "water board: cells at their ground's ideal; water company: water delivered; nature fund: habitat value of live bought cells; farm advisory: farms that followed",
+    "private points per round": ROLE_LIST.map((r) => `${r.name}: ${r.pointsText}`).join("; "),
   },
 };
 

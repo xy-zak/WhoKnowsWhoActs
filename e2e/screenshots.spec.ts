@@ -185,9 +185,9 @@ scenario(
       })(),
       (async () => {
         await p4.waitForTimeout(1500);
-        await proposeUse(p4, "E2", { line: /^row 2/, advice: "Irrigate" });
+        await proposeUse(p4, "E2", { crop: "Wet crop" });
         await p4.waitForTimeout(3000);
-        await planUse(p4, "C4", { line: /^column C/, advice: "Drain ditches" });
+        await planUse(p4, "C4", { crop: "Dry crop" });
       })(),
     ]);
     await proposeUse(p1, "C3", { rule: "Drain" });
@@ -310,7 +310,7 @@ scenario(
       planUse(p1, "A1", { rule: "Hold" }).then(() => lockIn(p1)),
       planUse(p2, "B5").then(() => lockIn(p2)),
       planUse(p3, "E1", { second: "F1" }).then(() => lockIn(p3)),
-      planUse(p4, "A3", { line: /^row 3/, advice: "Irrigate" }).then(() => lockIn(p4)),
+      planUse(p4, "A3", { crop: "Wet crop" }).then(() => lockIn(p4)),
     ]);
 
     /* ── game complete ── */

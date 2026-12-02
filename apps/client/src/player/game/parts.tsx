@@ -61,7 +61,7 @@ export function ProposalLine({
   showFrom?: boolean;
   action?: ReactNode;
 }) {
-  const cells = cellsOfUse(view.map.board, p.use);
+  const cells = cellsOfUse(view.map.board, p.use, view.map.cells);
   return (
     <div
       className="gm-line"

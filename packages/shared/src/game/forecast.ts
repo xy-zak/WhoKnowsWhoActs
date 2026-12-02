@@ -1,18 +1,12 @@
 import type { Board } from "../board";
 import type { PLabel } from "../labels";
 import type { GameBoard } from "./boardFile";
-import { blocksOf, cellsOf, PROVINCES, type Province, provinceOf } from "./geometry";
-import {
-  type CellState,
-  type GameNumbers,
-  LET_IN,
-  type Level,
-  type MapState,
-  type ProvinceRule,
-  type TrustLevel,
-} from "./model";
-import { type DecidedUse, resolveRound } from "./resolve";
-import { cellsOfUse, type Use } from "./uses";
+import { cellsOf, PROVINCES, type Province, provinceOf } from "./geometry";
+import type { CellState, Level, MapState } from "./model";
+import { type GameNumbers, LET_IN } from "./numbers";
+import { type DecidedUse, isGood, resolveRound } from "./resolve";
+import type { Crop, ProvinceRule, Use } from "./roles";
+import { cellsOfUse } from "./uses";
 import type { Weather } from "./weather";
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -24,9 +18,9 @@ import type { Weather } from "./weather";
  * It runs the real resolution (resolve.ts) on the public map with only the
  * viewer's own uses, so clamping (1–5) and the order of the steps are exactly
  * the server's. It reads nothing a player may not see: the public map, this
- * round's weather, the viewer's own plan and, if the viewer holds it, the
- * trust layer (who follows a campaign). Without the trust layer a campaign is
- * shown as "if the farm follows" (uncertain).
+ * round's weather and the viewer's own plan. No knowledge layer changes what
+ * a use does (each only sets what it is worth to its owner), so the forecast
+ * is the same for every viewer.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
 /** One cell's forecast: each known term of the sum, and the level they lead to. */
@@ -38,10 +32,10 @@ export interface CellForecast {
   rule: number;
   /** The rule acting here is a new rule in the viewer's own plan (the water board). */
   ruleMine: boolean;
-  /** Change from the viewer's own campaigns and wells. */
+  /** Change from the viewer's own wells. */
   mine: number;
-  /** A campaign of the viewer's may or may not be followed here (the viewer does not know the trust). */
-  mineUncertain: boolean;
+  /** The crop the farm is on at the end of the round (null: the usual crop). */
+  crop: Crop | null;
   /** The viewer's own parcel buys this cell. */
   bought: boolean;
   /** The viewer's own plan reaches this cell (even when it changes nothing). */
@@ -50,6 +44,8 @@ export interface CellForecast {
   next: Level;
   /** Nature that would end the round Parched (lost for good), from the known terms alone. */
   lost: boolean;
+  /** The cell would end the round at a good level for its land use (a farm: for its crop). */
+  good: boolean;
 }
 
 export interface ForecastInput {
@@ -59,8 +55,6 @@ export interface ForecastInput {
   weather: Readonly<Weather> | null;
   /** The viewer's own planned uses (with their power), or none. */
   mine?: { power: PLabel; uses: readonly Use[] } | null;
-  /** The trust layer, when the viewer holds it (exact campaign forecasts). */
-  trust?: Readonly<Record<string, TrustLevel>> | null;
   numbers?: GameNumbers;
 }
 
@@ -69,9 +63,6 @@ export function forecastRound(input: ForecastInput): Record<string, CellForecast
   const { size, cells: now } = input;
   const numbers = input.numbers ?? LET_IN;
   const ids = cellsOf(size).filter((id) => now[id]);
-  const trustKnown = !!input.trust;
-  const trust: Record<string, TrustLevel> = {};
-  for (const b of blocksOf(size)) trust[b] = input.trust?.[b] ?? "high";
 
   const board: GameBoard = {
     id: "forecast",
@@ -84,7 +75,7 @@ export function forecastRound(input: ForecastInput): Record<string, CellForecast
     water: Object.fromEntries(ids.map((id) => [id, now[id]!.water])),
     ground: {},
     habitat: {},
-    trust,
+    yields: {},
     wellSites: [],
     weatherSeed: "",
     startRules: { ...input.rules },
@@ -108,7 +99,7 @@ export function forecastRound(input: ForecastInput): Record<string, CellForecast
     { board, map, weather: input.weather ?? { wetter: [], drier: [] }, uses },
     numbers,
   );
-  const touched = new Set(uses.flatMap((u) => cellsOfUse(size, u.use)));
+  const touched = new Set(uses.flatMap((u) => cellsOfUse(size, u.use, now)));
 
   const out: Record<string, CellForecast> = {};
   for (const id of ids) {
@@ -118,11 +109,12 @@ export function forecastRound(input: ForecastInput): Record<string, CellForecast
       rule: 0,
       ruleMine: false,
       mine: 0,
-      mineUncertain: false,
+      crop: res.map.cells[id]!.crop ?? null,
       bought: false,
       touched: touched.has(id),
       next: res.map.cells[id]!.water,
       lost: !now[id]!.lost && res.map.cells[id]!.lost,
+      good: isGood(res.map.cells[id]!, numbers),
     };
   }
   for (const c of res.changes) {
@@ -135,13 +127,10 @@ export function forecastRound(input: ForecastInput): Record<string, CellForecast
     else if (c.step === "rules") {
       f.rule += d;
       if (c.seqs.some((s) => s < 0)) f.ruleMine = true;
-    } else if (c.step === "campaigns") {
-      f.mine += d;
-      if (!trustKnown) f.mineUncertain = true;
     } else if (c.step === "wells") f.mine += d;
   }
   // a new rule of the viewer's that leaves the cell as it is (Hold) is still theirs
-  for (const r of res.ruleChanges)
+  for (const r of res.records.rule)
     for (const id of ids)
       if (out[id]!.touched && provinceOf(size, id) === r.province) out[id]!.ruleMine = true;
   for (const f of Object.values(out)) f.mine = Math.round(f.mine * 1000) / 1000;

@@ -1,7 +1,7 @@
 {
   "id": "practice",
   "title": "Practice board",
-  "version": "1",
+  "version": "2",
   "description": "Practice round (1 round, aligned): NE starts wet, the other provinces mixed.",
   "size": {
     "cols": 6,
@@ -39,16 +39,16 @@
     "133100",
     "010303"
   ],
-  "trust": [
-    "MMH",
-    "HML",
-    "HLL"
-  ],
   "wellSites": [
     "C3",
     "E2",
     "A4",
     "E4"
+  ],
+  "yields": [
+    "223",
+    "321",
+    "311"
   ],
   "weatherSeed": "practice-weather"
 }

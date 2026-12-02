@@ -13,11 +13,9 @@ import {
   type GameBoard,
   healthOf,
   keyOfUse,
-  lineCells,
   type MapState,
   NO_WEATHER,
   parseBoard,
-  parseLineId,
   provinceOf,
   resolveRound,
   sideNeighbours,
@@ -44,7 +42,7 @@ const FILE: BoardFile = {
   water: ["333333", "333333", "333333", "333333", "333333", "333333"],
   ground: ["PPCCSS", "PPCCSS", "PPCCSS", "CCCCCC", "SSSSSS", "PPPPPP"],
   habitat: ["000000", "001100", "000000", "000000", "000000", "000000"],
-  trust: ["HML", "LLL", "LLL"],
+  yields: ["321", "111", "111"],
   wellSites: ["B2"],
   weatherSeed: "test-weather",
 };
@@ -54,7 +52,7 @@ const withWater = (rows: string[]): GameBoard => parseBoard({ ...FILE, water: ro
 
 let seq = 100;
 function decided(seat: number, use: Use, slot = 1): DecidedUse {
-  const p = ({ rule: "Pa", well: "Pb", parcel: "Pc", campaign: "Pd" } as const)[use.power];
+  const p = ({ rule: "Pa", well: "Pb", parcel: "Pc", crop: "Pd" } as const)[use.power];
   return { seat, seq: ++seq, slot, p, use };
 }
 const water = (map: MapState, cell: string) => map.cells[cell]!.water;
@@ -80,13 +78,6 @@ describe("geometry", () => {
     expect(sideNeighbours(board.size, "A1")).toEqual(["B1", "A2"]);
     expect(sideNeighbours(board.size, "C3")).toEqual(["C2", "B3", "D3", "C4"]);
   });
-
-  it("reads lines", () => {
-    expect(lineCells(board.size, { axis: "row", index: 2 })).toEqual(["A3", "B3", "C3", "D3", "E3", "F3"]);
-    expect(lineCells(board.size, { axis: "col", index: 1 })).toEqual(["B1", "B2", "B3", "B4", "B5", "B6"]);
-    expect(parseLineId("row 3")).toEqual({ axis: "row", index: 2 });
-    expect(parseLineId("col C")).toEqual({ axis: "col", index: 2 });
-  });
 });
 
 describe("board files", () => {
@@ -94,8 +85,8 @@ describe("board files", () => {
     expect(board.land.C1).toBe("nature");
     expect(board.ground.E1).toBe("sand");
     expect(board.habitat.C2).toBe(1);
-    expect(board.trust["A1:B2"]).toBe("high");
-    expect(board.trust["C1:D2"]).toBe("medium");
+    expect(board.yields["A1:B2"]).toBe("3");
+    expect(board.yields["C1:D2"]).toBe("2");
     expect(board.startRules).toEqual({ NW: "hold", NE: "hold", SW: "hold", SE: "hold" });
   });
 
@@ -117,9 +108,8 @@ describe("uses", () => {
   it("have targets the same in every skin", () => {
     expect(targetOfUse({ power: "rule", province: "NW", rule: "drain" })).toBe("NW");
     expect(targetOfUse({ power: "parcel", cells: ["C4", "C3"] })).toBe("C3+C4");
-    expect(keyOfUse({ power: "campaign", line: { axis: "col", index: 2 }, advice: "irrigate" })).toBe(
-      "campaign|col C|irrigate",
-    );
+    expect(targetOfUse({ power: "crop", block: "C3:D4", crop: "wet" })).toBe("C3:D4");
+    expect(keyOfUse({ power: "crop", block: "C3:D4", crop: "wet" })).toBe("crop|C3:D4|wet");
   });
 
   it("are checked against the power and the map", () => {
@@ -140,6 +130,16 @@ describe("uses", () => {
       ]),
     ).toMatch(/cannot share a cell/);
     expect(checkUse(board.size, map, "Pb", { power: "well", cell: "G1" })).toMatch(/not on the map/);
+    const crop: Use = { power: "crop", block: "A1:B2", crop: "wet" };
+    expect(checkUse(board.size, map, "Pd", { power: "crop", block: "A1:B2", crop: "dry" }, [crop])).toMatch(
+      /only one crop/,
+    );
+    expect(checkUse(board.size, map, "Pd", { power: "crop", block: "B1:C2", crop: "dry" })).toMatch(
+      /not on the map/,
+    );
+    expect(
+      checkUse(board.size, map, "Pd", { power: "crop", block: "C3:D4", crop: "dry" }, [crop]),
+    ).toBeNull();
   });
 });
 
@@ -188,7 +188,7 @@ describe("resolving a round", () => {
     expect(water(r1.map, "C2")).toBe(3); // bought: drain skips it
     expect(water(r1.map, "D1")).toBe(3); // NE stays on Hold
     expect(r1.map.rules.NW).toEqual({ rule: "drain", seq: set.seq, seat: 1 });
-    expect(r1.ruleChanges).toEqual([{ seat: 1, seq: set.seq, province: "NW", from: "hold", to: "drain" }]);
+    expect(r1.records.rule).toEqual([{ seat: 1, seq: set.seq, province: "NW", from: "hold", to: "drain" }]);
     // round 2: the rule still stands, without a new use
     const r2 = resolveRound({ board, map: r1.map, weather: NO_WEATHER, uses: [] });
     expect(water(r2.map, "B1")).toBe(3);
@@ -213,12 +213,14 @@ describe("resolving a round", () => {
     const well = decided(2, { power: "well", cell: "A2" });
     const r = resolveRound({ board, map, weather: NO_WEATHER, uses: [well, buy] });
     expect(r.map.cells.A1).toMatchObject({ land: "nature", bought: true });
-    expect(r.purchases).toEqual([{ seat: 3, seq: buy.seq, cells: ["A1", "B1"], converted: ["A1", "B1"] }]);
+    expect(r.records.parcel).toEqual([
+      { seat: 3, seq: buy.seq, cells: ["A1", "B1"], converted: ["A1", "B1"] },
+    ]);
     expect(water(r.map, "A1")).toBe(3); // bought: the well's spill-over skips it
     expect(water(r.map, "A2")).toBe(2);
     expect(water(r.map, "B2")).toBe(2);
     expect(water(r.map, "A3")).toBe(2);
-    expect(r.deliveries[0]).toMatchObject({ cell: "A2", site: false, pumped: 3, delivered: 3 });
+    expect(r.records.well[0]).toMatchObject({ cell: "A2", site: false, pumped: 3, delivered: 3 });
     expect(r.points.Pc).toBe(0); // A1 and B1 have habitat 0
   });
 
@@ -231,7 +233,7 @@ describe("resolving a round", () => {
       uses: [decided(2, { power: "well", cell: "B2" })],
     });
     // B2 (site) is 1 → gives nothing; B1, A2, C2 (2), B3 give one level each
-    expect(r.deliveries[0]).toMatchObject({ site: true, pumped: 4, delivered: 12 });
+    expect(r.records.well[0]).toMatchObject({ site: true, pumped: 4, delivered: 12 });
     expect(water(r.map, "B2")).toBe(1);
     expect(water(r.map, "C2")).toBe(1);
     expect(r.points.Pb).toBe(12);
@@ -247,48 +249,58 @@ describe("resolving a round", () => {
     const shared = r.changes.find((c) => c.cell === "B6");
     expect(shared?.seqs).toEqual([w1.seq, w2.seq]);
     // A6 well: A6 1 + A5 1 + half of B6 = 2.5
-    expect(r.deliveries.find((d) => d.seq === w1.seq)?.pumped).toBe(2.5);
-    expect(r.deliveries.find((d) => d.seq === w2.seq)?.pumped).toBe(3.5);
+    expect(r.records.well.find((d) => d.seq === w1.seq)?.pumped).toBe(2.5);
+    expect(r.records.well.find((d) => d.seq === w2.seq)?.pumped).toBe(3.5);
   });
 
-  it("lets farms follow a campaign by trust: High always, Medium only towards 2–3, Low never", () => {
-    // row 1: A1 B1 (block A1:B2 High), C1 D1 nature, E1 F1 (block E1:F2 Low); row 2 A2 B2 High
-    const b = withWater(["233355", "333333", "333333", "333333", "333333", "333333"]);
-    const drain = decided(4, { power: "campaign", line: { axis: "row", index: 0 }, advice: "drain" });
-    const r = resolveRound({ board: b, map: startMap(b), weather: NO_WEATHER, uses: [drain] });
-    expect(water(r.map, "A1")).toBe(1); // High trust follows even into Parched
-    expect(water(r.map, "B1")).toBe(2);
-    expect(water(r.map, "E1")).toBe(5); // Low trust ignores
-    expect(r.follows.map((f) => f.cell)).toEqual(["A1", "B1"]);
-    expect(r.points.Pd).toBe(2);
-    const medium = parseBoard({
-      ...FILE,
-      land: ["FFFFFF", "FFFFFF", ...FILE.land.slice(2)],
-      water: ["224533", ...FILE.water.slice(1)],
-    });
-    const irrigate = decided(4, { power: "campaign", line: { axis: "row", index: 0 }, advice: "irrigate" });
-    const r2 = resolveRound({ board: medium, map: startMap(medium), weather: NO_WEATHER, uses: [irrigate] });
-    // C1 (4) and D1 (5) lie in block C1:D2 (Medium): irrigating takes C1 further from 2–3, and D1 cannot rise
-    expect(water(r2.map, "C1")).toBe(4);
-    expect(water(r2.map, "D1")).toBe(5);
-    expect(r2.follows.map((f) => f.cell)).toEqual(["A1", "B1"]);
+  it("moves an advised block's farms onto a crop: wet does well at 3–4, dry at 1–2, the water stays", () => {
+    // block A1:B2: farms A1 B1 A2 B2 (yield 3)
+    const b = withWater(["433333", "233333", "333333", "333333", "333333", "333333"]);
+    const wet = decided(4, { power: "crop", block: "A1:B2", crop: "wet" });
+    const r = resolveRound({ board: b, map: startMap(b), weather: NO_WEATHER, uses: [wet] });
+    expect(r.changes.filter((c) => c.field === "water")).toEqual([]);
+    expect(r.map.cells.A1).toMatchObject({ water: 4, crop: "wet" });
+    expect(r.records.crop).toEqual([
+      {
+        seat: 4,
+        seq: wet.seq,
+        block: "A1:B2",
+        crop: "wet",
+        farms: ["A1", "B1", "A2", "B2"],
+        good: ["A1", "B1", "B2"],
+        points: 9,
+      },
+    ]);
+    expect(r.points.Pd).toBe(9); // three farms doing well × yield 3
+    // A1 (4) now counts as doing well for the farms bar, A2 (2) no longer does
+    expect(r.bars.food).toBeCloseTo(barsOf(startMap(b)).food);
+    const dry = decided(4, { power: "crop", block: "A1:B2", crop: "dry" });
+    const r2 = resolveRound({ board: b, map: startMap(b), weather: NO_WEATHER, uses: [dry] });
+    expect(r2.records.crop[0]!.good).toEqual(["A2"]);
+    expect(r2.points.Pd).toBe(3);
   });
 
-  it("counts a Medium-trust farm that the advice moves towards 2–3", () => {
-    const medium = parseBoard({
-      ...FILE,
-      land: ["FFFFFF", ...FILE.land.slice(1)],
-      water: ["331533", ...FILE.water.slice(1)],
-    });
-    const irrigate = decided(4, { power: "campaign", line: { axis: "row", index: 0 }, advice: "irrigate" });
-    const r = resolveRound({ board: medium, map: startMap(medium), weather: NO_WEATHER, uses: [irrigate] });
-    expect(water(r.map, "C1")).toBe(2); // Medium, 1 → 2: towards 2–3
-    expect(water(r.map, "D1")).toBe(5); // Medium, at 5 already: no change, does not count
-    expect(r.follows.map((f) => f.cell)).toEqual(["A1", "B1", "C1"]);
-    const drain = decided(4, { power: "campaign", line: { axis: "row", index: 0 }, advice: "drain" });
-    const r2 = resolveRound({ board: medium, map: startMap(medium), weather: NO_WEATHER, uses: [drain] });
-    expect(water(r2.map, "D1")).toBe(4); // Medium, 5 → 4: towards 2–3
-    expect(water(r2.map, "C1")).toBe(1); // Medium, 1 → 0 is impossible: no change
+  it("scores a crop by its block's yield, and takes it off again the next round", () => {
+    const b = withWater(["333333", "333333", "333333", "333333", "333333", "333333"]);
+    // block E1:F2 (yield 1): farms E1 F1 E2 F2, all at 3: on a wet crop they do well
+    const wet = decided(4, { power: "crop", block: "E1:F2", crop: "wet" });
+    const r = resolveRound({ board: b, map: startMap(b), weather: NO_WEATHER, uses: [wet] });
+    expect(r.points.Pd).toBe(4);
+    const next = resolveRound({ board: b, map: r.map, weather: NO_WEATHER, uses: [] });
+    expect(next.map.cells.E1!.crop).toBeNull();
+    expect(next.changes.filter((c) => c.field === "crop")).toHaveLength(4);
+    expect(next.points.Pd).toBe(0);
+  });
+
+  it("advises only farms: a parcel bought first leaves the crop to the rest of the block", () => {
+    const buy = decided(3, { power: "parcel", cells: ["A1", "B1"] });
+    const wet = decided(4, { power: "crop", block: "A1:B2", crop: "wet" });
+    const r = resolveRound({ board, map: startMap(board), weather: NO_WEATHER, uses: [wet, buy] });
+    expect(r.records.crop[0]!.farms).toEqual(["A2", "B2"]);
+    expect(r.map.cells.A1!.crop).toBeNull();
+    const nature = decided(4, { power: "crop", block: "C1:D2", crop: "dry" });
+    const r2 = resolveRound({ board, map: startMap(board), weather: NO_WEATHER, uses: [nature] });
+    expect(effectOf(r2, nature)).toBe("no farms in the block");
   });
 
   it("loses nature that ends the round Parched, for good", () => {
@@ -320,12 +332,12 @@ describe("resolving a round", () => {
     const rule = decided(1, { power: "rule", province: "SE", rule: "letin" });
     const well = decided(2, { power: "well", cell: "B2" });
     const buy = decided(3, { power: "parcel", cells: ["C2", "D2"] });
-    const camp = decided(4, { power: "campaign", line: { axis: "col", index: 5 }, advice: "drain" });
+    const camp = decided(4, { power: "crop", block: "E1:F2", crop: "dry" });
     const r = resolveRound({ board, map, weather: NO_WEATHER, uses: [rule, well, buy, camp] });
     expect(effectOf(r, rule)).toBe("SE hold→letin; 9 cells changed");
     expect(effectOf(r, well)).toBe("pumped 4, delivered 12 (well site)"); // C2 is bought first: no spill-over there
     expect(effectOf(r, buy)).toBe("bought C2+D2");
-    expect(effectOf(r, camp)).toBe("0 farms followed");
+    expect(effectOf(r, camp)).toBe("dry crop on E1, F1, E2, F2; 0 doing well");
     expect(r.points.Pc).toBe(2);
   });
 });

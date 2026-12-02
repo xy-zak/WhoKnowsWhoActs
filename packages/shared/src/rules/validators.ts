@@ -1,8 +1,9 @@
 import type { PayloadOf } from "../events";
-import { lineOnBoard, onBoard } from "../game/geometry";
-import { POWER_OF } from "../game/model";
+import { onBoard } from "../game/geometry";
+import type { Use } from "../game/roles";
+import { POWER_OF } from "../game/roles";
 import { planOf, proposalPowerOf, usesPerRound } from "../game/session";
-import { checkUse, type Use } from "../game/uses";
+import { cellsOfUse, checkUse } from "../game/uses";
 import type { PLabel } from "../labels";
 import { currentBoard, type ReadonlyGameState } from "../state";
 import { checkQuota } from "./roundRules";
@@ -61,14 +62,7 @@ export const targetOnBoard: Validator = (state, _seat, intent) => {
   const use = intent.use;
   const b = state.board;
   if (!use || !b) return OK;
-  const on =
-    use.power === "rule"
-      ? true
-      : use.power === "well"
-        ? onBoard(b, use.cell)
-        : use.power === "parcel"
-          ? use.cells.every((c) => onBoard(b, c))
-          : lineOnBoard(b, use.line);
+  const on = cellsOfUse(b, use).every((c) => onBoard(b, c));
   return on ? OK : { ok: false, reason: "unknown_region", detail: "That target is not on the map" };
 };
 

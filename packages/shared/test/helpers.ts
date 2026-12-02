@@ -65,7 +65,7 @@ export class EventLog {
 
 /* A 6 × 6 test board. Rows top first, column A first.
  *        A B C D E F
- *  land  F F N N F F   row 1      trust per 2 × 2 block: A1:B2 High, C1:D2 Medium, the rest Low
+ *  land  F F N N F F   row 1      crop yield per 2 × 2 block: A1:B2 3, C1:D2 2, the rest 1
  *        F F N N F F   row 2
  *        N N F F N N   row 3
  *        N N F F N N   row 4
@@ -81,7 +81,7 @@ export const TEST_BOARD_FILE: BoardFile = {
   water: ["333333", "333333", "333333", "333333", "333333", "333333"],
   ground: ["PPCCSS", "PPCCSS", "PPCCSS", "CCCCCC", "SSSSSS", "PPPPPP"],
   habitat: ["000000", "001100", "000000", "000000", "000000", "000000"],
-  trust: ["HML", "LLL", "LLL"],
+  yields: ["321", "111", "111"],
   wellSites: ["B2"],
   weatherSeed: "test-weather",
 };

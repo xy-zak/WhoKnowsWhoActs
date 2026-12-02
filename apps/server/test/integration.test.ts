@@ -81,7 +81,7 @@ describe("full game with 4 bot players (default: practice + 2 setups × 3 rounds
         const json = JSON.stringify({ ...s, skin: null }); // the skin names every layer: leave it out
         expect(json).not.toContain("wellSites"); // board files never leave the server
         if (s.map.layer?.layer !== "sites") expect(json).not.toContain('"sites":[');
-        if (s.map.layer?.layer !== "trust") expect(json).not.toContain('"trust":{');
+        if (s.map.layer?.layer !== "yield") expect(json).not.toContain('"yields":{');
         for (const o of s.others) expect(Object.keys(o)).not.toContain("plan");
         if (s.summary) for (const u of s.summary.uses) if (!u.mine) expect(u.effect).toBeNull();
       }

@@ -50,8 +50,8 @@ const EXAMPLE_BOARD = {
   water: ["34", "23"],
   ground: ["PC", "SC"],
   habitat: ["03", "10"],
-  trust: ["H"],
   wellSites: ["B2"],
+  yields: ["2"],
   weatherSeed: "example",
 };
 const EXAMPLE_RULES = {
@@ -121,7 +121,7 @@ export const EVENT_DEFS = {
       board: { cols: 2, rows: 2 },
       boards: { practice: EXAMPLE_BOARD, a: EXAMPLE_BOARD, b: EXAMPLE_BOARD },
       skin: EXAMPLE_SKIN,
-      rules: { id: "let-in", version: "1" },
+      rules: { id: "let-in", version: "2" },
       harness: { version: "0.1.0", gitCommit: "3e1a9c2" },
       notes: "Pilot session",
     },
@@ -900,7 +900,7 @@ export const EVENT_DEFS = {
 
   RoundResolved: defineRecord({
     summary:
-      "Every locked-in use of the round took effect at once, in the fixed order (parcels, weather, province rules, campaigns, wells, loss). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again.",
+      "Every locked-in use of the round took effect at once, in the fixed order (parcels, weather, province rules, crops, wells, loss). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again.",
     trigger:
       "Server, as soon as every active seat has locked in, or when the time limit runs out, or the facilitator ends the round.",
     actors: ["system"],
@@ -929,10 +929,12 @@ export const EVENT_DEFS = {
         { cell: "B1", step: "wells", field: "water", from: 4, to: 3, seqs: [90] },
         { cell: "A2", step: "wells", field: "water", from: 2, to: 1, seqs: [90] },
       ],
-      ruleChanges: [{ seat: 1, seq: 88, province: "NW", from: "hold", to: "drain" }],
-      deliveries: [{ seat: 2, seq: 90, cell: "B2", site: true, pumped: 3, delivered: 9 }],
-      follows: [],
-      purchases: [],
+      records: {
+        rule: [{ seat: 1, seq: 88, province: "NW", from: "hold", to: "drain" }],
+        well: [{ seat: 2, seq: 90, cell: "B2", site: true, pumped: 3, delivered: 9 }],
+        parcel: [],
+        crop: [],
+      },
       losses: ["A2"],
       map: {
         cells: {

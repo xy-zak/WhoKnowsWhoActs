@@ -18,7 +18,7 @@ const FILE: BoardFile = {
   water: ["533333", "323333", "333333", "333333", "333333", "333333"],
   ground: ["PPCCSS", "PPCCSS", "PPCCSS", "CCCCCC", "SSSSSS", "PPPPPP"],
   habitat: ["000000", "000000", "000000", "000000", "000000", "000000"],
-  trust: ["HML", "LLL", "LLL"],
+  yields: ["321", "111", "111"],
   wellSites: [],
   weatherSeed: "forecast",
 };
@@ -67,28 +67,15 @@ describe("forecast", () => {
     expect(rule.D3).toMatchObject({ rule: 0, ruleMine: false });
   });
 
-  it("marks a campaign as uncertain unless the viewer holds the trust layer", () => {
-    const use: Use = { power: "campaign", line: { axis: "row", index: 0 }, advice: "drain" };
-    const blind = forecastRound({
-      size: board.size,
-      cells,
-      rules,
-      weather,
-      mine: { power: "Pd", uses: [use] },
-    });
-    // every farm on row 1 might follow
-    expect(blind.B1).toMatchObject({ mine: -1, mineUncertain: true });
-    const known = forecastRound({
-      size: board.size,
-      cells,
-      rules,
-      weather,
-      mine: { power: "Pd", uses: [use] },
-      trust: board.trust,
-    });
-    // A1:B2 is High: B1 follows; E1:F2 is Low: E1 never does
-    expect(known.B1).toMatchObject({ mine: -1, mineUncertain: false });
-    expect(known.E1).toMatchObject({ mine: 0, touched: true });
+  it("says which farms a crop makes do well, from the public map alone", () => {
+    const use: Use = { power: "crop", block: "A1:B2", crop: "wet" };
+    const f = forecastRound({ size: board.size, cells, rules, weather, mine: { power: "Pd", uses: [use] } });
+    // A1: 5 → wetter 5 → NW drains it to 4: on a wet crop (3–4) it does well; B1: 3 → 2 does not
+    expect(f.A1).toMatchObject({ next: 4, crop: "wet", good: true, touched: true, mine: 0 });
+    expect(f.B1).toMatchObject({ next: 2, crop: "wet", good: false, touched: true });
+    expect(f.C1).toMatchObject({ crop: null, touched: false });
+    const without = forecastRound({ size: board.size, cells, rules, weather });
+    expect(without.A1).toMatchObject({ next: 4, crop: null, good: false });
   });
 
   it("agrees with the real resolution when the viewer is the only one acting", () => {

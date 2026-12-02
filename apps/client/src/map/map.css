@@ -152,21 +152,14 @@
   fill: none;
   stroke-width: 1.75;
 }
-/* trust per 2 × 2 block: a faint ruled frame, the level's tag at its centre (no dashes) */
-.map-trust rect {
-  fill: none;
-  stroke-width: 1.25;
-  stroke-opacity: 0.35;
-}
-.map-trust rect.map-trust-tag {
-  fill: var(--panel);
-  stroke-width: 1.5;
-  stroke-opacity: 1;
-}
-.map-trust text {
-  font-size: 17px;
-  font-weight: var(--fw-strong);
+/* crop yield (Kd): one small square per point, on the farms of the block */
+.map-yield {
   stroke: none;
+}
+/* a farm on an advised crop: ▲ wet / ▼ dry at the foot of its land icon, in the farm advisory's colour */
+.map-crop {
+  font-size: 15px;
+  font-weight: var(--fw-strong);
 }
 
 /* ── provinces: a name and the standing rule above (north) or below (south) ── */

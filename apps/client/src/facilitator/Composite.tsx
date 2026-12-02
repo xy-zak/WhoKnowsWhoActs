@@ -1,6 +1,5 @@
 import {
   barsOf,
-  blockOf,
   cellsOfUse,
   currentBoard,
   currentStage,
@@ -14,6 +13,7 @@ import {
   playerView,
   provinceOf,
   type ReadonlyGameState,
+  roleOfLayer,
   rulesFor,
   type Scenario,
   seatList,
@@ -30,12 +30,12 @@ import {
   pct,
   powerName,
   provinceName,
-  RULE_GLYPH,
   ruleName,
   skinOr,
   stageName,
   textOfUse,
 } from "../map/names";
+import { RULE_GLYPH } from "../map/roleLook";
 import { Button, Check, LabelTag, Panel, SeatDot, StatusTag } from "../ui";
 import { OccupantTags } from "./seats";
 
@@ -64,7 +64,7 @@ function CellDetail({
   const board = boardFor(state, scenario);
   const map = state.map ?? startMap(board);
   const c = map.cells[cell];
-  const ideals = rulesFor(state).numbers.groundIdeal;
+  const numbers = rulesFor(state).numbers;
   const province = provinceOf(board.size, cell);
   const touches = (use: Use) => cellsOfUse(board.size, use).includes(cell);
   const proposals = state.actions.filter(
@@ -110,34 +110,20 @@ function CellDetail({
               {ruleName(skin, map.rules[province].rule)}
             </td>
           </tr>
-          <tr>
-            <th>
-              <LabelTag label="Ka" /> {layerName(skin, "Ka")}
-            </th>
-            <td>
-              {sk.ground[board.ground[cell]!]} · ideal {ideals[board.ground[cell]!]}
-            </td>
-          </tr>
-          <tr>
-            <th>
-              <LabelTag label="Kb" /> {layerName(skin, "Kb")}
-            </th>
-            <td>{board.wellSites.includes(cell) ? `◎ ${sk.terms.wellSite}` : "–"}</td>
-          </tr>
-          <tr>
-            <th>
-              <LabelTag label="Kc" /> {layerName(skin, "Kc")}
-            </th>
-            <td>{board.habitat[cell] ?? 0} / 3</td>
-          </tr>
-          <tr>
-            <th>
-              <LabelTag label="Kd" /> {layerName(skin, "Kd")}
-            </th>
-            <td>
-              {sk.trust[board.trust[blockOf(cell)] ?? "low"]} (block {blockOf(cell)})
-            </td>
-          </tr>
+          {c.crop && (
+            <tr>
+              <th>Crop</th>
+              <td>{sk.crops[c.crop]} (this round)</td>
+            </tr>
+          )}
+          {K_LABELS.map((k) => (
+            <tr key={k}>
+              <th>
+                <LabelTag label={k} /> {layerName(skin, k)}
+              </th>
+              <td>{roleOfLayer(k).layer.textAt(sk, layerView(board, k, numbers), cell) ?? "–"}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
       <span className="label">Proposals touching this cell (this round)</span>
@@ -196,7 +182,7 @@ export function CompositeMap({
   const st = currentStage(state);
 
   const layers: LayerView[] = useMemo(
-    () => K_LABELS.filter((k) => shown[k]).map((k) => layerView(board, k, rules.numbers.groundIdeal)),
+    () => K_LABELS.filter((k) => shown[k]).map((k) => layerView(board, k, rules.numbers)),
     [board, shown, rules],
   );
   const uses: MapUse[] = [

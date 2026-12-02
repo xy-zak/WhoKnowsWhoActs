@@ -3,7 +3,7 @@ import { seededRandom } from "../ids";
 import type { DeepReadonly } from "../state";
 import type { GameBoard } from "./boardFile";
 import { CellIdSchema, compareCells } from "./geometry";
-import { type GameNumbers, LET_IN } from "./model";
+import { type GameNumbers, LET_IN } from "./numbers";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * WEATHER (AR-31) — every round a new random draw makes a third of the cells

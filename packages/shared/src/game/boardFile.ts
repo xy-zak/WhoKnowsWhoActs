@@ -1,37 +1,43 @@
 import { z } from "zod";
 import { type Board, BoardSchema } from "../board";
 import type { DeepReadonly } from "../state";
-import { blockOf, blocksOf, CellIdSchema, cellsOf, onBoard, PROVINCES, type Province } from "./geometry";
+import { cellsOf, PROVINCES, type Province } from "./geometry";
+import { Rows, readGrid } from "./grid";
+import type { LandUse, Level, MapState } from "./model";
+import { LET_IN } from "./numbers";
 import {
+  farmAdvisory,
   type GroundType,
-  type LandUse,
-  LET_IN,
-  type Level,
-  type MapState,
+  natureFund,
   type ProvinceRule,
   ProvinceRuleSchema,
-  type TrustLevel,
-} from "./model";
+  ROLE_LIST,
+  waterBoard,
+  waterCompany,
+  type YieldLevel,
+} from "./roles";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * BOARD FILES — one map: its starting state and all four knowledge layers.
  *
  * Written as rows of characters (top row first, column A first), so a board
- * can be read and edited by hand:
+ * can be read and edited by hand (grid.ts):
  *
- *   land     F = farm, N = nature
- *   water    1–5 (Parched … Flooded)
- *   ground   P = peat, C = clay, S = sand            (water board's layer)
- *   habitat  0–3 per cell                            (nature fund's layer)
- *   trust    L / M / H per 2 × 2 block: rows/2 rows of cols/2 characters
- *                                                    (farm advisory's layer)
- *   wellSites  list of cell ids                      (water company's layer)
+ *   land       F = farm, N = nature
+ *   water      1–5 (Parched … Flooded)
+ *   ground     P = peat, C = clay, S = sand            (Ka, the water board's layer)
+ *   wellSites  list of cell ids                        (Kb, the water company's)
+ *   habitat    0–3 per cell                            (Kc, the nature fund's)
+ *   yields     1–3 per 2 × 2 block: rows/2 rows of     (Kd, the farm advisory's)
+ *              cols/2 characters
  *
- * The board also holds the seed of its weather, so every group that plays
- * this board gets the same weather (requirement V7).
+ * Each layer's field is its role's (roles/: `layer.file`, `layer.read`). The
+ * board also holds the seed of its weather, so every group that plays this
+ * board gets the same weather (requirement V7).
  * ═══════════════════════════════════════════════════════════════════════════ */
 
-const Rows = (what: string) => z.array(z.string()).describe(`${what}: one string per row, top row first`);
+const layerField = <R extends { layer: { file: { key: string; schema: z.ZodType } } }>(r: R) =>
+  r.layer.file.schema;
 
 export const BoardFileSchema = z
   .object({
@@ -45,10 +51,11 @@ export const BoardFileSchema = z
     size: BoardSchema,
     land: Rows("Land use per cell: F = farm, N = nature"),
     water: Rows("Starting water level per cell: 1–5"),
-    ground: Rows("Ground type per cell: P = peat, C = clay, S = sand"),
-    habitat: Rows("Habitat value per cell: 0–3"),
-    trust: Rows("Trust per 2 × 2 block: L = low, M = medium, H = high (rows/2 strings of cols/2 characters)"),
-    wellSites: z.array(CellIdSchema).describe("Cells that are well sites"),
+    // the four knowledge layers, one field per role
+    ground: layerField(waterBoard) as z.ZodArray<z.ZodString>,
+    wellSites: layerField(waterCompany) as z.ZodArray<z.ZodString>,
+    habitat: layerField(natureFund) as z.ZodArray<z.ZodString>,
+    yields: layerField(farmAdvisory) as z.ZodArray<z.ZodString>,
     weatherSeed: z.string().min(1).describe("Seed of the board's random weather (the same for every group)"),
     startRules: z
       .partialRecord(z.enum(PROVINCES), ProvinceRuleSchema)
@@ -71,39 +78,19 @@ export interface GameBoard {
   cells: string[];
   land: Record<string, LandUse>;
   water: Record<string, Level>;
+  /** Ka: ground type per cell. */
   ground: Record<string, GroundType>;
-  habitat: Record<string, number>;
-  /** Trust per block id ("A1:B2"). */
-  trust: Record<string, TrustLevel>;
+  /** Kb: the well sites. */
   wellSites: string[];
+  /** Kc: habitat value per cell. */
+  habitat: Record<string, number>;
+  /** Kd: crop yield per block id ("A1:B2"). */
+  yields: Record<string, YieldLevel>;
   weatherSeed: string;
   startRules: Record<Province, ProvinceRule>;
 }
 
 const LAND: Record<string, LandUse> = { F: "farm", N: "nature" };
-const GROUND: Record<string, GroundType> = { P: "peat", C: "clay", S: "sand" };
-const TRUST: Record<string, TrustLevel> = { L: "low", M: "medium", H: "high" };
-
-function grid<T>(
-  rows: readonly string[],
-  size: Board,
-  what: string,
-  read: (ch: string) => T | undefined,
-  cellsAt: (col: number, row: number) => string = (col, row) => cellsOf(size)[row * size.cols + col]!,
-): Record<string, T> {
-  if (rows.length !== size.rows) throw new Error(`${what}: ${rows.length} rows, expected ${size.rows}`);
-  const out: Record<string, T> = {};
-  rows.forEach((line, row) => {
-    if (line.length !== size.cols)
-      throw new Error(`${what} row ${row + 1}: ${line.length} characters, expected ${size.cols}`);
-    [...line].forEach((ch, col) => {
-      const v = read(ch);
-      if (v === undefined) throw new Error(`${what} row ${row + 1}: '${ch}' is not allowed`);
-      out[cellsAt(col, row)] = v;
-    });
-  });
-  return out;
-}
 
 /** Read and check a board file; throws a readable error when it is broken. */
 export function parseBoard(input: unknown): GameBoard {
@@ -111,23 +98,14 @@ export function parseBoard(input: unknown): GameBoard {
   const size = f.size;
   if (size.cols % 2 || size.rows % 2)
     throw new Error(`Board ${f.id}: the size must be even in both directions (provinces and 2 × 2 blocks)`);
-  const land = grid(f.land, size, "land", (c) => LAND[c]);
-  const water = grid(f.water, size, "water", (c) => (/^[1-5]$/.test(c) ? (Number(c) as Level) : undefined));
-  const ground = grid(f.ground, size, "ground", (c) => GROUND[c]);
-  const habitat = grid(f.habitat, size, "habitat", (c) => (/^[0-3]$/.test(c) ? Number(c) : undefined));
-  const blocks = blocksOf(size);
-  const half = { cols: size.cols / 2, rows: size.rows / 2 };
-  const trust = grid(
-    f.trust,
-    half,
-    "trust",
-    (c) => TRUST[c],
-    (col, row) => blocks[row * half.cols + col]!,
+  const land = readGrid(f.land, size, "land", (c) => LAND[c]);
+  const water = readGrid(f.water, size, "water", (c) =>
+    /^[1-5]$/.test(c) ? (Number(c) as Level) : undefined,
   );
-  for (const id of f.wellSites)
-    if (!onBoard(size, id)) throw new Error(`Board ${f.id}: well site ${id} is off the board`);
-  if (new Set(f.wellSites).size !== f.wellSites.length)
-    throw new Error(`Board ${f.id}: a well site is listed twice`);
+  const layers = Object.assign(
+    {},
+    ...ROLE_LIST.map((r) => r.layer.read(f[r.layer.file.key as keyof typeof f], size, f.id)),
+  ) as Pick<GameBoard, "ground" | "wellSites" | "habitat" | "yields">;
   const cells = cellsOf(size);
   const parched = cells.find((id) => land[id] === "nature" && water[id] === 1);
   if (parched)
@@ -144,44 +122,22 @@ export function parseBoard(input: unknown): GameBoard {
     cells,
     land,
     water,
-    ground,
-    habitat,
-    trust,
-    wellSites: [...f.wellSites],
+    ...layers,
     weatherSeed: f.weatherSeed,
     startRules,
   };
 }
 
-/** The map at the start of a condition: the board's land and water, nothing lost or bought, the starting rules. */
+/** The map at the start of a condition: the board's land and water, nothing lost or bought, no crops, the starting rules. */
 export function startMap(board: DeepReadonly<GameBoard>): MapState {
   const cells: MapState["cells"] = {};
   for (const id of board.cells)
-    cells[id] = { land: board.land[id]!, water: board.water[id]!, lost: false, bought: false };
+    cells[id] = { land: board.land[id]!, water: board.water[id]!, lost: false, bought: false, crop: null };
   const rules = Object.fromEntries(
     PROVINCES.map((p) => [p, { rule: board.startRules[p], seq: null, seat: null }]),
   ) as MapState["rules"];
   return { cells, rules };
 }
 
-/** Trust of the block a cell lies in. */
-export function trustAt(board: DeepReadonly<GameBoard>, cell: string): TrustLevel {
-  return board.trust[blockOf(cell)] ?? "low";
-}
-
-/** Rows of characters again (for board generators and tests). */
-export function boardRows<T>(board: GameBoard, values: Record<string, T>, write: (v: T) => string): string[] {
-  const out: string[] = [];
-  for (let row = 0; row < board.size.rows; row++) {
-    let line = "";
-    for (let col = 0; col < board.size.cols; col++)
-      line += write(values[board.cells[row * board.size.cols + col]!]!);
-    out.push(line);
-  }
-  return out;
-}
-
 /** Characters of the board file format (the inverse of the tables at the top). */
-export const GROUND_CHAR: Record<GroundType, string> = { peat: "P", clay: "C", sand: "S" };
-export const TRUST_CHAR: Record<TrustLevel, string> = { low: "L", medium: "M", high: "H" };
 export const LAND_CHAR: Record<LandUse, string> = { farm: "F", nature: "N" };

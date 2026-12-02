@@ -4,17 +4,9 @@ import { roundCountOf } from "./config";
 import type { GameBoard } from "./game/boardFile";
 import { startMap } from "./game/boardFile";
 import type { Province } from "./game/geometry";
-import {
-  type Bars,
-  type CellState,
-  type GroundType,
-  LAYER_OF,
-  type Level,
-  type MapState,
-  type ProvinceRule,
-  type TrustLevel,
-} from "./game/model";
+import type { Bars, CellState, MapState } from "./game/model";
 import { barsOf, effectOf, healthOf } from "./game/resolve";
+import { type LayerView, layerView, type ProvinceRule, type Use } from "./game/roles";
 import {
   healthNow,
   planOf,
@@ -25,7 +17,6 @@ import {
   usesPerRound,
 } from "./game/session";
 import type { Skin } from "./game/skin";
-import type { Use } from "./game/uses";
 import type { Weather } from "./game/weather";
 import type { ActionKind, KLabel, PLabel } from "./labels";
 import {
@@ -95,31 +86,6 @@ export interface ProposalMark {
   use: Use;
   regionId: string;
   round: number;
-}
-
-/** One knowledge layer, as the seat holding it sees it (never sent to anyone else). */
-export type LayerView =
-  | { layer: "ground"; k: KLabel; ground: Record<string, GroundType>; ideals: Record<GroundType, Level> }
-  | { layer: "sites"; k: KLabel; sites: string[] }
-  | { layer: "habitat"; k: KLabel; habitat: Record<string, number> }
-  | { layer: "trust"; k: KLabel; trust: Record<string, TrustLevel> };
-
-/** The layer K of a board, whole. */
-export function layerView(
-  board: DeepReadonly<GameBoard>,
-  k: KLabel,
-  ideals: Record<GroundType, Level>,
-): LayerView {
-  switch (LAYER_OF[k]) {
-    case "ground":
-      return { layer: "ground", k, ground: { ...board.ground }, ideals: { ...ideals } };
-    case "sites":
-      return { layer: "sites", k, sites: [...board.wellSites] };
-    case "habitat":
-      return { layer: "habitat", k, habitat: { ...board.habitat } };
-    case "trust":
-      return { layer: "trust", k, trust: { ...board.trust } };
-  }
 }
 
 /** Bars and system health, with the collapse line. */
@@ -500,7 +466,7 @@ export function playerView(
           >)
         : null,
       weather: state.weather ? { wetter: [...state.weather.wetter], drier: [...state.weather.drier] } : null,
-      layer: board && seat.k ? layerView(board, seat.k, rules.numbers.groundIdeal) : null,
+      layer: board && seat.k ? layerView(board, seat.k, rules.numbers) : null,
     },
     health: now_ ? { ...now_, collapseLine: rules.numbers.collapseLine } : null,
     skin: state.skin ? (structuredClone(state.skin) as Skin) : null,

@@ -144,7 +144,7 @@ export const SAMPLE_USE: Record<PLabel, Use> = {
   Pa: { power: "rule", province: "NW", rule: "drain" },
   Pb: { power: "well", cell: "B2" },
   Pc: { power: "parcel", cells: ["A1", "B1"] },
-  Pd: { power: "campaign", line: { axis: "row", index: 0 }, advice: "irrigate" },
+  Pd: { power: "crop", block: "A1:B2", crop: "wet" },
 };
 
 /** A valid use of the seat's own power. */

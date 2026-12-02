@@ -353,12 +353,11 @@ export const recTag = (page: Page, state: string) => page.locator(`.rec-tag.rec-
 /** A cell of the map ("C3"). */
 export const cell = (page: Page, id: string) => page.locator(`g[data-cell="${id}"] rect.map-cell`).first();
 
-/** Options of a use: the rule (water board), the line and advice (farm advisory), the second cell (nature fund). */
+/** Options of a use: the rule (water board), the crop (farm advisory), the second cell (nature fund). */
 export interface UseOpts {
   rule?: "Drain" | "Hold" | "Let in";
-  /** The campaign's line: /^row/ or /^column/ (the clicked cell picks which row or column). */
-  line?: RegExp;
-  advice?: string;
+  /** The crop for the block of the clicked cell. */
+  crop?: "Wet crop" | "Dry crop";
   /** The parcel's other cell, right of or below `at`. */
   second?: string;
 }
@@ -377,8 +376,7 @@ async function place(page: Page, kind: "Plan" | "Propose", at: string, o: UseOpt
   const option = (name: RegExp) => pool.getByRole("radio", { name }).first().click();
   await option(new RegExp(`^${kind}`));
   if (o.rule) await option(new RegExp(`^${o.rule}$`));
-  if (o.line) await option(o.line.source.includes("row") ? /^Row$/ : /^Column$/);
-  if (o.advice) await option(new RegExp(`^${o.advice}$`));
+  if (o.crop) await option(new RegExp(`^${o.crop}$`));
   if (o.second) await option(o.second[0] === at[0] ? /^Down$/ : /^Across$/);
   await cell(page, at).click();
   if (kind === "Propose") {

@@ -10,7 +10,7 @@ import {
 } from "@wkwa/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type CellEffect, describeCell, type MapReach, type MapUse, MapView, signed } from "../map/MapView";
-import { textOfUse } from "../map/names";
+import { skinOr, textOfUse } from "../map/names";
 import { LineIcons, useBusy } from "../ui";
 import type { PlayerConnection } from "./connection";
 import { Hand, type Hint } from "./game/Hand";
@@ -72,9 +72,19 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
   const problem = hoverUse && power ? problemOf(view, kind, power, hoverUse) : null;
   const reach: MapReach | null =
     hoverUse && power
-      ? { cells: cellsOfUse(board, hoverUse), power, proposal: kind === "propose", blocked: problem !== null }
+      ? {
+          cells: cellsOfUse(board, hoverUse, view.map.cells),
+          power,
+          proposal: kind === "propose",
+          blocked: problem !== null,
+        }
       : pending && me.proposesFor
-        ? { cells: cellsOfUse(board, pending), power: me.proposesFor.power, proposal: true, blocked: false }
+        ? {
+            cells: cellsOfUse(board, pending, view.map.cells),
+            power: me.proposesFor.power,
+            proposal: true,
+            blocked: false,
+          }
         : null;
 
   /* ── what the player's uses do: the plan (filled badges) and the use under the pointer (outlined) ── */
@@ -88,7 +98,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
     if (!base || !planned || !me.power) return null;
     const out: Record<string, CellEffect> = effectsOf(
       me.power,
-      myUses.flatMap((u) => cellsOfUse(board, u)),
+      myUses.flatMap((u) => cellsOfUse(board, u, view.map.cells)),
       base,
       planned,
       false,
@@ -99,7 +109,11 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
       const mine = shownPower === me.power && kind === "decide";
       const without = mine ? planned : base;
       const withIt = forecastWith(view, shownPower, mine ? [...myUses, shown] : [shown]);
-      if (withIt) Object.assign(out, effectsOf(shownPower, cellsOfUse(board, shown), without, withIt, true));
+      if (withIt)
+        Object.assign(
+          out,
+          effectsOf(shownPower, cellsOfUse(board, shown, view.map.cells), without, withIt, true),
+        );
     }
     return out;
   }, [base, planned, me.power, me.proposesFor, myUses, hoverUse, problem, pending, power, kind, view, board]);
@@ -253,8 +267,11 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
     const f = planned?.[cell] ?? base?.[cell];
     if (!f) return undefined;
     const terms = [`weather ${signed(f.weather)}`, `rule ${signed(f.rule)}`];
-    if (f.touched) terms.push(`your uses ${signed(f.mine)}${f.mineUncertain ? "?" : ""}`);
-    return `heading for ${f.next} (${terms.join(", ")}), before the others act`;
+    if (f.touched) terms.push(`your uses ${signed(f.mine)}`);
+    const crop = f.crop
+      ? `; on a ${skinOr(view.skin).crops[f.crop].toLowerCase()} it ${f.good ? "does" : "does not do"} well`
+      : "";
+    return `heading for ${f.next} (${terms.join(", ")})${crop}, before the others act`;
   };
 
   // what a click would do, or why it can't

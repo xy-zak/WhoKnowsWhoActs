@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Board } from "../board";
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * MAP GEOMETRY — cells, provinces, trust blocks and lines of the grid.
+ * MAP GEOMETRY — cells, provinces and 2 × 2 blocks of the grid.
  *
  * The map is a grid of CELLS: columns lettered A, B, C, …, rows numbered
  * 1, 2, 3, …. A cell id is its column letter and row number, e.g. "C3", the
@@ -12,8 +12,8 @@ import type { Board } from "../board";
  *              each is 3 × 3: NW = A–C × 1–3, NE = D–F × 1–3, SW = A–C × 4–6,
  *              SE = D–F × 4–6.
  *   BLOCKS     2 × 2 squares of cells, named by their corners, e.g. "A1:B2"
- *              (the farm advisory's trust layer has one value per block).
- *   LINES      a whole row ("row 3") or column ("column C").
+ *              (the farm advisory advises a crop for a block, and its yield
+ *              layer has one value per block).
  *
  * Geometry only: what happens to the cells is in resolve.ts.
  * ═══════════════════════════════════════════════════════════════════════════ */
@@ -116,7 +116,7 @@ export function cellsOfProvince(board: Board, province: Province): string[] {
   return cellsOf(board).filter((id) => provinceOf(board, id) === province);
 }
 
-/* ─────────────────────────── Trust blocks (2 × 2) ─────────────────────────── */
+/* ─────────────────────────── Blocks (2 × 2) ─────────────────────────── */
 
 /** Id of the 2 × 2 block a cell lies in, named by its corners: "A1:B2". */
 export function blockOf(id: string): string {
@@ -126,6 +126,11 @@ export function blockOf(id: string): string {
   const row = c.row - (c.row % 2);
   return `${cellAt(col, row)}:${cellAt(col + 1, row + 1)}`;
 }
+
+export const BlockIdSchema = z
+  .string()
+  .regex(/^[A-Z][1-9]\d?:[A-Z][1-9]\d?$/)
+  .describe("2 × 2 block, named by its corners, e.g. 'A1:B2'");
 
 /** Every block id, row by row from the top-left. */
 export function blocksOf(board: Board): string[] {
@@ -145,46 +150,4 @@ export function cellsOfBlock(block: string): string[] {
     cellAt(first.col, first.row + 1),
     cellAt(first.col + 1, first.row + 1),
   ];
-}
-
-/* ─────────────────────────── Lines (rows and columns) ─────────────────────────── */
-
-export const LineSchema = z
-  .object({
-    axis: z.enum(["row", "col"]).describe("'row' (a whole row) or 'col' (a whole column)"),
-    index: z.number().int().min(0).max(25).describe("0-based row or column number (row 1 / column A = 0)"),
-  })
-  .describe("A whole row or column of the map");
-export type Line = z.infer<typeof LineSchema>;
-
-/** Every row, then every column. */
-export function linesOf(board: Board): Line[] {
-  return [
-    ...Array.from({ length: board.rows }, (_, index) => ({ axis: "row" as const, index })),
-    ...Array.from({ length: board.cols }, (_, index) => ({ axis: "col" as const, index })),
-  ];
-}
-
-export function lineOnBoard(board: Board, line: Line): boolean {
-  return line.index < (line.axis === "row" ? board.rows : board.cols);
-}
-
-/** The cells of a line, in reading order. */
-export function lineCells(board: Board, line: Line): string[] {
-  if (line.axis === "row") return Array.from({ length: board.cols }, (_, col) => cellAt(col, line.index));
-  return Array.from({ length: board.rows }, (_, row) => cellAt(line.index, row));
-}
-
-/** Short id of a line, the same in every skin: "row 3", "col C". */
-export function lineId(line: Line): string {
-  return line.axis === "row" ? `row ${line.index + 1}` : `col ${columnLetter(line.index)}`;
-}
-
-/** Parse a line id ("row 3", "col C"); null for anything else. */
-export function parseLineId(id: string): Line | null {
-  const row = /^row ([1-9]\d?)$/.exec(id);
-  if (row) return { axis: "row", index: Number(row[1]) - 1 };
-  const col = /^col ([A-Z])$/.exec(id);
-  if (col) return { axis: "col", index: col[1]!.charCodeAt(0) - 65 };
-  return null;
 }

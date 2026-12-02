@@ -69,7 +69,7 @@ export const ICON_TABLE = {
   rolePa: { iconoir: "SeaWaves", meaning: "Power Pa (water board): province rules" },
   rolePb: { iconoir: "OilIndustry", meaning: "Power Pb (water company): wells (a pump)" },
   rolePc: { iconoir: "Leaf", meaning: "Power Pc (nature fund): buying parcels" },
-  rolePd: { iconoir: "Megaphone", meaning: "Power Pd (farm advisory): campaigns" },
+  rolePd: { iconoir: "Megaphone", meaning: "Power Pd (farm advisory): crop advice" },
   unknown: { iconoir: "QuestionMark", meaning: "Not known yet: what another player will do" },
   health: { iconoir: "Heart", meaning: "System health: the shared score" },
   score: { iconoir: "Trophy", meaning: "A private score" },

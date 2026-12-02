@@ -21,8 +21,8 @@
     },
     "Pd": {
       "name": "Farm advisory",
-      "action": "Run a campaign",
-      "description": "Advises every farm along one row or column to irrigate or to drain its ditches. Farmers only follow where they trust you."
+      "action": "Advise a crop",
+      "description": "Advises the farms of one block of 2 × 2 cells to sow a wet crop or a dry crop for this round. A wet crop does well one level wetter than usual, a dry crop one level drier; the water itself does not change."
     }
   },
   "layers": {
@@ -36,26 +36,24 @@
       "description": "How valuable every cell is as habitat, from none to high."
     },
     "Kd": {
-      "name": "Trust",
-      "description": "How much the farmers in each block of 2 × 2 cells trust the farm advisory."
+      "name": "Crop yield",
+      "description": "How much the crops yield in each block of 2 × 2 cells: low, medium or high. A farm that does well yields that much."
     }
   },
   "land": { "farm": "Farm", "nature": "Nature" },
   "levels": { "1": "Parched", "2": "Dry", "3": "Moist", "4": "Wet", "5": "Flooded" },
   "provinces": { "NW": "North-west", "NE": "North-east", "SW": "South-west", "SE": "South-east" },
   "rules": { "drain": "Drain", "hold": "Hold", "letin": "Let in" },
-  "advice": { "irrigate": "Irrigate", "drain": "Drain ditches" },
+  "crops": { "wet": "Wet crop", "dry": "Dry crop" },
   "ground": { "peat": "Peat", "clay": "Clay", "sand": "Sand" },
-  "trust": { "low": "Low", "medium": "Medium", "high": "High" },
+  "yield": { "1": "Low yield", "2": "Medium yield", "3": "High yield" },
   "bars": { "groundwater": "Groundwater", "food": "Farms", "nature": "Nature", "health": "System health" },
   "terms": {
     "well": "well",
     "wellSite": "well site",
     "buy": "buy",
     "parcel": "parcel",
-    "along": "along",
-    "row": "row",
-    "column": "column",
+    "block": "block",
     "water": "water",
     "points": "points",
     "lost": "lost",

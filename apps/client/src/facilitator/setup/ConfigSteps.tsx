@@ -123,9 +123,7 @@ export function ScenarioStep({
   const board = preview?.boards[boardKey] ?? null;
   const layers = useMemo(
     () =>
-      board && rules
-        ? K_LABELS.filter((k) => shown[k]).map((k) => layerView(board, k, rules.numbers.groundIdeal))
-        : [],
+      board && rules ? K_LABELS.filter((k) => shown[k]).map((k) => layerView(board, k, rules.numbers)) : [],
     [board, rules, shown],
   );
   const start = board ? startMap(board) : null;

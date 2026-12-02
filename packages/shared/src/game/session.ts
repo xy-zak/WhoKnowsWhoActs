@@ -1,7 +1,8 @@
 import type { PLabel } from "../labels";
 import { currentBoard, currentStage, type DeepReadonly, type ReadonlyGameState } from "../state";
-import { type Bars, powerForLayer } from "./model";
+import type { Bars } from "./model";
 import { barsOf, type DecidedUse, healthOf, type Resolution, resolveRound } from "./resolve";
+import { powerForLayer } from "./roles";
 import { DEFAULT_GAME_RULES, type GameRules, getGameRules } from "./rules";
 import type { Use } from "./uses";
 import { NO_WEATHER } from "./weather";

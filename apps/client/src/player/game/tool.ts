@@ -1,45 +1,35 @@
 import {
   type ActionKind,
-  type Advice,
   type Board,
   type CellForecast,
-  cellAt,
   checkUse,
+  defaultOptions,
   forecastRound,
   type MapState,
   type PLabel,
   type PlayerView,
-  POWER_OF,
   PROVINCES,
-  type ProvinceRule,
-  parseCell,
-  provinceOf,
+  ROLE_LIST,
+  roleOf,
   type Use,
 } from "@wkwa/shared";
 import type { CellEffect } from "../../map/MapView";
 
 /**
  * The tool in the player's hand: plan a use of their own power, or propose a use of the power their
- * layer fits; and that power's options, chosen before pointing at the board. Pointing at a cell
- * turns the tool into a use there (toolUseAt); a click places it.
+ * layer fits; and that power's options (each role's `options`, packages/shared/src/game/roles/),
+ * chosen before pointing at the board. Pointing at a cell turns the tool into a use there
+ * (toolUseAt); a click places it.
  */
 export interface Tool {
   kind: ActionKind;
-  /** The water board: the rule to set. */
-  rule: ProvinceRule;
-  /** The farm advisory: along the row or the column of the cell, and the advice. */
-  axis: "row" | "col";
-  advice: Advice;
-  /** The nature fund: the parcel goes across (the cell and the one right of it) or down. */
-  parcel: "across" | "down";
+  /** Every role's options, by key (rule, parcel, crop …): each role reads its own. */
+  options: Readonly<Record<string, string>>;
 }
 
 export const NEW_TOOL: Tool = {
   kind: "decide",
-  rule: "drain",
-  axis: "row",
-  advice: "irrigate",
-  parcel: "across",
+  options: Object.assign({}, ...ROLE_LIST.map((r) => defaultOptions(r))),
 };
 
 /** The power a tool uses: the player's own (plan), or the one their layer fits (propose). */
@@ -47,30 +37,9 @@ export function powerOfTool(view: PlayerView, kind: ActionKind): PLabel | null {
   return kind === "decide" ? view.me.power : (view.me.proposesFor?.power ?? null);
 }
 
-/** The use the tool makes at `cell` (a parcel at the right or bottom edge takes the cell before it). */
+/** The use the tool makes at `cell` with the power's options (its role's `useAt`). */
 export function toolUseAt(board: Board, power: PLabel, tool: Tool, cell: string): Use | null {
-  const c = parseCell(cell);
-  if (!c) return null;
-  switch (POWER_OF[power]) {
-    case "rule":
-      return { power: "rule", province: provinceOf(board, cell), rule: tool.rule };
-    case "well":
-      return { power: "well", cell };
-    case "parcel": {
-      const across = tool.parcel === "across";
-      const last = across ? c.col === board.cols - 1 : c.row === board.rows - 1;
-      const a = last ? (across ? cellAt(c.col - 1, c.row) : cellAt(c.col, c.row - 1)) : cell;
-      const ac = parseCell(a)!;
-      const b = across ? cellAt(ac.col + 1, ac.row) : cellAt(ac.col, ac.row + 1);
-      return { power: "parcel", cells: [a, b] };
-    }
-    case "campaign":
-      return {
-        power: "campaign",
-        line: { axis: tool.axis, index: tool.axis === "row" ? c.row : c.col },
-        advice: tool.advice,
-      };
-  }
+  return roleOf(power).useAt(board, cell, tool.options);
 }
 
 /** The public map as the rules' checks take it. */
@@ -95,21 +64,15 @@ export function forecastWith(
   power: PLabel | null,
   uses: readonly Use[],
 ): Record<string, CellForecast> | null {
-  const { cells, rules, weather, layer, board } = view.map;
+  const { cells, rules, weather, board } = view.map;
   if (!cells || !rules) return null;
-  return forecastRound({
-    size: board,
-    cells,
-    rules,
-    weather,
-    mine: power ? { power, uses } : null,
-    trust: layer?.layer === "trust" ? layer.trust : null,
-  });
+  return forecastRound({ size: board, cells, rules, weather, mine: power ? { power, uses } : null });
 }
 
 /**
  * What some uses do to the cells they reach by the end of the round: the forecast with them against
- * the forecast without them, so the weather and the standing rules cancel out.
+ * the forecast without them, so the weather and the standing rules cancel out. A crop changes no
+ * water: its effect is whether the farm does well on it.
  */
 export function effectsOf(
   power: PLabel,
@@ -124,8 +87,9 @@ export function effectsOf(
     const b = without[id];
     if (!f || !b) continue;
     const delta = f.next - b.next;
-    if (delta === 0 && !f.bought && !f.mineUncertain) continue;
-    out[id] = { power, delta, bought: f.bought, uncertain: f.mineUncertain, preview };
+    const crop = f.crop !== b.crop ? f.crop : null;
+    if (delta === 0 && !f.bought && !crop) continue;
+    out[id] = { power, delta, bought: f.bought, crop, good: f.good, preview };
   }
   return out;
 }

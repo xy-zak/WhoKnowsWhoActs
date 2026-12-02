@@ -3,11 +3,12 @@ import {
   LET_IN,
   type PLabel,
   type PlayerView,
-  POWER_OF,
   type ProposalMark,
+  roleOf,
 } from "@wkwa/shared";
 import { type KeyboardEvent, type ReactNode, useRef } from "react";
-import { adviceName, powerAction, powerName, RULE_GLYPH, ruleName } from "../../map/names";
+import { powerAction, powerName, skinOr } from "../../map/names";
+import { OPTION_LOOK } from "../../map/roleLook";
 import { Button, Icon } from "../../ui";
 import { PullCard } from "./Card";
 import { ProposalLine, RoleBadge } from "./parts";
@@ -88,8 +89,9 @@ const Glyph = ({ children }: { children: string }) => (
 /**
  * The action pool, at the left of the board: what the player can do with a click on the board.
  * From the top: plan (a use of their own power) or propose (a use of the power their layer fits),
- * then that power's options, then the proposals lying on the table. Each is a tile; its card says
- * what it does. docs/UI-RULES.md § 20.3.
+ * then that power's options (its role's, packages/shared/src/game/roles/; their tiles: roleLook.tsx),
+ * then the proposals lying on the table. Each is a tile; its card says what it does.
+ * docs/UI-RULES.md § 20.3.
  */
 export function Pool({
   view,
@@ -116,9 +118,7 @@ export function Pool({
   const skin = view.skin;
   const me = view.me;
   const fits = me.proposesFor;
-  const set = <K extends keyof Tool>(k: K, v: Tool[K]) => onTool({ ...tool, [k]: v });
-  const sign = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0");
-  const kindOf = POWER_OF[power ?? "Pa"];
+  const sk = skinOr(skin);
 
   return (
     <aside className="gm-pool" aria-label="Your moves">
@@ -126,7 +126,7 @@ export function Pool({
         <Choices<ActionKind>
           label="Plan or propose"
           value={tool.kind}
-          onChange={(k) => set("kind", k)}
+          onChange={(k) => onTool({ ...tool, kind: k })}
           options={[
             {
               value: "decide",
@@ -150,74 +150,23 @@ export function Pool({
           ]}
         />
       )}
-      {power && kindOf === "rule" && (
-        <Choices
-          label="Rule"
-          value={tool.rule}
-          onChange={(r) => set("rule", r)}
-          options={(["drain", "hold", "letin"] as const).map((r) => ({
-            value: r,
-            tile: <Glyph>{RULE_GLYPH[r]}</Glyph>,
-            name: ruleName(skin, r),
-            says: `${sign(LET_IN.rule[r])} for every cell of the province, every round, until changed${r === "drain" ? " (not bought cells)" : ""}.`,
-          }))}
-        />
-      )}
-      {power && kindOf === "campaign" && (
-        <>
-          <Choices
-            label="Along"
-            value={tool.axis}
-            onChange={(a) => set("axis", a)}
-            options={[
-              {
-                value: "row",
-                tile: <Glyph>↔</Glyph>,
-                name: "Row",
-                says: "The campaign reaches every farm in the row of the cell you click.",
-              },
-              {
-                value: "col",
-                tile: <Glyph>↕</Glyph>,
-                name: "Column",
-                says: "The campaign reaches every farm in the column of the cell you click.",
-              },
-            ]}
-          />
-          <Choices
-            label="Advice"
-            value={tool.advice}
-            onChange={(a) => set("advice", a)}
-            options={(["irrigate", "drain"] as const).map((a) => ({
-              value: a,
-              tile: <Glyph>{a === "irrigate" ? "▲" : "▼"}</Glyph>,
-              name: adviceName(skin, a),
-              says: `Farms that follow move ${LET_IN.campaign[a] > 0 ? "up" : "down"} one level.`,
-            }))}
-          />
-        </>
-      )}
-      {power && kindOf === "parcel" && (
-        <Choices
-          label="Parcel"
-          value={tool.parcel}
-          onChange={(p) => set("parcel", p)}
-          options={[
-            {
-              value: "across",
-              tile: <Glyph>↔</Glyph>,
-              name: "Across",
-              says: "The cell you click and the one right of it.",
-            },
-            {
-              value: "down",
-              tile: <Glyph>↕</Glyph>,
-              name: "Down",
-              says: "The cell you click and the one below it.",
-            },
-          ]}
-        />
-      )}
+      {power &&
+        roleOf(power).options.map((o) => {
+          const look = OPTION_LOOK[o.key];
+          if (!look) return null;
+          return (
+            <Choices
+              key={o.key}
+              label={look.label}
+              value={tool.options[o.key] ?? o.values[0]!}
+              onChange={(v) => onTool({ ...tool, options: { ...tool.options, [o.key]: v } })}
+              options={o.values.map((v) => {
+                const t = look.tile(v, sk, LET_IN);
+                return { value: v, tile: <Glyph>{t.glyph}</Glyph>, name: t.name, says: t.says };
+              })}
+            />
+          );
+        })}
       <span className="spacer" />
       <Proposals view={view} canPlan={canPlan} busy={busy} onAdopt={onAdopt} onHighlight={onHighlight} />
     </aside>
