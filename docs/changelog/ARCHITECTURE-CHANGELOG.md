@@ -4,6 +4,12 @@ History of [ARCHITECTURE.md](../ARCHITECTURE.md). Newest first. How entries are 
 
 ## Unreleased
 
+### 2026-12-02 · (not yet committed) · The play screen's new modules
+
+- **Type:** Risk mitigation
+- **Change:** The `player/` row lists `TopBar.tsx` and `Shared.tsx` (shared band), `Pool.tsx` (action pool), `Hand.tsx` (the hand) and `Card.tsx` (cards over the board) instead of the table, the hand under the board (`ToolBar.tsx`) and the mat. The extension guide points to `Pool.tsx`, and the browser-test row names the action pool and the results card.
+- **Reason:** Keeps the module layout in line with the code after `Table.tsx`, `ToolBar.tsx` and `Mat.tsx` were replaced.
+
 ### 2026-12-02 · (not yet committed) · One look; the play screen as a board game
 
 - **Type:** Risk mitigation

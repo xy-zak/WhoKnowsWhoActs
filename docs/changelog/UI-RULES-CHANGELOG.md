@@ -4,6 +4,12 @@ History of [UI-RULES.md](../UI-RULES.md). Newest first. How entries are written:
 
 ## Unreleased
 
+### 2026-12-02 · (not yet committed) · The play screen as a table: shared, action pool, hand; cards over the board; lifted tiles
+
+- **Type:** Feature
+- **Change:** § 20 is rewritten for the new table (design log AR-41 to AR-46). § 20.1 now has three areas, told apart by where they sit: shared information along the top, the action pool left of the board and the player's hand along the bottom. Each area shows only tabs whose cards pull up over the board (`PullCard`), and three cards open by themselves. § 20.2 covers tiles on an edge, droplet tokens for the levels a cell has only, see-through proposals with nothing dashed, no ring round a well's cells, and trust blocks in a faint ruled frame. In § 20.3 the move is chosen from tiles in the pool, and the reach of a use lifts its tiles and dims the rest of the board instead of outlining it. § 20.4 describes the hand (the hint, the use cards, Lock in asked on a card). § 3.5, § 4, § 8.4, § 12.1, § 14 and the generated icon table (new `knowledge`, `legend`, `results`) follow.
+- **Reason:** In a design review the board and its surroundings were crowded, and the dotted outlines of selections made a mess. Grouping information by kind and place, and keeping it on cards, gives the board most of the screen and makes the game read as a board game.
+
 ### 2026-12-02 · (not yet committed) · Printouts in Allo
 
 - **Type:** Feature

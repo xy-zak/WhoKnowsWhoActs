@@ -4,6 +4,12 @@ History of [DATA-TYPES.md](../DATA-TYPES.md). Newest first. How entries are writ
 
 ## Unreleased
 
+### 2026-12-02 · (not yet committed) · Where the play screen's choices now sit
+
+- **Type:** Risk mitigation
+- **Change:** Generated: `tool_select` is now the Plan or Propose tile in the action pool left of the board (under the board on the first board-game screen), a proposal in `action_draft` waits in the player's hand, and `region_inspect` says a cell is described in the hand. *One action, all its traces* follows the new screen (the action pool; the reach lifts).
+- **Reason:** These events are research data, and their triggers must name the controls that send them. What they record has not changed.
+
 ### 2026-12-02 · (not yet committed) · Telemetry of the board-game play screen
 
 - **Type:** Risk mitigation

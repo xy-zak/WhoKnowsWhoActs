@@ -152,7 +152,7 @@ Selections are ink with white text (`::selection`). The page under a popup is ve
 
 The power and layer colours come from a validated categorical palette: every pair stays apart for the common colour-vision deficiencies, each reaches 3:1 on the panel and on both land tints, and text on each fill reaches 4.5:1 (§ 3.6). The seat colours follow the hue order of the Okabe–Ito colour-blind-safe palette.
 
-**Pattern = what kind of use, colour = which power.** On the board a use is a **piece** in its power's colour: **dashed**, with a white token, when it is a **proposal** (its proposer on a tag: `S3`, or `you`); **solid** when it is **planned** (its slot on the tag: `1`, `2`); **solid and thick** when it is **locked in**. In the timeline a proposal is **hatched** and a locked-in use **filled** (`ActSwatch`). In a label, a power's swatch is **filled** and a layer's an **outline** (`LabelTag`); the label's text stays in ink.
+**Pattern = what kind of use, colour = which power.** On the board a use is a **piece** in its power's colour: **see-through** (55 %, thinner, a white token), never dashed, when it is a **proposal** (its proposer on a tag: `S3`, or `you`); **solid** when it is **planned** (its slot on the tag: `1`, `2`); **solid and thick** when it is **locked in**. In the timeline a proposal is **hatched** and a locked-in use **filled** (`ActSwatch`). In a label, a power's swatch is **filled** and a layer's an **outline** (`LabelTag`); the label's text stays in ink.
 
 ### 3.6 Tokens and contrast
 
@@ -259,7 +259,7 @@ Every pair that carries text or meaning is checked by a unit test (`apps/client/
 
 - **Facilitator:** a sticky paper **top bar** (3.5 rem: the name at the left, the tabs at the right), the page, and a fixed paper **status bar** (2 rem) at the bottom. Setup adds a sticky **wayfinder** under the top bar, and the **title page** above the setup (§ 4.4). Nothing else is fixed.
 - **Participant screens:** one centred column on the white page (`.screen-center`, 35–47.5 rem wide; consent, about-you and briefing: 48 rem), with the recording line on top when it applies.
-- **The play screen:** the whole window, a table of three columns under a paper top bar (§ 20.1). It is the one screen that does not scroll as a page: its two side columns scroll on their own when they are taller than the window, and the board never moves. Below 1100 px wide the columns stack and the page scrolls.
+- **The play screen:** the whole window, a table: a paper band along the top (shared), a rail left of the board (the action pool) and a paper band along the bottom (the hand), the board taking the rest (§ 20.1). It is the one screen that does not scroll as a page: what does not fit round the board is on cards that pull up over it. Below 900 px wide the pool runs along the top of the board and the page scrolls.
 - **Gutter:** 1.0625 rem (`--gutter`) at each side of the page. Bars run full width (they bleed into the gutter), and their content lines up with the page's gutter.
 - **No horizontal page scroll** at any width. Wide tables scroll inside their own box (`.scroll-x`, § 13). At phone widths, columns stack and tabs shorten.
 
@@ -411,6 +411,9 @@ Generated from `ui/icons.ts` (`npm run docs:generate`). A unit test checks that 
 | `unknown` | — | `QuestionMark` | Not known yet: what another player will do |
 | `health` | — | `Heart` | System health: the shared score |
 | `score` | — | `Trophy` | A private score |
+| `knowledge` | — | `LightBulb` | A player's knowledge layer (their card in the hand) |
+| `legend` | — | `Book` | The key to the board's symbols |
+| `results` | — | `StatsReport` | A round's results |
 | `zoomIn` | `+` | `Plus` | Zoom in |
 | `zoomOut` | `−` | `Minus` | Zoom out |
 | `zoomReset` | — | `Expand` | Reset map view |
@@ -518,7 +521,7 @@ Links are ink with a hairline underline that turns ink on hover. They are never 
 
 ### 8.4 Segmented options
 
-A choice between two to four options (the play screen's hand, § 20.3; the audio popup) is a row of words, set like tabs (§ 9): each option faint, the chosen one in ink and underlined, at body size, under a small label (`Segmented` in `ui/components.tsx`). They are radios underneath, so the arrow keys move between them.
+A choice between two to four options (the audio popup) is a row of words, set like tabs (§ 9): each option faint, the chosen one in ink and underlined, at body size, under a small label (`Segmented` in `ui/components.tsx`). They are radios underneath, so the arrow keys move between them.
 
 ### 8.5 Disclosures
 
@@ -646,7 +649,7 @@ When a session records audio, each participant's microphone is recorded from the
 
 ### 12.1 When to use a popup
 
-Use a popup (`Popup`) for: short multi-step flows that interrupt the work (wrap-up), confirming a destructive or irreversible action (`useConfirm`), and help (`?`). **Everything that should stay visible while working is a section, not a popup. Long flows are an accordion (§ 10).** The play screen has **no popups** (only the connection-lost notice, which is the app's, not the game's): what would interrupt play there is said in place, under the board or on the mat (§ 20).
+Use a popup (`Popup`) for: short multi-step flows that interrupt the work (wrap-up), confirming a destructive or irreversible action (`useConfirm`), and help (`?`). **Everything that should stay visible while working is a section, not a popup. Long flows are an accordion (§ 10).** The play screen has **no popups** (only the connection-lost notice, which is the app's, not the game's): what would interrupt play there is said in place, on a card pulled up over the board or in the hand (§ 20).
 
 ### 12.2 Anatomy
 
@@ -699,12 +702,13 @@ Everything moves in two ways: **things round off**, and **things that appear fad
 | Brackets open | Hovering a quiet `[ control ]` | 250 ms, `--ease` |
 | Underline draws in | The current tab or segmented option | 500 ms, `--ease` |
 | Thinning wave | The title on the facilitator's title page, letter by letter, following the scroll (§ 4.4) | follows the scroll, about 90 ms behind |
-| Fade and rise (0.375 rem) | Changing tabs or screens; the connection coming back; a note or confirmation appearing in place (the play screen's hand and mat) | 300 ms (250, 260 ms), `--ease` |
+| Fade and rise (0.375 rem) | Changing tabs or screens; the connection coming back; a note or confirmation appearing in place (the play screen's hand) | 300 ms (250, 260 ms), `--ease` |
 | Fade, rise and grow | A popup opening; it fades out in 130 ms when it closes | 250 ms, `--ease` |
 | Fade and rise | An accordion step's body as it opens | 250 ms, `--ease` |
 | Grey out | The whole screen when the connection drops; it stays grey, without a flicker | instant |
-| The board answers the pointer | A cell under the pointer: an ink outline; the reach of the use there fades in, its effect badges pop in | 200 ms; 250 ms |
-| The board answers the press | The pressed cell sinks a little (95 %) and comes back | 120 ms, `--ease` |
+| The board answers the pointer | The tiles the use there would reach lift and the rest of the board dims; its effect badges pop in. A cell where nothing can be placed: an ink outline | 250 ms, `--ease`; 200 ms |
+| A card is pulled up | It slides 0.75 rem out of its tab towards the board and fades in; it goes back the same way | 250 ms, `--ease` |
+| The board answers the press | The pressed cell sinks a little (96 %) and comes back | 120 ms, `--ease` |
 | A piece is placed | It pops in where it lands (from 125 %, fading in) | 300 ms, `--ease` |
 | The round's result | Between rounds, the droplets a cell gained fall into place, once; the change badge pops in | 500 ms, `--ease` |
 
@@ -803,71 +807,78 @@ Every value and every look is written once. A change to the look is made in one 
 
 ## 20. The play screen: a board game
 
-The player's in-round screen (`player/Game.tsx`, `player/game/`) is a board game on the page: the board in the middle, what everyone shares on one side, the player's own mat on the other, and the player's hand under the board. It shows only what a player needs to act now, says the rest when the pointer asks for it, and never puts anything over the board while the player plays.
+The player's in-round screen (`player/Game.tsx`, `player/game/`) is a board game on a table. Where a thing sits says what kind of thing it is, without a title: **what everyone shares** along the top (the far side of the table), **the action pool** in a rail left of the board, **the player's own hand** along the bottom (the side nearest them). Round the board only tabs show (an icon, a number where one helps); pointing at a tab **pulls its card up over the board**, as if picking up an information card, so the board takes the screen.
 
 ### 20.1 The table
 
 ```mermaid
 flowchart TB
-  T["Top bar (paper): part · round n of m ●●○ · Talk and plan → Lock in → Results · REC · time left"]
+  T["Top, shared (paper): part · round n of m ●●○ · Talk and plan → Lock in → Results · tabs: health % · the other players · results · messages · key · REC · time left"]
   subgraph M[" "]
     direction LR
-    L["Left: shared health (stacked bars) · your score · the players (role, state, their proposals) · messages"]
-    B["Middle: the board · the hand under it (plan or propose, the power's options, what a click does, the cell under the pointer in words) · the legend"]
-    R["Right: the start-of-part note · you (role, what one use does, what you know and for whom) · your uses · Lock in · proposed for you · your proposals; between rounds the round's results"]
+    P["Left rail, the action pool: Plan / Propose tiles · the power's option tiles · the proposals on the table (count)"]
+    B["The board, the rest of the screen"]
   end
-  T --> M
+  H["Bottom, your hand (paper): tabs: you · what you know · your score · what a click does (or the proposal to confirm) · use 1 · use 2 · Lock in"]
+  T --> M --> H
 ```
 
-- **Sections** are `Panel nested`: a small uppercase label over a hairline, so the sides stay quiet next to the board.
-- **The top bar** says where the player is: the part and the round (with `AsciiProgress` dots), the round's steps as a `Stepper` (*Talk and plan* → *Lock in* → *Results*, the current one underlined), *waiting for 2 players* once locked in, the recording tag and the time left (in `--warn` under a minute).
+| Area | Holds | Its tabs and cards |
+| --- | --- | --- |
+| **Top: shared** | The part and the round (with `AsciiProgress` dots), the round's steps as a `Stepper`, *waiting for 2 players* once locked in, the recording tag, the time left (`--warn` under a minute) | **Health** (the heart icon and `44.4 %`, in `--danger` below the collapse line; card: `HealthBars stacked`); **the other players** (their role badges, faded while planning, full once locked in; card: each seat with its state tag); **Round n results** (between rounds); **messages** (with their count); **the key** (`MapLegend`, in a column) |
+| **Left: the action pool** | What a click on the board does (§ 20.3) | One tile per choice; its card says what the choice does. The **proposals** tile at the foot of the rail shows how many there are (a green dot when one is for you); its card lists *For you* (with **Plan this**), *By the others* (who made it) and *Yours* |
+| **Bottom: your hand** | What a click does now, and the cell under the pointer in words (§ 20.4); your two uses; **Lock in** | **You** (role badge; card: the role, what one use does, its description); **what you know** (the bulb icon and the layer's tag; card: the layer and whom it helps); **your score** (the trophy icon and the number; card: only you see it) |
+
+- **Tabs** (`PullCard` in `player/game/Card.tsx`) are small ruled boxes, 2.75 rem square at least, ink-ruled on hover or while open. Pointing at a tab or focusing it slides its card out towards the board (0.75 rem, `--t-fade`); leaving it puts the card back after 140 ms, so the pointer can cross onto the card. A click **pins** a card open (the tab fills in ink, the card gets a quiet `✕`); a second click, `✕` or `Esc` puts it back.
+- **Cards** are paper with a 1 px ink rule and `--shadow`, at most 28 rem wide and 70 % of the window high, with a small uppercase label for a title. They lie over the board and never push it.
+- **Cards that come by themselves**, pinned until put back: *What you know* at the start of a part (with the start-of-part note and *Got it*), *Round n results* when a round resolves, and the messages when a new one arrives (with a green dot on the tab).
 - **Role badges** (`RoleBadge`): a square in the power's colour with its line icon (waves, pump, leaf, megaphone; a `plain` skin: the letter). Every player, proposal and use carries the badge of its role; an outlined badge is a proposal's.
-- **The shared score** is `HealthBars stacked`: system health at heading size with what it means right now, then the three bars against the collapse line, the lowest one in 600. The player's own score sits under it, marked as theirs.
+- The rails are on `--sunken` paper with a hairline towards the board. Below 900 px wide the pool runs along the top of the board, its cards drop down, and the page scrolls.
 
 ### 20.2 The board
 
-Every cell is a square tile on the board's paper, in its land's tint, with a hairline (`--map-stroke`):
+Every cell is a square tile on the board's paper, in its land's tint, with a hairline (`--map-stroke`) and an **edge** under it (5 units, in `--map-stroke`), so it reads as a tile lying on the board:
 
 | Where on the cell | What | Never by colour alone |
 | --- | --- | --- |
 | Top left | Its land: the farm or tree icon (a `plain` skin: F or N) | the icon or letter |
 | Top right | This round's weather: rain (`+1`) or sun (`−1`) (`plain`: ▲ / ▼) | the icon |
-| Middle | Its water: one droplet per level, 1–5, empty ones as outlines | the count |
-| Middle, ringed | The player's ideal level (ground types: the droplet of the ground's ideal, ringed in Ka's colour) | the ring |
+| Middle | Its water: **one droplet token per level it has** (1–5), side by side; no outlines for the levels it does not have | the count |
+| Middle, ringed | The player's ideal level (ground types: the place of the ground's ideal, ringed in Ka's colour) | the ring |
 | Bottom left | What the player knows there: the ground's letter (P, C, S), a well site (a ring round a dot), habitat value (one dot per point) | letter, shape, count |
 | Bottom right | What the player's own uses do here by the end of the round: a badge in their power's colour (`−1`, `+1`, `+1?` if the farm may not follow, `◆` bought); outlined while the use is only under the pointer. Between rounds: the cell's change this round, in ink | the number |
 | Across | Nature lost for good: ✕ in `--danger`. Bought land: a frame in Pc's colour | the ✕, the frame |
 
-- **Provinces** are framed, with their name and their standing rule as a pill (`▼ Drain −1`, `■ Hold ±0`, `▲ Let in +1`; Drain and Let in filled in Pa's colour); rules planned or proposed for a province sit beside it (`1 · ▼ Drain`, `you · ▲ Let in`).
-- **Trust** (Kd) is drawn per 2 × 2 block: a dashed outline in Kd's colour, the level's letter at its centre.
-- **Pieces** (§ 3.5): a pump token on a well's cell with a ring round the cells it pumps from, a fence round a parcel, a line along a campaign's row or column with its token by the axis (▲ irrigate, ▼ drain ditches).
-- **No forecast on every cell.** Only the player's own uses show what they do, so the board says *what your power does*, and the weather and rules speak for themselves. Where a cell is heading in all (level + weather + rule + your uses, before the others act; `forecastRound`) is written under the board for the cell under the pointer.
-- **No tooltips on the board.** What the pointer is on is written in the line under the board instead (`describeCell`: the cell, its land and level, its weather, what the player's layer says, where it is heading), so nothing covers the cells next to it. The facilitator's maps keep their tooltips (`cellTips`).
+- **Ghost droplets** in the power's colour show what the player's own uses would add (lightly filled) or take (hollowed). Between rounds the droplets gained fall in, and the ones lost stay as faint ghosts.
+- **Provinces** are framed, with their name and their standing rule as a pill (`▼ Drain −1`, `■ Hold ±0`, `▲ Let in +1`; Drain and Let in filled in Pa's colour); rules planned or proposed for a province sit beside it (`1 · ▼ Drain`, `S1 · ▲ Let in`).
+- **Trust** (Kd) is drawn per 2 × 2 block: a faint ruled frame in Kd's colour (35 %), the level's letter on a tag at its centre.
+- **Pieces** (§ 3.5): a pump token on a well's cell, a fence round a parcel, a line along a campaign's row or column with its token by the axis (▲ irrigate, ▼ drain ditches). A **proposal** is the same piece, see-through (55 %) and thinner; planned pieces are solid, locked-in ones thicker. **Nothing on the board is dashed or dotted**, and a well draws no ring round the cells it pumps from.
+- **No forecast on every cell.** Only the player's own uses show what they do. Where a cell is heading in all (level + weather + rule + your uses, before the others act; `forecastRound`) is written in the hand for the cell under the pointer.
+- **No tooltips on the board.** What the pointer is on is written in the hand instead (`describeCell`), so nothing covers the cells next to it. The facilitator's maps keep their tooltips (`cellTips`).
 - The board's own zoom buttons (top right: `+`, `−`, fit) are small ruled boxes with line icons; drag pans, the wheel zooms.
 
-### 20.3 The hand: choose, point, place
+### 20.3 The action pool: choose, point, place
 
 Planning is **choose, point, place**, like picking up a piece and putting it down:
 
-1. **Choose** under the board (`Segmented`, so the arrow keys work): *Plan · ‹what one use does›* (`D`) or *Propose for the ‹power your layer fits›* (`P`, only when there is one), then the power's options: the rule (*▼ Drain*, *■ Hold*, *▲ Let in*); the line (*↔ Row*, *↕ Column*) and the advice; the parcel's direction (*↔ Across*, *↕ Down*). Wells have none.
-2. **Point.** The cell under the pointer turns into the use there: its **reach** (the cells it would change, tinted and ruled in the power's colour; dashed for a proposal) fades in, and its **effect badges** pop in on the cells it changes. The hint line says what a click does (*Click to plan use 2: Drain North-west*), or, in `--danger` with `⚠`, why it can't (*Both uses are planned: clear one (✕) to place another*); the reach then turns red and dotted, and the pointer shows *not allowed*.
-3. **Place.** A click plans the use into the next empty slot at once, and its piece pops in. A **proposal** waits under the board instead, because everyone sees it at once and the player cannot take it back: *Propose ‹use› to everyone?* with quiet *Cancel* (`Esc`) and *Propose* (`Enter`).
+1. **Choose** in the pool, top to bottom: the **Plan** tile (your role badge, `D`) or the **Propose** tile (the outlined badge of the power your layer fits, `P`, only when there is one), then the power's options as glyph tiles: the rule (▼ Drain, ■ Hold, ▲ Let in); the line (↔ Row, ↕ Column) and the advice (▲, ▼); the parcel's direction (↔ Across, ↕ Down). Wells have none. Each group is a radio group (the arrow keys move the choice); the chosen tile is ruled in ink and stands a little out from the rail. A tile's card (its name and what it does) slides out after 0.35 s, and lets the pointer pass through it to the board.
+2. **Point.** The cell under the pointer turns into the use there: the **tiles it would reach lift** (5 units, on an edge in the power's colour) and **the rest of the board dims** (`--sunken` at 60 % over it), and its **effect badges** pop in on the cells it changes. The hand says what a click does (*Click to plan use 2: Drain North-west*), or, in `--danger` with `⚠`, why it can't (*Both uses are planned: clear one (✕) to place another*); the tiles then stay down, washed red on a red edge, and the pointer shows *not allowed*. Pointing at a proposal on a card, or at one of your uses, lifts its tiles on an ink edge in the same way. Nothing is outlined.
+3. **Place.** A click plans the use into the next empty slot at once, and its piece pops in. A **proposal** waits in the hand instead, because everyone sees it at once and the player cannot take it back: *Propose ‹use› to everyone?* with quiet *Cancel* (`Esc`) and *Propose* (`Enter`).
 
-A planned use is changed by clearing it (`✕` on its slot) and placing another; nothing is sent until the player locks in.
+A planned use is changed by clearing it (`✕` on its card in the hand) and placing another; nothing is sent until the player locks in.
 
-### 20.4 The mat
+### 20.4 The hand
 
-- **You:** the role badge, the role's name, what one use does (its description in the tooltip), and *You know ‹layer›: what your own role needs* or *: what the ‹power› (seat n) needs: tell them*.
-- **Your uses · 1 of 2:** one line per slot: its number in a box (filled once planned, green once locked in), the use, and a quiet `✕` to clear it. Empty slots read *Empty: click the board*. Pointing at a use points out its cells on the board.
-- **Lock in** (the screen's one primary). It asks in place, never in a popup: *Final for this round …* with quiet *Back* (`Esc`) and *Lock in now* (`Enter`). Then the slots show ■ and the line *Locked in. Waiting for 2 players*.
-- **Proposed for you:** proposals of the player's power, with who made them and *Plan this* (it plans the proposal into the next empty slot). **Your proposals** follows.
-- **The start of a part** (a new map, the layer the player now holds) is a green note at the top of the mat with a quiet *Got it*: the board stays free.
-- **Between rounds** the uses give way to **Round n results**: the end of the part when it is over (the collapse check and every player's score), system health before → after, the player's points, and every use of the round. The board shows each cell's change; the hint line says what comes next.
+- **What a click does** fills the middle of the hand: the hint (§ 20.3), and under it, faint, the cell under the pointer in words (its land and level, its weather, what the player's layer says, where it is heading). A proposal waiting to be confirmed takes its place, as a ruled note.
+- **Your uses:** one card per slot, 13 rem wide: its number in a box (filled once planned, green once locked in), the use, and a quiet `✕` to clear it. An empty slot is a dashed card reading *Empty*. Pointing at a use lifts its cells on the board.
+- **Lock in** (the screen's one primary). It asks on a card over the button, never in a popup: *Final for this round …* with quiet *Back* (`Esc`) and *Lock in now* (`Enter`). Then the slots show ■ and the line *Locked in. Waiting for 2 players*.
+- **The start of a part** (a new map, the layer the player now holds) pins the *What you know* card open, with a green note and a quiet *Got it*.
+- **Between rounds** the hint says what comes next, and the **Round n results** card comes down from the top: the end of the part when it is over (the collapse check and every player's score), system health before → after, the player's points, and every use of the round. The board shows each cell's change.
 - **Paused:** the board is veiled in white with *Game paused* and why; nothing else changes.
 
 ### 20.5 Motion on the board
 
-Only answers to the player (§ 14): the cell under the pointer gets an ink outline, the reach fades in and its badges pop in; a pressed cell sinks to 95 % and comes back; a placed piece pops in; between rounds the droplets gained fall into place once. Everything stops under reduced motion, and every one of these states also shows as a rule, a tint, a badge or a word.
+Only answers to the player (§ 14): the cell under the pointer gets an ink outline when nothing can be placed there; the tiles of the reach lift and the rest of the board dims, and the badges pop in; a pressed cell sinks to 96 % and comes back; a placed piece pops in; a card slides out of its tab; between rounds the droplets gained fall into place once. Everything stops under reduced motion, and every one of these states also shows as an edge, a tint, a badge or a word.
 
 ### 20.6 Skins
 
