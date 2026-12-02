@@ -1,6 +1,6 @@
 ---
 title: Game Description
-as-of: AR-52
+as-of: AR-71
 updated: 2026-12-02
 ---
 
@@ -20,7 +20,7 @@ This describes the kept design, then the steps still under test. It is rewritten
 - **Ideal water levels:**
   - Farms do well at levels 2–3.
   - Nature does well at levels 3–4.
-  - Nature that reaches Parched is lost for good.
+  - Nature that reaches Parched is lost for good. Under test: six levels, 0 to 5, and any cell that is at 0 once the round's uses have acted dies, farms too (AR-56 to AR-58).
   - Only level 3 suits both, so most changes help one land use and hurt the other.
 - **Weather** (AR-21): each province gets wetter, normal or drier weather each round, shown to everyone one round ahead.
 
@@ -85,6 +85,25 @@ On the `crop-advice` branch, open. A review of the four powers found the campaig
 - **AR-47:** the advisory **advises a Wet crop or a Dry crop for a 2 × 2 block**. For that round the block's farms do well at 3–4 (wet, the same as nature) or 1–2 (dry) instead of 2–3. The water does not change; the crop comes off at the next round unless the block is advised again. Its two uses must be for different blocks. If adopted, it replaces the campaign in the table above.
 - **AR-51:** a crop's piece is a **token on each farm of its block**, and after the round each farm on a crop shows ▲ or ▼ under its land icon. Nothing is drawn between the tiles.
 - **AR-52:** a crop's badge says **whether the farm will do well on it** (▲✓, ▼✗).
+- **AR-53:** **every tile has the same slots** and holds everything about its cell: the land at the top left with its state after it (◆ bought, ▲ or ▼ the advised crop; AR-61 and AR-62 put the state in round badges and drop the land icon), the weather at the top right, the water tokens in the middle, a row of chips for the uses that act on it, the player's knowledge at the bottom left and their effect badge at the bottom right. Nothing is drawn between or round the tiles except the provinces' frames and names.
+- **AR-54:** **every use is a chip on each tile it reaches**: a rule on its province's nine cells, a well on its cell (the pump) and the cells beside it (an arrow to the well), a parcel on both cells, a crop on the block's farms. Proposals are outlined and see-through, planned uses filled, locked-in ones ringed. It replaces AR-45's pieces and AR-51's tokens.
+- **AR-55:** a province's **standing rule is a tinted chip on each of its tiles** (▼ Drain, ▲ Let in; Hold has none) instead of a banner beside the map.
+- **AR-56:** the water level runs **from 0 (Dried out) to 5 (Flooded)**; Parched is 1. Wells take nothing from a cell at 0. If adopted, it replaces the five levels above.
+- **AR-57:** a cell **dies when it is at 0 once the round's uses have acted**: the resolution runs the uses, counts the points, kills the cells at 0, then applies the weather. A cell the weather takes to 0 has the next round to be saved. A dead cell never counts as alive or doing well again, cannot be bought and takes no crop.
+- **AR-58:** **farms die too**, in the same way as nature.
+- **AR-59:** the weather shown in a round is a **forecast for the start of the next round**: it acts after the uses and the deaths, before anyone acts again. The **last round of a setup has none**, so the one-round practice has no weather.
+- **AR-60:** a dead cell **fades under red hatching** instead of a red ✕.
+- **AR-61:** every icon on a tile is a **round badge** (what the map says: the state at the top left, the weather forecast at the top right, the player's knowledge at the bottom left) or a **rounded-square chip** (what players do: uses, standing rules, the effect badge).
+- **AR-62:** the land icons are gone; **farms and nature are told by a stronger tint** (wheat and lighter, green and darker).
+- **AR-63:** tiles have **rounded corners and a firmer outline**, matching their chips.
+- **AR-64:** provinces sit **only a little further apart than cells**, without wide valleys.
+- **AR-65:** a tile's middle shows **one droplet per level and nothing else**: the ground's ideal level moves into the water board's badge (P4), and the ghost droplets are gone.
+- **AR-66:** **farms do well at 1–3 and nature at 3–5**; a wet crop at 2–4, a dry crop at 1–2. If adopted, it replaces the good levels above.
+- **AR-67:** the **collapse line is at 30 %**. On the kept boards health then starts around 58 % and three idle rounds stay above the line, so doing nothing no longer loses (AR-29).
+- **AR-68:** on the play screen a tile reads **now over next**: the cell now on top (state, knowledge, water), and at its foot a strip for the next round: the rule, your own uses, the others, the weather, and where the cell ends up (orange at 0 next round, red if it dies). Between rounds the strip shows the change.
+- **AR-69:** every strip has a **grey ? for the other players**, whose uses are hidden and left out of the result.
+- **AR-70:** the droplets sit in fixed slots on a **pale band at the land's good levels**.
+- **AR-71:** **proposals are small rings** at the top of a tile until it lifts, then chips.
 
 Nested in it, on the `crop-yield` branch, open:
 
@@ -98,7 +117,11 @@ On its own branch, `share-prompt`, also open:
 
 ## Still undecided or unchecked
 
-- **Weather (AR-31):** how much wetter or drier a cell gets, whether players see the draw before acting, and whether every group gets comparable weather (V7).
+- **Weather (AR-31, AR-59):** how much wetter or drier a cell gets, whether every group gets comparable weather (V7), and whether a setup's last round without weather makes the end too easy; the practice now has no weather at all.
+- **Dying cells (AR-56 to AR-58):** whether the extra level makes losing cells rarer, whether farms dying makes the farms bar fall too fast, and whether the board-generation checks (health just below the line, three idle rounds still below it) still hold in play; the boards were kept as they were.
+- **Land by colour (AR-62):** land is now the one thing on a tile shown by colour alone.
+- **Starting health (AR-29, AR-67):** with the line at 30 % and farms good at 1–3, the boards start well above the line; they need rebuilding, or AR-29 dropping.
+- **Reading the strip (AR-68 to AR-71):** whether a strip on almost every tile is too much, and whether players read the result as certain despite the ?.
 - **Balance:** whether one use of each power carries similar weight (V2), and whether each knowledge layer is worth about the same (V1). Agent runs are meant to check both.
 - **Uses per round:** whether two province-wide rules per round makes the water board too strong (AR-10).
 - **Last round:** it may turn into "how much can we still take", which affects both conditions equally (AR-14).
@@ -108,6 +131,6 @@ On its own branch, `share-prompt`, also open:
 - **Forecast (AR-39):** whether players still plan with where a cell is heading now that it shows only for the cell under the pointer, and whether it makes it easier for one player to plan everyone's moves (AR-29).
 - **Whom to talk to (AR-40):** without a badge per power, whether players still know who can change a cell.
 - **Cards (AR-42):** whether players still check health and the others' state now that it takes pointing at a tab. Opening a card is not recorded, so the data cannot show who looked at what.
-- **Reading the board (AR-43 to AR-45, AR-50, AR-51):** whether players still read a cell's level from its tokens alone, can tell what a click reaches from lifted tiles as quickly as from outlines, still see what they need under the dimming, and still tell proposals from plans without dashes.
+- **Reading the board (AR-43 to AR-45, AR-50, AR-51, AR-53 to AR-55):** whether players still read a cell's level from its tokens alone, can tell what a click reaches from lifted tiles as quickly as from outlines, still see what they need under the dimming, and still tell proposals from plans without dashes; whether a tile with three or more chips stays readable, whether they tell which use a chip belongs to, and whether they still know each province's rule (and notice Hold) without a banner.
 - **Crop advice (AR-47 to AR-49):** whether a crop use weighs about as much as a well or a parcel (V2), whether crop yield is worth about as much as the other layers (V1), and whether the advisory's points are of the same order as the others'. Board A's farms hold 36 points of yield and board B's 34. The campaign's "depends on people following" kind of power (AR-23) is gone; this needs a decision. Sessions recorded before the change cannot be replayed with the new rules.
 - **Water board's private score:** it also moves with other players' actions. This is accepted and will be reported as a limitation (AR-25).
