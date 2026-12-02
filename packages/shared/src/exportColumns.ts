@@ -416,7 +416,7 @@ export const EXPORT_FILES: ExportFileDef[] = [
       col(
         "wetter",
         "string",
-        "Cells this round's weather made wetter, space-separated",
+        "Cells the weather made wetter at the end of this round (the forecast shown during it), space-separated",
         "RoundResolved.weather",
       ),
       col("drier", "string", "Cells it made drier, space-separated", "RoundResolved.weather"),
@@ -430,7 +430,7 @@ export const EXPORT_FILES: ExportFileDef[] = [
       col(
         "losses",
         "string",
-        "Nature lost for good this round, space-separated cells",
+        "Cells that died this round (at 0 once the uses had acted), space-separated",
         "RoundResolved.losses",
       ),
       col(
@@ -510,8 +510,8 @@ export const EXPORT_FILES: ExportFileDef[] = [
       col("cell", "string", "Cell id, e.g. C3", "board"),
       col("province", "string", "NW | NE | SW | SE", "geometry"),
       col("land", "string", "farm | nature", "map"),
-      col("water", "integer", "Water level 1–5", "map"),
-      col("lost", "bool01", "1 if nature was lost for good", "map"),
+      col("water", "integer", "Water level 0–5", "map"),
+      col("lost", "bool01", "1 if the cell is dead (lost for good)", "map"),
       col("bought", "bool01", "1 if bought by the nature fund", "map"),
       col(
         "crop",

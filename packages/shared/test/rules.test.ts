@@ -309,14 +309,32 @@ describe("player projection (information asymmetry)", () => {
       const v = playerView(log.state, seat, null, 0);
       expect(v.map.layer?.layer).toBe(layers[seat - 1]);
       expect(Object.keys(v.map.cells ?? {})).toHaveLength(36);
-      expect(v.map.weather?.wetter).toHaveLength(12);
+      // the practice has one round, its last: no weather forecast (AR-59)
+      expect(v.map.weather?.wetter).toHaveLength(0);
       const json = JSON.stringify(v);
       for (const other of layers.filter((_, i) => i !== seat - 1))
         expect(json).not.toContain(`"layer":"${other}"`);
       if (seat !== 2) expect(json).not.toContain("wellSites");
       expect(json).not.toMatch(/WK-TEST/);
-      expect(v.health?.collapseLine).toBe(50);
+      expect(v.health?.collapseLine).toBe(30);
     }
+  });
+
+  it("shows the weather as a forecast that acts at the end of the round, and none in a stage's last round", () => {
+    const log = readySession({ game: { practice: false, roundsPerCondition: 2 } });
+    startRound(log);
+    const forecast = log.state.weather!;
+    expect(forecast.wetter).toHaveLength(12);
+    expect(playerView(log.state, 1, null, 0).map.weather).toEqual(forecast);
+    endRound(log);
+    // the forecast acted last, once the uses had: it opens round 2
+    const r1 = log.state.resolutions.at(-1)!;
+    expect(r1.weather).toEqual(forecast);
+    expect(r1.changes.at(-1)?.step).toBe("weather");
+    startRound(log);
+    expect(log.state.weather).toEqual({ wetter: [], drier: [] });
+    endRound(log);
+    expect(log.state.resolutions.at(-1)!.changes.filter((c) => c.step === "weather")).toEqual([]);
   });
 
   it("hides the other seats' plans and shows only that they locked in", () => {

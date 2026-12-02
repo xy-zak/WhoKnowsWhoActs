@@ -79,7 +79,7 @@ export function HealthBars({
   const lowest = BAR_IDS.reduce((a, b) => (bars[b] < bars[a] ? b : a), BAR_IDS[0]);
   const tips: Record<keyof Bars, string> = {
     groundwater: `${sk.bars.groundwater}: all the water on the map, as a share of the most it can hold`,
-    food: `${sk.bars.food}: the share of ${sk.land.farm.toLowerCase()} cells at a good level (2–3)`,
+    food: `${sk.bars.food}: the share of ${sk.land.farm.toLowerCase()} cells at a good level (1–3, or their crop's)`,
     nature: `${sk.bars.nature}: the share of ${sk.land.nature.toLowerCase()} cells still alive (not ${sk.terms.lost})`,
   };
   const below = health < line;

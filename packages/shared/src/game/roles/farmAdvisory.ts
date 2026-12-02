@@ -9,8 +9,8 @@ import { defineRole } from "./role";
  * Pd · FARM ADVISORY — crop advice for a block of farms      ↔  Kd · CROP YIELD
  *
  * Power (AR-47): advise a crop for a 2 × 2 block, a Wet crop or a Dry crop.
- * For this round, the block's farms do well one level higher (3–4, the same
- * as nature) or one lower (1–2) than the usual 2–3. The water does not change:
+ * For this round, the block's farms do well one level higher (2–4) or one
+ * lower (1–2: never at 0, where a cell dies) than the usual 1–3. The water does not change:
  * the advisory moves what counts as good, not the water. A crop lasts the
  * round; at the next round's resolution every farm is back on the usual crop
  * unless it is advised again. Its two uses in a round must be for different
@@ -30,18 +30,18 @@ export const YIELD_LEVELS = ["1", "2", "3"] as const;
 export type YieldLevel = (typeof YIELD_LEVELS)[number];
 
 export const FARM_ADVISORY_NUMBERS = {
-  /** How far each crop moves a farm's good levels (the usual 2–3), for the round it is advised. */
+  /** How far each crop moves a farm's good levels (the usual 1–3), for the round it is advised. */
   crop: { wet: 1, dry: -1 } satisfies Record<Crop, number>,
 };
 
-/** The good levels of a farm on a crop (null: the usual crop). */
+/** The good levels of a farm on a crop (null: the usual crop); never 0, where a cell dies, nor above 5. */
 export function cropRange(
   usual: { readonly min: number; readonly max: number },
   crop: Crop | null | undefined,
   shift: Readonly<Record<Crop, number>> = FARM_ADVISORY_NUMBERS.crop,
 ): { min: number; max: number } {
   const d = crop ? shift[crop] : 0;
-  return { min: usual.min + d, max: usual.max + d };
+  return { min: Math.max(1, usual.min + d), max: Math.min(5, usual.max + d) };
 }
 
 export const CropUseSchema = z.object({
@@ -61,9 +61,9 @@ const CropRecordSchema = z.object({
   points: z.number().describe("Their yield: the advisory's points for this use"),
 });
 
-/** The farms of a block (all its cells when the map is not known). */
+/** The live farms of a block (all its cells when the map is not known); a dead farm takes no crop. */
 const farmsOf = (block: string, cells?: Readonly<Record<string, CellState>> | null) =>
-  cellsOfBlock(block).filter((c) => !cells || cells[c]?.land === "farm");
+  cellsOfBlock(block).filter((c) => !cells || (cells[c]?.land === "farm" && !cells[c]?.lost));
 
 export type CropRecord = z.infer<typeof CropRecordSchema>;
 

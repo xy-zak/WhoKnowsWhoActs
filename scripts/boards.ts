@@ -27,6 +27,7 @@ import {
   cellsOfProvince,
   drawWeather,
   type GameBoard,
+  type GameNumbers,
   healthOf,
   LET_IN,
   type MapState,
@@ -39,7 +40,17 @@ import {
 } from "../packages/shared/src";
 
 const SIZE = { cols: 6, rows: 6 };
-const LINE = LET_IN.collapseLine;
+/**
+ * The numbers the boards were built and matched with (rule set v2's good levels and collapse line).
+ * The rules have moved on (AR-66, AR-67: farms 1–3, nature 3–5, the line at 30 %), but the boards are
+ * kept as they were, so the generator still checks them against these; the summary below prints both.
+ */
+const BUILT_WITH = {
+  ...LET_IN,
+  good: { farm: { min: 2, max: 3 }, nature: { min: 3, max: 4 } },
+  collapseLine: 50,
+} as unknown as GameNumbers;
+const LINE = BUILT_WITH.collapseLine;
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "scenarios", "let-in");
 
 interface Spec {
@@ -52,6 +63,8 @@ interface Spec {
   health: [number, number];
   /** Rounds of doing nothing that must still end below the line (0 = no check). */
   idleRounds: number;
+  /** The first candidate to try (default 0). */
+  first?: number;
 }
 
 const SPECS: Record<"practice" | "a" | "b", Spec> = {
@@ -83,6 +96,9 @@ const SPECS: Record<"practice" | "a" | "b", Spec> = {
     dry: ["NW", "SE"],
     health: [44, LINE],
     idleRounds: 3,
+    // where board version 2 was found: since cells die at 0 (AR-57) an earlier candidate would pass
+    // too, so the search starts here to keep the matched boards as they were
+    first: 560,
   },
 };
 
@@ -191,16 +207,16 @@ function candidate(spec: Spec, seed: string): BoardFile {
 }
 
 /** Health after `n` rounds of nobody acting (the board's own weather, the starting rules). */
-function idleHealth(board: GameBoard, n: number): number {
+function idleHealth(board: GameBoard, n: number, numbers: GameNumbers = BUILT_WITH): number {
   let map: MapState = startMap(board);
   for (let round = 1; round <= n; round++)
-    map = resolveRound({ board, map, weather: drawWeather(board, round), uses: [] }).map;
-  return healthOf(barsOf(map));
+    map = resolveRound({ board, map, weather: drawWeather(board, round), uses: [] }, numbers).map;
+  return healthOf(barsOf(map, numbers));
 }
 
 /** Does the candidate meet its spec? */
 function fits(spec: Spec, board: GameBoard): boolean {
-  const bars = barsOf(startMap(board));
+  const bars = barsOf(startMap(board), BUILT_WITH);
   const health = healthOf(bars);
   if (health < spec.health[0] || health >= spec.health[1]) return false;
   if (bars.groundwater < 45 || bars.groundwater > 65) return false;
@@ -211,6 +227,8 @@ function fits(spec: Spec, board: GameBoard): boolean {
   if (spec.wet.length && avg(spec.wet) < 3.8) return false;
   if (spec.dry.length && avg(spec.dry) > 2.4) return false;
   if (spec.idleRounds && idleHealth(board, spec.idleRounds) >= LINE) return false;
+  // no nature starts at 1 (a board check from before cells died at 0, AR-57): kept, so the boards stay as they were
+  if (board.cells.some((id) => board.land[id] === "nature" && board.water[id] === 1)) return false;
   return true;
 }
 
@@ -223,7 +241,7 @@ const totals = (b: GameBoard) => ({
 });
 
 function search(spec: Spec, accept: (b: GameBoard) => boolean = () => true): BoardFile {
-  for (let i = 0; i < 200_000; i++) {
+  for (let i = spec.first ?? 0; i < 200_000; i++) {
     const file = candidate(spec, `${spec.id}:${i}`);
     let board: GameBoard;
     try {
@@ -239,11 +257,11 @@ function search(spec: Spec, accept: (b: GameBoard) => boolean = () => true): Boa
 const practice = search(SPECS.practice);
 const a = search(SPECS.a);
 const boardA = parseBoard(a);
-const barsA = barsOf(startMap(boardA));
+const barsA = barsOf(startMap(boardA), BUILT_WITH);
 const totA = totals(boardA);
 // B: the mirrored layout, matched to A on its starting bars and layer totals
 const b = search(SPECS.b, (board) => {
-  const bars = barsOf(startMap(board));
+  const bars = barsOf(startMap(board), BUILT_WITH);
   const tot = totals(board);
   return (
     Math.abs(healthOf(bars) - healthOf(barsA)) <= 1.5 &&
@@ -288,7 +306,7 @@ for (const [name, file] of Object.entries({ practice, a, b })) {
   const board = parseBoard(file);
   const bars = barsOf(startMap(board));
   console.log(
-    `${name.padEnd(8)} health ${healthOf(bars).toFixed(1)} (groundwater ${bars.groundwater.toFixed(1)}, farms ${bars.food.toFixed(1)}, nature ${bars.nature.toFixed(1)}); idle after 3 rounds ${idleHealth(board, 3).toFixed(1)}; ${JSON.stringify(totals(board))}`,
+    `${name.padEnd(8)} now: health ${healthOf(bars).toFixed(1)} (groundwater ${bars.groundwater.toFixed(1)}, farms ${bars.food.toFixed(1)}, nature ${bars.nature.toFixed(1)}), idle after 3 rounds ${idleHealth(board, 3, LET_IN).toFixed(1)}, line ${LET_IN.collapseLine}; built with: health ${healthOf(barsOf(startMap(board), BUILT_WITH)).toFixed(1)}, line ${LINE}; ${JSON.stringify(totals(board))}`,
   );
 }
 if (stale) process.exit(1);

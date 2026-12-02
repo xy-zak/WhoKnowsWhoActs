@@ -261,7 +261,7 @@ export interface GameState {
   stages: StageRecord[];
   /** The public map of the current stage (null before the first stage starts). */
   map: MapState | null;
-  /** This round's weather (shown when the round starts; null outside a round). */
+  /** The weather forecast in this round (it acts at the end of the round; empty in a stage's last round; null outside a round). */
   weather: Weather | null;
   /** Every seat's planned uses this round (one entry per slot; null = empty). Hidden from the other players. */
   plans: Record<number, Array<Use | null>>;

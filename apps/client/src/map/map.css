@@ -35,9 +35,10 @@
   fill: var(--panel);
   stroke: var(--frame);
 }
+/* a tile: rounded, with an outline as firm as its chips' */
 .map-cell {
   stroke: var(--map-stroke);
-  stroke-width: 1;
+  stroke-width: 1.75;
   transition:
     stroke var(--t-color),
     stroke-width var(--t-color);
@@ -84,27 +85,51 @@
 .map-wrap.blocked .map-cell-hit.interactive:active {
   transform: none;
 }
-.map-land {
-  fill: var(--muted);
-  font-size: 20px;
+/* ── round badges: what the map says about a cell (its state, the weather forecast, the viewer's
+   knowledge). Chips (rounded squares) are what the players do ── */
+.map-round {
+  stroke-width: 1.75;
+}
+.map-round.ring {
+  fill: var(--panel);
+}
+.map-round-glyph {
+  font-size: 12px;
   font-weight: var(--fw-strong);
 }
-.map-weather {
-  fill: var(--text);
-  font-size: 18px;
+.map-weather.wetter .map-round {
+  fill: var(--weather-wet);
+  stroke: var(--weather-wet);
+  --weather-ink: var(--weather-wet-on);
 }
-.map-lost line {
+.map-weather.drier .map-round {
+  fill: var(--weather-dry);
+  stroke: var(--weather-dry-ring);
+}
+.map-weather.wetter {
+  --weather-ink: var(--weather-wet-on);
+}
+.map-weather.drier {
+  --weather-ink: var(--text);
+}
+.map-weather .map-round-glyph {
+  fill: var(--weather-ink);
+}
+/* a dead cell: faded, under a red hatching */
+.map-dead-wash {
+  fill: var(--panel);
+  opacity: 0.55;
+}
+.map-dead-line {
   stroke: var(--danger);
-  stroke-width: 2.5;
+  stroke-width: 2.25;
+  opacity: 0.5;
 }
-.map-bought {
-  fill: none;
-  stroke-width: 2.5;
+.map-faded {
+  opacity: 0.5;
 }
 
-/* ── water: one droplet token per level the cell has (no empty ones). Ghosts in the power's colour:
-   what the viewer's uses would add (lightly filled) or take (hollowed). Between rounds the droplets
-   gained fall in, and the ones lost stay as a ghost ── */
+/* ── water: one droplet per level the cell has, nothing else. Between rounds the droplets gained fall in ── */
 .map-drop {
   stroke-width: 1.25;
 }
@@ -112,41 +137,109 @@
   fill: var(--water-drop);
   stroke: var(--water-drop);
 }
-.map-drop.empty {
-  fill: none;
-  stroke: var(--faint);
-  stroke-width: 1;
-}
-.map-drop.empty.coming {
-  fill: color-mix(in srgb, var(--water-drop) 30%, transparent);
-  stroke-width: 1.75;
-}
-.map-drop.full.leaving {
-  fill: var(--panel);
-  stroke-width: 1.75;
-}
-.map-drop.coming,
-.map-drop.leaving {
-  animation: map-fade var(--t-fade) var(--ease) both;
-}
 .map-drop.full.new {
   transform-box: fill-box;
   transform-origin: 50% 90%;
   animation: map-drop-in 0.5s var(--ease) both;
 }
-.map-drop.empty.gone {
-  stroke: var(--faint);
+
+/* the good levels of the cell's land (a farm: its crop's): a pale band behind the droplets; an empty
+   slot is a faint dot, so a level is read by its place */
+.map-zone {
+  fill: color-mix(in srgb, var(--panel) 62%, transparent);
+  stroke: color-mix(in srgb, var(--text) 18%, transparent);
   stroke-width: 1.25;
 }
+.map-slot {
+  fill: color-mix(in srgb, var(--text) 28%, transparent);
+}
 
-/* ── knowledge: the viewer's layer, in its colour ── */
-.map-layer {
-  font-size: 16px;
+/* ── the strip of a play tile: the next round on paper (what acts, in order, → where the cell ends up);
+   between rounds, white and labelled "last round". Proposals wait as dots at the top until the tile lifts ── */
+.map-wrap {
+  --term-others: color-mix(in srgb, var(--faint) 22%, var(--panel));
+}
+.map-strip-paper {
+  fill: var(--sunken);
+}
+.map-strip.last .map-strip-paper {
+  fill: var(--panel);
+}
+.map-strip-rule {
+  stroke: var(--map-stroke);
+  stroke-width: 1.25;
+}
+.map-strip-label rect {
+  fill: var(--sunken);
+}
+.map-strip.last .map-strip-label rect {
+  fill: var(--panel);
+}
+.map-strip-label text {
+  fill: var(--muted);
+  font-size: 8px;
+  font-weight: var(--fw-strong);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.map-term rect {
+  stroke-width: 1.5;
+}
+.map-term.locked rect {
+  stroke-width: 2.25;
+}
+.map-term.others rect {
+  stroke: var(--faint);
+}
+.map-term.preview {
+  opacity: 0.75;
+}
+.map-term-text {
+  font-size: 12px;
   font-weight: var(--fw-strong);
 }
-.map-ideal {
-  fill: none;
+.map-strip-arrow {
+  fill: var(--muted);
+  font-size: 11px;
+  font-weight: var(--fw-strong);
+}
+.map-result rect {
+  fill: var(--panel);
+  stroke: var(--text);
   stroke-width: 1.75;
+}
+.map-result text {
+  fill: var(--text);
+  font-size: 14px;
+  font-weight: var(--fw-strong);
+}
+.map-result.warn rect {
+  stroke: var(--warn);
+  stroke-width: 2.25;
+}
+.map-result.warn text {
+  fill: var(--warn);
+}
+.map-result.dead rect {
+  fill: var(--danger);
+  stroke: var(--danger);
+}
+.map-result.dead text {
+  fill: var(--on-accent);
+}
+.map-proposal-dot {
+  fill: var(--panel);
+  stroke-width: 1.75;
+}
+
+/* ── knowledge: the viewer's layer, in its colour, inside a round badge ── */
+.map-layer {
+  font-size: 13px;
+  font-weight: var(--fw-strong);
+}
+.map-layer.pair {
+  font-size: 11px;
+  letter-spacing: -0.02em;
 }
 .map-site circle:first-child {
   fill: none;
@@ -156,38 +249,11 @@
 .map-yield {
   stroke: none;
 }
-/* a farm on an advised crop: ▲ wet / ▼ dry at the foot of its land icon, in the farm advisory's colour */
-.map-crop {
-  font-size: 15px;
-  font-weight: var(--fw-strong);
-}
 
-/* ── provinces: a name and the standing rule above (north) or below (south) ── */
+/* ── provinces: a name above (north) or below (south); the standing rule is a chip on each tile ── */
 .map-province-name {
   fill: var(--muted);
   font-size: 17px;
-}
-.map-rule rect {
-  fill: var(--panel);
-  stroke: var(--rule);
-  stroke-width: 1.5;
-}
-.map-rule.drain rect,
-.map-rule.letin rect {
-  fill: var(--rule);
-}
-.map-rule text {
-  fill: var(--muted);
-  font-size: 15px;
-  font-weight: var(--fw-label);
-}
-.map-rule.drain text,
-.map-rule.letin text {
-  fill: var(--k-a-on);
-}
-.map-rule-piece text {
-  font-size: 13px;
-  font-weight: var(--fw-strong);
 }
 
 /* ── badges (bottom right of a cell): what the viewer's uses do (filled in the power's colour;
@@ -224,39 +290,32 @@
   fill: var(--text);
 }
 
-/* ── pieces: a use in its power's colour; it pops in when placed. A proposal is see-through ── */
-.map-piece,
-.map-rule-piece,
-.map-fence,
-.map-line {
+/* ── chips: a row on each tile, one per use that acts on it (and the standing rule); a chip pops in
+   when placed. A proposal is outlined and see-through, a planned use filled, a locked-in one ringed ── */
+.map-chip {
   transform-box: fill-box;
   transform-origin: center;
   animation: map-pop 0.3s var(--ease) both;
 }
-.map-piece.proposal,
-.map-rule-piece.proposal,
-.map-fence.proposal,
-.map-line.proposal {
-  opacity: 0.55;
+.map-chip rect {
+  stroke-width: 1.75;
 }
-.map-fence.proposal,
-.map-line.proposal {
-  stroke-width: 2;
+.map-chip.locked rect {
+  stroke-width: 2.5;
 }
-.map-piece-glyph {
+.map-chip.proposal {
+  opacity: 0.6;
+}
+.map-chip.standing {
+  animation: none;
+}
+.map-chip-glyph {
   font-size: 15px;
   font-weight: var(--fw-strong);
 }
-.map-piece-label rect {
-  fill: var(--panel);
-  stroke-width: 1.25;
-}
-.map-piece-label text {
-  font-size: 13px;
+.map-chip-label {
+  font-size: 12px;
   font-weight: var(--fw-strong);
-}
-.map-fence {
-  fill: none;
 }
 
 /* ── pointers on the facilitator's maps: a selected cell, where seats are hovering ── */
@@ -322,14 +381,71 @@
   justify-content: center;
   width: 1.5em;
   height: 1.5em;
-  border: 1px solid var(--map-stroke);
+  border: 1.5px solid var(--map-stroke);
+  border-radius: 4px;
   color: var(--muted);
 }
-.legend-frame {
+.map-sw.dead {
+  background: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--danger) 45%, var(--panel)) 0 2px,
+    color-mix(in srgb, var(--panel) 60%, var(--land-nature)) 2px 6px
+  );
+}
+.legend-round {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5em;
+  height: 1.5em;
+  margin-right: 0.15em;
+  border-radius: 50%;
+  font-weight: var(--fw-strong);
+}
+.legend-round .legend-icon {
+  width: 1em;
+  height: 1em;
+}
+.legend-round.wetter {
+  background: var(--weather-wet);
+  color: var(--weather-wet-on);
+}
+.legend-round.drier {
+  background: var(--weather-dry);
+  border: 1.5px solid var(--weather-dry-ring);
+  color: var(--text);
+}
+.legend-round.filled {
+  background: var(--k);
+  color: var(--k-on);
+}
+.legend-chip {
   display: inline-block;
-  width: 1.1em;
-  height: 1.1em;
-  border: 2px solid;
+  min-width: 1.4em;
+  margin-right: 0.15em;
+  border: 1.5px solid var(--k, var(--text));
+  border-radius: 4px;
+  font-weight: var(--fw-strong);
+  line-height: 1.2;
+  text-align: center;
+}
+.legend-chip.standing {
+  border-color: transparent;
+  background: color-mix(in oklab, var(--k) 32%, var(--panel));
+}
+.legend-chip.proposal {
+  opacity: 0.6;
+  background: var(--panel);
+}
+.legend-chip.plan {
+  background: var(--text);
+  color: var(--panel);
+}
+.legend-chip.locked {
+  background: var(--text);
+  color: var(--panel);
+  outline: 1.5px solid var(--text);
+  outline-offset: 1px;
 }
 .legend-badge {
   padding: 0 0.35em;
@@ -357,4 +473,46 @@
     opacity: 0;
     transform: translateY(-40%) scale(0.6);
   }
+}
+
+/* the key's play-screen entries: the good-levels band, the strip, the others, the result */
+.legend-zone {
+  display: inline-block;
+  width: 1.6em;
+  height: 1em;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--panel) 62%, var(--land-farm));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent);
+}
+.legend-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  padding: 0.1em 0.3em;
+  border-top: 1px solid var(--map-stroke);
+  background: var(--sunken);
+}
+.legend-result {
+  display: inline-flex;
+  min-width: 1.4em;
+  justify-content: center;
+  border: 1.5px solid var(--text);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  font-weight: var(--fw-strong);
+}
+.legend-result.warn {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.legend-result.dead {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--on-accent);
+}
+.legend-chip.others {
+  border-color: var(--faint);
+  background: color-mix(in srgb, var(--faint) 22%, var(--panel));
+  color: var(--muted);
 }

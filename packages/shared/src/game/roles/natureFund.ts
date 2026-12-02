@@ -80,6 +80,8 @@ export const natureFund = defineRole<ParcelUse, Purchase, "habitat", { habitat: 
     if (!areSideBySide(a, b)) return "A parcel is two cells side by side";
     const bought = [a, b].find((c) => map?.cells[c]?.bought);
     if (bought) return `Cell ${bought} is already bought`;
+    const dead = [a, b].find((c) => map?.cells[c]?.lost);
+    if (dead) return `Cell ${dead} is dead`;
     if (others.some((o) => o?.power === "parcel" && o.cells.some((c) => c === a || c === b)))
       return "Your two parcels cannot share a cell";
     return null;
@@ -125,7 +127,9 @@ export const natureFund = defineRole<ParcelUse, Purchase, "habitat", { habitat: 
     return `bought ${p.cells.join("+")}${p.converted.length ? `; ${p.converted.join(", ")} farm→nature` : ""}`;
   },
 
-  params: () => ({ parcel: "two side-by-side cells, not bought before; a bought farm turns into nature" }),
+  params: () => ({
+    parcel: "two side-by-side cells, not bought before and not dead; a bought farm turns into nature",
+  }),
   pointsText: "habitat value of live bought cells",
 
   layer: {

@@ -186,7 +186,7 @@ export interface PlayerView {
     /** The public map (null before the first stage). */
     cells: Record<string, CellState> | null;
     rules: Record<Province, ProvinceRule> | null;
-    /** This round's weather (shown from the start of the round). */
+    /** The weather forecast in this round: it acts once the uses have, opening the next round (empty in a stage's last round). */
     weather: Weather | null;
     /** This player's OWN knowledge layer of the current board. */
     layer: LayerView | null;

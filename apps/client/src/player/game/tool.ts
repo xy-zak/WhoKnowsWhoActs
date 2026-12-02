@@ -70,8 +70,8 @@ export function forecastWith(
 }
 
 /**
- * What some uses do to the cells they reach by the end of the round: the forecast with them against
- * the forecast without them, so the weather and the standing rules cancel out. A crop changes no
+ * What some uses do to the cells they reach this round: the forecast with them against the forecast
+ * without them, once the uses have acted (before the weather), so the standing rules cancel out. A crop changes no
  * water: its effect is whether the farm does well on it.
  */
 export function effectsOf(
@@ -86,7 +86,8 @@ export function effectsOf(
     const f = withUses[id];
     const b = without[id];
     if (!f || !b) continue;
-    const delta = f.next - b.next;
+    // the uses' own effect, before the weather acts (it is the same with them or without)
+    const delta = f.acted - b.acted;
     const crop = f.crop !== b.crop ? f.crop : null;
     if (delta === 0 && !f.bought && !crop) continue;
     out[id] = { power, delta, bought: f.bought, crop, good: f.good, preview };

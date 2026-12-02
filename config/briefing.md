@@ -1,9 +1,9 @@
 # How to play
 
-You and three other players look after the water in a fictional place. You share one map of 36 cells in four provinces. Every cell is **{{skin.land.farm}}** or **{{skin.land.nature}}** land and holds water from 1 ({{skin.levels.1}}) to 5 ({{skin.levels.5}}).
+You and three other players look after the water in a fictional place. You share one map of 36 cells in four provinces. Every cell is **{{skin.land.farm}}** or **{{skin.land.nature}}** land and holds water from 0 ({{skin.levels.0}}) to 5 ({{skin.levels.5}}).
 
-- {{skin.land.farm}} cells do well at levels **{{numbers.good.farm.min}}–{{numbers.good.farm.max}}**, {{skin.land.nature}} cells at **{{numbers.good.nature.min}}–{{numbers.good.nature.max}}**. A {{skin.land.nature}} cell that reaches 1 is {{skin.terms.lost}} for good.
-- Every round the weather makes some cells {{skin.terms.wetter}} (▲) and some {{skin.terms.drier}} (▼). You see it on the map as the round starts.
+- {{skin.land.farm}} cells do well at levels **{{numbers.good.farm.min}}–{{numbers.good.farm.max}}**, {{skin.land.nature}} cells at **{{numbers.good.nature.min}}–{{numbers.good.nature.max}}**. A cell that is at 0 once everyone's uses have happened is {{skin.terms.lost}} for good, {{skin.land.farm}} or {{skin.land.nature}}.
+- The weather makes some cells {{skin.terms.wetter}} (▲) and some {{skin.terms.drier}} (▼) at the start of the next round, after everyone's uses. You see this forecast on the map while you plan. The last round of a part has none.
 
 ## Your role
 
@@ -26,7 +26,7 @@ You also see **one layer of information** on the map that the others do not see.
 ## Scores
 
 - **Your own score** comes only from how well you use your own role. You see your own score; everyone's is shown at the end of each part.
-- **{{skin.bars.health}}** is shared: it is the lowest of three bars, **{{skin.bars.groundwater}}**, **{{skin.bars.food}}** and **{{skin.bars.nature}}**. If it ends a part below the {{skin.terms.collapse}} ({{numbers.collapseLine}} %), **everyone loses that part**, whatever their own score. It starts just below the line: doing nothing loses.
+- **{{skin.bars.health}}** is shared: it is the lowest of three bars, **{{skin.bars.groundwater}}**, **{{skin.bars.food}}** and **{{skin.bars.nature}}**. If it ends a part below the {{skin.terms.collapse}} ({{numbers.collapseLine}} %), **everyone loses that part**, whatever their own score.
 
 ## The parts of the game
 

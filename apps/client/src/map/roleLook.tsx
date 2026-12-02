@@ -8,6 +8,7 @@ import {
   type LayerView,
   type PLabel,
   type ProvinceRule,
+  parseCell,
   type Skin,
   type Use,
 } from "@wkwa/shared";
@@ -21,8 +22,8 @@ import { skinOr } from "./names";
  * What a power does and what a layer holds is defined once, in
  * packages/shared/src/game/roles/ (one file per role). This file holds only
  * how they look: the icon of each power, the tiles of each option in the
- * action pool (docs/UI-RULES.md § 20.3), the glyph on a use's piece, and each
- * knowledge layer's mark on a tile and in the key. A new role, or a new
+ * action pool (docs/UI-RULES.md § 20.3), the glyph on a use's chip, and each
+ * knowledge layer's mark inside its round badge on a tile and in the key. A new role, or a new
  * option, gets its look here; every name still comes from the skin.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
@@ -87,10 +88,18 @@ export const OPTION_LOOK: Record<
   },
 };
 
-/** The glyph on a use's piece: its option's (a rule, a crop), or null for the power's icon. */
-export function pieceGlyph(use: Use): string | null {
+/**
+ * The glyph on a use's chip on one tile it reaches: its option's (a rule, a crop); on a cell beside
+ * a well, an arrow to the well (the water goes there); else null, for the power's icon.
+ */
+export function chipGlyph(use: Use, cell: string): string | null {
   if (use.power === "rule") return RULE_GLYPH[use.rule];
   if (use.power === "crop") return CROP_GLYPH[use.crop];
+  if (use.power === "well" && cell !== use.cell) {
+    const a = parseCell(cell);
+    const b = parseCell(use.cell);
+    if (a && b) return b.col > a.col ? "→" : b.col < a.col ? "←" : b.row > a.row ? "↓" : "↑";
+  }
   return null;
 }
 
@@ -113,107 +122,99 @@ export const groundLetter = (skin: Skin | null | undefined, ground: GroundType):
 
 /** Mark positions 0, 1, 2 (habitat and yield go up to 3). */
 const POINTS = [0, 1, 2] as const;
+/** x offsets of n small marks centred in a round badge. */
+const spread = (n: number, step: number) => POINTS.slice(0, n).map((i) => (i - (n - 1) / 2) * step);
 
 type ViewOf<L extends LayerId> = Extract<LayerView, { layer: L }>;
 
-/** Where a layer's mark goes on a tile: its bottom-left corner, marks side by side. */
+/** Where a layer's mark goes on a tile: the centre of its round badge (MapView draws the ring, in the layer's colour). */
 export interface MarkAt {
   id: string;
-  /** Left end of the mark and the baseline of the tile's bottom row. */
-  x: number;
-  y: number;
+  cx: number;
+  cy: number;
   colour: string;
   skin: Skin | null;
-  compact: boolean;
   /** The public state of the cell (a crop yield is marked on farms only). */
   land: "farm" | "nature" | null;
 }
 
-/** Each knowledge layer's look: its mark on a tile (null: none there) and its swatch in the key. */
+/** Each knowledge layer's look: what is inside its round badge on a tile (null: no badge there) and its swatch in the key. */
 export const LAYER_LOOK: {
   [L in LayerId]: {
-    mark: (view: ViewOf<L>, at: MarkAt) => { node: ReactNode; width: number } | null;
+    mark: (view: ViewOf<L>, at: MarkAt) => ReactNode | null;
     key: (view: ViewOf<L>, skin: Skin | null, colour: string) => ReactNode;
     /** A note after the layer's name in the key. */
     note?: string;
   };
 } = {
+  // ground type: its letter and its ideal level (P4: peat, ideal 4)
   ground: {
     mark: (v, at) => {
       const g = v.ground[at.id];
       if (!g) return null;
-      return {
-        width: 18,
-        node: (
-          <text key="g" className="map-layer" x={at.x} y={at.y + 6} style={{ fill: at.colour }}>
-            {groundLetter(at.skin, g)}
-          </text>
-        ),
-      };
+      return (
+        <text
+          className="map-layer pair"
+          x={at.cx}
+          y={at.cy + 4}
+          textAnchor="middle"
+          style={{ fill: at.colour }}
+        >
+          {groundLetter(at.skin, g)}
+          {v.ideals[g]}
+        </text>
+      );
     },
-    key: (_v, skin, colour) => (
-      <>
-        {(["peat", "clay", "sand"] as const).map((g) => groundLetter(skin, g)).join(" ")}{" "}
-        <Swatch>
-          <circle className="map-ideal" cx={10} cy={10} r={7} style={{ stroke: colour }} />
-        </Swatch>
-      </>
-    ),
-    note: " (ringed: the ideal level)",
+    key: (v, skin) =>
+      (["peat", "clay", "sand"] as const).map((g) => `${groundLetter(skin, g)}${v.ideals[g]}`).join(" "),
+    note: " (the letter and its ideal level)",
   },
+  // a well site: a dot in the ring
   sites: {
     mark: (v, at) =>
-      v.sites.includes(at.id)
-        ? { width: 22, node: <SiteMark key="s" x={at.x + 8} y={at.y} colour={at.colour} /> }
-        : null,
+      v.sites.includes(at.id) ? <circle cx={at.cx} cy={at.cy} r={4} style={{ fill: at.colour }} /> : null,
     key: (_v, _skin, colour) => (
       <Swatch>
         <SiteMark x={10} y={10} colour={colour} />
       </Swatch>
     ),
   },
+  // habitat value: one dot per point
   habitat: {
     mark: (v, at) => {
       const n = v.habitat[at.id] ?? 0;
       if (!n) return null;
-      return {
-        width: n * 13,
-        node: POINTS.slice(0, n).map((i) => (
-          <circle
-            key={`h${i}`}
-            className="map-habitat"
-            cx={at.x + 5 + i * 13}
-            cy={at.y + 1}
-            r={at.compact ? 6 : 5}
-            style={{ fill: at.colour }}
-          />
-        )),
-      };
+      return spread(n, 6).map((dx) => (
+        <circle
+          key={`h${dx}`}
+          className="map-habitat"
+          cx={at.cx + dx}
+          cy={at.cy}
+          r={2.6}
+          style={{ fill: at.colour }}
+        />
+      ));
     },
     key: () => "●●●",
   },
-  // crop yield: small squares, one per point a farm that does well earns (on farms only)
+  // crop yield: one small square per point a farm that does well earns (on farms only)
   yield: {
     mark: (v, at) => {
       if (at.land !== "farm") return null;
       const n = Number(v.yields[blockOf(at.id)] ?? 0);
       if (!n) return null;
-      const side = at.compact ? 11 : 9;
-      return {
-        width: n * (side + 4),
-        node: POINTS.slice(0, n).map((i) => (
-          <rect
-            key={`y${i}`}
-            className="map-yield"
-            x={at.x + i * (side + 4)}
-            y={at.y + 1 - side / 2}
-            width={side}
-            height={side}
-            rx={2}
-            style={{ fill: at.colour }}
-          />
-        )),
-      };
+      return spread(n, 6).map((dx) => (
+        <rect
+          key={`y${dx}`}
+          className="map-yield"
+          x={at.cx + dx - 2.4}
+          y={at.cy - 2.4}
+          width={4.8}
+          height={4.8}
+          rx={1}
+          style={{ fill: at.colour }}
+        />
+      ));
     },
     key: () => "■■■",
   },
@@ -228,9 +229,9 @@ function Swatch({ children }: { children: ReactNode }) {
   );
 }
 
-/** A layer's mark on a tile, through its look (one call for any layer). */
-export function layerMark(view: LayerView, at: MarkAt): { node: ReactNode; width: number } | null {
-  const look = LAYER_LOOK[view.layer] as { mark: (v: LayerView, a: MarkAt) => ReturnType<typeof layerMark> };
+/** What is inside a layer's round badge on a tile, through its look (one call for any layer). */
+export function layerMark(view: LayerView, at: MarkAt): ReactNode | null {
+  const look = LAYER_LOOK[view.layer] as { mark: (v: LayerView, a: MarkAt) => ReactNode | null };
   return look.mark(view, at);
 }
 

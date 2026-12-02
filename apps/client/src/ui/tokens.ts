@@ -61,12 +61,19 @@ export const KNOWLEDGE_COLOURS = {
 } as const;
 const KNOWLEDGE_LETTERS = ["a", "b", "c", "d"] as const;
 
-/** The board: land tints a step off the paper, and the water's droplets. */
+/**
+ * The board: land tints (wheat and green, also apart in lightness, since a tile carries no land icon),
+ * the water's droplets, the tiles' outline and the weather forecast's badges (rain dark, sun light).
+ */
 const BOARD = {
-  "land-farm": "#f5eee2",
-  "land-nature": "#e7f1e3",
+  "land-farm": "#efdcb4",
+  "land-nature": "#bfd8af",
   "water-drop": "#0373a0",
-  "map-stroke": "#cbc8c0",
+  "map-stroke": "#a7a296",
+  "weather-wet": "#0373a0",
+  "weather-wet-on": "#ffffff",
+  "weather-dry": "#f2c94c",
+  "weather-dry-ring": "#8f6b00",
 };
 
 /** `hex` darkened by the smallest step of 0.05 that reaches `min` on every background. */
@@ -135,10 +142,14 @@ const ROLE: Record<string, [role: string, source: string]> = {
   "seat-2": ["Seat 2 identity colour", "cyan"],
   "seat-3": ["Seat 3 identity colour", "green"],
   "seat-4": ["Seat 4 identity colour", "violet"],
-  "land-farm": ["Board: a farm cell (always with its icon or letter F)", "paper + wheat"],
-  "land-nature": ["Board: a nature cell (always with its icon or letter N)", "paper + green"],
+  "land-farm": ["Board: a farm cell (its tint alone; lighter than nature)", "wheat"],
+  "land-nature": ["Board: a nature cell (its tint alone; darker than a farm)", "green"],
   "water-drop": ["Board: a filled water droplet, one per level", "sky, darkened"],
-  "map-stroke": ["Board: outline of each cell", "warm grey"],
+  "map-stroke": ["Board: outline and edge of each tile", "warm grey"],
+  "weather-wet": ["Board: the rain forecast's round badge (+1)", "the droplets' blue"],
+  "weather-wet-on": ["Board: the rain icon on its badge", "white"],
+  "weather-dry": ["Board: the sun forecast's round badge (−1)", "sun yellow"],
+  "weather-dry-ring": ["Board: the ring of the sun's badge", "sun yellow, darkened"],
 };
 
 export interface TokenDoc {
@@ -215,18 +226,23 @@ export const CONTRAST_PAIRS: Array<[string, string, number]> = [
   ["seat-2", "panel", 3],
   ["seat-3", "panel", 3],
   ["seat-4", "panel", 3],
-  // the board: words and figures on the land, droplets as graphics (≥ 3:1)
+  // the board: words and figures on the land, droplets and the tile's outline as graphics (≥ 3:1).
+  // Every other mark sits on its own badge or chip (panel or a filled colour), not on the land.
   ["text", "land-farm", 4.5],
   ["text", "land-nature", 4.5],
   ["muted", "land-farm", 4.5],
   ["muted", "land-nature", 4.5],
   ["water-drop", "land-farm", 3],
   ["water-drop", "land-nature", 3],
+  ["weather-wet", "land-farm", 3],
+  ["weather-wet", "land-nature", 3],
+  ["weather-dry-ring", "land-farm", 3],
+  ["weather-dry-ring", "land-nature", 3],
+  ["weather-wet-on", "weather-wet", 3],
+  ["text", "weather-dry", 4.5],
   ...KNOWLEDGE_LETTERS.flatMap(
     (l): Array<[string, string, number]> => [
       [`k-${l}`, "panel", 3],
-      [`k-${l}`, "land-farm", 3],
-      [`k-${l}`, "land-nature", 3],
       [`k-${l}-on`, `k-${l}`, 4.5],
     ],
   ),

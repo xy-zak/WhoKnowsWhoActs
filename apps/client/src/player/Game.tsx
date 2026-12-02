@@ -94,8 +94,10 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
     () => (between || !me.power ? null : forecastWith(view, me.power, myUses)),
     [view, between, me.power, myUses],
   );
-  const effects = useMemo(() => {
-    if (!base || !planned || !me.power) return null;
+  // what the strip of each tile shows: the plan, with the player's own use under the pointer added
+  const [effects, projection] = useMemo((): [Record<string, CellEffect> | null, typeof base] => {
+    if (!base || !planned || !me.power) return [null, planned ?? base];
+    let projected = planned;
     const out: Record<string, CellEffect> = effectsOf(
       me.power,
       myUses.flatMap((u) => cellsOfUse(board, u, view.map.cells)),
@@ -109,13 +111,15 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
       const mine = shownPower === me.power && kind === "decide";
       const without = mine ? planned : base;
       const withIt = forecastWith(view, shownPower, mine ? [...myUses, shown] : [shown]);
-      if (withIt)
+      if (withIt) {
         Object.assign(
           out,
           effectsOf(shownPower, cellsOfUse(board, shown, view.map.cells), without, withIt, true),
         );
+        if (mine) projected = withIt;
+      }
     }
-    return out;
+    return [out, projected];
   }, [base, planned, me.power, me.proposesFor, myUses, hoverUse, problem, pending, power, kind, view, board]);
 
   /* ── placing: a plan goes straight into the next empty use; a proposal waits to be confirmed ── */
@@ -262,16 +266,19 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
       ];
   const changes = between ? Object.fromEntries(summary!.cells.map((c) => [c.cell, c])) : null;
 
-  // the hover text of a cell: where its level is heading, from what the player can know
+  // the hover text of a cell: where its level is heading, from what the player can know: the uses act,
+  // a cell at 0 then dies, and the weather forecast opens the next round
   const tip = (cell: string) => {
     const f = planned?.[cell] ?? base?.[cell];
     if (!f) return undefined;
-    const terms = [`weather ${signed(f.weather)}`, `rule ${signed(f.rule)}`];
+    const terms = [`rule ${signed(f.rule)}`];
     if (f.touched) terms.push(`your uses ${signed(f.mine)}`);
     const crop = f.crop
       ? `; on a ${skinOr(view.skin).crops[f.crop].toLowerCase()} it ${f.good ? "does" : "does not do"} well`
       : "";
-    return `heading for ${f.next} (${terms.join(", ")})${crop}, before the others act`;
+    const dies = f.lost ? `: it dies (${skinOr(view.skin).terms.lost})` : "";
+    const weather = f.weather ? `; then the weather ${signed(f.weather)}: ${f.next} next round` : "";
+    return `after the uses ${f.acted} (${terms.join(", ")})${dies}${crop}${weather}, before the others act`;
   };
 
   // what a click would do, or why it can't
@@ -319,6 +326,8 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
   const readout = hover
     ? [
         describeCell(skin, hover, {
+          board,
+          rules: view.map.rules,
           cells: view.map.cells,
           weather: between ? summary!.weather : view.map.weather,
           layers: view.map.layer ? [view.map.layer] : [],
@@ -371,6 +380,9 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
                 uses={uses}
                 reach={reach}
                 effects={effects}
+                play
+                projection={projection}
+                viewer={me.power}
                 highlight={highlight}
                 changes={changes}
                 interactive

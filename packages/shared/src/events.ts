@@ -681,7 +681,7 @@ export const EVENT_DEFS = {
 
   RoundStarted: defineRecord({
     summary:
-      "A round began, with this round's weather shown to everyone: players may now talk, propose and plan their uses.",
+      "A round began, with the weather forecast for the start of the next round shown to everyone: players may now talk, propose and plan their uses.",
     trigger: "Facilitator clicks 'Start round' (or auto-advance timer fires).",
     actors: ["facilitator", "system"],
     changesState: true,
@@ -694,7 +694,7 @@ export const EVENT_DEFS = {
       stageRound: z.number().int().min(1).describe("Round number within the stage (1-based)"),
       spec: RoundSpecSchema.describe("Effective round definition"),
       weather: WeatherSchema.describe(
-        "This round's weather (drawn from the board's seed, shown before anyone acts)",
+        "The weather forecast for the start of the next round (drawn from the board's seed, shown while the players act; it acts at the end of this round's resolution; empty in a stage's last round)",
       ),
       startedBy: z
         .enum(["facilitator", "auto"])
@@ -913,7 +913,7 @@ export const EVENT_DEFS = {
       round: z.number().int().min(1).describe("Round resolved"),
       stage: StageIdSchema,
       stageRound: z.number().int().min(1).describe("Round within the stage"),
-      weather: WeatherSchema.describe("The weather that was applied"),
+      weather: WeatherSchema.describe("The weather that was applied, last (the forecast of this round)"),
       seatPoints: PerSeat("Private points earned this round"),
       seatTotals: PerSeat("Private score in the stage after this round"),
     }),
@@ -923,11 +923,12 @@ export const EVENT_DEFS = {
       stageRound: 1,
       weather: { wetter: ["A1"], drier: [] },
       changes: [
-        { cell: "A1", step: "weather", field: "water", from: 3, to: 4, seqs: [] },
-        { cell: "A1", step: "rules", field: "water", from: 4, to: 3, seqs: [88] },
+        { cell: "A1", step: "rules", field: "water", from: 3, to: 2, seqs: [88] },
         { cell: "B2", step: "wells", field: "water", from: 3, to: 2, seqs: [90] },
         { cell: "B1", step: "wells", field: "water", from: 4, to: 3, seqs: [90] },
-        { cell: "A2", step: "wells", field: "water", from: 2, to: 1, seqs: [90] },
+        { cell: "A2", step: "wells", field: "water", from: 1, to: 0, seqs: [90] },
+        { cell: "A2", step: "loss", field: "lost", from: false, to: true, seqs: [] },
+        { cell: "A1", step: "weather", field: "water", from: 2, to: 3, seqs: [] },
       ],
       records: {
         rule: [{ seat: 1, seq: 88, province: "NW", from: "hold", to: "drain" }],
@@ -940,13 +941,13 @@ export const EVENT_DEFS = {
         cells: {
           A1: { land: "farm", water: 3, lost: false, bought: false },
           B1: { land: "nature", water: 3, lost: false, bought: false },
-          A2: { land: "nature", water: 1, lost: true, bought: false },
+          A2: { land: "nature", water: 0, lost: true, bought: false },
           B2: { land: "farm", water: 2, lost: false, bought: false },
         },
         rules: EXAMPLE_RULES,
       },
-      bars: { groundwater: 45, food: 100, nature: 50 },
-      health: 45,
+      bars: { groundwater: 40, food: 100, nature: 50 },
+      health: 40,
       points: { Pa: 2, Pb: 9, Pc: 0, Pd: 0 },
       seatPoints: { "1": 2, "2": 9, "3": 0, "4": 0 },
       seatTotals: { "1": 2, "2": 9, "3": 0, "4": 0 },

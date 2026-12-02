@@ -135,7 +135,8 @@ describe("GDPR tooling", () => {
     expect(stages.every((x) => x.collapsed === (Number(x.health_end) < 50 ? "1" : "0"))).toBe(true);
     const rounds = readCsv(r.dir, "rounds.csv");
     expect(rounds).toHaveLength(2);
-    expect(rounds.every((x) => x.wetter?.split(" ").length === 12 && x.uses === "8")).toBe(true);
+    // one round per setup: each is its setup's last round, so no weather acts (AR-59)
+    expect(rounds.every((x) => x.wetter === "" && x.uses === "8")).toBe(true);
     const scores = readCsv(r.dir, "scores.csv");
     expect(scores).toHaveLength(8); // 4 seats × 2 rounds
     expect(scores.every((x) => x.final === "1" && x.points === x.total)).toBe(true);

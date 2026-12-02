@@ -61,7 +61,7 @@ export const SkinSchema = z
       )
       .describe("Name and description of each knowledge layer (Ka–Kd)"),
     land: names(LAND_USES, "Names of the land uses"),
-    levels: names(LEVELS.map(String) as ["1", "2", "3", "4", "5"], "Names of the water levels 1–5"),
+    levels: names(LEVELS.map(String) as ["0", "1", "2", "3", "4", "5"], "Names of the water levels 0–5"),
     provinces: names(PROVINCES, "Names of the provinces"),
     rules: names(PROVINCE_RULES, "Names of the water board's rules"),
     crops: names(CROPS, "Names of the farm advisory's crops"),
@@ -142,7 +142,7 @@ export const EXAMPLE_SKIN: Skin = {
     Kd: { name: "Crop yield", description: "…" },
   },
   land: { farm: "Farm", nature: "Nature" },
-  levels: { "1": "Parched", "2": "Dry", "3": "Moist", "4": "Wet", "5": "Flooded" },
+  levels: { "0": "Dried out", "1": "Parched", "2": "Dry", "3": "Moist", "4": "Wet", "5": "Flooded" },
   provinces: { NW: "North-west", NE: "North-east", SW: "South-west", SE: "South-east" },
   rules: { drain: "Drain", hold: "Hold", letin: "Let in" },
   crops: { wet: "Wet crop", dry: "Dry crop" },

@@ -38,18 +38,21 @@ import type { Weather } from "./weather";
  *
  *   1. parcels    the nature fund's purchases (a bought farm turns into nature;
  *                 from now on drain rules and well spill-over skip the cell)
- *   2. weather    this round's draw: a third of the cells +1, a third −1
- *   3. rules      new province rules are set, then every province's standing
+ *   2. rules      new province rules are set, then every province's standing
  *                 rule acts on its cells: Drain −1 (not bought cells), Hold 0, Let in +1
- *   4. crops      last round's crops come off; the advised farms take this
+ *   3. crops      last round's crops come off; the advised farms take this
  *                 round's crop (their good levels move up or down one)
- *   5. wells      each well pumps one level from its cell and its side
- *                 neighbours (not Parched or bought cells); a cell that cannot
+ *   4. wells      each well pumps one level from its cell and its side
+ *                 neighbours (not dried-out or bought cells); a cell that cannot
  *                 give every well a level shares what it has equally
- *   6. loss       nature that ends the round Parched is lost for good
+ *      (the round's private points are counted here, on the map the players' uses made)
+ *   5. loss       every cell (farm or nature) at 0 dies: lost for good (AR-57, AR-58)
+ *   6. weather    the weather forecast during this round: a third of the cells
+ *                 +1, a third −1. It opens the next round, before anyone acts
+ *                 (AR-59); the last round of a setup has none (flow.ts)
  *
- * Each power's step is its role's (roles/); weather and loss are the map's,
- * here. Levels stay within 1–5 after every step. Inside a step, uses act in
+ * Each power's step is its role's (roles/); loss and weather are the map's,
+ * here. Levels stay within 0–5 after every step. Inside a step, uses act in
  * seat and slot order. The function is pure: the server runs it once, when
  * the round ends, and records the result (RoundResolved); replay only applies
  * the recorded result.
@@ -108,7 +111,7 @@ export type CellChange = z.infer<typeof CellChangeSchema>;
 const CellStateSchema = z.object({
   land: LandUseSchema,
   water: LevelSchema,
-  lost: z.boolean().describe("Nature lost for good (reached Parched)"),
+  lost: z.boolean().describe("Dead: at 0 after the players' uses of a round; lost for good"),
   bought: z.boolean().describe("Bought by the nature fund"),
   crop: CropSchema.nullable().optional().describe("Crop advised for this round (null: the usual crop)"),
 });
@@ -127,7 +130,7 @@ export const MapStateSchema = z
 export const ResolutionSchema = z.object({
   changes: z.array(CellChangeSchema).describe("Every change to a cell, in the order of the steps"),
   records: ResolutionRecordsSchema,
-  losses: z.array(CellIdSchema).describe("Nature lost for good this round"),
+  losses: z.array(CellIdSchema).describe("Cells that died this round (at 0 once the uses had acted)"),
   map: MapStateSchema.describe("The map after the round"),
   bars: BarsSchema,
   health: z.number().describe("System health after the round: the lowest bar (%)"),
@@ -150,8 +153,9 @@ export function goodRange(c: DeepReadonly<CellState>, numbers: GameNumbers = LET
   return c.land === "farm" ? cropRange(numbers.good.farm, c.crop, numbers.crop) : numbers.good.nature;
 }
 
-/** The cell is at a good level for its land use (a farm: for its crop). */
+/** The cell is alive and at a good level for its land use (a farm: for its crop). */
 export function isGood(c: DeepReadonly<CellState>, numbers: GameNumbers = LET_IN): boolean {
+  if (c.lost) return false;
   const r = goodRange(c, numbers);
   return c.water >= r.min && c.water <= r.max;
 }
@@ -206,6 +210,7 @@ export function resolveRound(
     unknown[]
   >;
   const uses = [...input.uses].sort(bySeatAndSlot);
+  const points = {} as Record<PLabel, number>;
 
   for (const step of RESOLUTION_STEPS) {
     const ctx: StepContext = {
@@ -221,21 +226,26 @@ export function resolveRound(
       },
       note: (ch) => changes.push({ ...ch, step } as CellChange),
     };
+    if (step === "loss") {
+      // the players' uses have all acted: count the round's points on the map they made
+      for (const role of ROLE_LIST as readonly unknown[] as GenericRole[]) {
+        if (role.settle) records[role.power] = role.settle(board, map, records[role.power]!, numbers);
+        points[role.p] = role.points(board, map, records[role.power]!, numbers);
+      }
+      for (const cell of board.cells) {
+        const c = map.cells[cell]!;
+        if (!c.lost && c.water === MIN_LEVEL) {
+          c.lost = true;
+          ctx.note({ cell, field: "lost", from: false, to: true, seqs: [] });
+        }
+      }
+      continue;
+    }
     if (step === "weather") {
       for (const cell of weather.wetter)
         if (map.cells[cell]) ctx.setWater(cell, map.cells[cell].water + numbers.weather.step, []);
       for (const cell of weather.drier)
         if (map.cells[cell]) ctx.setWater(cell, map.cells[cell].water - numbers.weather.step, []);
-      continue;
-    }
-    if (step === "loss") {
-      for (const cell of board.cells) {
-        const c = map.cells[cell]!;
-        if (c.land === "nature" && !c.lost && c.water === MIN_LEVEL) {
-          c.lost = true;
-          ctx.note({ cell, field: "lost", from: false, to: true, seqs: [] });
-        }
-      }
       continue;
     }
     for (const role of ROLE_LIST as readonly unknown[] as GenericRole[]) {
@@ -247,11 +257,6 @@ export function resolveRound(
     }
   }
 
-  const points = {} as Record<PLabel, number>;
-  for (const role of ROLE_LIST as readonly unknown[] as GenericRole[]) {
-    if (role.settle) records[role.power] = role.settle(board, map, records[role.power]!, numbers);
-    points[role.p] = role.points(board, map, records[role.power]!, numbers);
-  }
   const bars = barsOf(map, numbers);
   return {
     changes,

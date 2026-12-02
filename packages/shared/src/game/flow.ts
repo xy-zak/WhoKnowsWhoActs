@@ -16,7 +16,7 @@ import {
   usesPerRound,
 } from "./session";
 import { checkUse, normaliseUse, sameUse, targetOfUse, type Use } from "./uses";
-import { drawWeather } from "./weather";
+import { drawWeather, NO_WEATHER } from "./weather";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * THE FLOW OF A SESSION — the payloads of the game's events, built from the
@@ -59,7 +59,11 @@ export function stageStartFor(
   };
 }
 
-/** RoundStarted for `round` (call after the stage has started): the round spec and the board's weather. */
+/**
+ * RoundStarted for `round` (call after the stage has started): the round spec and the weather forecast
+ * for the start of the next round (it acts at the end of this round's resolution; the last round of a
+ * stage has none, AR-59).
+ */
 export function roundStartFor(
   state: ReadonlyGameState,
   round: number,
@@ -74,7 +78,7 @@ export function roundStartFor(
     stage: plan.stage,
     stageRound: sr,
     spec: roundSpecFor(state.config, round),
-    weather: drawWeather(board, sr, rulesFor(state).numbers),
+    weather: round >= plan.lastRound ? NO_WEATHER : drawWeather(board, sr, rulesFor(state).numbers),
     startedBy,
   };
 }

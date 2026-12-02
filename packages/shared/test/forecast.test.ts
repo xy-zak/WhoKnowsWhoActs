@@ -29,12 +29,12 @@ const rules = { NW: "drain", NE: "hold", SW: "letin", SE: "hold" } as const;
 const weather = { wetter: ["A1", "D1"], drier: ["B2", "D4"] };
 
 describe("forecast", () => {
-  it("adds the weather and the standing rules, clamped like the resolution", () => {
+  it("adds the standing rules, then the weather last, clamped like the resolution", () => {
     const f = forecastRound({ size: board.size, cells, rules, weather });
-    // A1: 5, wetter (stays 5), Drain −1 → 4
-    expect(f.A1).toMatchObject({ now: 5, weather: 0, rule: -1, mine: 0, next: 4, touched: false });
-    // B2: 2, drier → 1, Drain cannot go below 1
-    expect(f.B2).toMatchObject({ now: 2, weather: -1, rule: 0, next: 1 });
+    // A1: 5, Drain −1 → 4, then wetter → 5
+    expect(f.A1).toMatchObject({ now: 5, weather: 1, rule: -1, mine: 0, acted: 4, next: 5, touched: false });
+    // B2: 2, Drain → 1, then drier → 0 (after the check: it does not die this round)
+    expect(f.B2).toMatchObject({ now: 2, weather: -1, rule: -1, acted: 1, next: 0, lost: false });
     // D1: Hold; wetter
     expect(f.D1).toMatchObject({ weather: 1, rule: 0, next: 4 });
     // A4: Let in
@@ -70,12 +70,13 @@ describe("forecast", () => {
   it("says which farms a crop makes do well, from the public map alone", () => {
     const use: Use = { power: "crop", block: "A1:B2", crop: "wet" };
     const f = forecastRound({ size: board.size, cells, rules, weather, mine: { power: "Pd", uses: [use] } });
-    // A1: 5 → wetter 5 → NW drains it to 4: on a wet crop (3–4) it does well; B1: 3 → 2 does not
-    expect(f.A1).toMatchObject({ next: 4, crop: "wet", good: true, touched: true, mine: 0 });
-    expect(f.B1).toMatchObject({ next: 2, crop: "wet", good: false, touched: true });
+    // A1: 5 → NW drains it to 4: on a wet crop (2–4) it does well (the weather after it does not count)
+    expect(f.A1).toMatchObject({ acted: 4, next: 5, crop: "wet", good: true, touched: true, mine: 0 });
+    // B2: 2 → 1 does not
+    expect(f.B2).toMatchObject({ acted: 1, crop: "wet", good: false, touched: true });
     expect(f.C1).toMatchObject({ crop: null, touched: false });
     const without = forecastRound({ size: board.size, cells, rules, weather });
-    expect(without.A1).toMatchObject({ next: 4, crop: null, good: false });
+    expect(without.A1).toMatchObject({ acted: 4, crop: null, good: false });
   });
 
   it("agrees with the real resolution when the viewer is the only one acting", () => {
@@ -104,17 +105,24 @@ describe("forecast", () => {
     }
   });
 
-  it("marks the viewer's parcel and nature that would be lost", () => {
-    const dry = { ...cells, C1: { ...cells.C1!, water: 2 as const } };
+  it("marks the viewer's parcel and the cells that would die", () => {
+    const dry = {
+      ...cells,
+      C1: { ...cells.C1!, water: 1 as const },
+      D1: { ...cells.D1!, water: 1 as const },
+    };
     const f = forecastRound({
       size: board.size,
       cells: dry,
       rules,
-      weather: { wetter: [], drier: ["C1"] },
+      weather: { wetter: ["C1"], drier: ["D1"] },
       mine: { power: "Pc", uses: [{ power: "parcel", cells: ["A2", "A3"] }] },
     });
     expect(f.A2).toMatchObject({ bought: true, touched: true, rule: 0 }); // bought: Drain skips it
     expect(f.A3).toMatchObject({ bought: true });
-    expect(f.C1).toMatchObject({ next: 1, lost: true });
+    // C1 is drained to 0: it dies, and the rain after it does not save it
+    expect(f.C1).toMatchObject({ acted: 0, next: 1, lost: true });
+    // D1 reaches 0 only with the weather: alive, with a round to be saved
+    expect(f.D1).toMatchObject({ acted: 1, next: 0, lost: false });
   });
 });

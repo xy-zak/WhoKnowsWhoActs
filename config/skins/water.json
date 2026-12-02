@@ -41,7 +41,7 @@
     }
   },
   "land": { "farm": "Farm", "nature": "Nature" },
-  "levels": { "1": "Parched", "2": "Dry", "3": "Moist", "4": "Wet", "5": "Flooded" },
+  "levels": { "0": "Dried out", "1": "Parched", "2": "Dry", "3": "Moist", "4": "Wet", "5": "Flooded" },
   "provinces": { "NW": "North-west", "NE": "North-east", "SW": "South-west", "SE": "South-east" },
   "rules": { "drain": "Drain", "hold": "Hold", "letin": "Let in" },
   "crops": { "wet": "Wet crop", "dry": "Dry crop" },

@@ -31,7 +31,7 @@ import type { Use } from "./index";
  * ═══════════════════════════════════════════════════════════════════════════ */
 
 /** The steps of a round's resolution, in order (AR-11). Each role's use acts in one of them. */
-export const RESOLUTION_STEPS = ["parcels", "weather", "rules", "crops", "wells", "loss"] as const;
+export const RESOLUTION_STEPS = ["parcels", "rules", "crops", "wells", "loss", "weather"] as const;
 export type ResolutionStep = (typeof RESOLUTION_STEPS)[number];
 
 /** A choice a player makes in the action pool before clicking the board (the water board's rule …). */
@@ -63,7 +63,7 @@ export interface StepContext {
   /** The map, changed in place. */
   map: MapState;
   numbers: GameNumbers;
-  /** Move a cell's water to `to` (kept within 1–5) and record it under this step. */
+  /** Move a cell's water to `to` (kept within 0–5) and record it under this step. */
   setWater(cell: string, to: number, seqs: number[]): void;
   /** Record a change of another field of a cell (land, bought, crop) under this step. */
   note(change: DistributiveOmit<CellChange, "step">): void;

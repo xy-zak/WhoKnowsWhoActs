@@ -11,16 +11,21 @@ import { type GameNumbers, LET_IN } from "./numbers";
  *
  * The draw comes from the board's weather seed and the round number within
  * the condition, so every group that plays a board gets the same weather
- * (requirement V7). It is shown to the players when the round starts and is
- * recorded in RoundStarted, so replay never draws it again.
+ * (requirement V7). It is a FORECAST (AR-59): shown to the players while
+ * they act in a round, it acts once their uses have (and dead cells have
+ * died), so it opens the next round before anyone acts. The last round of a
+ * condition has none. It is recorded in RoundStarted, so replay never draws
+ * it again.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
 export const WeatherSchema = z
   .object({
-    wetter: z.array(CellIdSchema).describe("Cells that get wetter (+1) this round"),
-    drier: z.array(CellIdSchema).describe("Cells that get drier (−1) this round"),
+    wetter: z.array(CellIdSchema).describe("Cells that get wetter (+1) at the start of the next round"),
+    drier: z.array(CellIdSchema).describe("Cells that get drier (−1) at the start of the next round"),
   })
-  .describe("This round's weather: the other cells stay as they are");
+  .describe(
+    "The weather forecast in a round, acting at the start of the next: the other cells stay as they are",
+  );
 export type Weather = z.infer<typeof WeatherSchema>;
 
 export const NO_WEATHER: Weather = { wetter: [], drier: [] };

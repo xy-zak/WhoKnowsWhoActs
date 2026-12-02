@@ -38,7 +38,14 @@
     }
   },
   "land": { "farm": "F cell", "nature": "N cell" },
-  "levels": { "1": "Level 1", "2": "Level 2", "3": "Level 3", "4": "Level 4", "5": "Level 5" },
+  "levels": {
+    "0": "Level 0",
+    "1": "Level 1",
+    "2": "Level 2",
+    "3": "Level 3",
+    "4": "Level 4",
+    "5": "Level 5"
+  },
   "provinces": { "NW": "Zone NW", "NE": "Zone NE", "SW": "Zone SW", "SE": "Zone SE" },
   "rules": { "drain": "Lower", "hold": "Hold", "letin": "Raise" },
   "crops": { "wet": "Up mode", "dry": "Down mode" },

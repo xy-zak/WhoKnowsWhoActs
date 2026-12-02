@@ -12,11 +12,12 @@ import type { Weather } from "./weather";
 /* ═══════════════════════════════════════════════════════════════════════════
  * FORECAST — what a player can work out about next round from what they see:
  *
- *   level now + weather + the province's standing rule + their own planned uses
+ *   level now + the province's standing rule + their own planned uses
  *   ± what the other three players do (unknown until the round resolves)
+ *   → dies if at 0 → + the weather forecast (it opens the next round)
  *
  * It runs the real resolution (resolve.ts) on the public map with only the
- * viewer's own uses, so clamping (1–5) and the order of the steps are exactly
+ * viewer's own uses, so clamping (0–5) and the order of the steps are exactly
  * the server's. It reads nothing a player may not see: the public map, this
  * round's weather and the viewer's own plan. No knowledge layer changes what
  * a use does (each only sets what it is worth to its owner), so the forecast
@@ -26,7 +27,7 @@ import type { Weather } from "./weather";
 /** One cell's forecast: each known term of the sum, and the level they lead to. */
 export interface CellForecast {
   now: Level;
-  /** Change from this round's weather (after clamping to 1–5). */
+  /** Change from the weather forecast, which acts last (after clamping to 0–5). */
   weather: number;
   /** Change from the province's rule (standing, or the viewer's own new rule). */
   rule: number;
@@ -40,11 +41,13 @@ export interface CellForecast {
   bought: boolean;
   /** The viewer's own plan reaches this cell (even when it changes nothing). */
   touched: boolean;
-  /** The level after the known terms, before anything the other players do. */
+  /** The level once the known uses have acted, before the weather: it decides death and the points. */
+  acted: Level;
+  /** The level after the known terms and the weather, before anything the other players do. */
   next: Level;
-  /** Nature that would end the round Parched (lost for good), from the known terms alone. */
+  /** The cell would be at 0 once the uses have acted, so it dies (farm or nature), from the known terms alone. */
   lost: boolean;
-  /** The cell would end the round at a good level for its land use (a farm: for its crop). */
+  /** The cell would be alive and at a good level once the uses have acted, before the weather (a farm: for its crop). */
   good: boolean;
 }
 
@@ -58,7 +61,7 @@ export interface ForecastInput {
   numbers?: GameNumbers;
 }
 
-/** Forecast every cell of the map for the end of this round (see the header). */
+/** Forecast every cell of the map for the start of the next round (see the header). */
 export function forecastRound(input: ForecastInput): Record<string, CellForecast> {
   const { size, cells: now } = input;
   const numbers = input.numbers ?? LET_IN;
@@ -101,8 +104,13 @@ export function forecastRound(input: ForecastInput): Record<string, CellForecast
   );
   const touched = new Set(uses.flatMap((u) => cellsOfUse(size, u.use, now)));
 
+  // the level each cell had before the weather acted (the weather is the resolution's last step)
+  const beforeWeather = new Map<string, Level>();
+  for (const c of res.changes)
+    if (c.field === "water" && c.step === "weather") beforeWeather.set(c.cell, c.from);
   const out: Record<string, CellForecast> = {};
   for (const id of ids) {
+    const acted = beforeWeather.get(id) ?? res.map.cells[id]!.water;
     out[id] = {
       now: now[id]!.water,
       weather: 0,
@@ -112,9 +120,10 @@ export function forecastRound(input: ForecastInput): Record<string, CellForecast
       crop: res.map.cells[id]!.crop ?? null,
       bought: false,
       touched: touched.has(id),
+      acted,
       next: res.map.cells[id]!.water,
       lost: !now[id]!.lost && res.map.cells[id]!.lost,
-      good: isGood(res.map.cells[id]!, numbers),
+      good: isGood({ ...res.map.cells[id]!, water: acted }, numbers),
     };
   }
   for (const c of res.changes) {

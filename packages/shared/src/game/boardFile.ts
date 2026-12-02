@@ -24,7 +24,7 @@ import {
  * can be read and edited by hand (grid.ts):
  *
  *   land       F = farm, N = nature
- *   water      1–5 (Parched … Flooded)
+ *   water      0–5 (Dried out … Flooded)
  *   ground     P = peat, C = clay, S = sand            (Ka, the water board's layer)
  *   wellSites  list of cell ids                        (Kb, the water company's)
  *   habitat    0–3 per cell                            (Kc, the nature fund's)
@@ -50,7 +50,7 @@ export const BoardFileSchema = z
     description: z.string().default("").describe("What this board is for"),
     size: BoardSchema,
     land: Rows("Land use per cell: F = farm, N = nature"),
-    water: Rows("Starting water level per cell: 1–5"),
+    water: Rows("Starting water level per cell: 0–5"),
     // the four knowledge layers, one field per role
     ground: layerField(waterBoard) as z.ZodArray<z.ZodString>,
     wellSites: layerField(waterCompany) as z.ZodArray<z.ZodString>,
@@ -100,16 +100,13 @@ export function parseBoard(input: unknown): GameBoard {
     throw new Error(`Board ${f.id}: the size must be even in both directions (provinces and 2 × 2 blocks)`);
   const land = readGrid(f.land, size, "land", (c) => LAND[c]);
   const water = readGrid(f.water, size, "water", (c) =>
-    /^[1-5]$/.test(c) ? (Number(c) as Level) : undefined,
+    /^[0-5]$/.test(c) ? (Number(c) as Level) : undefined,
   );
   const layers = Object.assign(
     {},
     ...ROLE_LIST.map((r) => r.layer.read(f[r.layer.file.key as keyof typeof f], size, f.id)),
   ) as Pick<GameBoard, "ground" | "wellSites" | "habitat" | "yields">;
   const cells = cellsOf(size);
-  const parched = cells.find((id) => land[id] === "nature" && water[id] === 1);
-  if (parched)
-    throw new Error(`Board ${f.id}: nature at ${parched} starts Parched (it would be lost before play)`);
   const startRules = Object.fromEntries(
     PROVINCES.map((p) => [p, f.startRules[p] ?? LET_IN.startRule]),
   ) as Record<Province, ProvinceRule>;

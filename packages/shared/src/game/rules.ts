@@ -42,24 +42,26 @@ const n = LET_IN;
 
 const STEP_TEXT: Record<(typeof RESOLUTION_STEPS)[number], string> = {
   parcels: "parcels",
-  weather: "weather",
   rules: "province rules",
   crops: "crops",
   wells: "wells",
-  loss: "nature at 1 is lost",
+  loss: "cells at 0 die (points are counted here)",
+  weather: "the weather forecast this round (none after a setup's last round)",
 };
 
 export const letInRules: GameRules = {
   id: "let-in",
-  version: "2",
-  name: "Water game (let-in branch, crop advice AR-47)",
+  version: "4",
+  name: "Water game (let-in branch, crop advice AR-47, dead cells AR-57, wider good levels AR-66)",
   summary:
     "Four seats manage water on a shared 6 × 6 map of farms and nature. The water board sets standing province rules (Drain, Hold, Let in), the water company drills wells, the nature fund buys parcels and the farm advisory advises a wet or dry crop for a 2 × 2 block of farms. Each round every seat plans and locks in its uses, and they all resolve at once after the round's random weather. System health is the lowest of three bars (groundwater, farms at a good level, nature alive); below the collapse line at the end of a setup, everyone loses.",
   numbers: n,
   params: {
-    "water levels": "1 Parched … 5 Flooded",
+    "water levels": "0 Dried out, 1 Parched … 5 Flooded",
+    "dead cells":
+      "any cell (farm or nature) at 0 once the round's uses have acted dies for good: it never counts as alive or doing well again, and cannot be bought or advised",
     "good level: farm": `${n.good.farm.min}–${n.good.farm.max} (or its crop's, for the round it is advised)`,
-    "good level: nature": `${n.good.nature.min}–${n.good.nature.max} (nature at 1 is lost for good)`,
+    "good level: nature": `${n.good.nature.min}–${n.good.nature.max}`,
     ...Object.assign({}, ...ROLE_LIST.map((r) => r.params(n))),
     "weather each round": `${Math.round(n.weather.wetterShare * 100)} % of cells +${n.weather.step}, ${Math.round(n.weather.drierShare * 100)} % −${n.weather.step} (seeded per board and round)`,
     "resolution order": RESOLUTION_STEPS.map((s) => STEP_TEXT[s]).join(" → "),
