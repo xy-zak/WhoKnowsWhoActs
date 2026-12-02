@@ -305,7 +305,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Open; the paper tests check whether random weather still gives every group comparable rounds (V7) and fits the briefing.
 
 ### AR-32 · Action input · Act from a cell card
-> branch: let-in · scale: minor · parents: AR-31 · date: 2026-11-29 · evidence: desk analysis · status: open
+> branch: let-in · scale: minor · parents: AR-31 · date: 2026-11-29 · evidence: desk analysis · status: superseded by AR-38
 
 - **Plan:** Make it clear what a player is about to do by starting every action from the cell where it lands, not from a tool chosen first.
 - **Act:** Replaced the Plan use and Propose tool buttons with a card that opens on a clicked cell and offers "Plan here" (D) or "Propose for the [power]" (P), then the power's options and a confirm button.
@@ -317,7 +317,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 ![After: clicking a cell opens its card, with "Plan here" and "Propose for the Water board".](images/cell-card.png)
 
 ### AR-33 · Round forecast · Next round as a sum, with the other players unknown
-> branch: let-in · scale: minor · parents: AR-32 · date: 2026-11-29 · evidence: desk analysis · status: open
+> branch: let-in · scale: minor · parents: AR-32 · date: 2026-11-29 · evidence: desk analysis · status: superseded by AR-39
 
 - **Plan:** Let players work out how a cell will change next round from what they know, while leaving the other players' moves unknown.
 - **Act:** The cell card adds up next round's water as badges (now, weather, standing rule, your own plan, and an unknown for the other three), worked out by the real round rules from the player's own uses only.
@@ -327,7 +327,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 ![The card for B2: 3 now − 1 weather − 1 for the drain being planned ± ? for the other three powers, heading for 1 ± ?.](images/cell-card-forecast.png)
 
 ### AR-34 · Others' badges · A "?" only where a power can still change the cell
-> branch: let-in · scale: minor · parents: AR-33 · date: 2026-11-29 · evidence: desk analysis · status: open
+> branch: let-in · scale: minor · parents: AR-33 · date: 2026-11-29 · evidence: desk analysis · status: superseded by AR-40
 
 - **Plan:** Show on each cell which other players could still change it, without showing what they will do.
 - **Act:** Each cell carries one badge per power: the player's own effect, and a "?" for each other power that can still reach it (campaigns skip nature, pumps and purchases skip bought land), hatched where that power has a proposal.
@@ -363,3 +363,39 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Act:** When a player's layer fits another role, the role card and the popup at the start of a setup say "tell them, and propose uses for them", which happens only in the separated condition.
 - **Observe:** Only one condition gets an instruction to communicate, so the prompt alone may raise talk and proposals in the separated condition.
 - **Reflect:** Open; to decide whether it stays, is worded neutrally, or gets an equal instruction in the aligned condition.
+
+### AR-38 · Action input · Choose the move under the board, then click a cell
+> branch: let-in · scale: minor · parents: AR-36 · date: 2026-12-02 · evidence: desk analysis · status: open
+
+- **Plan:** Make it clear before the click what a use will do, and keep cards and popups off the board during play.
+- **Act:** Replaced the cell card with a bar under the board where the player picks Plan or Propose for the [power] (D, P) and their power's options first; pointing at a cell then outlines every cell the use would reach in the power's colour (red, with the reason written under the board, where it cannot go), a click plans the use at once into the next empty slot, and a proposal waits under the board for Propose (Enter) or Cancel (Esc) because everyone sees it.
+- **Observe:** The move is chosen before the click again, as before AR-32, so `tool_select` is again a mode switch (the plan or propose choice and the power's options under the board), `action_draft` opens and confirms in one click for a plan, and `region_inspect` is no longer sent because there is no card to open.
+- **Reflect:** Pending; test whether players can tell what a click will do without a card, and read these three events by date in the analysis (DATA-TYPES).
+
+![Before: clicking a cell opens its card, with "Plan here" and "Propose for the Water board".](images/cell-card.png)
+
+![After: the move is chosen under the board (Plan, Run a campaign, along a row, Irrigate); pointing at B2 outlines row 2 and the line under the board says what a click does.](images/choose-point-place.png)
+
+### AR-39 · Round forecast · Your own effect on the board, and where the pointed cell is heading
+> branch: let-in · scale: minor · parents: AR-38 · date: 2026-12-02 · evidence: desk analysis · status: open
+
+- **Plan:** Show what the player's own uses do to the board without a sum to read in a card.
+- **Act:** Removed the sum; each cell a use reaches gets a badge with the player's own effect (−1, +1, +1? where a campaign may not be followed, ◆ for a purchase), outlined while the use is only under the pointer and filled once planned, with hollow droplets for the levels it adds or takes, and the line under the board says where the pointed cell is heading ("heading for 2 (weather −1, rule 0), before the others act").
+- **Observe:** The forecast is worked out as in AR-33, by the real round rules from the player's own uses only, with the same uncertainty for a campaign without the trust layer; it now sits on the board and under it instead of in a card, and is still never recorded.
+- **Reflect:** Pending; test whether players still plan with where a cell is heading now that the full sum shows only for the cell under the pointer.
+
+![Before: the card for B2 adds up 3 now − 1 weather − 1 for the drain being planned ± ? for the other three powers.](images/cell-card-forecast.png)
+
+![After: the planned campaign along row 2 shows filled +1 badges, the one under the pointer (row 5) outlined ones, and the line under the board where E5 is heading.](images/own-effect-badges.png)
+
+### AR-40 · Others' badges · No badges for the other powers
+> branch: let-in · scale: minor · parents: AR-39 · date: 2026-12-02 · evidence: desk analysis · status: open
+
+- **Plan:** Show less on each cell, so that the player's own effect is the one badge to read.
+- **Act:** Removed the "?" badge per other power from every cell; a cell carries only the player's own effect, and the other players' proposals show only as their dashed pieces on the board.
+- **Observe:** The board no longer says which other powers can still reach a cell, so players work that out from the rules or by asking, as before AR-34, in both conditions alike.
+- **Reflect:** Pending; test whether players still know whom to talk to about a cell without the hint.
+
+![Before: a "?" per other power that can still reach each cell, hatched where a proposal lands.](images/others-badges.png)
+
+![After: one badge per cell, the player's own effect; the other players' proposals are dashed pieces (the well at B1, the purchase at A5 and A6).](images/board-own-effect-only.png)

@@ -69,13 +69,17 @@ gitGraph TB:
   commit id: "AR-29 Starting health" type: NORMAL tag: "open"
   commit id: "AR-30 Shared score" type: REVERSE
   commit id: "AR-31 Weather" type: NORMAL tag: "open"
-  commit id: "AR-32 Action input" type: NORMAL tag: "open"
-  commit id: "AR-33 Round forecast" type: NORMAL tag: "open"
-  commit id: "AR-34 Others' badges" type: NORMAL tag: "open"
+  commit id: "AR-32 Action input" type: NORMAL
+  commit id: "AR-33 Round forecast" type: NORMAL
+  commit id: "AR-34 Others' badges" type: NORMAL
   commit id: "AR-35 Player identity" type: NORMAL tag: "open"
   commit id: "AR-36 Proposal adoption" type: NORMAL tag: "open"
   branch share-prompt
   commit id: "AR-37 Sharing prompt" type: NORMAL tag: "MAJOR · open"
+  checkout let-in
+  commit id: "AR-38 Action input" type: NORMAL tag: "open"
+  commit id: "AR-39 Round forecast" type: NORMAL tag: "open"
+  commit id: "AR-40 Others' badges" type: NORMAL tag: "open"
 ```
 
 ## Current design
@@ -102,9 +106,9 @@ gitGraph TB:
 | Private score measures | One measure per power, in its own terms | [[Game Design Changelog#AR-25 · Private score measures · One measure per power, in its own terms\|AR-25]] | — |
 | Starting board | *(new, under test)* | — | [[Game Design Changelog#AR-28 · Starting board · Wet and dry provinces at the start\|AR-28]] Wet and dry provinces at the start |
 | Starting health | *(new, under test)* | — | [[Game Design Changelog#AR-29 · Starting health · Just below the collapse line\|AR-29]] Just below the collapse line |
-| Action input | *(new, under test)* | — | [[Game Design Changelog#AR-32 · Action input · Act from a cell card\|AR-32]] Act from a cell card |
-| Round forecast | *(new, under test)* | — | [[Game Design Changelog#AR-33 · Round forecast · Next round as a sum, with the other players unknown\|AR-33]] Next round as a sum, with the other players unknown |
-| Others' badges | *(new, under test)* | — | [[Game Design Changelog#AR-34 · Others' badges · A "?" only where a power can still change the cell\|AR-34]] A "?" only where a power can still change the cell |
+| Action input | *(new, under test)* | — | [[Game Design Changelog#AR-38 · Action input · Choose the move under the board, then click a cell\|AR-38]] Choose the move under the board, then click a cell |
+| Round forecast | *(new, under test)* | — | [[Game Design Changelog#AR-39 · Round forecast · Your own effect on the board, and where the pointed cell is heading\|AR-39]] Your own effect on the board, and where the pointed cell is heading |
+| Others' badges | *(new, under test)* | — | [[Game Design Changelog#AR-40 · Others' badges · No badges for the other powers\|AR-40]] No badges for the other powers |
 | Player identity | *(new, under test)* | — | [[Game Design Changelog#AR-35 · Player identity · Players shown by their power's colour and icon\|AR-35]] Players shown by their power's colour and icon |
 | Proposal adoption | *(new, under test)* | — | [[Game Design Changelog#AR-36 · Proposal adoption · One click to plan a proposal made for you\|AR-36]] One click to plan a proposal made for you |
 | Sharing prompt | *(new, under test)* | — | [[Game Design Changelog#AR-37 · Sharing prompt · Separated players told to share what they know\|AR-37]] Separated players told to share what they know |
