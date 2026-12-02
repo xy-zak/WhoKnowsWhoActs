@@ -4,19 +4,19 @@ History of [SESSION-RUNBOOK.md](../SESSION-RUNBOOK.md). Newest first. How entrie
 
 ## Unreleased
 
-### 2026-12-02 · (not yet committed) · What players see: the next round's strip
+### 2026-12-02 · `64b7615` · What players see: the next round's strip
 
 - **Type:** Feature
 - **Change:** *What players see*: a tile's top part is the cell now (the good levels as a pale band behind the droplets), and the strip at its foot is the next round, with a grey `?` for the other players and the result; between rounds it shows the change.
 - **Reason:** The play screen's tiles changed (game design steps AR-68 to AR-71).
 
-### 2026-12-02 · (not yet committed) · What players see: badges, chips, dead cells, the forecast
+### 2026-12-02 · `64b7615` · What players see: badges, chips, dead cells, the forecast
 
 - **Type:** Feature
 - **Change:** *What players see*: tiles in their land's tint with no land icon; round badges for bought land, crops, the weather forecast and the player's layer (`P4`: ground letter and ideal level); droplets only for the water; dead cells hatched. *The game in one paragraph*: the weather is a forecast that acts after the uses and the deaths. Troubleshooting: boards are no longer refused for nature starting at 1.
 - **Reason:** The play screen and the rules changed (game design steps AR-56 to AR-65); facilitators explain them from this document.
 
-### 2026-12-02 · (not yet committed) · What players see: chips on every tile
+### 2026-12-02 · `64b7615` · What players see: chips on every tile
 
 - **Type:** Feature
 - **Change:** *What players see*: the board's tiles now hold everything: bought land is a `◆` after the land, and every use and standing rule is a chip on each tile it acts on (outlined proposed, filled planned, ringed locked in); the rule banners and the parcel fence are gone.

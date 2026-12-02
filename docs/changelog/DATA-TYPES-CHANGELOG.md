@@ -4,13 +4,13 @@ History of [DATA-TYPES.md](../DATA-TYPES.md). Newest first. How entries are writ
 
 ## Unreleased
 
-### 2026-12-02 · (not yet committed) · Rule set v4: farms 1–3, the line at 30 %
+### 2026-12-02 · `64b7615` · Rule set v4: farms 1–3, the line at 30 %
 
 - **Type:** Feature
 - **Change:** Generated: the farms bar's description (1–3, or their crop's); rule set `let-in` v4. Sessions recorded under v3 resolve with the old bands and line.
 - **Reason:** The rules changed (game design steps AR-66, AR-67); analysis must read the bars and the collapse check with the rule set's version.
 
-### 2026-12-02 · (not yet committed) · Water level 0; dead cells; weather as a forecast
+### 2026-12-02 · `64b7615` · Water level 0; dead cells; weather as a forecast
 
 - **Type:** Feature
 - **Change:** Generated: `Level` runs 0–5 and the skins' `levels` gain `0`; `RoundStarted.weather` is the forecast for the start of the next round (empty in a stage's last round); `RoundResolved` lists the weather step last, after `loss`, and `losses` are the cells (farm or nature) that died; `CellState.lost` means dead. Export columns: `rounds.csv` `wetter` / `losses` and `cells.csv` `water` (0–5) / `lost` reworded. Rule set `let-in` v3: sessions recorded with v2 resolve differently.

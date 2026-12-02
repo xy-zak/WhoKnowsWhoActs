@@ -4,43 +4,43 @@ History of [GAME-RULES.md](../GAME-RULES.md). Newest first. How entries are writ
 
 ## Unreleased
 
-### 2026-12-02 · (not yet committed) · Collapse line at 30 %
+### 2026-12-02 · `64b7615` · Collapse line at 30 %
 
 - **Type:** Feature
 - **Change:** § 7: the collapse line is 30 % instead of 50 %. The boards are kept: § 7 and § 10 say they were built for rule set v2's numbers (`scripts/boards.ts` checks them against those and prints both), and that under the current numbers they start at 58.3 % (A) and 57.8 % (B) with three idle rounds ending at 50.0 % and 44.4 %, so doing nothing no longer loses (AR-29). Generated: rule set `let-in` v4, the collapse line.
 - **Reason:** Game design step AR-67.
 
-### 2026-12-02 · (not yet committed) · Wider good levels: farms 1–3, nature 3–5
+### 2026-12-02 · `64b7615` · Wider good levels: farms 1–3, nature 3–5
 
 - **Type:** Feature
 - **Change:** § 3, § 4 and § 7: farms do well at 1–3 instead of 2–3, nature at 3–5 instead of 3–4; a wet crop at 2–4, a dry crop at 1–2 (a crop's band never includes 0, where a cell dies). Generated: the good levels, the crop's levels.
 - **Reason:** Game design step AR-66.
 
-### 2026-12-02 · (not yet committed) · Weather is a forecast for the start of the next round
+### 2026-12-02 · `64b7615` · Weather is a forecast for the start of the next round
 
 - **Type:** Feature
 - **Change:** § 5 and § 6: the round's weather draw is shown while the players plan, and acts last in the resolution, after the uses and the deaths, so it opens the next round before anyone acts (step 6, after loss). The last round of a stage has no forecast and no weather (so the one-round practice has none). § 8: the forecast is level + rule + own uses, then whether the cell dies, then the weather; the effect badges compare the levels once the uses have acted. The private points are counted before the deaths and the weather. Generated: the resolution order, rule set `let-in` v3.
 - **Reason:** Game design step AR-59: players act knowing the weather that will follow their uses, instead of reacting to weather that has already been applied in the same resolution.
 
-### 2026-12-02 · (not yet committed) · Farms die too
+### 2026-12-02 · `64b7615` · Farms die too
 
 - **Type:** Feature
 - **Change:** § 3: a farm at 0 once the uses have acted dies like nature: it never counts as doing well again (the farms bar counts it as not doing well), cannot be bought and takes no crop. Generated: the `dead cells` row, the parcel's reach.
 - **Reason:** Game design step AR-58.
 
-### 2026-12-02 · (not yet committed) · A cell dies at 0 once the round's uses have acted
+### 2026-12-02 · `64b7615` · A cell dies at 0 once the round's uses have acted
 
 - **Type:** Feature
 - **Change:** § 3 and § 6: a cell dies (is lost for good) when it is at 0 after every use of the round, in the loss step, before the weather; a cell the weather takes to 0 has the next round to be saved. The example and the sharing example use the new levels. § 10: boards no longer refuse nature starting at 1.
 - **Reason:** Game design step AR-57: a cell should die from what the players did, not from weather nobody could answer.
 
-### 2026-12-02 · (not yet committed) · Six water levels, 0 to 5
+### 2026-12-02 · `64b7615` · Six water levels, 0 to 5
 
 - **Type:** Feature
 - **Change:** § 3: the water level runs from 0 (Dried out) to 5 (Flooded); every change is kept within 0–5, and wells take nothing from a cell at 0. Board files may use 0–5. Generated: the `water levels` row.
 - **Reason:** Game design step AR-56: a dead cell is one with no water left, which needs a level below Parched.
 
-### 2026-12-02 · (not yet committed) · The code map names the chips' glyphs
+### 2026-12-02 · `64b7615` · The code map names the chips' glyphs
 
 - **Type:** Clarification
 - **Change:** § 12, the code map: `roleLook.tsx` holds the glyphs of each role's chips on the board (it held its pieces' glyphs).
