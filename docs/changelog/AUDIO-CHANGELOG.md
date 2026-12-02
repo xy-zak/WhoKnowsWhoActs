@@ -2,6 +2,14 @@
 
 History of [AUDIO.md](../AUDIO.md). Newest first. How entries are written: [README.md](README.md).
 
+## Unreleased
+
+### 2026-12-02 · (not yet committed) · Link to UI-RULES
+
+- **Type:** Risk mitigation
+- **Change:** The UI primitives row links UI-RULES.md § 11.9 (audio indicators) instead of AESTHETIC-RULES.md § 8.1.
+- **Reason:** AESTHETIC-RULES.md was merged into UI-RULES.md and removed.
+
 ### 2026-11-20 · `2a6c8a1` · Docs: audit fixes (log redaction, failed-export clean-up, admin token storage, offline facilitator commands, action resend, REST errors, verify warning, reason catalogue, layout classes); change logs
 
 - **Type:** Risk mitigation

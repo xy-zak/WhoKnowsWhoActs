@@ -4,6 +4,18 @@ History of [UI-RULES.md](../UI-RULES.md). Newest first. How entries are written:
 
 ## Unreleased
 
+### 2026-12-02 · (not yet committed) · Printouts in Allo
+
+- **Type:** Feature
+- **Change:** § 2 says `code`, `pre` and `samp` take Allo too, and that the printouts (the key sheet and the takedown cards) are set in Allo, black on white, from two static instances of it in `apps/server/assets/fonts/`.
+- **Reason:** The printouts were the last place still set in JetBrains Mono, the font of the terminal look that was removed; a PDF cannot carry Allo's variable axes, so the server keeps two fixed cuts of it.
+
+### 2026-12-02 · (not yet committed) · One look for every screen; the play screen as a board game; AESTHETIC-RULES merged in
+
+- **Type:** Feature
+- **Change:** The document now covers every screen, the play screen included, and takes in what AESTHETIC-RULES.md held that is still true: the reserved colour meanings and the use patterns (new § 3.5), the generated token and contrast tables (§ 3.6, one palette instead of three themes in two looks), the icon table (§ 6.1, generated), the audio indicators (§ 11.9) and the keyboard (§ 16.1). § 6 says the play screen and the board's own controls show Iconoir line icons inside `<LineIcons>`, everything else Allo's glyphs. New § 20 describes the play screen as a board game: the table (top bar with a stepper, shared health and players at the left, the mat at the right), the board's cells (land, weather, droplets, the ringed ideal level, the player's knowledge, effect badges; no per-power chips, no forecast droplets on every cell, no tooltips on the board), the hand under the board (choose, point, place; a proposal waits to be confirmed), the mat (uses, lock-in asked in place, proposals for you, the start-of-part note, results between rounds) and the board's motion. § 14 adds the board's motions (pointer, press, placing, the round's result) and the rule that motion follows the player; § 12.1 says the play screen has no popups; § 19 describes one stylesheet (`theme.css`), `map/map.css` and `player/game/game.css`, without cascade layers or `data-ui`, and warns against `font: inherit` (it resets the roundness axis). Principle 10 (only what is needed, where it is used) is new.
+- **Reason:** The game now uses the same look, rules and shared components as the rest of the app, so one rule book replaces two that described two looks; the board-game rules record the new interaction, which makes it clear how a player acts, what their power does to the board, and keeps popups and details out of the way of play.
+
 ### 2026-12-01 · `31c3a43` · One fixed display; facilitator title page; setup steps stand apart; wayfinder; Database order
 
 - **Type:** Feature

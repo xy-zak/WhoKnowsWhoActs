@@ -2,6 +2,20 @@
 
 History of [AUDIO-TRANSCRIPTION.md](../AUDIO-TRANSCRIPTION.md). Newest first. How entries are written: [README.md](README.md).
 
+## Unreleased
+
+### 2026-12-02 · (not yet committed) · The HTML transcript's font named
+
+- **Type:** Feature
+- **Change:** The planned HTML transcript names its bundled font: Allo, the app's font.
+- **Reason:** Every screen and printout is set in Allo; the transcript should be too.
+
+### 2026-12-02 · (not yet committed) · Links to UI-RULES
+
+- **Type:** Risk mitigation
+- **Change:** The related documents, the marker legend of the mock-ups (§ 3.5 for the reserved meanings) and the mock-up section link UI-RULES.md instead of AESTHETIC-RULES.md.
+- **Reason:** AESTHETIC-RULES.md was merged into UI-RULES.md and removed.
+
 ### 2026-11-29 · `9557147` · Docs for the water game: architecture, runbook, aesthetics, data, networking, transcription and README; change logs
 
 - **Type:** Risk mitigation

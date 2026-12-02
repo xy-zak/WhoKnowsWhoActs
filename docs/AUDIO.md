@@ -627,7 +627,7 @@ The stored `audio_tracks.status` is only `recording`, `closed` or `deleted`. The
 | REST routes | `apps/server/src/api/audioRoutes.ts` (`GET /api/sessions/:id/audio`, `POST …/audio/attribution`, `GET /api/audio/jobs/:jobId`, `GET …/audio/segments`, `POST …/audio/export`, `POST …/audio/delete`) |
 | Erasure and deletion | `apps/server/src/db/personalData.ts` (the personal-data map), `session/sessionGuard.ts` (when each operation is refused), `cli.ts` |
 | Facilitator screens | `apps/client/src/facilitator/live/AudioPanels.tsx`, `AudioControls.tsx`, `seats.tsx`, `database/AudioPopup.tsx`, `setup/ConfigSteps.tsx` (step 05) |
-| UI primitives | `apps/client/src/ui/audio.tsx`, `audioMeta.ts` ([AESTHETIC-RULES.md § 8.1](AESTHETIC-RULES.md#81-audio-indicators)) |
+| UI primitives | `apps/client/src/ui/audio.tsx`, `audioMeta.ts` ([UI-RULES.md § 11.9](UI-RULES.md#119-audio-indicators)) |
 | Welcome page (explains the certificate warning) | `apps/server/src/landing.ts`, `apps/client/src/landing/` ([NETWORKING.md § 11](NETWORKING.md#11-security-on-the-lan)) |
 | Test bots | `npm run bots -- --count 4 --auto --audio` ([ARCHITECTURE.md § 13](ARCHITECTURE.md#13-testing-strategy-and-bots)) |
 

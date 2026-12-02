@@ -59,9 +59,10 @@ export const TELEMETRY_DEFS = {
   }),
 
   region_inspect: defineRecord({
-    summary: "The player opened or closed the card of a cell (on the board).",
+    summary:
+      "The player opened or closed the card of a cell (on the board). Only in sessions before the board-game play screen (2026-12-02), which has no cell card: what a cell holds is written under the board while the pointer is on it (see region_hover).",
     trigger:
-      "Player clicks a cell (open), or closes the card, clicks another cell or confirms a use from it (close).",
+      "Older play screens: the player clicks a cell (open), or closes the card, clicks another cell or confirms a use from it (close). No longer sent.",
     actors: ["player"],
     changesState: false,
     visibleTo: "Facilitator",
@@ -99,9 +100,9 @@ export const TELEMETRY_DEFS = {
 
   tool_select: defineRecord({
     summary:
-      "The player chose to propose or to plan a use of their power (decide) in a cell's card, or went back (null).",
+      "The player switched the hand under the board between planning a use of their own power (decide) and proposing one (propose). Older play screens: the choice in a cell's card, or going back (null).",
     trigger:
-      "Player presses 'Plan here' / 'Propose for …' in a cell's card (or D / P), 'Change' on a planned use or 'Plan this' on a proposal (decide); 'Back' or Esc while drafting (null).",
+      "Player chooses 'Plan · …' or 'Propose for …' under the board, or presses D / P, when it changes the mode (never null now). Before 2026-12-02: 'Plan here' / 'Propose for …' in a cell's card, 'Change' or 'Plan this' (decide), 'Back' or Esc (null).",
     actors: ["player"],
     changesState: false,
     visibleTo: "Facilitator",
@@ -114,7 +115,7 @@ export const TELEMETRY_DEFS = {
   action_draft: defineRecord({
     summary: "Confirmation step of a proposal or a planned use: opened, cancelled or confirmed.",
     trigger:
-      "The use drafted in a cell's card is complete (opened), then the player confirms or goes back (cancelled). 'Plan this' on a proposal logs opened and confirmed at once. A confirmed decide only plans the use; locking in is separate.",
+      "A click on the board places a use. A planned use (decide) is sent at once: opened and confirmed together, as for 'Plan this' on a proposal. A proposal waits under the board to be confirmed: opened at the click, then confirmed (Propose, Enter) or cancelled (Cancel, Esc, switching the hand, the round ending). A confirmed decide only plans the use; locking in is separate. Before 2026-12-02 the step opened when the use drafted in a cell's card was complete.",
     actors: ["player"],
     changesState: false,
     visibleTo: "Facilitator",

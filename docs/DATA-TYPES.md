@@ -3037,9 +3037,9 @@ Telemetry is fine-grained interface behaviour. It **never changes game state** a
 | --- | --- | --- | --- | --- | --- |
 | [`screen_view`](#screen_view) | The player's client showed a new screen. | player | no | pseudonymous | ~10 per seat |
 | [`region_hover`](#region_hover) | The pointer rested on a cell of the map (recorded when it leaves). | player | no | pseudonymous | tens to hundreds per seat per round |
-| [`region_inspect`](#region_inspect) | The player opened or closed the card of a cell (on the board). | player | no | pseudonymous | tens per seat per round |
+| [`region_inspect`](#region_inspect) | The player opened or closed the card of a cell (on the board). Only in sessions before the board-game play screen (2026-12-02), which has no cell card: what a cell holds is written under the board while the pointer is on it (see region_hover). | player | no | pseudonymous | tens per seat per round |
 | [`map_view_change`](#map_view_change) | The player panned or zoomed the map. | player | no | pseudonymous | 0–tens per seat per round |
-| [`tool_select`](#tool_select) | The player chose to propose or to plan a use of their power (decide) in a cell's card, or went back (null). | player | no | pseudonymous | tens per seat per round |
+| [`tool_select`](#tool_select) | The player switched the hand under the board between planning a use of their own power (decide) and proposing one (propose). Older play screens: the choice in a cell's card, or going back (null). | player | no | pseudonymous | tens per seat per round |
 | [`action_draft`](#action_draft) | Confirmation step of a proposal or a planned use: opened, cancelled or confirmed. | player | no | pseudonymous | ≥ number of actions |
 | [`focus_change`](#focus_change) | The game window gained or lost keyboard focus. | player | no | pseudonymous | 0–n |
 | [`visibility_change`](#visibility_change) | The game tab became hidden or visible (tab switch, minimise). | player | no | pseudonymous | 0–n |
@@ -3139,11 +3139,11 @@ The pointer rested on a cell of the map (recorded when it leaves).
 
 ### `region_inspect`
 
-The player opened or closed the card of a cell (on the board).
+The player opened or closed the card of a cell (on the board). Only in sessions before the board-game play screen (2026-12-02), which has no cell card: what a cell holds is written under the board while the pointer is on it (see region_hover).
 
 |  |  |
 | --- | --- |
-| **Trigger** | Player clicks a cell (open), or closes the card, clicks another cell or confirms a use from it (close). |
+| **Trigger** | Older play screens: the player clicks a cell (open), or closes the card, clicks another cell or confirms a use from it (close). No longer sent. |
 | **Caused by** | player |
 | **Changes game state** | no |
 | **Visible to** | Facilitator |
@@ -3233,11 +3233,11 @@ The player panned or zoomed the map.
 
 ### `tool_select`
 
-The player chose to propose or to plan a use of their power (decide) in a cell's card, or went back (null).
+The player switched the hand under the board between planning a use of their own power (decide) and proposing one (propose). Older play screens: the choice in a cell's card, or going back (null).
 
 |  |  |
 | --- | --- |
-| **Trigger** | Player presses 'Plan here' / 'Propose for …' in a cell's card (or D / P), 'Change' on a planned use or 'Plan this' on a proposal (decide); 'Back' or Esc while drafting (null). |
+| **Trigger** | Player chooses 'Plan · …' or 'Propose for …' under the board, or presses D / P, when it changes the mode (never null now). Before 2026-12-02: 'Plan here' / 'Propose for …' in a cell's card, 'Change' or 'Plan this' (decide), 'Back' or Esc (null). |
 | **Caused by** | player |
 | **Changes game state** | no |
 | **Visible to** | Facilitator |
@@ -3278,7 +3278,7 @@ Confirmation step of a proposal or a planned use: opened, cancelled or confirmed
 
 |  |  |
 | --- | --- |
-| **Trigger** | The use drafted in a cell's card is complete (opened), then the player confirms or goes back (cancelled). 'Plan this' on a proposal logs opened and confirmed at once. A confirmed decide only plans the use; locking in is separate. |
+| **Trigger** | A click on the board places a use. A planned use (decide) is sent at once: opened and confirmed together, as for 'Plan this' on a proposal. A proposal waits under the board to be confirmed: opened at the click, then confirmed (Propose, Enter) or cancelled (Cancel, Esc, switching the hand, the round ending). A confirmed decide only plans the use; locking in is separate. Before 2026-12-02 the step opened when the use drafted in a cell's card was complete. |
 | **Caused by** | player |
 | **Changes game state** | no |
 | **Visible to** | Facilitator |
@@ -3575,7 +3575,7 @@ The browser's answer when the game asked for the microphone, or a later change o
 
 ## One action, all its traces
 
-What is stored when seat 2 proposes a use to another seat. Seat 2 holds the water company (`Pb`). In Setup 1, played separated with pairing D1, it holds the ground-types layer (`Ka`), which fits the water board's power (`Pa`, seat 1), so seat 2 proposes water-board rules ([GAME-RULES.md § 4](GAME-RULES.md#4-powers-and-knowledge-layers)). It looks at cell **B2**, opens its info panel (B2's state, and its ground type from the seat's layer), selects the *Propose* tool, clicks B2 again and confirms **Drain North-west**: B2 lies in province `NW`, and a rule is set for a whole province. Telemetry rows reach the `telemetry` table through the server in batches; the diagram shows the logical order.
+What is stored when seat 2 proposes a use to another seat. Seat 2 holds the water company (`Pb`). In Setup 1, played separated with pairing D1, it holds the ground-types layer (`Ka`), which fits the water board's power (`Pa`, seat 1), so seat 2 proposes water-board rules ([GAME-RULES.md § 4](GAME-RULES.md#4-powers-and-knowledge-layers)). It points at cell **B2** (the line under the board writes out B2's state, and its ground type from the seat's layer), chooses *Propose* in the hand under the board (the rule *Drain* is already chosen), clicks B2 and confirms **Drain North-west** with Enter: B2 lies in province `NW`, and a rule is set for a whole province. Telemetry rows reach the `telemetry` table through the server in batches; the diagram shows the logical order.
 
 ```mermaid
 sequenceDiagram
@@ -3590,12 +3590,10 @@ sequenceDiagram
   C->>T: state_received seq 57
   U->>C: pointer enters cell B2
   C-->>S: presence B2 (live mirror only, not stored)
-  U->>C: click cell B2
-  C->>T: region_inspect open B2
-  U->>C: move to toolbar, choose Propose
+  U->>C: move to the hand under the board, choose Propose
   C->>T: region_hover B2, 2310 ms
   C->>T: tool_select propose
-  U->>C: click cell B2 with the Propose tool
+  U->>C: point at B2 again (its reach, NW, lights up) and click
   C->>T: action_draft opened NW
   U->>C: confirm Drain North-west (Enter)
   C->>T: action_draft confirmed NW
@@ -3605,9 +3603,8 @@ sequenceDiagram
   S->>O: state (seq 58), Drain NW hatched for everyone
   S->>C: state (seq 58)
   C->>T: state_received seq 58
-  U->>C: close the info panel
+  U->>C: move the pointer off B2
   C->>T: region_hover B2, 2700 ms
-  C->>T: region_inspect close, 6120 ms
 ```
 
 The resulting rows, ordered by client time (t = 0 at the first `state_received`). Envelope columns repeated on every row (`session_id`, `seat` = 2, `participant_code`, `round` = 2, the first round of Setup 1 after the practice) are omitted:
@@ -3615,15 +3612,13 @@ The resulting rows, ordered by client time (t = 0 at the first `state_received`)
 | t (ms) | Table | seq / id | Type | Payload | Notes |
 | ---: | --- | --- | --- | --- | --- |
 | 0 | telemetry | id 1201 | `state_received` | `{"seq":57}` | Player's screen now shows state 57 |
-| 2100 | telemetry | id 1202 | `region_inspect` | `{"regionId":"B2","action":"open","durationMs":null}` | Info panel of cell B2 opened (its land and water level, and its ground type from the seat's layer) |
-| 3810 | telemetry | id 1203 | `region_hover` | `{"regionId":"B2","durationMs":2310}` | Pointer had rested on B2 since t = 1500 |
-| 4050 | telemetry | id 1204 | `tool_select` | `{"tool":"propose"}` | |
-| 5600 | telemetry | id 1205 | `action_draft` | `{"kind":"propose","regionId":"NW","outcome":"opened"}` | The draft is a rule for B2's province (Drain is the default unless `NW` drains already) |
-| 6900 | telemetry | id 1206 | `action_draft` | `{"kind":"propose","regionId":"NW","outcome":"confirmed"}` | |
+| 3810 | telemetry | id 1202 | `region_hover` | `{"regionId":"B2","durationMs":2310}` | Pointer had rested on B2 since t = 1500 |
+| 4050 | telemetry | id 1203 | `tool_select` | `{"tool":"propose"}` | |
+| 5600 | telemetry | id 1204 | `action_draft` | `{"kind":"propose","regionId":"NW","outcome":"opened"}` | The proposal waits under the board to be confirmed: the hand's rule (Drain, the default) for B2's province |
+| 6900 | telemetry | id 1205 | `action_draft` | `{"kind":"propose","regionId":"NW","outcome":"confirmed"}` | |
 | 6903 | **events** | **seq 58** | **`ProposalMade`** | `{"regionId":"NW","use":{"power":"rule","province":"NW","rule":"drain"},"power":"Pa","forSeat":1,"quotaUsed":1,"quotaLimit":null,"priorProposals":[],"msSinceRoundStart":51234}` | `client_ts` = t 6900, `client_seq` = 7, `actor_kind` = player |
-| 6910 | telemetry | id 1207 | `state_received` | `{"seq":58}` | The other three clients send their own `state_received` 58 rows |
-| 7900 | telemetry | id 1208 | `region_hover` | `{"regionId":"B2","durationMs":2700}` | Second hover, from t = 5200 |
-| 8220 | telemetry | id 1209 | `region_inspect` | `{"regionId":"B2","action":"close","durationMs":6120}` | |
+| 6910 | telemetry | id 1206 | `state_received` | `{"seq":58}` | The other three clients send their own `state_received` 58 rows |
+| 7900 | telemetry | id 1207 | `region_hover` | `{"regionId":"B2","durationMs":2700}` | Second hover, from t = 5200 |
 
 In `actions.csv` this becomes one row with `stage` = `setup1`, `condition` = `separated`, `stage_round` = 1, `kind` = `propose`, `k_label` = `Ka`, `p_label` = `Pb`, `power` = `Pa`, `for_seat` = 1, `region_id` = `NW`, `option` = `drain`, `region_name` = `Drain North-west` (in the water skin), `reaction_ms` = 6903 (from seeing state 57 to the accepted proposal) and `ms_since_prev_own_action` measured from this seat's previous proposal or lock-in in the round. `slot`, `locked_by` and `effect` stay empty, because a proposal changes nothing; `health_after` is system health once round 2 has resolved. `events.csv`, `telemetry.csv` and `speech_segments.csv` carry the same `stage` and `condition` columns.
 

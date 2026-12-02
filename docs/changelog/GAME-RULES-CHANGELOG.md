@@ -2,6 +2,14 @@
 
 History of [GAME-RULES.md](../GAME-RULES.md). Newest first. How entries are written: [README.md](README.md).
 
+## Unreleased
+
+### 2026-12-02 · (not yet committed) · The forecast on the board-game screen
+
+- **Type:** Feature
+- **Change:** § 8 *The forecast* says how the new play screen shows it: where a cell is heading is written under the board for the cell under the pointer, and the player's own uses (planned, or under the pointer) show what they do as badges on the cells they reach; the other roles are no longer drawn as `?` chips. It links UI-RULES § 20 instead of AESTHETIC-RULES.
+- **Reason:** The forecast is an implementation choice of the game UI that players see in both conditions; its description must match what they see.
+
 ### 2026-11-29 · `c9be1c6` · Game UI as a table: board with droplets, forecast and power chips; cell card; round track; shared health; player mat
 
 - **Type:** Feature

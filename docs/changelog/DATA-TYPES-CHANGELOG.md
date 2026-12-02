@@ -2,6 +2,14 @@
 
 History of [DATA-TYPES.md](../DATA-TYPES.md). Newest first. How entries are written: [README.md](README.md).
 
+## Unreleased
+
+### 2026-12-02 · (not yet committed) · Telemetry of the board-game play screen
+
+- **Type:** Risk mitigation
+- **Change:** Generated: the triggers of `tool_select` (now the hand's mode, switched under the board or with D / P; never null), `action_draft` (a planned use is opened and confirmed at its click; a proposal opens at the click and is confirmed or cancelled under the board) and `region_inspect` (no longer sent: the play screen has no cell card), each with what it meant before 2026-12-02. *One action, all its traces* follows the new flow, without the `region_inspect` rows; the rows are renumbered.
+- **Reason:** These events are research data: an analysis that mixes sessions from before and after the redesign must read them by date.
+
 ### 2026-11-29 · `c9be1c6` · Game UI as a table: board with droplets, forecast and power chips; cell card; round track; shared health; player mat
 
 - **Type:** Risk mitigation

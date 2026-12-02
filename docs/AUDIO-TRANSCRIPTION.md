@@ -6,7 +6,7 @@
 
 The game is played by four people in one room, and talk during play is research data (methodology v3). Each participant's browser records their microphone, and the server works out who spoke when. This document asks the next question: **what did they say, and how does that line up with what they proposed and locked in?** It proposes one transcript document per participant, with their proposals and locked-in uses embedded at the moment they happened, and one composite document of the whole group. Transcription runs **after the session, on the facilitator laptop (or a university machine), never in the cloud**, and is started from the DATABASE tab.
 
-Related documents: [AUDIO.md](AUDIO.md) (how the audio is recorded and attributed, built) · [ARCHITECTURE.md](ARCHITECTURE.md) (event sourcing, timing model) · [DATA-TYPES.md](DATA-TYPES.md) (`actions.csv`, events) · [DATA-MANAGEMENT.md](DATA-MANAGEMENT.md) (GDPR) · [GAME-RULES.md](GAME-RULES.md) (cells, proposals, locked-in uses) · [AESTHETIC-RULES.md](AESTHETIC-RULES.md) (UI rules for the DATABASE mock-up).
+Related documents: [AUDIO.md](AUDIO.md) (how the audio is recorded and attributed, built) · [ARCHITECTURE.md](ARCHITECTURE.md) (event sourcing, timing model) · [DATA-TYPES.md](DATA-TYPES.md) (`actions.csv`, events) · [DATA-MANAGEMENT.md](DATA-MANAGEMENT.md) (GDPR) · [GAME-RULES.md](GAME-RULES.md) (cells, proposals, locked-in uses) · [UI-RULES.md](UI-RULES.md) (UI rules for the DATABASE mock-up).
 
 ## Contents
 
@@ -430,7 +430,7 @@ Because the original name is never stored, re-running a transcription needs the 
 
 ## 7. Output documents
 
-Both documents are rendered on demand from the transcript rows and the event log. Markers follow the map's code: **hatched** `▨` = proposal, **filled** `■` = locked-in use ([AESTHETIC-RULES.md § 2.2](AESTHETIC-RULES.md#22-reserved-meanings)).
+Both documents are rendered on demand from the transcript rows and the event log. Markers follow the map's code: **hatched** `▨` = proposal, **filled** `■` = locked-in use ([UI-RULES.md § 3.5](UI-RULES.md#35-reserved-meanings)).
 
 | Marker | Meaning |
 | --- | --- |
@@ -571,7 +571,7 @@ The composite also lists `IntentRejected` attempts (`✕ Seat 4 · rejected · r
 | Format | Use | Per user | Composite | Notes |
 | --- | --- | --- | --- | --- |
 | Markdown | Reading, appendices, diffs between runs | ✓ | ✓ | The layout above |
-| HTML | Reading and printing in a browser | ✓ | ✓ | Self-contained: inline styles, bundled font, no external requests |
+| HTML | Reading and printing in a browser | ✓ | ✓ | Self-contained: inline styles, the app's font (Allo) bundled, no external requests |
 | PDF | Archiving, review copies | ✓ | ✓ | `pdfkit`, already used for the takedown cards |
 | DOCX | Hand correction, import into NVivo, ATLAS.ti, MAXQDA | ✓ | ✓ | `docx` 9.15.4 (MIT) [[57]](https://github.com/dolanmiu/docx); timestamps in the format each QDA tool reads (below) |
 | SRT | Subtitle-style import | ✓ | — | No speaker field, so per user only |
@@ -645,7 +645,7 @@ After a run, the same panel shows the result, and the primary action becomes the
 └────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Following [AESTHETIC-RULES.md](AESTHETIC-RULES.md):
+Following [UI-RULES.md](UI-RULES.md):
 
 - **One primary action per state**: *Transcribe* before a run, *Download composite* after it. *Re-run* is secondary and asks for confirmation (a new run supersedes the current one).
 - **Progress updates instantly**, as an ASCII bar with numbers, never animated (§ 9 of the rules).

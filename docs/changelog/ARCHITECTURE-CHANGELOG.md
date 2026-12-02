@@ -4,6 +4,12 @@ History of [ARCHITECTURE.md](../ARCHITECTURE.md). Newest first. How entries are 
 
 ## Unreleased
 
+### 2026-12-02 · (not yet committed) · One look; the play screen as a board game
+
+- **Type:** Risk mitigation
+- **Change:** The module table describes `ui/` with one palette (`tokens.ts`), one stylesheet (`theme.css`), `Icon` with `LineIcons`, `Segmented`, and `prefs.ts` holding only `motionAllowed()`; `map/` adds `map.css` and the reach and effect of the use under the pointer instead of the forecast and power chips; `player/` lists the top bar, the table, the hand under the board (`ToolBar.tsx`, `tool.ts`), the mat and the results instead of the round track, cell card and player mat. The extension guides point to the hand and `ToolBar.tsx` instead of the cell card, and to UI-RULES § 3.5; the browser-test row names the round's results on the mat and the one look.
+- **Reason:** Keeps the module layout in line with the code after the terminal look, the cell card and their files were removed.
+
 ### 2026-12-01 · `31c3a43` · No display settings; facilitator title page
 
 - **Type:** Risk mitigation

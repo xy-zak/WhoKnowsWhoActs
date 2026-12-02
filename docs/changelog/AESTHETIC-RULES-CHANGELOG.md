@@ -1,8 +1,14 @@
 # Change log: AESTHETIC-RULES.md
 
-History of [AESTHETIC-RULES.md](../AESTHETIC-RULES.md). Newest first. How entries are written: [README.md](README.md).
+History of AESTHETIC-RULES.md (removed 2026-12-02: merged into [UI-RULES.md](../UI-RULES.md)). Newest first. How entries are written: [README.md](README.md).
 
 ## Unreleased
+
+### 2026-12-02 · (not yet committed) · Merged into UI-RULES.md; document removed
+
+- **Type:** Risk mitigation
+- **Change:** AESTHETIC-RULES.md is deleted. Its rules that still hold (reserved meanings, use patterns, tokens and contrast, the icon table, audio indicators, keyboard) moved into UI-RULES.md (§ 3.5, § 3.6, § 6.1, § 11.9, § 16.1); the terminal look of the play screen (Catppuccin, JetBrains Mono, box-drawn panels, CRT animations), the two-look scheme and the game table (§ 12) are gone with the code. Every link to it now points to UI-RULES.md. This change log is kept as the document's history.
+- **Reason:** The play screen now has the harness's look, so a second rule book would only repeat UI-RULES.md or drift from it.
 
 ### 2026-12-01 · `31c3a43` · One fixed display, no display settings; setup steps stand apart
 

@@ -1,12 +1,12 @@
-# UI rules: the harness look
+# UI rules
 
 *Change log: [UI-RULES-CHANGELOG.md](changelog/UI-RULES-CHANGELOG.md)*
 
-These are the rules for the **research harness**: every screen of *Who Knows, Who Acts?* except the play screen. That covers the welcome page, the participant's waiting, consent, about-you, briefing, mic check, calibration, ready and end screens, and the whole facilitator manager. The harness takes its look from the [design log](../design-log/) (`design-log/assets/changelog.css`), the project's working example of this style. When a case is not covered here, do what the design log does.
+The rules for **every screen** of *Who Knows, Who Acts?*: the welcome page, the participant's waiting, consent, about-you, briefing, mic check, calibration, ready, **play** and end screens, and the whole facilitator manager. They all share one look, taken from the [design log](../design-log/) (`design-log/assets/changelog.css`), the project's working example of this style. When a case is not covered here, do what the design log does.
 
-The **play screen** (the participant's in-round screen) keeps its own terminal look. Its rules, the colour tokens of both looks, the reserved colour meanings, the icon table, the audio indicators and the keyboard map are all in [AESTHETIC-RULES.md](AESTHETIC-RULES.md). This document and that one never disagree. When a rule exists in both, AESTHETIC-RULES.md keeps the summary and this document holds the detail.
+**The play screen** is the same page as the rest: the same type, colours, controls and motion. It differs in two ways only: it shows **line icons** (Iconoir) where the rest shows Allo's glyphs, because a game needs more pictures than Allo has (§ 6), and it is laid out as a **board game** on the page (§ 20). The board itself (`map/MapView.tsx`) is drawn the same wherever it appears: the play screen, and the facilitator's composite map, player views, setup preview and replay.
 
-**Implementation.** The look is set by `<html data-ui="log">`, which every HTML page starts with. The player app switches to `game` while the play screen shows. The look's styles are in `apps/client/src/ui/log.css`; every rule there sits inside one `:root[data-ui="log"]` block, so it never reaches the play screen. Components are the same in both looks (`ui/components.tsx`, `ui/Popup.tsx` and the rest of `ui/`), and a component never knows which look it is in. **Write components with the shared components, tokens, classes and `<Icon>`; never hard-code a colour, a font, a pixel size or a glyph.** How the style code is organised, and where a new rule goes, is in [§ 19](#19-how-the-style-code-is-organised).
+**Implementation.** One stylesheet, `apps/client/src/ui/theme.css`, with the board's in `map/map.css` and the play screen's layout in `player/game/game.css`, all built on the tokens of `ui/tokens.ts`. Components are in `ui/components.tsx`, `ui/Popup.tsx` and the rest of `ui/`. **Write components with the shared components, tokens, classes and `<Icon>`; never hard-code a colour, a font, a pixel size or a glyph.** How the style code is organised, and where a new rule goes, is in [§ 19](#19-how-the-style-code-is-organised).
 
 ## Contents
 
@@ -15,7 +15,7 @@ The **play screen** (the participant's in-round screen) keeps its own terminal l
 3. [Colour](#3-colour)
 4. [Layout, spacing and shape](#4-layout-spacing-and-shape)
 5. [Hierarchy of information](#5-hierarchy-of-information)
-6. [Glyphs instead of icons](#6-glyphs-instead-of-icons)
+6. [Icons: glyphs, and line icons in the game](#6-icons-glyphs-and-line-icons-in-the-game)
 7. [Buttons](#7-buttons)
 8. [Dropdowns, fields, choices and disclosures](#8-dropdowns-fields-choices-and-disclosures)
 9. [Tabs](#9-tabs)
@@ -26,34 +26,37 @@ The **play screen** (the participant's in-round screen) keeps its own terminal l
 14. [Motion and animation](#14-motion-and-animation)
 15. [Writing](#15-writing)
 16. [Accessibility](#16-accessibility)
-17. [Where the harness differs from the design log](#17-where-the-harness-differs-from-the-design-log)
+17. [Where the app differs from the design log](#17-where-the-app-differs-from-the-design-log)
 18. [Checklist for new UI](#18-checklist-for-new-ui)
 19. [How the style code is organised](#19-how-the-style-code-is-organised)
+20. [The play screen: a board game](#20-the-play-screen-a-board-game)
 
 ## 1. Principles
 
 1. **Ink on paper.** A white page, near-black ink and hairlines. Structure comes from type and thin rules, not from boxes, fills or shadows.
 2. **Big type is light, small type is firm.** Titles are large and regular (400). Labels and buttons are small, uppercase and a little heavier (450). Emphasis at reading size is 600. Only the welcome title, the facilitator's title page and the client number are heavy (900).
-3. **Colour means something, or it isn't there.** The page itself is black, white and grey. A colour appears only where it carries one of its reserved meanings ([AESTHETIC-RULES § 2.2](AESTHETIC-RULES.md#22-reserved-meanings)), and always with a word or a sign beside it.
+3. **Colour means something, or it isn't there.** The page itself is black, white and grey. A colour appears only where it carries one of its reserved meanings (§ 3.5), and always with a word or a sign beside it.
 4. **A control looks like what it does.** `[ Brackets ]` only move, show or close. A ruled box changes something. A teal `+` box puts something in, a red `−` box takes something out, and the one filled box is the next step.
 5. **One primary action per view.** At most one filled box per screen, section footer or popup.
-6. **Roundness is the motion.** Hovered and current things round off (Allo's `ROND` axis). Things that appear fade in. Nothing else moves (the facilitator's title page is the one exception, § 4.4), and nothing moves under reduced motion.
-7. **Words before icons.** Allo's own glyphs (`✓ ✕ ⚠ → ← ↻`) stand in for icons where one fits. Everywhere else the word carries the meaning alone.
+6. **Roundness is the motion.** Hovered and current things round off (Allo's `ROND` axis). Things that appear fade in. On the board, cells answer the pointer and the press, and pieces pop in where they are placed (§ 20.5). Nothing else moves (the facilitator's title page is the one exception, § 4.4), and nothing moves under reduced motion.
+7. **Words before icons.** Allo's own glyphs (`✓ ✕ ⚠ → ← ↻`) stand in for icons where one fits; elsewhere the word carries the meaning alone. Only the play screen and the board's controls show line icons (§ 6).
 8. **Where am I, what is next?** Every flow shows the steps done, the current one and the ones to come (§ 10).
-9. **Research data is never styled away.** Scores are always written as numbers. The map is drawn exactly as on the play screen (§ 11.8).
+9. **Research data is never styled away.** Scores are always written as numbers. The board is drawn the same wherever it appears, and nothing on it is shown by colour alone (§ 20.2).
+10. **Only what is needed, where it is used.** The play screen shows what a player needs to act now, and says the rest when it is asked for: what is under the pointer is written under the board, not over it (§ 20).
 
 ## 2. Type: Allo
 
-**Allo** (SIL Open Font License 1.1, `ui/fonts/AlloVariable.woff2`, self-hosted so it works offline on the session LAN) is the only typeface in the harness. It is a variable font with three axes:
+**Allo** (SIL Open Font License 1.1, `ui/fonts/AlloVariable.woff2`, self-hosted so it works offline on the session LAN) is the only typeface. It is a variable font with three axes:
 
-| Axis | Range | How the harness uses it |
+| Axis | Range | How it is used |
 | --- | --- | --- |
 | Weight `wght` | 100–900 | Only these weights: 400, 450, 500, 600, 900 (below); the facilitator's title page thins from 900 to 100 (§ 4.4) |
 | Roundness `ROND` | 0–100 | 30 at rest; 100 when hovered or current (§ 14); 100 always for the display sizes |
 | Optical size `opsz` | auto | Set by the browser from the size, except 32 on the display sizes |
 
 - **Components never name a font.** They inherit `--font`. A hover or current state must also change the colour, the rule or the fill, never the roundness alone.
-- **No second typeface.** Codes, ids and numbers are set in Allo, with the `mono` class for tabular figures and a slashed zero. Never use a monospace font. The only exception is the map, whose figures stay in the play screen's font (§ 11.8).
+- **No second typeface.** Codes, ids and numbers are set in Allo, with the `mono` class for tabular figures and a slashed zero, on the board too. Never use a monospace font: `code`, `pre` and `samp` take Allo too.
+- **Printouts too.** The key sheet and the takedown cards (`apps/server/src/gdpr/print.ts`) are set in Allo, black on white: two static instances of it (400 and 600, roundness 30) in `apps/server/assets/fonts/`, because a PDF cannot carry the variable font's axes.
 - **No italics.** Allo has no italic. Interface text never uses italics for emphasis; use weight 600. Reading text (consent, briefing) keeps its authors' *emphasis*, and the browser slants Allo for it.
 
 ### 2.1 Sizes
@@ -71,6 +74,8 @@ All sizes are in `rem` on the design log's root size. The root is 16 px and grow
 | Heading | `--fs-heading` | 1.625 rem | 450 | sentence case, −0.01em | 1.25 | One page heading (`h1`) on a participant screen, and `#` in reading text |
 | Display | `.display-title`, `.client-number` | 2.75–6 rem, 5–10 rem | 900, `ROND` 100, `opsz` 32 | sentence case, 0 | 0.9 | The welcome page's title and the waiting screen's client number. Nothing else (the facilitator's title page has its own, larger size, § 4.4) |
 
+The board's text (cell letters, rules, tags) is sized in the drawing's own units, so it scales with the board (§ 20.2).
+
 Reading text (`.markdown`: consent, briefing) adds the design log's note sizes: `##` at 1.25 rem / 450 and `###` at 1.0625 rem / 600.
 
 ### 2.2 Weight, case and figures
@@ -79,12 +84,12 @@ Reading text (`.markdown`: consent, briefing) adds the design log's note sizes: 
 - **Emphasis is weight, not size or colour.** Make a word 600 at the size around it. Never colour a word to stress it, and never underline anything that is not a link.
 - **Sentence case everywhere**: titles, tabs, steps, buttons in the source, messages. **UPPERCASE only for small labels** (micro and meta: field labels, table heads, status tags, buttons, nested section labels), always set by CSS (`text-transform`) and tracked +0.02em, never typed in capitals. Acronyms keep their capitals (`REC`, `ID`, `LAN`).
 - **Tracking:** −0.01em at title size and up (except the display sizes, 0); +0.02em on uppercase labels; 0 everywhere else (`--ls-title`, `--ls-label`).
-- **Figures are tabular** on every harness page (`font-variant-numeric: tabular-nums` on `body`), so numbers in tables, timers, quotas and dB values line up. Codes and ids (`WK-…`, `S-…`) use `mono`, which adds a slashed zero.
+- **Figures are tabular** on every page (`font-variant-numeric: tabular-nums` on `body`), so numbers in tables, timers, quotas and dB values line up. Codes and ids (`WK-…`, `S-…`) use `mono`, which adds a slashed zero.
 - **Measure:** running text is at most 70 characters wide (`max-width: 70ch`), introductions 62ch.
 
 ## 3. Colour
 
-The colours are tokens (CSS variables) from `ui/tokens.ts` (`LOG_THEMES`), in three themes: Light (the design log), Dark (the same page inverted) and High contrast. Only Light is used: there are no display settings, and the Dark and High contrast values are kept (and contrast-tested) but no screen offers them ([AESTHETIC-RULES § 2.1](AESTHETIC-RULES.md#21-themes-and-tokens)). The values, their contrast and the reserved meanings are in [AESTHETIC-RULES § 2](AESTHETIC-RULES.md#2-colour). **A component uses only tokens, never a hex value, a named colour or `rgb()`.**
+The colours are tokens (CSS variables) from `ui/tokens.ts` (`TOKENS`), injected once as `:root` by each page (`installThemeStyles()`). There is one palette, the design log's light page; there are no themes and no display settings. Their values and contrast are in § 3.6, their meanings in § 3.5. **A component uses only tokens, never a hex value, a named colour or `rgb()`.**
 
 ### 3.1 Surfaces
 
@@ -94,6 +99,7 @@ The colours are tokens (CSS variables) from `ui/tokens.ts` (`LOG_THEMES`), in th
 | Paper | `--sunken` (warm off-white) | Bars (top bar, wayfinder, status bar), callouts and banners, inline code, hovered table rows, an active toggle |
 | Paper, hovered | `--hover` | A hovered item on paper (status bar segments) |
 | Commit point | `--review-bg` (white with 6 % violet) | Only the open step of setup 07 and 11 |
+| Board | `--land-farm`, `--land-nature` (paper, a step warmer or greener) | Only the cells of the board and their swatches in its legend (§ 20.2) |
 | Filled-in step (`--done-fill`) | `--live` at 9 % on `--panel` (light green) | Only a closed setup step that is done or locked (not skipped), full bleed into the gutter, and its place in the wayfinder strip |
 
 There are no other backgrounds: no other tinted sections, no gradients, no coloured panels. A filled box (the primary button, a hovered action box, the solid live tag, the error toast) is the only place a coloured fill sits under text, and its text is `--on-accent`.
@@ -121,11 +127,131 @@ The accents are the design log's palette (violet, green, orange, cyan and its te
 - the left rule of a callout or banner, and the frame of a destructive popup;
 - seat dots, always next to the seat number;
 - the commit points of setup (violet);
-- the map and its legends, in the knowledge-type colours.
+- the board and its legend, and on the play screen the role badges, in the power and knowledge-type colours (§ 3.5).
 
 An accent is **never** used for titles, running text, links, section rules, backgrounds (other than § 3.1) or decoration. One element has at most one accent. A coloured element always has a word or a sign as well, so its meaning never depends on colour alone.
 
 Selections are ink with white text (`::selection`). The page under a popup is veiled with the page colour (`--bg` at 72 %), never grey or black, so the veil follows the theme.
+
+### 3.5 Reserved meanings
+
+| Colour token | Means | Never use it for |
+| --- | --- | --- |
+| `--primary`, `--focus` (both ink) | The one filled action box of a view, the current step; the keyboard focus outline | Status, decoration |
+| `--live` (green) | Live, running, OK, connected, a step done (and the light fill of a filled-in setup step), a seat that has locked in, microphone recording (`● REC`, § 11.9) | Anything that is not "running / OK" |
+| `--warn` (orange) | Needs attention: paused, waiting, still planning, no mic signal, a level too quiet or clipping | Errors |
+| `--danger` (red) | Destructive actions and errors, **always with a sign** (`−`, `⚠`, `✗`). On the board also a loss: the ✕ across nature lost for good, a bar or health below the collapse line (always with its number and the `┃` line), and the reach of a use that cannot go where the pointer is | Emphasis |
+| `--add` (teal) | An action that puts something in: a session, a fake player, a note. Always with `+` | Status. Teal `+` is not "OK"; that is green |
+| `--review` / `--review-bg` (violet) | The two **commit points** of setup: 07 create session and 11 start onboarding | Anything else |
+| `--k-a…d` (blue, amber, red, teal) | **Powers and layers.** Each power and the layer that fits it share the colour of their letter (Pa and Ka blue, Pb and Kb amber, Pc and Kc red, Pd and Kd teal). On the board: the pieces of uses, the reach and the effect badges of the use under the pointer, the marks of a layer, a province's Drain or Let in rule (Pa's colour), and bought cells (Pc's colour). On the play screen also the **role badge** of each player: players are told apart by their power, not by a seat colour. Elsewhere: timeline marks and the swatch next to every K or P label | Status, chrome, emphasis. Kc's red is the nature fund and habitat value, not danger: it never appears without its label, piece or mark. Kd's teal is not the `+` of add |
+| `--k-a-on…d-on` | Text on a filled power colour (an effect badge, a filled piece, a role badge) | Anything else |
+| `--land-farm`, `--land-nature` | The land of a board cell, **always with its icon** (farm, tree) **or letter** (a `plain` skin: F, N) | Anything else |
+| `--water-drop` | A filled droplet on the board, one per level | Anything else |
+| `--map-stroke` | The hairline round each board cell | Anything else |
+| `--seat-1…4` (orange, cyan, green, violet) | A seat's identity, **always next to the seat number**: the facilitator's screens, a seat's live pointer on the facilitator's maps, and the `S3` tag of a proposal's piece | Status. Seat 3's green is an identity, not "OK" |
+
+The power and layer colours come from a validated categorical palette: every pair stays apart for the common colour-vision deficiencies, each reaches 3:1 on the panel and on both land tints, and text on each fill reaches 4.5:1 (§ 3.6). The seat colours follow the hue order of the Okabe–Ito colour-blind-safe palette.
+
+**Pattern = what kind of use, colour = which power.** On the board a use is a **piece** in its power's colour: **dashed**, with a white token, when it is a **proposal** (its proposer on a tag: `S3`, or `you`); **solid** when it is **planned** (its slot on the tag: `1`, `2`); **solid and thick** when it is **locked in**. In the timeline a proposal is **hatched** and a locked-in use **filled** (`ActSwatch`). In a label, a power's swatch is **filled** and a layer's an **outline** (`LabelTag`); the label's text stays in ink.
+
+### 3.6 Tokens and contrast
+
+Generated from `ui/tokens.ts` (`npm run docs:generate`). The power and layer colours (`--k-a` … `--k-d`, with `-on`) are left out of the first table; their values are in `KNOWLEDGE_COLOURS`.
+
+<!-- BEGIN GENERATED: ui-tokens -->
+<!-- Generated by `npm run docs:generate` from packages/shared — do not edit by hand. -->
+
+| Token | Role | Value (source) |
+| --- | --- | --- |
+| `--bg` | Page background | `#ffffff (white)` |
+| `--panel` | Popups, menus and the page itself | `#ffffff (white)` |
+| `--sunken` | Paper: bars, callouts, table hover, the board's tray | `#f8f7f4 (design log --fill)` |
+| `--hover` | Hovered item on paper | `#f1efea (paper, one step darker)` |
+| `--frame` | Hairlines: section rules, row dividers | `#eaeaea (ink at 9 %)` |
+| `--control` | Field underlines, checkbox and input outlines (≥ 3:1) | `#858585 (grey)` |
+| `--text` | Ink: body text, action boxes, the primary action | `#171717 (design log --ink)` |
+| `--muted` | Secondary text | `#4d4d4d (design log --ink-2)` |
+| `--faint` | Labels, brackets of quiet controls, placeholders | `#858585 (design log --faint)` |
+| `--on-accent` | Text on a filled box | `#ffffff (white)` |
+| `--primary` | The one filled action box of a view; the current step | `#171717 (= ink)` |
+| `--focus` | Keyboard focus outline, the selected cell | `#171717 (= ink)` |
+| `--live` | Live, running, OK, connected, recording, locked in | `#218100 (green)` |
+| `--warn` | Needs attention: paused, waiting, no signal | `#b34a00 (orange)` |
+| `--danger` | Destructive actions (−) and errors; on the board a loss | `#d52229 (design log --del)` |
+| `--add` | Actions that add something (+) | `#007d5f (design log --add)` |
+| `--review` | The two setup commit points (07, 11) | `#8a3ffc (violet)` |
+| `--review-bg` | Tinted background of the commit points | `#f8f3ff (panel + 6 % violet)` |
+| `--seat-1` | Seat 1 identity colour | `#e65f00 (orange)` |
+| `--seat-2` | Seat 2 identity colour | `#0093c1 (cyan)` |
+| `--seat-3` | Seat 3 identity colour | `#289c00 (green)` |
+| `--seat-4` | Seat 4 identity colour | `#8a3ffc (violet)` |
+| `--land-farm` | Board: a farm cell (always with its icon or letter F) | `#f5eee2 (paper + wheat)` |
+| `--land-nature` | Board: a nature cell (always with its icon or letter N) | `#e7f1e3 (paper + green)` |
+| `--water-drop` | Board: a filled water droplet, one per level | `#0373a0 (sky, darkened)` |
+| `--map-stroke` | Board: outline of each cell | `#cbc8c0 (warm grey)` |
+
+<!-- END GENERATED: ui-tokens -->
+
+Every pair that carries text or meaning is checked by a unit test (`apps/client/test/tokens.test.ts`): text needs 4.5:1, lines, dots and marks 3:1. A new pair of colours is added to `CONTRAST_PAIRS`.
+
+<!-- BEGIN GENERATED: ui-contrast -->
+<!-- Generated by `npm run docs:generate` from packages/shared — do not edit by hand. -->
+
+| Foreground | Background | Minimum | Ratio |
+| --- | --- | --- | --- |
+| `--text` | `--panel` | 4.5:1 | 17.93:1 |
+| `--text` | `--sunken` | 4.5:1 | 16.73:1 |
+| `--muted` | `--panel` | 4.5:1 | 8.45:1 |
+| `--muted` | `--sunken` | 4.5:1 | 7.89:1 |
+| `--live` | `--panel` | 4.5:1 | 4.99:1 |
+| `--live` | `--sunken` | 4.5:1 | 4.66:1 |
+| `--warn` | `--panel` | 4.5:1 | 5.39:1 |
+| `--warn` | `--sunken` | 4.5:1 | 5.03:1 |
+| `--danger` | `--panel` | 4.5:1 | 5.13:1 |
+| `--danger` | `--sunken` | 4.5:1 | 4.79:1 |
+| `--add` | `--panel` | 4.5:1 | 5.12:1 |
+| `--add` | `--sunken` | 4.5:1 | 4.78:1 |
+| `--faint` | `--panel` | 3:1 | 3.69:1 |
+| `--faint` | `--sunken` | 3:1 | 3.44:1 |
+| `--control` | `--panel` | 3:1 | 3.69:1 |
+| `--control` | `--sunken` | 3:1 | 3.44:1 |
+| `--review` | `--panel` | 4.5:1 | 5.00:1 |
+| `--review` | `--review-bg` | 4.5:1 | 4.59:1 |
+| `--text` | `--review-bg` | 4.5:1 | 16.44:1 |
+| `--muted` | `--review-bg` | 4.5:1 | 7.75:1 |
+| `--on-accent` | `--primary` | 4.5:1 | 17.93:1 |
+| `--on-accent` | `--live` | 4.5:1 | 4.99:1 |
+| `--on-accent` | `--danger` | 4.5:1 | 5.13:1 |
+| `--on-accent` | `--add` | 4.5:1 | 5.12:1 |
+| `--on-accent` | `--review` | 4.5:1 | 5.00:1 |
+| `--seat-1` | `--panel` | 3:1 | 3.50:1 |
+| `--seat-2` | `--panel` | 3:1 | 3.53:1 |
+| `--seat-3` | `--panel` | 3:1 | 3.59:1 |
+| `--seat-4` | `--panel` | 3:1 | 5.00:1 |
+| `--text` | `--land-farm` | 4.5:1 | 15.55:1 |
+| `--text` | `--land-nature` | 4.5:1 | 15.44:1 |
+| `--muted` | `--land-farm` | 4.5:1 | 7.33:1 |
+| `--muted` | `--land-nature` | 4.5:1 | 7.28:1 |
+| `--water-drop` | `--land-farm` | 3:1 | 4.59:1 |
+| `--water-drop` | `--land-nature` | 3:1 | 4.56:1 |
+| `--k-a` | `--panel` | 3:1 | 5.33:1 |
+| `--k-a` | `--land-farm` | 3:1 | 4.62:1 |
+| `--k-a` | `--land-nature` | 3:1 | 4.59:1 |
+| `--k-a-on` | `--k-a` | 4.5:1 | 5.33:1 |
+| `--k-b` | `--panel` | 3:1 | 3.54:1 |
+| `--k-b` | `--land-farm` | 3:1 | 3.07:1 |
+| `--k-b` | `--land-nature` | 3:1 | 3.05:1 |
+| `--k-b-on` | `--k-b` | 4.5:1 | 5.07:1 |
+| `--k-c` | `--panel` | 3:1 | 5.17:1 |
+| `--k-c` | `--land-farm` | 3:1 | 4.48:1 |
+| `--k-c` | `--land-nature` | 3:1 | 4.45:1 |
+| `--k-c-on` | `--k-c` | 4.5:1 | 5.17:1 |
+| `--k-d` | `--panel` | 3:1 | 3.97:1 |
+| `--k-d` | `--land-farm` | 3:1 | 3.44:1 |
+| `--k-d` | `--land-nature` | 3:1 | 3.42:1 |
+| `--k-d-on` | `--k-d` | 4.5:1 | 4.52:1 |
+
+<!-- END GENERATED: ui-contrast -->
 
 ## 4. Layout, spacing and shape
 
@@ -133,6 +259,7 @@ Selections are ink with white text (`::selection`). The page under a popup is ve
 
 - **Facilitator:** a sticky paper **top bar** (3.5 rem: the name at the left, the tabs at the right), the page, and a fixed paper **status bar** (2 rem) at the bottom. Setup adds a sticky **wayfinder** under the top bar, and the **title page** above the setup (§ 4.4). Nothing else is fixed.
 - **Participant screens:** one centred column on the white page (`.screen-center`, 35–47.5 rem wide; consent, about-you and briefing: 48 rem), with the recording line on top when it applies.
+- **The play screen:** the whole window, a table of three columns under a paper top bar (§ 20.1). It is the one screen that does not scroll as a page: its two side columns scroll on their own when they are taller than the window, and the board never moves. Below 1100 px wide the columns stack and the page scrolls.
 - **Gutter:** 1.0625 rem (`--gutter`) at each side of the page. Bars run full width (they bleed into the gutter), and their content lines up with the page's gutter.
 - **No horizontal page scroll** at any width. Wide tables scroll inside their own box (`.scroll-x`, § 13). At phone widths, columns stack and tabs shorten.
 
@@ -162,9 +289,9 @@ Spacing classes (`row`, `col`, `gap-1`, `gap-3`, `gap-4`, `spacer`) are the same
 
 The Setup tab opens on a **title page**, above the session setup: the design log's title page without its research variables. It does not show during a live session.
 
-- **Full bleed, on paper.** It fills the first screen under the top bar, on `--sunken`, and runs into the gutter at both sides (`.title-page` in `log.css`).
+- **Full bleed, on paper.** It fills the first screen under the top bar, on `--sunken`, and runs into the gutter at both sides (`.title-page` in `theme.css`).
 - **The title** *Who Knows, / Who Acts?* is set in Allo on two lines, heavy (900) and round (`ROND` 100), larger than the display size (up to 8.5 rem). Under it come the subtitle *Facilitator*, a one-line introduction (muted) and a quiet `[ → Go to session setup ]`.
-- **It thins as the page scrolls.** Each letter thins from 900 to 100, a little after the one before, so a wave runs left to right; heavy letters get room, thin ones close up. It moves only with the scroll and stays still when motion is not allowed (reduced motion). This is the harness's one scroll-linked effect (§ 13).
+- **It thins as the page scrolls.** Each letter thins from 900 to 100, a little after the one before, so a wave runs left to right; heavy letters get room, thin ones close up. It moves only with the scroll and stays still when motion is not allowed (reduced motion). This is the app's one scroll-linked effect (§ 13).
 - **Any scroll down goes to the setup.** While the title page shows, the wheel, a swipe or `PageDown`, `↓` or `Space` scrolls straight to the setup, as the button does, so no one stops halfway. Keys typed in a field are left alone.
 - `TitlePage.tsx` in `facilitator/`.
 
@@ -192,9 +319,13 @@ A screen reads top to bottom, left to right, in the order the user needs it. Eve
 - **Numbers are always written**, with their unit (`−24 dB`, `3/5`, `12 s`). Unknown values read `—`, never a blank.
 - **Empty states say why and what to do:** "No clients yet. Open the player URL on each PC."
 
-## 6. Glyphs instead of icons
+## 6. Icons: glyphs, and line icons in the game
 
-The harness has no line icons. `<Icon name="…">` renders the concept's **Allo glyph** where Allo has a fitting one (`GLYPHS` in `ui/icons.ts`), and nothing where it has not: the word alone then carries the meaning. The full table, with each concept's play-screen icon, is in [AESTHETIC-RULES § 5](AESTHETIC-RULES.md#5-icons).
+`<Icon name="…">` (`ui/Icon.tsx`) draws a concept's icon from one table (`ICON_TABLE` and `GLYPHS` in `ui/icons.ts`, § 6.1):
+
+- **Everywhere but the play screen: Allo's glyphs.** The concept's Allo glyph where Allo has a fitting one, and nothing where it has not: the word alone then carries the meaning.
+- **On the play screen, and on the board's own controls: line icons.** Inside `<LineIcons>` (which `Game.tsx` and the board's zoom controls wrap themselves in), `<Icon>` draws the concept's **Iconoir** icon instead: a game needs pictures for its roles, land and weather that Allo does not have. They are 16, 20 or 24 px at a 16 px root, set in `rem` so they grow with the text, stroked 1.5, in the colour of the text they lead.
+- An **icon-only button** outside the play screen whose concept has no glyph falls back to the line icon (`fallback`), so it never shows nothing.
 
 | Glyph | Means | Glyph | Means |
 | --- | --- | --- | --- |
@@ -210,11 +341,105 @@ The harness has no line icons. `<Icon name="…">` renders the concept's **Allo 
 | `●` | connected, recording | `○` | disconnected, idle, hidden, not recording |
 
 - **Glyphs are type.** They take the size, weight and colour of the text they lead, sit 0.4 em before their word, and are never drawn larger, boxed or circled.
-- **Only through `<Icon>`** (and the stepper and toast helpers, which add `✓ ▶ · ■ –` and `✓ ⚠ ✗ →`) when a glyph stands for a concept on a control, tag or title row. A glyph that is part of a value or a sentence is typed (`printed ✓`, `↻ 2` reconnects, `✗` failed). Never type a glyph next to an `<Icon>` of the same concept: the harness would show it twice. A unit test checks that every `GLYPHS` entry is in Allo.
+- **Only through `<Icon>`** (and the stepper and toast helpers, which add `✓ ▶ · ■ –` and `✓ ⚠ ✗ →`) when a glyph stands for a concept on a control, tag or title row. A glyph that is part of a value or a sentence is typed (`printed ✓`, `↻ 2` reconnects, `✗` failed). Never type a glyph next to an `<Icon>` of the same concept: it would show twice. A unit test checks that every `GLYPHS` entry is in Allo.
 - **Never in titles.** Section titles, tabs, accordion heads and popup titles are words alone (the CSS hides their icon).
 - **State glyphs are not actions.** `●` and `○` mark a state in a status tag and are never shown on a button.
 - **Add and delete carry their sign.** An add button without a glyph gets `+` from the CSS, a delete button gets `−`, so their meaning never depends on colour alone.
-- **Icon-only buttons** exist only where space is tight and the glyph is unambiguous: `✕` to close, `←` `→` in the replay, and the map's own zoom controls (which keep their line icons in both looks, § 11.8). They need a `title`, which becomes the label and the tooltip.
+- **Icon-only buttons** exist only where space is tight and the glyph is unambiguous: `✕` to close or clear, `←` `→` in the replay, and the board's own zoom controls (line icons, § 20.2). They need a `title`, which becomes the label and the tooltip.
+- **Line icons follow the same rules** on the play screen: they lead a word or stand for a role, land or weather on the board, and are never the only sign of a meaning.
+
+### 6.1 The icon table
+
+Generated from `ui/icons.ts` (`npm run docs:generate`). A unit test checks that every glyph is in Allo and that every line icon is the Iconoir icon named here.
+
+<!-- BEGIN GENERATED: ui-icons -->
+<!-- Generated by `npm run docs:generate` from packages/shared — do not edit by hand. -->
+
+| Name (`<Icon name>`) | Glyph | Line icon (Iconoir: play screen, board controls) | Used for |
+| --- | --- | --- | --- |
+| `setup` | — | `Settings` | Setup tab, configuration |
+| `live` | — | `AntennaSignal` | Live tab and indicator, running session |
+| `replay` | — | `ClockRotateRight` | Replay tab |
+| `database` | — | `Database` | Database tab, stored sessions |
+| `next` | `→` | `NavArrowRight` | Next step |
+| `back` | `←` | `NavArrowLeft` | Previous step |
+| `close` | `✕` | `Xmark` | Close a popup or panel, cancel |
+| `help` | — | `HelpCircle` | Help / keyboard shortcuts |
+| `info` | — | `InfoCircle` | Information callout |
+| `scenario` | — | `Map` | Scenario, map |
+| `rounds` | — | `Repeat` | Rounds, round rules |
+| `visibility` | — | `Eye` | Visibility, what players see, player mirrors |
+| `onboarding` | — | `Journal` | Onboarding, briefing |
+| `consent` | — | `ShieldCheck` | Consent |
+| `demographics` | — | `TextBox` | Demographics questionnaire |
+| `tag` | `#` | `Hashtag` | Session tags |
+| `notes` | — | `EditPencil` | Notes, facilitator annotations |
+| `review` | — | `List` | Review / summary, event log |
+| `create` | `+` | `Plus` | Create a new session |
+| `start` | `▸` | `Play` | Start / resume (onboarding, round, replay playback) |
+| `pause` | — | `Pause` | Pause |
+| `endRound` | `⇥` | `SkipNext` | End the current round |
+| `stop` | — | `Prohibition` | End game early, abort session |
+| `archive` | — | `Archive` | Close (archive) a session |
+| `resumeSession` | `↩` | `SystemRestart` | Re-attach an unfinished session |
+| `seat` | — | `User` | A seat / player |
+| `seats` | — | `Group` | All seats |
+| `client` | — | `Computer` | A client: a connected player browser / PC |
+| `bind` | — | `UserPlus` | Bind a client to a seat |
+| `withdraw` | — | `UserXmark` | Withdraw a participant / unbind a seat |
+| `agent` | — | `Cpu` | A simulated player (agent) in a seat |
+| `simulation` | — | `Flask` | Simulated session, simulation database |
+| `fake` | — | `TestTube` | A fake player: a test client the server created, not a participant |
+| `labels` | — | `Label` | K/P labels; which seat holds which power (setup step 09, Edit powers) |
+| `randomise` | — | `DiceFive` | Random draw (a pairing drawn with a logged seed) |
+| `connected` | `●` | `Wifi` | Connected |
+| `disconnected` | `○` | `WifiOff` | Disconnected |
+| `idle` | `○` | `Hourglass` | Idle / waiting |
+| `hidden` | `○` | `EyeClosed` | Tab hidden / not visible |
+| `propose` | — | `MapPin` | Propose a use (shown to everyone, changes nothing) |
+| `decide` | — | `DoubleCheck` | Plan a use of your own power (Plan here, Change, Plan this; your uses this round) |
+| `revoke` | `↺` | `Undo` | Withdraw a proposal |
+| `farm` | — | `Farm` | Farm land on the map |
+| `nature` | — | `PineTree` | Nature on the map |
+| `water` | — | `Droplet` | Water: one droplet per level on the map |
+| `wetter` | — | `Rain` | Weather: wetter this round (+1) |
+| `drier` | — | `SunLight` | Weather: drier this round (−1) |
+| `rolePa` | — | `SeaWaves` | Power Pa (water board): province rules |
+| `rolePb` | — | `OilIndustry` | Power Pb (water company): wells (a pump) |
+| `rolePc` | — | `Leaf` | Power Pc (nature fund): buying parcels |
+| `rolePd` | — | `Megaphone` | Power Pd (farm advisory): campaigns |
+| `unknown` | — | `QuestionMark` | Not known yet: what another player will do |
+| `health` | — | `Heart` | System health: the shared score |
+| `score` | — | `Trophy` | A private score |
+| `zoomIn` | `+` | `Plus` | Zoom in |
+| `zoomOut` | `−` | `Minus` | Zoom out |
+| `zoomReset` | — | `Expand` | Reset map view |
+| `broadcast` | — | `Megaphone` | Broadcast a message to players |
+| `timeline` | — | `Timer` | Timeline, round timer |
+| `telemetry` | — | `Activity` | Live telemetry |
+| `clock` | — | `Clock` | Session clock |
+| `microphone` | `●` | `Microphone` | Microphone being recorded (REC), mic OK |
+| `microphoneOff` | `○` | `MicrophoneMute` | Not recording: recording paused, audio off, mic skipped |
+| `microphoneWarning` | `⚠` | `MicrophoneWarning` | Microphone problem: no signal, permission denied, error |
+| `voice` | — | `Voice` | Mic calibration, a seat's speaking turn |
+| `upload` | `↑` | `CloudUpload` | Audio upload backlog (recorded chunks not yet on the server) |
+| `export` | `↓` | `DatabaseExport` | Export a session |
+| `anonymise` | — | `Fingerprint` | Anonymised export |
+| `print` | — | `Printer` | Print a page |
+| `keysheet` | — | `Key` | Key sheet (code ↔ handwritten name) |
+| `cards` | — | `MultiplePages` | Takedown cards |
+| `erase` | — | `Trash` | Erase participant data (irreversible) |
+| `search` | `⌕` | `Search` | Look up |
+| `refresh` | `↻` | `Refresh` | Reload a list |
+| `register` | — | `Reports` | Erasure / export register |
+| `ok` | `✓` | `Check` | Done, valid |
+| `done` | `✓` | `CheckCircle` | Step complete |
+| `warning` | `⚠` | `WarningTriangle` | Warning, destructive confirmation |
+| `error` | `✗` | `XmarkCircle` | Error |
+| `lock` | `■` | `Lock` | Locked: a setup step that can no longer change; uses locked in for the round (Lock in, Unlock) |
+| `display` | — | `Accessibility` | How the player screens look (one fixed display) |
+
+<!-- END GENERATED: ui-icons -->
 
 ## 7. Buttons
 
@@ -233,7 +458,6 @@ Always `Button` (`ui/components.tsx`), with the `variant` for its kind. Never st
 
 - If a button changes data, it is not quiet. If it puts something in, it is add.
 - Ending a round early (*End round now*) and revoking an action (*Revoke*) are actions, not deletes: both are routine, logged, and leave the record whole. They still ask first.
-- `live` (a filled green box) exists for the play screen; the harness does not use it, so green stays a status colour.
 
 ### 7.2 Anatomy and sizes
 
@@ -294,7 +518,7 @@ Links are ink with a hairline underline that turns ink on hover. They are never 
 
 ### 8.4 Segmented options
 
-A choice between two to four options (in the audio popup) is a row of words, set like tabs (§ 9): each option faint, the chosen one in ink and underlined, at body size, under a small label. They are radios underneath, so the arrow keys move between them.
+A choice between two to four options (the play screen's hand, § 20.3; the audio popup) is a row of words, set like tabs (§ 9): each option faint, the chosen one in ink and underlined, at body size, under a small label (`Segmented` in `ui/components.tsx`). They are radios underneath, so the arrow keys move between them.
 
 ### 8.5 Disclosures
 
@@ -317,7 +541,7 @@ A long step-by-step flow (session setup, the consent sections) is an **accordion
 - **Head:** glyph, number (meta, faint), title (title size, 400) and, once done, a one-line summary at the right (small, faint). The head is a button: a done step reopens when you click it.
 - **Rules:** a hairline over each step and under the last. The open step sits between two 2 px ink rules of the same weight, over and under it (violet for the commit points), and leaves 1.5 rem (`--s5`) before the next, closed step, so it stands apart from the steps after it.
 - **Glyphs and colours:** `▶` current (ink) · `✓` done (green) · `·` upcoming (faint, title faint) · `■` locked (muted) · `–` skipped (muted). Never colour a whole head.
-- **Filled-in steps** of the setup, once closed, sit on a light green fill (`--live` at 9 % on the page) that bleeds into the gutter, so the part of the setup already done reads at a glance. The step's place in the wayfinder strip (§ 10.3) has the same fill. Skipped steps stay unfilled, and the consent accordion has no fill. The fill is `--done-fill` in `log.css`.
+- **Filled-in steps** of the setup, once closed, sit on a light green fill (`--live` at 9 % on the page) that bleeds into the gutter, so the part of the setup already done reads at a glance. The step's place in the wayfinder strip (§ 10.3) has the same fill. Skipped steps stay unfilled, and the consent accordion has no fill. The fill is `--done-fill` in `theme.css`.
 - **Body:** fields and choices with 1 rem between blocks. **Footer:** a hairline, then quiet *Back* at the left and the step's primary at the right (*Next*, *Create session*, *Start onboarding*).
 - **Commit points** (setup 07 *Create session* and 11 *Start onboarding*) are violet (`--review`): their number, title and glyph, their top rule, and, while open, the violet paper (`--review-bg`), which bleeds into the gutter.
 - *Next* collapses the step into its summary line and opens the next one; the next step is scrolled into view below the sticky bars (§ 13). `Enter` in a step means *Next*.
@@ -364,8 +588,8 @@ A tag with a glyph (`● REC`, `⚠ NO SIGNAL`) shows the glyph instead of the d
 - **Chips** (`Chip`): a value in a hairline box, meta size, muted, for short lists of things (labels, tags).
 - **Seat dots** (`SeatDot`): a small round dot in the seat's colour, **always next to the seat number** (`● Seat 2`).
 - **Quotas and progress** (`AsciiProgress`): a row of dots, filled for used and outlined for free, followed by the numbers (`●●●○○ 3/5`); green when full. The numbers are always written.
-- **Health bars** (`HealthBars`, facilitator Live and setup): the same dots, with the collapse line `┃` between them and the percentage written after; a value below the line in `--danger`.
-- **Level meters** (`LevelMeter`): thin cells, instant, never red ([AESTHETIC-RULES § 8.1](AESTHETIC-RULES.md#81-audio-indicators)).
+- **Health bars** (`HealthBars`, the facilitator's Live and setup, the play screen): the same dots, with the collapse line `┃` between them and the percentage written after; a value below the line in `--danger`. In a row for the facilitator; `stacked` on the play screen, with system health written at heading size and what it means (`⚠ below the collapse line (50 %)`).
+- **Level meters** (`LevelMeter`): thin cells, instant, never red (§ 11.9).
 
 ### 11.6 Callouts and banners
 
@@ -377,13 +601,52 @@ Consent, the briefing and other long texts (`.markdown`) are set like the design
 
 ### 11.8 The map
 
-The map is the research instrument, and it is **drawn exactly as on the play screen** wherever it appears in the harness (the composite map, player views, the replay): the same shapes, land and water tints (`--land-farm`, `--land-nature`, `--water`, `--water-drop` are the game's values in both looks), power and layer colours, the marks of proposals, planned and locked-in uses, its figures in JetBrains Mono, and its own zoom buttons with their line icons. Only its frame follows the page: a 1 px hairline, square. Never restyle anything inside `.map-wrap`.
+The board (`MapView`) is the same component wherever it appears: the play screen, and the facilitator's composite map, player views, setup preview and replay. Its frame is a 1 px hairline on paper; inside, it follows § 20.2. Small maps (`compact`: the facilitator's player views) leave out province names, tags and badges.
+
+### 11.9 Audio indicators
+
+When a session records audio, each participant's microphone is recorded from the mic check until the game is complete. Players have **no mute**: the facilitator can pause recording for everyone. So the recording state must always be visible, to the player and to the facilitator, and must never look like an error. Components: `RecTag`, `LevelMeter` and `RecordingBanner` in `ui/audio.tsx`; their states and maths are in `ui/audioMeta.ts` (unit-tested).
+
+**Recording states** (`RecTag`, `compact` for table cells; its tooltip gives the full meaning): its glyph (a line icon on the play screen) and a small label.
+
+| State | Tag (compact) | Tone | Icon (glyph) |
+| --- | --- | --- | --- |
+| Recording | `REC` | `--live` | `microphone` (`●`) |
+| Paused by the facilitator (for everyone) | `PAUSED` | `--warn` | `microphoneOff` (`○`) |
+| No signal: silent for a long time, or the device disappeared | `NO SIGNAL` (`NO SIG`) | `--warn` | `microphoneWarning` (`⚠`) |
+| Asking for permission | `ASKING…` | `--warn` | `idle` (`○`) |
+| Permission denied | `MIC DENIED` (`DENIED`) | `--danger` | `microphoneWarning` (`⚠`) |
+| Error (microphone or recorder failed) | `MIC ERROR` (`ERROR`) | `--danger` | `microphoneWarning` (`⚠`) |
+| Not recording: audio off, fake or simulated player | `NOT RECORDING` (`OFF`) | neutral | `microphoneOff` (`○`) |
+| Mic skipped by the facilitator | `MIC SKIPPED` (`SKIPPED`) | neutral | `microphoneOff` (`○`) |
+
+- **Recording is not red.** `--danger` means destructive actions and errors, and recording is neither: it is the normal, running state, so it uses `--live`. A red REC dot would tell participants something is wrong, and would make real errors harder to spot.
+- Only *recording* uses the `microphone` icon (`●`); every other state a crossed-out or warning microphone (`○`, `⚠`), so the state never depends on colour alone.
+- **Static.** No pulsing or blinking REC dot, and no flicker when the state changes (§ 14).
+
+**Level meter** (`LevelMeter`): `▮▮▮▮▮▮▮▯▯▯▯▯ −24 dB`, 12 cells over −60…0 dBFS (8 when `compact`), thin cells drawn in CSS and sized in `em`, so the meter looks and measures the same at every size.
+
+- Ink normally. **Warn** when too quiet (below −50 dBFS), with `TOO QUIET`, or clipping (a peak at or above −1 dBFS), with `CLIPPING`; compact meters say so in their tooltip. **Never red**: a level is not an error. Where silence is normal (the facilitator's seats), the quiet warning is off (`quietDb={null}`); a seat silent for long shows `NO SIGNAL` instead.
+- A hollow cell above the level is the recent peak. No level yet reads `— dB`.
+- **Instant.** The meter redraws on every level update, with no transition (§ 14). The dB number has a fixed width and the hint its room reserved, so nothing shifts.
+- It is a `role="meter"` with its values, `aria-label` and the hint in `aria-valuetext`.
+
+**Where they appear:**
+
+| Where | What |
+| --- | --- |
+| Player onboarding after the mic check (calibration, ready) | `RecordingBanner`: a slim line on top, e.g. `● REC Your microphone is being recorded` |
+| Player mic check | Its own state: a `RecTag` once the mic is open, a `LevelMeter`, the phrase and the progress; the calibration shows a `LevelMeter` during the player's own turn |
+| Play screen | A `RecTag` in the top bar, always, and a `RecordingBanner` above the board **only when the microphone needs the participant** (permission denied, error, a browser that waits for a click, no signal), with fix steps and **Try again** or **Resume recording** |
+| Facilitator Live seats | `RecTag compact` and `LevelMeter compact quietDb={null}` per seat; `↑` for an upload backlog |
+| Facilitator status bar, calibration card, wrap-up | `mics 3/4` with a warning when fewer seats record, `Recording paused` in warn, the calibration verdicts as neutral or warn tags (never red), the wrap-up audio check as callouts |
+| Facilitator Database | The audio column and the per-seat audio popup: the same tags, never red for audio that was simply not recorded |
 
 ## 12. Popups, toasts and tooltips
 
 ### 12.1 When to use a popup
 
-Use a popup (`Popup`) for: short multi-step flows that interrupt the work (wrap-up), confirming a destructive or irreversible action (`useConfirm`), and help (`?`). **Everything that should stay visible while working is a section, not a popup. Long flows are an accordion (§ 10).**
+Use a popup (`Popup`) for: short multi-step flows that interrupt the work (wrap-up), confirming a destructive or irreversible action (`useConfirm`), and help (`?`). **Everything that should stay visible while working is a section, not a popup. Long flows are an accordion (§ 10).** The play screen has **no popups** (only the connection-lost notice, which is the app's, not the game's): what would interrupt play there is said in place, under the board or on the mat (§ 20).
 
 ### 12.2 Anatomy
 
@@ -391,7 +654,7 @@ Use a popup (`Popup`) for: short multi-step flows that interrupt the work (wrap-
 - **Title row:** the title (title size, 600, sentence case), in a multi-step popup the counter (`STEP 02/04`) and the stepper under it, and a quiet `✕` at the right.
 - **Body:** 1.375 rem padding at the sides; it scrolls inside the card when it is taller than the screen.
 - **Footer:** a hairline, then secondary actions at the left (quiet *Cancel*, *Back*) and the primary at the right, each with its key (`Esc`, `Enter`). A popup that only informs has a quiet *Done*.
-- **Width:** from its content (`width`, in px at a 16 px root): about 480–560 for a confirmation or a short form, 760 for a flow, up to 980 for a table, set in `rem` so it grows with the text, 15 % wider in the harness, never wider than the screen.
+- **Width:** from its content (`width`, in px at a 16 px root): about 480–560 for a confirmation or a short form, 760 for a flow, up to 980 for a table, set in `rem` so it grows with the text, 15 % wider, never wider than the screen.
 
 ### 12.3 Behaviour
 
@@ -416,18 +679,18 @@ One at a time, for the **result of an action**. They sit at the bottom left abov
 
 ## 13. Scrolling
 
-- **The page scrolls, not its parts.** Each screen has one scroll: the page's. Only the top bar, the setup wayfinder and the status bar stay put; everything else scrolls with the page.
+- **The page scrolls, not its parts.** Each screen has one scroll: the page's. Only the top bar, the setup wayfinder and the status bar stay put; everything else scrolls with the page. The play screen is the exception: it fills the window, and only its side columns scroll (§ 4.1).
 - **Inner scroll areas** are allowed only for: a popup body taller than the screen, a long table with a maximum height, the composite event list and a table wider than its section (`.scroll-x`). They stop the scroll at their ends (`overscroll-behavior: contain`), so the page does not move on when they reach the end, and their height is set in `rem`, never pixels.
 - **Nothing hides under the sticky bars.** The page reserves the bars' height when it scrolls something into view (`scroll-padding-top`), and accordion steps stop below the wayfinder (`scroll-margin-top`), for keyboard focus as well as for scripts.
 - **Scroll only for the user.** A script scrolls only to bring into view what the user just opened (the next accordion step, a reopened consent section), and only as far as needed (`block: "nearest"`). The setup does not scroll to its first step when the page loads. Live updates (a new event, a seat that connects) never move the page.
 - **Smooth only with motion.** Scripted scrolls are smooth unless reduced motion is asked for; then they jump.
 - **No scroll tricks:** no scroll snapping and no scroll-linked effects, and the wheel always scrolls the thing under the pointer. The one exception is the facilitator's title page (§ 4.4): its title thins with the scroll, and a scroll down from it goes straight to the setup.
 - **Scrollbars** are thin, in faint ink on a clear track, in every scroll area. The page reserves room for its scrollbar (`scrollbar-gutter: stable`), so nothing shifts when it appears, or when a popup stops the page from scrolling.
-- **Sideways:** never the page. Wide tables scroll in their own box; the map pans itself.
+- **Sideways:** never the page. Wide tables scroll in their own box; the board pans and zooms itself (drag, wheel, its own buttons).
 
 ## 14. Motion and animation
 
-The harness moves in two ways only: **things round off**, and **things that appear fade in**.
+Everything moves in two ways: **things round off**, and **things that appear fade in**. The board adds a few motions of its own, all of them answers to what the player does (§ 20.5).
 
 | Motion | Where | Duration and easing |
 | --- | --- | --- |
@@ -436,20 +699,25 @@ The harness moves in two ways only: **things round off**, and **things that appe
 | Brackets open | Hovering a quiet `[ control ]` | 250 ms, `--ease` |
 | Underline draws in | The current tab or segmented option | 500 ms, `--ease` |
 | Thinning wave | The title on the facilitator's title page, letter by letter, following the scroll (§ 4.4) | follows the scroll, about 90 ms behind |
-| Fade and rise (0.375 rem) | Changing tabs or screens; the connection coming back | 300 ms (260 ms), `--ease` |
+| Fade and rise (0.375 rem) | Changing tabs or screens; the connection coming back; a note or confirmation appearing in place (the play screen's hand and mat) | 300 ms (250, 260 ms), `--ease` |
 | Fade, rise and grow | A popup opening; it fades out in 130 ms when it closes | 250 ms, `--ease` |
 | Fade and rise | An accordion step's body as it opens | 250 ms, `--ease` |
 | Grey out | The whole screen when the connection drops; it stays grey, without a flicker | instant |
+| The board answers the pointer | A cell under the pointer: an ink outline; the reach of the use there fades in, its effect badges pop in | 200 ms; 250 ms |
+| The board answers the press | The pressed cell sinks a little (95 %) and comes back | 120 ms, `--ease` |
+| A piece is placed | It pops in where it lands (from 125 %, fading in) | 300 ms, `--ease` |
+| The round's result | Between rounds, the droplets a cell gained fall into place, once; the change badge pops in | 500 ms, `--ease` |
 
-`--ease` is `cubic-bezier(.2, .8, .2, 1)`: quick out, soft landing. The harness has no spring or bounce and none of the play screen's CRT effects.
+`--ease` is `cubic-bezier(.2, .8, .2, 1)`: quick out, soft landing. There is no spring or bounce, no glow and no CRT effect.
 
 **Rules:**
 
 - **Only opacity, transform, colour, the box's fill and rule, and roundness animate.** Never animate size or position in the layout, and never shift text: roundness and the brackets are the only changes on hover, and neither moves the words around them.
-- **Never animate data.** Tables, quotas, timers, meters, the map and the event log update instantly.
-- **Nothing loops, blinks or pulses**, including recording dots and waiting texts. There is no blinking cursor in the harness.
-- **Reduced motion** (`prefers-reduced-motion: reduce`) stops all motion in the harness: no fades and no transitions, so states change at once (the roundness and the title page too). Animations are otherwise always on; there is no setting to turn them off.
-- **Roundness is never the only signal.** Every hovered or current state also changes colour, rule or fill, so it still shows under reduced motion.
+- **Never animate data while it is read.** Tables, quotas, bars, timers, meters and the event log update instantly, and a board's levels change at once. The one exception is the round's result on the board: the new levels are drawn at once, with their change written as a badge, and the droplets gained fall in once, when the results arrive.
+- **Motion follows the player.** On the board, things move only because the player pointed, pressed or placed something, or because a round ended. Nothing moves by itself during a round.
+- **Nothing loops, blinks or pulses**, including recording dots and waiting texts. There is no blinking cursor.
+- **Reduced motion** (`prefers-reduced-motion: reduce`) stops all motion: no fades, no transitions, no press, so states change at once (the roundness and the title page too). Animations are otherwise always on; there is no setting to turn them off. Scripted motion asks `motionAllowed()` in `ui/prefs.ts`.
+- **Motion is never the only signal.** Every hovered, current or previewed state also changes colour, rule or fill, so it still shows under reduced motion.
 
 ## 15. Writing
 
@@ -462,21 +730,36 @@ The harness moves in two ways only: **things round off**, and **things that appe
 
 ## 16. Accessibility
 
-- **Contrast** is checked by a unit test in every theme (`apps/client/test/tokens.test.ts`): text ≥ 4.5:1, lines and dots that carry meaning ≥ 3:1, High contrast ≥ 7:1. A new pair of colours is added to `LOG_CONTRAST_PAIRS`.
+- **Contrast** is checked by a unit test (`apps/client/test/tokens.test.ts`): text ≥ 4.5:1, lines, dots and marks that carry meaning ≥ 3:1 (§ 3.6). A new pair of colours is added to `CONTRAST_PAIRS`.
 - **Focus** is always visible: a 1.5 px ink outline 3 px outside the element (`--focus`), or, on fields, the ink underline. Never remove it without a replacement.
 - **Targets** are at least 24 × 24 px including their padding; `sm` buttons keep 0.5 rem of space around them.
-- **Keyboard:** everything works without a mouse; single-key shortcuts as in [AESTHETIC-RULES § 10](AESTHETIC-RULES.md#10-keyboard).
-- **Meaning never depends on colour or roundness alone:** a word, a glyph, a sign, a fill or a rule always goes with them.
-- **Screen readers:** icon-only buttons have a `title`; glyphs that only decorate are hidden (`aria-hidden`); tags and meters expose their meaning (`aria-description`, `role="meter"`).
-- **One fixed display.** Every harness screen is Light, in Allo, at Small text, with animations on; there are no display settings ([AESTHETIC-RULES § 2.1](AESTHETIC-RULES.md#21-themes-and-tokens)). The OS's reduced-motion setting is still respected.
+- **Keyboard:** every control works without a mouse; the single-key shortcuts are in § 16.1. Placing a use on the board needs the pointer (the board's cells are not focusable); its options, the lock-in and a proposal's confirmation work from the keyboard.
+- **Meaning never depends on colour, roundness or motion alone:** a word, a glyph, a sign, a fill or a rule always goes with them.
+- **Screen readers:** icon-only buttons have a `title`; glyphs and icons that only decorate are hidden (`aria-hidden`); role badges are named images; tags and meters expose their meaning (`aria-description`, `role="meter"`); the line under the board writes out what the pointer is on.
+- **One look.** Every screen is the light page, in Allo; there are no display settings. The OS's reduced-motion setting is respected, and the browser's zoom enlarges everything (every size is in `rem`).
 - **Forced colours** (Windows high contrast): the browser's own checkboxes, radios and selects come back.
 
-## 17. Where the harness differs from the design log
+### 16.1 Keyboard
 
-| The design log | The harness | Why |
+Single keys. They are ignored while typing in a field, while a popup is open, and when a modifier key is held. `?` shows the full list in the facilitator.
+
+| Key | Facilitator | Player (play screen) |
+| --- | --- | --- |
+| `1` `2` `3` | Setup/Live, Replay, Database | — |
+| `N` | Do the Next action (setup: jump to the current step) | — |
+| `P` | Pause / resume the round | Propose (the hand under the board) |
+| `D` | — | Plan a use of your own power (the hand under the board) |
+| `?` | Shortcut help | — |
+| `Enter` / `Esc` | Primary action (setup: next step) / close a popup | Confirm a proposal or the lock-in / cancel it |
+| arrow keys | Move between segmented options | Move between the hand's options |
+
+## 17. Where the app differs from the design log
+
+| The design log | The app | Why |
 | --- | --- | --- |
 | Its own dropdown menus that filter as you type | Native `select`, underlined, with a chevron | The browser's list keeps standard keyboard and screen-reader behaviour, for participants too |
-| The palette as drawn (e.g. green `#2fb800`) | Each colour darkened by the smallest step that reaches its contrast minimum | Text and dots must reach WCAG AA (High contrast: AAA) |
+| The palette as drawn (e.g. green `#2fb800`) | Each colour darkened by the smallest step that reaches its contrast minimum | Text and dots must reach WCAG AA |
+| Allo's glyphs only | Line icons (Iconoir) on the play screen and the board's controls | A game needs pictures for its roles, land and weather that Allo does not have |
 | Sections that unfold as you scroll, stacking their bars | Ordinary sections; setup is an accordion with one open step | The facilitator works step by step and must see where they are |
 | No status bar | A paper status bar at the bottom of the facilitator | Connection, session and recording stay visible during a session |
 | Toast at the bottom left | Toast at the bottom left, above the status bar | The status bar must stay readable |
@@ -485,19 +768,19 @@ The harness moves in two ways only: **things round off**, and **things that appe
 
 ## 18. Checklist for new UI
 
-- [ ] Built from the shared components (`Panel`, `Button`, `Field`, `Check`, `StatusTag`, `Callout`, `GridTable`, `Popup`, `Stepper`), with no new look of its own.
+- [ ] Built from the shared components (`Panel`, `Button`, `Field`, `Check`, `Segmented`, `StatusTag`, `Callout`, `GridTable`, `Popup`, `Stepper`, `HealthBars`), with no new look of its own.
 - [ ] Only tokens: no hex values, no named fonts, no pixel sizes for type or spacing, no inline colours.
 - [ ] Type from the scale (§ 2.1) and its weights (400, 450, 500, 600; 900 only for display). Sentence case in the source; uppercase only for small labels, by CSS.
 - [ ] Each piece of text at one level of the hierarchy (§ 5); emphasis by weight 600; titles in ink.
-- [ ] Colour only with its reserved meaning and in its allowed places (§ 3.4), always with a word or sign.
+- [ ] Colour only with its reserved meaning and in its allowed places (§ 3.4, § 3.5), always with a word or sign.
 - [ ] Each button of the right kind (§ 7.1): quiet if it only moves, shows or closes; add for `+`; delete last in its row and asking first; one primary at most, at the right of its footer.
-- [ ] Glyphs only through `<Icon>`, never in titles; new concepts added to `ICON_TABLE`, `ICONS` and, if Allo has a fitting glyph, `GLYPHS`.
+- [ ] Icons only through `<Icon>`, never in titles; new concepts added to `ICON_TABLE`, `ICONS` and, if Allo has a fitting glyph, `GLYPHS`. Line icons only inside `<LineIcons>`.
 - [ ] Choices: two to four options → segmented; more → a dropdown with a label above; rarely needed parts in a disclosure.
-- [ ] Long flows as an accordion, short interrupting ones as a popup with a stepper; destructive actions through `useConfirm({ danger: true })`.
+- [ ] Long flows as an accordion, short interrupting ones as a popup with a stepper; destructive actions through `useConfirm({ danger: true })`. Nothing on the play screen interrupts play (§ 20).
 - [ ] Scrolls with the page; any inner scroll area contains its scroll and is sized in `rem`.
-- [ ] Motion only as § 14; nothing animates data; nothing loops; tested with reduced motion.
+- [ ] Motion only as § 14; nothing animates data while it is read; nothing loops; tested with reduced motion.
 - [ ] Tooltips with `tip` or `data-tip`, not `title` alone; empty states say what to do.
-- [ ] Checked in the fixed display (Light, Allo, Small) and at phone width.
+- [ ] Checked at laptop and phone width.
 
 ## 19. How the style code is organised
 
@@ -505,13 +788,87 @@ Every value and every look is written once. A change to the look is made in one 
 
 | What | Where | Rule |
 | --- | --- | --- |
-| Colours | `ui/tokens.ts` (`LOG_THEMES` for the harness, `THEMES` for the play screen), injected as CSS variables | The only place a colour value is written. `tokens.test.ts` checks the contrast of every pair. Components use `var(--token)`, or `seatColour()` and `kColour()` for seats and knowledge types. |
-| Type, weights, tracking, spacing, strokes, timings | The tokens at the top of `log.css` (`--fs-*`, `--fw-*`, `--ls-*`, `--s1`–`--s5`, `--stroke`, `--target`, `--t-*`, `--round-off`) | Never write a raw size, weight or duration in a rule: use a token, or add one. |
-| What several components share | The **recipes** in `log.css`: title type, label type, display type, tones, roundness on hover, choices set like tabs, ink boxes, floating cards, paper bars, ruled notes | A component that looks like a recipe joins its selector list; its own rule then says only what is its own. |
-| One component's look | Its section of `log.css` (harness) and of `theme.css` (play screen; also the base both looks build on) | `log.css` is unlayered and `theme.css` is in the `game` layer, so a harness rule wins without extra specificity. |
+| Colours | `ui/tokens.ts` (`TOKENS`), injected as CSS variables on `:root` | The only place a colour value is written. `tokens.test.ts` checks the contrast of every pair. Components use `var(--token)`, or `seatColour()` and `kColour()` / `kOnColour()` for seats and powers. |
+| Type, weights, tracking, spacing, strokes, timings | The tokens at the top of `ui/theme.css` (`--fs-*`, `--fw-*`, `--ls-*`, `--s1`–`--s5`, `--stroke`, `--target`, `--t-*`, `--round-off`) | Never write a raw size, weight or duration in a rule: use a token, or add one. |
+| What several components share | The **recipes** in `theme.css`: title type, label type, display type, tones, roundness on hover, choices set like tabs, ink boxes, paper bars, ruled notes | A component that looks like a recipe joins its selector list; its own rule then says only what is its own. |
+| One component's look | Its section of `theme.css` | Controls take the font's parts one by one (`font-family: inherit` …), never `font: inherit`, which would reset the roundness axis. |
+| The board | `map/map.css`, imported by `map/MapView.tsx` | Sizes in the drawing's units; strokes do not scale (`vector-effect`); colours from the tokens, powers through `--k` set inline. |
+| The play screen | `player/game/game.css`, imported by `player/Game.tsx` | Its layout and its few pieces (role badges, slots, the hand); everything else is the shared components. |
 | Tones | `--tone`, set by a status class (`.live`, `.warn`, `.danger`) or a button kind (`btn-add`, `btn-danger`, `btn-primary`); not inherited | A toned component draws its text, rule or box in `var(--tone)` and sets its own default tone. |
-| Layout utilities | The end of `theme.css`: `row`, `col`, `gap-0`–`gap-4`, `grow`, `m-0`, `items-start`, `items-center`, `clickable`, `scroll-area`, `break-any`, `rule-top`, `rule-bottom`, `list`; in tables `num` (right-aligned) and `mid` (centred) | Layout only; text utilities (`small`, `micro`, `muted`, `faint`, `strong`, `upper`, `t-*`) are near the top. A label is always `.label`, never `small upper muted`. |
-| Components | `ui/components.tsx`, `ui/Popup.tsx`, `ui/Icon.tsx`, `ui/audio.tsx` | `Button` maps each kind to its classes (`ghost` is drawn as `quiet` here). `rem(px)` turns a width given in px into rem. |
-| Motion | The motion section of `log.css`; `motionAllowed()` in `ui/prefs.ts` for scripted motion | Scripted motion (a smooth scroll, a closing popup, the title page) asks `motionAllowed()`, never `matchMedia` directly. |
+| Layout utilities | The end of `theme.css`: `row`, `col`, `gap-0`–`gap-4`, `grow`, `m-0`, `items-start`, `items-center`, `clickable`, `scroll-area`, `break-any`, `rule-top`, `list`; in tables `num` (right-aligned) | Layout only; text utilities (`small`, `micro`, `muted`, `faint`, `strong`, `upper`, `t-*`) are near the top. A label is always `.label`, never `small upper muted`. |
+| Components | `ui/components.tsx`, `ui/Popup.tsx`, `ui/Icon.tsx` (`Icon`, `LineIcons`, `SvgIcon`), `ui/audio.tsx` | `Button` maps each kind to its classes. `rem(px)` turns a width given in px into rem. |
+| Motion | The motion section of `theme.css` and the keyframes of `map.css`; `motionAllowed()` in `ui/prefs.ts` for scripted motion | Scripted motion asks `motionAllowed()`, never `matchMedia` directly. |
 
-**Inline styles** are only for values the component computes (a position, a width in %, a seat's colour, a popup's width) and for one-off sizes of a single element (a column width). Anything that repeats becomes a class.
+**Inline styles** are only for values the component computes (a position, a width in %, a seat's or power's colour, a popup's width) and for one-off sizes of a single element (a column width). Anything that repeats becomes a class.
+
+## 20. The play screen: a board game
+
+The player's in-round screen (`player/Game.tsx`, `player/game/`) is a board game on the page: the board in the middle, what everyone shares on one side, the player's own mat on the other, and the player's hand under the board. It shows only what a player needs to act now, says the rest when the pointer asks for it, and never puts anything over the board while the player plays.
+
+### 20.1 The table
+
+```mermaid
+flowchart TB
+  T["Top bar (paper): part · round n of m ●●○ · Talk and plan → Lock in → Results · REC · time left"]
+  subgraph M[" "]
+    direction LR
+    L["Left: shared health (stacked bars) · your score · the players (role, state, their proposals) · messages"]
+    B["Middle: the board · the hand under it (plan or propose, the power's options, what a click does, the cell under the pointer in words) · the legend"]
+    R["Right: the start-of-part note · you (role, what one use does, what you know and for whom) · your uses · Lock in · proposed for you · your proposals; between rounds the round's results"]
+  end
+  T --> M
+```
+
+- **Sections** are `Panel nested`: a small uppercase label over a hairline, so the sides stay quiet next to the board.
+- **The top bar** says where the player is: the part and the round (with `AsciiProgress` dots), the round's steps as a `Stepper` (*Talk and plan* → *Lock in* → *Results*, the current one underlined), *waiting for 2 players* once locked in, the recording tag and the time left (in `--warn` under a minute).
+- **Role badges** (`RoleBadge`): a square in the power's colour with its line icon (waves, pump, leaf, megaphone; a `plain` skin: the letter). Every player, proposal and use carries the badge of its role; an outlined badge is a proposal's.
+- **The shared score** is `HealthBars stacked`: system health at heading size with what it means right now, then the three bars against the collapse line, the lowest one in 600. The player's own score sits under it, marked as theirs.
+
+### 20.2 The board
+
+Every cell is a square tile on the board's paper, in its land's tint, with a hairline (`--map-stroke`):
+
+| Where on the cell | What | Never by colour alone |
+| --- | --- | --- |
+| Top left | Its land: the farm or tree icon (a `plain` skin: F or N) | the icon or letter |
+| Top right | This round's weather: rain (`+1`) or sun (`−1`) (`plain`: ▲ / ▼) | the icon |
+| Middle | Its water: one droplet per level, 1–5, empty ones as outlines | the count |
+| Middle, ringed | The player's ideal level (ground types: the droplet of the ground's ideal, ringed in Ka's colour) | the ring |
+| Bottom left | What the player knows there: the ground's letter (P, C, S), a well site (a ring round a dot), habitat value (one dot per point) | letter, shape, count |
+| Bottom right | What the player's own uses do here by the end of the round: a badge in their power's colour (`−1`, `+1`, `+1?` if the farm may not follow, `◆` bought); outlined while the use is only under the pointer. Between rounds: the cell's change this round, in ink | the number |
+| Across | Nature lost for good: ✕ in `--danger`. Bought land: a frame in Pc's colour | the ✕, the frame |
+
+- **Provinces** are framed, with their name and their standing rule as a pill (`▼ Drain −1`, `■ Hold ±0`, `▲ Let in +1`; Drain and Let in filled in Pa's colour); rules planned or proposed for a province sit beside it (`1 · ▼ Drain`, `you · ▲ Let in`).
+- **Trust** (Kd) is drawn per 2 × 2 block: a dashed outline in Kd's colour, the level's letter at its centre.
+- **Pieces** (§ 3.5): a pump token on a well's cell with a ring round the cells it pumps from, a fence round a parcel, a line along a campaign's row or column with its token by the axis (▲ irrigate, ▼ drain ditches).
+- **No forecast on every cell.** Only the player's own uses show what they do, so the board says *what your power does*, and the weather and rules speak for themselves. Where a cell is heading in all (level + weather + rule + your uses, before the others act; `forecastRound`) is written under the board for the cell under the pointer.
+- **No tooltips on the board.** What the pointer is on is written in the line under the board instead (`describeCell`: the cell, its land and level, its weather, what the player's layer says, where it is heading), so nothing covers the cells next to it. The facilitator's maps keep their tooltips (`cellTips`).
+- The board's own zoom buttons (top right: `+`, `−`, fit) are small ruled boxes with line icons; drag pans, the wheel zooms.
+
+### 20.3 The hand: choose, point, place
+
+Planning is **choose, point, place**, like picking up a piece and putting it down:
+
+1. **Choose** under the board (`Segmented`, so the arrow keys work): *Plan · ‹what one use does›* (`D`) or *Propose for the ‹power your layer fits›* (`P`, only when there is one), then the power's options: the rule (*▼ Drain*, *■ Hold*, *▲ Let in*); the line (*↔ Row*, *↕ Column*) and the advice; the parcel's direction (*↔ Across*, *↕ Down*). Wells have none.
+2. **Point.** The cell under the pointer turns into the use there: its **reach** (the cells it would change, tinted and ruled in the power's colour; dashed for a proposal) fades in, and its **effect badges** pop in on the cells it changes. The hint line says what a click does (*Click to plan use 2: Drain North-west*), or, in `--danger` with `⚠`, why it can't (*Both uses are planned: clear one (✕) to place another*); the reach then turns red and dotted, and the pointer shows *not allowed*.
+3. **Place.** A click plans the use into the next empty slot at once, and its piece pops in. A **proposal** waits under the board instead, because everyone sees it at once and the player cannot take it back: *Propose ‹use› to everyone?* with quiet *Cancel* (`Esc`) and *Propose* (`Enter`).
+
+A planned use is changed by clearing it (`✕` on its slot) and placing another; nothing is sent until the player locks in.
+
+### 20.4 The mat
+
+- **You:** the role badge, the role's name, what one use does (its description in the tooltip), and *You know ‹layer›: what your own role needs* or *: what the ‹power› (seat n) needs: tell them*.
+- **Your uses · 1 of 2:** one line per slot: its number in a box (filled once planned, green once locked in), the use, and a quiet `✕` to clear it. Empty slots read *Empty: click the board*. Pointing at a use points out its cells on the board.
+- **Lock in** (the screen's one primary). It asks in place, never in a popup: *Final for this round …* with quiet *Back* (`Esc`) and *Lock in now* (`Enter`). Then the slots show ■ and the line *Locked in. Waiting for 2 players*.
+- **Proposed for you:** proposals of the player's power, with who made them and *Plan this* (it plans the proposal into the next empty slot). **Your proposals** follows.
+- **The start of a part** (a new map, the layer the player now holds) is a green note at the top of the mat with a quiet *Got it*: the board stays free.
+- **Between rounds** the uses give way to **Round n results**: the end of the part when it is over (the collapse check and every player's score), system health before → after, the player's points, and every use of the round. The board shows each cell's change; the hint line says what comes next.
+- **Paused:** the board is veiled in white with *Game paused* and why; nothing else changes.
+
+### 20.5 Motion on the board
+
+Only answers to the player (§ 14): the cell under the pointer gets an ink outline, the reach fades in and its badges pop in; a pressed cell sinks to 95 % and comes back; a placed piece pops in; between rounds the droplets gained fall into place once. Everything stops under reduced motion, and every one of these states also shows as a rule, a tint, a badge or a word.
+
+### 20.6 Skins
+
+A skin with `mapIcons: "plain"` (the abstract skin) draws letters and shapes instead of the farm, tree, droplet, rain, sun and role icons, so the reference version carries no theme.

@@ -4,6 +4,12 @@ History of [SESSION-RUNBOOK.md](../SESSION-RUNBOOK.md). Newest first. How entrie
 
 ## Unreleased
 
+### 2026-12-02 · (not yet committed) · What players see: the board game
+
+- **Type:** Feature
+- **Change:** *What players see in the game* describes the new play screen: the top bar with the round's steps, the shared health and players at the left, the board with effect badges instead of power chips, the hand under the board (plan or propose, the options, point and click; a proposal confirmed with Enter), and the mat (uses with `✕`, Lock in asked in place, Proposed for you, the start-of-stage note). *Between rounds* and *Between setups* say the results appear on each player's mat and the board, with no popup to close; the background line links UI-RULES.md.
+- **Reason:** The facilitator explains the screen to participants and answers their questions in the room, so the runbook must match it.
+
 ### 2026-12-01 · `31c3a43` · No display settings; title page; setup wayfinder; Database order
 
 - **Type:** Feature

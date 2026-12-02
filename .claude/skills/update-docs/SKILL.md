@@ -21,7 +21,7 @@ The change logs are evidence for the master's thesis evaluation. Assessors read 
 | `docs/DATA-MANAGEMENT.md` | `docs/changelog/DATA-MANAGEMENT-CHANGELOG.md` |
 | `docs/DATA-TYPES.md` | `docs/changelog/DATA-TYPES-CHANGELOG.md` |
 | `docs/SESSION-RUNBOOK.md` | `docs/changelog/SESSION-RUNBOOK-CHANGELOG.md` |
-| `docs/AESTHETIC-RULES.md` | `docs/changelog/AESTHETIC-RULES-CHANGELOG.md` |
+| `docs/UI-RULES.md` | `docs/changelog/UI-RULES-CHANGELOG.md` |
 | `docs/GAME-RULES.md` | `docs/changelog/GAME-RULES-CHANGELOG.md` |
 | `docs/AUDIO.md` | `docs/changelog/AUDIO-CHANGELOG.md` |
 | `docs/AUDIO-TRANSCRIPTION.md` | `docs/changelog/AUDIO-TRANSCRIPTION-CHANGELOG.md` |
@@ -67,9 +67,9 @@ Where code changes usually land:
 | `apps/server/src/session/`, rules, state machines | ARCHITECTURE (state machines, rules), SESSION-RUNBOOK |
 | `packages/shared/src/game/`, `board.ts`, `scenarios/` | GAME-RULES (rules, targeting, scores, scenario format), ARCHITECTURE (extension guide), DATA-TYPES |
 | `apps/client/src/facilitator/` | SESSION-RUNBOOK (tabs, setup steps, LIVE, shortcuts), ARCHITECTURE (module layout) |
-| `apps/client/src/player/` | SESSION-RUNBOOK, AESTHETIC-RULES, ARCHITECTURE (module layout) |
-| `apps/client/src/ui/` (tokens, icons, components, CSS) | AESTHETIC-RULES (partly generated) |
-| `apps/server/src/audio/`, `apps/client/src/audio/`, `apps/client/src/player/recording.ts`, `config/audio.json`, `tls.ts` | AUDIO (design), NETWORKING (audio messages, HTTPS, REST), DATA-MANAGEMENT (consent, retention, erasure, exports), DATA-TYPES (audio tables, events), SESSION-RUNBOOK (§ 11), ARCHITECTURE (§ 15), AESTHETIC-RULES (§ 8.1) |
+| `apps/client/src/player/`, `apps/client/src/map/` | SESSION-RUNBOOK, UI-RULES (§ 20, the play screen), ARCHITECTURE (module layout) |
+| `apps/client/src/ui/` (tokens, icons, components, CSS) | UI-RULES (partly generated) |
+| `apps/server/src/audio/`, `apps/client/src/audio/`, `apps/client/src/player/recording.ts`, `config/audio.json`, `tls.ts` | AUDIO (design), NETWORKING (audio messages, HTTPS, REST), DATA-MANAGEMENT (consent, retention, erasure, exports), DATA-TYPES (audio tables, events), SESSION-RUNBOOK (§ 11), ARCHITECTURE (§ 15), UI-RULES (§ 11.9) |
 | `apps/server/src/tools/` (bots) | ARCHITECTURE § testing (bot flags), SESSION-RUNBOOK (dry run) |
 | `config/`, `scenarios/` formats | SESSION-RUNBOOK (preparation), ARCHITECTURE (extension guide), DATA-TYPES |
 | Project name, terminology | Every document |
