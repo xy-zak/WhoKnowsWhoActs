@@ -4,6 +4,12 @@ History of [SESSION-RUNBOOK.md](../SESSION-RUNBOOK.md). Newest first. How entrie
 
 ## Unreleased
 
+### 2026-12-02 · (not yet committed) · The farm advisory's crop on the play screen
+
+- **Type:** Feature
+- **Change:** What players see: the pool's options are the rule, the wet or dry crop and the parcel's direction; a farm on an advised crop shows `▲` / `▼`; a crop's piece is a token on each farm of the block, and its badge `▲✓` when the farm does well on it.
+- **Reason:** Crop advice replaces the campaign (game design steps AR-47, AR-48).
+
 ### 2026-12-02 · `140c717` · What players see: the table with cards
 
 - **Type:** Feature

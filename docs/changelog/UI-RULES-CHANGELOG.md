@@ -4,6 +4,18 @@ History of [UI-RULES.md](../UI-RULES.md). Newest first. How entries are written:
 
 ## Unreleased
 
+### 2026-12-02 · (not yet committed) · Crop advice on the board: tokens on the farms, yield squares, ▲✓ badges
+
+- **Type:** Feature
+- **Change:** § 20.2: a farm on an advised crop shows `▲` / `▼` after its land; the crop-yield layer is one small square per point on the block's farms; a crop's effect badge is `▲✓` / `▼✗`; a crop's piece is a token on each farm of the block. The trust frames and the campaign lines between the tiles are gone: every piece and mark now sits on the tiles it is about. § 20.3: the pool's options are the rule, the crop and the parcel's direction; a crop lifts only the block's farms. Generated: the `rolePd` icon now means crop advice.
+- **Reason:** The farm advisory's power and layer changed (game design steps AR-47, AR-48), and the board must show them; it also removes the only marks drawn outside the tiles.
+
+### 2026-12-02 · (not yet committed) · Where the look of each role is defined
+
+- **Type:** Risk mitigation
+- **Change:** § 20.2 and § 20.3 name `apps/client/src/map/roleLook.tsx` as the place where each layer's mark and each option's tiles are drawn, and the role files as the source of the options.
+- **Reason:** The pool and the board now read the roles instead of naming each power, so the document points at the one place to change their look.
+
 ### 2026-12-02 · `140c717` · The play screen as a table: shared, action pool, hand; cards over the board; lifted tiles
 
 - **Type:** Feature

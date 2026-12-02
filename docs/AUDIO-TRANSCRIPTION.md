@@ -513,7 +513,7 @@ Times are [mm:ss] since onboarding started (2026-12-01 14:00:03 UTC, server cloc
 
 | Seat | Power | Layer in Setup 1 | Participant | Talk time | Words | Mean confidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Pa water board | Kd trust | WK-XXXX-XXXX-X | 9:40 | 1 032 | 0.90 |
+| 1 | Pa water board | Kd crop yield | WK-XXXX-XXXX-X | 9:40 | 1 032 | 0.90 |
 | 2 | Pb water company | Ka ground types | WK-XXXX-XXXX-X | 11:06 | 1 184 | 0.91 |
 | 3 | Pc nature fund | Kb well sites | WK-XXXX-XXXX-X | 7:51 | 868 | 0.88 |
 | 4 | Pd farm advisory | Kc habitat value | WK-XXXX-XXXX-X | 5:12 | 541 | 0.86 |

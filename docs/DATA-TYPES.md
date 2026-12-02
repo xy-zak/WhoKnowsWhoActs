@@ -277,7 +277,7 @@ Columns shared by every event row:
 | [`SeatUnlocked`](#seatunlocked) | The facilitator unlocked a seat before the round resolved (e.g. a misclick): its locked-in uses are undone and it can plan and lock in again. The original events are kept. | facilitator | yes | pseudonymous | rare |
 | [`IntentRejected`](#intentrejected) | A player's propose / plan / lock-in attempt was refused. | player | no | pseudonymous | rare |
 | [`ActionRevoked`](#actionrevoked) | Facilitator withdrew a proposal (e.g. misclick). The original event is kept. | facilitator | yes | pseudonymous | rare |
-| [`RoundResolved`](#roundresolved) | Every locked-in use of the round took effect at once, in the fixed order (parcels, weather, province rules, campaigns, wells, loss). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again. | system | yes | non-personal | 1 per round |
+| [`RoundResolved`](#roundresolved) | Every locked-in use of the round took effect at once, in the fixed order (parcels, weather, province rules, crops, wells, loss). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again. | system | yes | non-personal | 1 per round |
 | [`RoundCompleted`](#roundcompleted) | A round ended (right after it resolved, unless the facilitator ended the game first). | system, facilitator | yes | non-personal | roundCount per session |
 | [`StageCompleted`](#stagecompleted) | A stage ended: the collapse line is checked once (if health ended below it, everyone lost this setup) and every private score is revealed to all players. | system | yes | non-personal | 1 per stage |
 | [`GamePaused`](#gamepaused) | The game was paused; actions are refused until resumed. | facilitator, system | yes | non-personal | 0–n |
@@ -450,11 +450,11 @@ A new session was created with a scenario and configuration.
           "03",
           "10"
         ],
-        "trust": [
-          "H"
-        ],
         "wellSites": [
           "B2"
+        ],
+        "yields": [
+          "2"
         ],
         "weatherSeed": "example"
       },
@@ -483,11 +483,11 @@ A new session was created with a scenario and configuration.
           "03",
           "10"
         ],
-        "trust": [
-          "H"
-        ],
         "wellSites": [
           "B2"
+        ],
+        "yields": [
+          "2"
         ],
         "weatherSeed": "example"
       },
@@ -516,11 +516,11 @@ A new session was created with a scenario and configuration.
           "03",
           "10"
         ],
-        "trust": [
-          "H"
-        ],
         "wellSites": [
           "B2"
+        ],
+        "yields": [
+          "2"
         ],
         "weatherSeed": "example"
       }
@@ -548,7 +548,7 @@ A new session was created with a scenario and configuration.
         },
         "Pd": {
           "name": "Farm advisory",
-          "action": "Run a campaign",
+          "action": "Advise a crop",
           "description": "…"
         }
       },
@@ -566,7 +566,7 @@ A new session was created with a scenario and configuration.
           "description": "…"
         },
         "Kd": {
-          "name": "Trust",
+          "name": "Crop yield",
           "description": "…"
         }
       },
@@ -592,19 +592,19 @@ A new session was created with a scenario and configuration.
         "hold": "Hold",
         "letin": "Let in"
       },
-      "advice": {
-        "irrigate": "Irrigate",
-        "drain": "Drain ditches"
+      "crops": {
+        "wet": "Wet crop",
+        "dry": "Dry crop"
       },
       "ground": {
         "peat": "Peat",
         "clay": "Clay",
         "sand": "Sand"
       },
-      "trust": {
-        "low": "Low",
-        "medium": "Medium",
-        "high": "High"
+      "yield": {
+        "1": "Low yield",
+        "2": "Medium yield",
+        "3": "High yield"
       },
       "bars": {
         "groundwater": "Groundwater",
@@ -617,9 +617,7 @@ A new session was created with a scenario and configuration.
         "wellSite": "well site",
         "buy": "buy",
         "parcel": "parcel",
-        "along": "along",
-        "row": "row",
-        "column": "column",
+        "block": "block",
         "water": "water",
         "points": "points",
         "lost": "lost",
@@ -636,7 +634,7 @@ A new session was created with a scenario and configuration.
     },
     "rules": {
       "id": "let-in",
-      "version": "1"
+      "version": "2"
     },
     "harness": {
       "version": "0.1.0",
@@ -1957,7 +1955,7 @@ A player proposed a use of the power their knowledge layer fits (their own power
 | Field | Type | Description |
 | --- | --- | --- |
 | `regionId` | `string` | Target of the use, the same in every skin: a province ('NW'), a cell ('C3'), a parcel ('C3+C4') or a line ('row 3', 'col C') |
-| `use` | `Use` | One use of a power: rule (water board), well (water company), parcel (nature fund) or campaign (farm advisory) |
+| `use` | `Use` | One use of a power: rule (water board), well (water company), parcel (nature fund) or crop (farm advisory) |
 | `power` | `"Pa" \| "Pb" \| "Pc" \| "Pd"` | The power proposed: the one the proposer's layer fits |
 | `forSeat` | `integer 1–4 \| null` | The seat holding that power, to whom the proposal is aimed (null if nobody holds it) |
 | `quotaUsed` | `integer ≥ 1` | Proposals this seat has made this round, including this one |
@@ -2019,7 +2017,7 @@ One use of a player's own power, locked in. It takes effect when the round resol
 | Field | Type | Description |
 | --- | --- | --- |
 | `regionId` | `string` | Target of the use, the same in every skin: a province ('NW'), a cell ('C3'), a parcel ('C3+C4') or a line ('row 3', 'col C') |
-| `use` | `Use` | One use of a power: rule (water board), well (water company), parcel (nature fund) or campaign (farm advisory) |
+| `use` | `Use` | One use of a power: rule (water board), well (water company), parcel (nature fund) or crop (farm advisory) |
 | `slot` | `integer 1–5` | Which of the seat's uses this round (1, 2, …) |
 | `quotaUsed` | `integer ≥ 1` | Uses this seat has locked in this round, including this one |
 | `quotaLimit` | `integer \| null` | Uses per seat this round |
@@ -2260,7 +2258,7 @@ Facilitator withdrew a proposal (e.g. misclick). The original event is kept.
 
 ### `RoundResolved`
 
-Every locked-in use of the round took effect at once, in the fixed order (parcels, weather, province rules, campaigns, wells, loss). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again.
+Every locked-in use of the round took effect at once, in the fixed order (parcels, weather, province rules, crops, wells, loss). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again.
 
 |  |  |
 | --- | --- |
@@ -2276,35 +2274,38 @@ Every locked-in use of the round took effect at once, in the fixed order (parcel
 | Field | Type | Description |
 | --- | --- | --- |
 | `changes` | `array<CellChange>` | Every change to a cell, in the order of the steps |
-| `ruleChanges` | `array<object>` | Province rules set this round (from → to) |
-| `ruleChanges[].seat` | `integer 1–4` | Seat number (1–4) within the session |
-| `ruleChanges[].seq` | `integer` | — |
-| `ruleChanges[].province` | `"NW" \| "NE" \| "SW" \| "SE"` | Province: NW, NE, SW or SE (a quarter of the map) |
-| `ruleChanges[].from` | `"drain" \| "hold" \| "letin"` | Water board rule: 'drain', 'hold' or 'letin' |
-| `ruleChanges[].to` | `"drain" \| "hold" \| "letin"` | Water board rule: 'drain', 'hold' or 'letin' |
-| `deliveries` | `array<object>` | What every well pumped and delivered |
-| `deliveries[].seat` | `integer 1–4` | Seat number (1–4) within the session |
-| `deliveries[].seq` | `integer` | — |
-| `deliveries[].cell` | `string (pattern)` | Cell id: column letter and row number, e.g. 'C3' |
-| `deliveries[].site` | `boolean` | The well is on a well site |
-| `deliveries[].pumped` | `number` | Levels pumped out of the cells (shared levels count in part) |
-| `deliveries[].delivered` | `number` | Water delivered: levels pumped × the yield (well site or not) |
-| `follows` | `array<object>` | Every farm that followed a campaign |
-| `follows[].seat` | `integer 1–4` | Seat number (1–4) within the session |
-| `follows[].seq` | `integer` | — |
-| `follows[].cell` | `string (pattern)` | Cell id: column letter and row number, e.g. 'C3' |
-| `follows[].from` | `1 \| 2 \| 3 \| 4 \| 5` | Water level, 1 (Parched) to 5 (Flooded) |
-| `follows[].to` | `1 \| 2 \| 3 \| 4 \| 5` | Water level, 1 (Parched) to 5 (Flooded) |
-| `purchases` | `array<object>` | Parcels bought this round |
-| `purchases[].seat` | `integer 1–4` | Seat number (1–4) within the session |
-| `purchases[].seq` | `integer` | — |
-| `purchases[].cells` | `array<string (pattern)>` | — |
-| `purchases[].converted` | `array<string (pattern)>` | Bought farms that turned into nature |
+| `records` | `object` | What each power's uses did, by power: rule (province rules set, from → to), well (what each well pumped and delivered), parcel (parcels bought), crop (crops advised and the farms that did well on them) |
+| `records.rule` | `array<object>` | — |
+| `records.rule[].seat` | `integer 1–4` | Seat number (1–4) within the session |
+| `records.rule[].seq` | `integer` | — |
+| `records.rule[].province` | `"NW" \| "NE" \| "SW" \| "SE"` | Province: NW, NE, SW or SE (a quarter of the map) |
+| `records.rule[].from` | `"drain" \| "hold" \| "letin"` | Water board rule: 'drain', 'hold' or 'letin' |
+| `records.rule[].to` | `"drain" \| "hold" \| "letin"` | Water board rule: 'drain', 'hold' or 'letin' |
+| `records.well` | `array<object>` | — |
+| `records.well[].seat` | `integer 1–4` | Seat number (1–4) within the session |
+| `records.well[].seq` | `integer` | — |
+| `records.well[].cell` | `string (pattern)` | Cell id: column letter and row number, e.g. 'C3' |
+| `records.well[].site` | `boolean` | The well is on a well site |
+| `records.well[].pumped` | `number` | Levels pumped out of the cells (shared levels count in part) |
+| `records.well[].delivered` | `number` | Water delivered: levels pumped × the yield (well site or not) |
+| `records.parcel` | `array<object>` | — |
+| `records.parcel[].seat` | `integer 1–4` | Seat number (1–4) within the session |
+| `records.parcel[].seq` | `integer` | — |
+| `records.parcel[].cells` | `array<string (pattern)>` | — |
+| `records.parcel[].converted` | `array<string (pattern)>` | Bought farms that turned into nature |
+| `records.crop` | `array<object>` | — |
+| `records.crop[].seat` | `integer 1–4` | Seat number (1–4) within the session |
+| `records.crop[].seq` | `integer` | — |
+| `records.crop[].block` | `string (pattern)` | 2 × 2 block, named by its corners, e.g. 'A1:B2' |
+| `records.crop[].crop` | `"wet" \| "dry"` | Farm advisory crop: 'wet' (does well one level higher) or 'dry' (one lower) |
+| `records.crop[].farms` | `array<string (pattern)>` | The block's farms, which took the crop |
+| `records.crop[].good` | `array<string (pattern)>` | Those that ended the round doing well on it |
+| `records.crop[].points` | `number` | Their yield: the advisory's points for this use |
 | `losses` | `array<string (pattern)>` | Nature lost for good this round |
 | `map` | `MapState` | The map after the round |
 | `bars` | `object` | The three bars of system health (0–100) |
 | `bars.groundwater` | `number` | Total water on the map as a share of the maximum (%) |
-| `bars.food` | `number` | Share of farms at a good water level, 2–3 (%) |
+| `bars.food` | `number` | Share of farms at a good water level: 2–3, or their crop's (%) |
 | `bars.nature` | `number` | Share of nature still alive (%) |
 | `health` | `number` | System health after the round: the lowest bar (%) |
 | `points` | `map<string, number>` | Private points earned this round, per power |
@@ -2392,27 +2393,29 @@ Every locked-in use of the round took effect at once, in the fixed order (parcel
         ]
       }
     ],
-    "ruleChanges": [
-      {
-        "seat": 1,
-        "seq": 88,
-        "province": "NW",
-        "from": "hold",
-        "to": "drain"
-      }
-    ],
-    "deliveries": [
-      {
-        "seat": 2,
-        "seq": 90,
-        "cell": "B2",
-        "site": true,
-        "pumped": 3,
-        "delivered": 9
-      }
-    ],
-    "follows": [],
-    "purchases": [],
+    "records": {
+      "rule": [
+        {
+          "seat": 1,
+          "seq": 88,
+          "province": "NW",
+          "from": "hold",
+          "to": "drain"
+        }
+      ],
+      "well": [
+        {
+          "seat": 2,
+          "seq": 90,
+          "cell": "B2",
+          "site": true,
+          "pumped": 3,
+          "delivered": 9
+        }
+      ],
+      "parcel": [],
+      "crop": []
+    },
     "losses": [
       "A2"
     ],
@@ -2576,7 +2579,7 @@ A stage ended: the collapse line is checked once (if health ended below it, ever
 | `condition` | `"practice" \| "aligned" \| "separated"` | Condition of a stage: 'practice', 'aligned' or 'separated' (never shown to players) |
 | `bars` | `object` | The three bars of system health (0–100) |
 | `bars.groundwater` | `number` | Total water on the map as a share of the maximum (%) |
-| `bars.food` | `number` | Share of farms at a good water level, 2–3 (%) |
+| `bars.food` | `number` | Share of farms at a good water level: 2–3, or their crop's (%) |
 | `bars.nature` | `number` | Share of nature still alive (%) |
 | `health` | `number` | System health at the end of the stage (%) |
 | `collapseLine` | `number` | The collapse line (%) |
@@ -3920,8 +3923,8 @@ Analysis-ready table of every proposal and every locked-in use, with the stage, 
 | `kind` | string | propose (a proposal) \| decide (a locked-in use) | event type |
 | `power` | string | Power of the use (Pa–Pd): for a proposal the one the proposer's layer fits, for a decision the seat's own | ProposalMade.power / seat's P |
 | `for_seat` | integer | Seat holding that power: to whom a proposal is aimed (= seat for a decision; empty if nobody held it) | ProposalMade.forSeat |
-| `region_id` | string | Target of the use, the same in every skin: NW \| C3 \| C3+C4 \| row 3 \| col C | payload.regionId |
-| `option` | string | Rule (drain \| hold \| letin) or advice (irrigate \| drain); empty for wells and parcels | payload.use |
+| `region_id` | string | Target of the use, the same in every skin: NW \| C3 \| C3+C4 \| A1:B2 (before 2026-12-02 also row 3 \| col C) | payload.regionId |
+| `option` | string | Rule (drain \| hold \| letin) or crop (wet \| dry; before 2026-12-02 a campaign's advice, irrigate \| drain); empty for wells and parcels | payload.use |
 | `region_name` | string | The use in the session's skin, e.g. 'Drain North-west', 'Buy C3 + C4' | payload.use + skin |
 | `use_json` | json | The use as recorded, e.g. {"power":"well","cell":"C3"} | payload.use |
 | `slot` | integer | Decisions: which of the seat's uses this round (1, 2, …) | DecisionMade.slot |
@@ -3980,7 +3983,8 @@ What every round did to the shared map: its weather, the standing rules after it
 | `rules_after` | json | Standing rule of every province after the round, e.g. {"NW":"drain",…} | RoundResolved.map.rules |
 | `uses` | integer | Uses locked in this round (all seats) | DecisionMade |
 | `losses` | string | Nature lost for good this round, space-separated cells | RoundResolved.losses |
-| `purchases` | string | Parcels bought this round, e.g. 'C3+C4 E5+E6' | RoundResolved.purchases |
+| `purchases` | string | Parcels bought this round, e.g. 'C3+C4 E5+E6' | RoundResolved.records.parcel |
+| `crops` | string | Crops advised this round, block and crop, e.g. 'A1:B2 wet C3:D4 dry' | RoundResolved.records.crop |
 | `groundwater` | number | Groundwater bar after the round (%) | RoundResolved.bars |
 | `food` | number | Farms bar after the round (%) | RoundResolved.bars |
 | `nature` | number | Nature bar after the round (%) | RoundResolved.bars |
@@ -4023,11 +4027,12 @@ The public map, cell by cell, at the start of every stage and after every round,
 | `water` | integer | Water level 1–5 | map |
 | `lost` | bool01 | 1 if nature was lost for good | map |
 | `bought` | bool01 | 1 if bought by the nature fund | map |
+| `crop` | string | Crop the farm advisory advised for the round: wet \| dry; empty = the usual crop | map |
 | `rule` | string | Standing rule of the cell's province | map.rules |
 | `ground` | string | Layer Ka: peat \| clay \| sand | board |
 | `well_site` | bool01 | Layer Kb: 1 if a well site | board |
 | `habitat` | integer | Layer Kc: habitat value 0–3 | board |
-| `trust` | string | Layer Kd: trust of the cell's 2 × 2 block, low \| medium \| high | board |
+| `yield` | integer | Layer Kd: crop yield of the cell's 2 × 2 block, 1–3 | board |
 
 #### `boards.json`
 

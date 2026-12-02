@@ -4,6 +4,18 @@ History of [ARCHITECTURE.md](../ARCHITECTURE.md). Newest first. How entries are 
 
 ## Unreleased
 
+### 2026-12-02 · (not yet committed) · Crop advice and crop yield
+
+- **Type:** Feature
+- **Change:** The game's mapping table, the glossary (powers, layers), the scenario files (`yields` instead of `trust`) and the tests now name the farm advisory's crop advice and its crop-yield layer (game design steps AR-47, AR-48); the rule set is `let-in` v2.
+- **Reason:** The farm advisory's power and layer changed.
+
+### 2026-12-02 · (not yet committed) · The roles folder
+
+- **Type:** Risk mitigation
+- **Change:** The `packages/shared/src/game/` row and *Changing the game's rules* describe `game/roles/` (one file per role: its numbers, use, resolution step, points and layer; the contract `role.ts`, the list `index.ts`), `numbers.ts`, `grid.ts` and the client's `roleLook.tsx`; a new or changed power is a role file, its skin names and its look, and nothing else in the harness.
+- **Reason:** The per-role rules were spread over many files; the document now says where they live, so a change is made in one place.
+
 ### 2026-12-02 · `140c717` · The play screen's new modules
 
 - **Type:** Risk mitigation

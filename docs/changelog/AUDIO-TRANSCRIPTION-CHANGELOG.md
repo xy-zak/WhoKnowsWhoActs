@@ -4,6 +4,12 @@ History of [AUDIO-TRANSCRIPTION.md](../AUDIO-TRANSCRIPTION.md). Newest first. Ho
 
 ## Unreleased
 
+### 2026-12-02 · (not yet committed) · The example seat holds crop yield
+
+- **Type:** Risk mitigation
+- **Change:** The example table of seats names the Kd layer *crop yield* instead of *trust*.
+- **Reason:** The layer was renamed with the farm advisory's new power (game design step AR-48).
+
 ### 2026-12-02 · `d8724ef` · The HTML transcript's font named
 
 - **Type:** Feature
