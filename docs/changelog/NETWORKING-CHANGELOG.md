@@ -2,6 +2,14 @@
 
 History of [NETWORKING.md](../NETWORKING.md). Newest first. How entries are written: [README.md](README.md).
 
+## Unreleased
+
+### 2026-12-02 · (not yet committed) · Takedown cards in Allo
+
+- **Type:** Feature
+- **Change:** The REST table says the takedown-card PDF is set in Allo, the app's font, instead of JetBrains Mono.
+- **Reason:** The printouts now use the app's one typeface.
+
 ### 2026-11-29 · `9557147` · Docs for the water game: architecture, runbook, aesthetics, data, networking, transcription and README; change logs
 
 - **Type:** Feature

@@ -469,7 +469,7 @@ Used by the dashboard's data pages and by scripts. **Localhost-only** (except `/
 | `POST` | `/api/sessions/:id/anonymise` | Write an anonymised export to `exports/` |
 | `GET` | `/api/sessions/:id/print/keysheet` | Printable key sheet (seat → code, blank name column). 400 for a simulated session. |
 | `GET` | `/api/sessions/:id/cards` | Seats that have a takedown card. 400 for a simulated session. |
-| `GET` | `/api/sessions/:id/cards/:seat` | One takedown card as a PDF (A6, JetBrains Mono), downloaded as `takedown-card-<session>-seat<n>.pdf` |
+| `GET` | `/api/sessions/:id/cards/:seat` | One takedown card as a PDF (A6, in Allo, the app's font), downloaded as `takedown-card-<session>-seat<n>.pdf` |
 | `POST` | `/api/sessions/:id/delete` | Delete the entire session. Body `{ "confirm": "<session id>", "deleteExports"?: true }`. Refused (409) while it is running, and while a speaker attribution of it is queued or running or an audio export of it is being written. |
 | `GET` | `/api/session-deletions` | Session-deletion registers of both databases (`players` per entry) |
 | `GET` | `/api/participants/:code` | Look up a participant code (typos tolerated): sessions and row counts, exports containing it, earlier erasures |

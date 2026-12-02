@@ -184,8 +184,8 @@ describe("GDPR tooling", () => {
     const sheet = (await srv.api("GET", `/api/sessions/${sessionId}/print/keysheet`)).text;
     for (const c of codes) expect(sheet).toContain(c);
     expect(sheet).toContain("CONFIDENTIAL");
-    expect(sheet).toContain('font-family: "JetBrains Mono"');
-    expect(sheet).toContain("data:font/woff2;base64,"); // font embedded: works offline and from a blob: URL
+    expect(sheet).toContain('font-family: "Allo"');
+    expect(sheet).toContain("data:font/ttf;base64,"); // font embedded: works offline and from a blob: URL
 
     const list = (await srv.api("GET", `/api/sessions/${sessionId}/cards`)).json;
     expect(list.seats).toEqual([1, 2, 3, 4]);
@@ -196,7 +196,7 @@ describe("GDPR tooling", () => {
       expect(res.headers.get("content-disposition")).toContain(`seat${seat}.pdf`);
       const pdf = Buffer.from(await res.arrayBuffer());
       expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
-      expect(pdf.includes(Buffer.from("JetBrainsMono"))).toBe(true); // the app font is embedded
+      expect(pdf.includes(Buffer.from("Allo-SemiBold"))).toBe(true); // the app font is embedded
     }
     expect((await srv.api("GET", `/api/sessions/${sessionId}/cards/9`)).status).toBe(404);
   });

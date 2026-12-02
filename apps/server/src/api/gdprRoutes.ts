@@ -50,7 +50,7 @@ export function registerGdprApi(app: FastifyInstance, ctx: AppContext, sessionGu
     return { seats: cardSeats(store, req.params.id) };
   });
 
-  /** One takedown card as a PDF (A6, JetBrains Mono). */
+  /** One takedown card as a PDF (A6, in Allo). */
   app.get<{ Params: { id: string; seat: string } }>("/api/sessions/:id/cards/:seat", async (req, reply) => {
     participantSession(req.params.id);
     const seat = Number(req.params.seat);
