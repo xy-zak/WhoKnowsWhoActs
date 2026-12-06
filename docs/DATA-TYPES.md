@@ -37,14 +37,14 @@ Related documents: [DATA-MANAGEMENT.md](DATA-MANAGEMENT.md) (why the data is col
 
 | Record kind | Stored in | Triggered by | Typical volume per session | Data class |
 | --- | --- | --- | --- | --- |
-| Game events: actions (`UsePlanned`, `ProposalMade`, `DecisionMade`, `SeatLockedIn`, `IntentRejected`) | `events` | Player plans a use, proposes or locks in; the time limit or the facilitator locks in a seat that has not | ≈ 170–280 (4 seats × 7 rounds × a few plans, 2 locked-in uses and 1 lock-in, plus proposals) + rejections | pseudonymous |
-| Game events: session flow (`SessionCreated`, `StageStarted`, `RoundStarted`, `RoundResolved`, `RoundCompleted`, `StageCompleted`, `GameCompleted`, …) | `events` | Facilitator or system | ≈ 30–40 (3 stages, 7 rounds); `RoundResolved` is the largest payload: the whole map after the round and every change to it | non-personal |
+| Game events: actions (`UsePlanned`, `ProposalMade`, `DecisionMade`, `SeatLockedIn`, `IntentRejected`) | `events` | Player proposes (Part A of a separated round), plans a use or locks in (Part B); the time limit or the facilitator locks in a seat that has not | ≈ 170–280 (4 seats × 14 rounds × a few plans, 1 locked-in use and 1 lock-in, plus 4 proposals per separated round and their replacements) + rejections | pseudonymous |
+| Game events: session flow (`SessionCreated`, `StageStarted`, `RoundStarted`, `RoundPartChanged`, `RoundResolved`, `RoundCompleted`, `StageCompleted`, `GameCompleted`, …) | `events` | Facilitator or system | ≈ 50–70 (4 stages, 14 rounds, a `RoundPartChanged` per separated round); `RoundResolved` is the largest payload: the whole map after the round and every change to it | non-personal |
 | Seat and label records (`SeatBound`, `SeatUnbound`, `LabelsAssigned`) | `events` | Facilitator in the lobby; the server again at the start of every stage (`LabelsAssigned`) | ≈ 8–12 | pseudonymous |
 | Consent records (`ConsentRecorded`) | `events` | Player submits the consent screen | 4 | pseudonymous · sensitive |
 | Demographics records (`DemographicsSubmitted`) | `events` (payload redacted in `events.csv` and the live log) | Player submits the questionnaire | 4 | pseudonymous · sensitive |
 | Briefing acknowledgements | `events` | Player confirms the briefing | 4 | pseudonymous |
 | Connection events (`PlayerConnected`, `PlayerDisconnected`) | `events` | Browser connects/disconnects | ≈ 4 + reconnects | pseudonymous |
-| Facilitator / audit events (`SessionNote`, `FacilitatorBroadcast`, `ActionRevoked`, `SeatUnlocked`, `GamePaused`, `GameResumed`, `ParticipantWithdrawn`, `SessionClosed`, `SessionAborted`) | `events` | Facilitator (or system on disconnect/erasure) | 0–20 | mostly non-personal |
+| Facilitator / audit events (`SessionNote`, `FacilitatorBroadcast`, `ActionRevoked` (also a player's replaced proposal), `SeatUnlocked`, `GamePaused`, `GameResumed`, `ParticipantWithdrawn`, `SessionClosed`, `SessionAborted`) | `events` | Facilitator (or system on disconnect/erasure) | 0–20 | mostly non-personal |
 | UI telemetry (hover, inspect, pan/zoom, tool, confirm, focus, visibility, idle, screen) | `telemetry` | Player's interface use, **after consent only** | hundreds to a few thousand | pseudonymous |
 | Delivery acks and clock sync (`state_received`, `clock_sync`) | `telemetry` | Every state push / every 60 s | hundreds | pseudonymous / non-personal |
 | Microphone audio (sessions that record it): raw 16 kHz mono PCM, 5 s chunks | Encrypted `.wka` files in `data/audio/<sessionId>/`; track and chunk rows in `audio_tracks`, `audio_chunks` | Player's browser while the seat should record | about 115 MB per seat per hour | **voice** (identifying) |
@@ -225,7 +225,7 @@ Columns shared by every event row:
 | --- | --- | --- | --- |
 | `session_id` | `sessionId` | `string` | Session id, e.g. S-20261116-7KQ2 |
 | `seq` | `seq` | `integer ≥ 1` | Position in the session's event log (1, 2, 3, …; gaps only after erasure) |
-| `type` | `type` | `"SessionCreated" \| "SessionNote" \| "SeatBound" \| "SeatUnbound" \| "AgentBound" \| "LabelsAssigned" \| "OnboardingStarted" \| "ConsentRecorded" \| "MicCheckCompleted" \| "MicCheckSkipped" \| "DemographicsSubmitted" \| "BriefingAcknowledged" \| "PlayerConnected" \| "PlayerDisconnected" \| "AudioTrackStarted" \| "AudioTrackStopped" \| "CalibrationRequested" \| "CalibrationReady" \| "CalibrationStarted" \| "CalibrationTurn" \| "CalibrationCompleted" \| "CalibrationChecked" \| "CalibrationSkipped" \| "StageStarted" \| "RoundStarted" \| "UsePlanned" \| "ProposalMade" \| "DecisionMade" \| "SeatLockedIn" \| "SeatUnlocked" \| "IntentRejected" \| "ActionRevoked" \| "RoundResolved" \| "RoundCompleted" \| "StageCompleted" \| "GamePaused" \| "GameResumed" \| "RecordingPaused" \| "RecordingResumed" \| "FacilitatorBroadcast" \| "ParticipantWithdrawn" \| "GameCompleted" \| "SessionClosed" \| "SessionAborted"` | Event type |
+| `type` | `type` | `"SessionCreated" \| "SessionNote" \| "SeatBound" \| "SeatUnbound" \| "AgentBound" \| "LabelsAssigned" \| "OnboardingStarted" \| "ConsentRecorded" \| "MicCheckCompleted" \| "MicCheckSkipped" \| "DemographicsSubmitted" \| "BriefingAcknowledged" \| "PlayerConnected" \| "PlayerDisconnected" \| "AudioTrackStarted" \| "AudioTrackStopped" \| "CalibrationRequested" \| "CalibrationReady" \| "CalibrationStarted" \| "CalibrationTurn" \| "CalibrationCompleted" \| "CalibrationChecked" \| "CalibrationSkipped" \| "StageStarted" \| "RoundStarted" \| "RoundPartChanged" \| "UsePlanned" \| "ProposalMade" \| "DecisionMade" \| "SeatLockedIn" \| "SeatUnlocked" \| "IntentRejected" \| "ActionRevoked" \| "RoundResolved" \| "RoundCompleted" \| "StageCompleted" \| "GamePaused" \| "GameResumed" \| "RecordingPaused" \| "RecordingResumed" \| "FacilitatorBroadcast" \| "ParticipantWithdrawn" \| "GameCompleted" \| "SessionClosed" \| "SessionAborted"` | Event type |
 | `actor_kind` | `actorKind` | `"player" \| "facilitator" \| "system"` | Who caused the event |
 | `seat` | `seat` | `integer 1–4 \| null` | Seat the event is about/caused by (null for session-level events) |
 | `participant_code` | `participantCode` | `string \| null` | Pseudonymous participant code of that seat — the ONLY place codes are stored |
@@ -268,18 +268,19 @@ Columns shared by every event row:
 | [`CalibrationCompleted`](#calibrationcompleted) | Every calibration turn has run; the turn windows are used to measure the leakage between microphones. | system | yes | non-personal | 0–1 per calibration |
 | [`CalibrationChecked`](#calibrationchecked) | Quick quality check of the calibration: per seat, how much louder its own voice was on its own microphone than on the loudest other one. | system | yes | pseudonymous | 1 per CalibrationCompleted |
 | [`CalibrationSkipped`](#calibrationskipped) | The facilitator skipped (or cancelled) the calibration; speaker attribution then assumes a conservative default leakage between microphones. Logged by the server with `cancelled: true` when it had to stop a running calibration itself (recording paused, server restart): the calibration is then back to not done and has to be run (or skipped) again. | facilitator, system | yes | non-personal | 0–1 per session (audio sessions only), plus 1 per cancelled run |
-| [`StageStarted`](#stagestarted) | A stage began (the practice, Setup 1 or Setup 2): a fresh map from its board, with its condition and pairing. The players see only the stage's name, never its condition. | system | yes | non-personal | 1 per stage (3 per session with the practice on) |
-| [`RoundStarted`](#roundstarted) | A round began, with the weather forecast for the start of the next round shown to everyone: players may now talk, propose and plan their uses. | facilitator, system | yes | non-personal | roundCount per session (default 7: 1 practice + 2 × 3) |
-| [`UsePlanned`](#useplanned) | A player planned (or cleared) one of their uses this round. Plans can change freely until the player locks in; only the player and the facilitator see them. | player | yes | pseudonymous | a few per seat per round |
-| [`ProposalMade`](#proposalmade) | A player proposed a use of the power their knowledge layer fits (their own power when aligned, another seat's when separated). Shown to everyone at once; changes nothing. | player | yes | pseudonymous | unlimited by default (quota.propose) |
+| [`StageStarted`](#stagestarted) | A stage began (a practice, Setup 1 or Setup 2): a fresh map from its board, with its condition and pairing. The players see only the stage's name, never its condition. | system | yes | non-personal | 1 per stage (4 per session with the practices on) |
+| [`RoundStarted`](#roundstarted) | A round began, with the weather forecast for the start of the next round (empty except in setup rounds 2 and 4) and the part it opens in: Part A (propose: every seat proposes one use) when separated, Part B (act: plan and lock in) when aligned. Players may talk throughout. Only the seat holding the ground-types layer (Ka) is shown the forecast. | facilitator, system | yes | non-personal | roundCount per session (default 14: 2 practices + 2 × 6) |
+| [`RoundPartChanged`](#roundpartchanged) | A round moved from Part A (propose) to Part B (act): proposals are now closed, and every seat plans its own use and locks in. The round's clock runs on (one time limit covers both parts). | system, facilitator | yes | non-personal | ≤ 1 per round, only in rounds that open in Part A (separated) |
+| [`UsePlanned`](#useplanned) | A player planned (or cleared) one of their uses this round, in Part B (act). Plans can change freely until the player locks in; only the player and the facilitator see them. | player | yes | pseudonymous | a few per seat per round |
+| [`ProposalMade`](#proposalmade) | A player proposed a use of the power their knowledge layer fits (another seat's power: proposals are made in Part A of a separated round). Shown to everyone at once; changes nothing. A seat holds one live proposal: a new one replaces its earlier one (ActionRevoked by = replaced, logged just before). | player | yes | pseudonymous | 1 live per seat per separated round (Part A; a replaced one is revoked); none in aligned rounds |
 | [`DecisionMade`](#decisionmade) | One use of a player's own power, locked in. It takes effect when the round resolves (RoundResolved), together with every other seat's uses. | player, system, facilitator | yes | pseudonymous | ≤ quota.decide × seats × rounds (default 2 × 4 × 7 = 56) |
 | [`SeatLockedIn`](#seatlockedin) | A seat locked in its uses for this round (after its DecisionMade events; an empty slot is a pass). Everyone sees that the seat has locked in, not what it chose. | player, system, facilitator | yes | pseudonymous | 1 per seat per round |
 | [`SeatUnlocked`](#seatunlocked) | The facilitator unlocked a seat before the round resolved (e.g. a misclick): its locked-in uses are undone and it can plan and lock in again. The original events are kept. | facilitator | yes | pseudonymous | rare |
 | [`IntentRejected`](#intentrejected) | A player's propose / plan / lock-in attempt was refused. | player | no | pseudonymous | rare |
-| [`ActionRevoked`](#actionrevoked) | Facilitator withdrew a proposal (e.g. misclick). The original event is kept. | facilitator | yes | pseudonymous | rare |
-| [`RoundResolved`](#roundresolved) | Every locked-in use of the round took effect at once, in the fixed order (parcels, weather, province rules, crops, wells, loss). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again. | system | yes | non-personal | 1 per round |
+| [`ActionRevoked`](#actionrevoked) | A proposal was withdrawn: the facilitator revoked it (e.g. misclick), or the player replaced it with a new one in Part A (one live proposal per seat). The original event is kept. | facilitator, player | yes | pseudonymous | rare |
+| [`RoundResolved`](#roundresolved) | Every locked-in use of the round took effect at once, in the fixed order (block uses, province uses, wells, the drying of untended provinces, loss, weather). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again. | system | yes | non-personal | 1 per round |
 | [`RoundCompleted`](#roundcompleted) | A round ended (right after it resolved, unless the facilitator ended the game first). | system, facilitator | yes | non-personal | roundCount per session |
-| [`StageCompleted`](#stagecompleted) | A stage ended: the collapse line is checked once (if health ended below it, everyone lost this setup) and every private score is revealed to all players. | system | yes | non-personal | 1 per stage |
+| [`StageCompleted`](#stagecompleted) | A stage ended: for a setup the collapse line is checked once (if health ended below it, everyone lost this setup); for a practice nothing is checked. Every private score of the stage is revealed to all players. | system | yes | non-personal | 1 per stage |
 | [`GamePaused`](#gamepaused) | The game was paused; actions are refused until resumed. | facilitator, system | yes | non-personal | 0–n |
 | [`GameResumed`](#gameresumed) | The game was resumed after a pause. | facilitator | yes | non-personal | 0–n |
 | [`RecordingPaused`](#recordingpaused) | The facilitator paused audio recording for every seat (players cannot mute themselves). The game itself goes on. | facilitator | yes | non-personal | 0–n (audio sessions only) |
@@ -369,16 +370,16 @@ A new session was created with a scenario and configuration.
         "order": "aligned-first",
         "separatedPairing": 1,
         "boardOrder": "a-b",
-        "roundsPerCondition": 3,
+        "roundsPerCondition": 6,
         "skin": "water"
       },
       "defaultRound": {
         "rule": "quota",
         "quota": {
-          "propose": null,
-          "decide": 2
+          "propose": 1,
+          "decide": 1
         },
-        "timeLimitSec": 240
+        "timeLimitSec": 120
       },
       "roundOverrides": {},
       "roundAdvance": "facilitator",
@@ -398,6 +399,7 @@ A new session was created with a scenario and configuration.
         "showActorToPlayers": true,
         "showOwnLabels": true,
         "showOtherLabelsToPlayers": false,
+        "showLayerHolder": true,
         "showOthersProgress": true
       },
       "tags": []
@@ -533,7 +535,7 @@ A new session was created with a scenario and configuration.
       "powers": {
         "Pa": {
           "name": "Water board",
-          "action": "Set a province rule",
+          "action": "Drain, wet or shelter a province",
           "description": "…"
         },
         "Pb": {
@@ -543,12 +545,12 @@ A new session was created with a scenario and configuration.
         },
         "Pc": {
           "name": "Nature fund",
-          "action": "Buy a parcel",
+          "action": "Protect a block",
           "description": "…"
         },
         "Pd": {
           "name": "Farm advisory",
-          "action": "Advise a crop",
+          "action": "Farm a block intensely",
           "description": "…"
         }
       },
@@ -590,12 +592,8 @@ A new session was created with a scenario and configuration.
       },
       "rules": {
         "drain": "Drain",
-        "hold": "Hold",
-        "letin": "Let in"
-      },
-      "crops": {
-        "wet": "Wet crop",
-        "dry": "Dry crop"
+        "wet": "Wet",
+        "shelter": "Shelter"
       },
       "ground": {
         "peat": "Peat",
@@ -616,13 +614,13 @@ A new session was created with a scenario and configuration.
       "terms": {
         "well": "well",
         "wellSite": "well site",
-        "buy": "buy",
-        "parcel": "parcel",
+        "protect": "protect",
+        "intensive": "farm intensely",
         "block": "block",
         "water": "water",
         "points": "points",
         "lost": "lost",
-        "bought": "bought",
+        "untended": "untended",
         "wetter": "wetter",
         "drier": "drier",
         "collapse": "collapse line"
@@ -862,7 +860,7 @@ Power (P), knowledge layer (K) and map view were (re)assigned to seats, with the
 | `pairing` | `object` | K–P pairing used for this label assignment |
 | `pairing.mode` | `"aligned" \| "dissociated"` | aligned (Ka–Pa …) or fully dissociated |
 | `pairing.id` | `integer 1–6 \| null` | Number (1–6) of the fully dissociative pairing in the pairing table; null when aligned |
-| `stage` | `"practice" \| "setup1" \| "setup2"` | The stage this assignment is for (method 'condition') |
+| `stage` | `"practice" \| "setup1" \| "practice2" \| "setup2"` | The stage this assignment is for (method 'condition') |
 
 <details><summary>Example row</summary>
 
@@ -1754,7 +1752,7 @@ The facilitator skipped (or cancelled) the calibration; speaker attribution then
 
 ### `StageStarted`
 
-A stage began (the practice, Setup 1 or Setup 2): a fresh map from its board, with its condition and pairing. The players see only the stage's name, never its condition.
+A stage began (a practice, Setup 1 or Setup 2): a fresh map from its board, with its condition and pairing. The players see only the stage's name, never its condition.
 
 |  |  |
 | --- | --- |
@@ -1763,14 +1761,14 @@ A stage began (the practice, Setup 1 or Setup 2): a fresh map from its board, wi
 | **Changes game state** | yes |
 | **Visible to** | Everyone (players see the stage's name and the new map) |
 | **Data class** | non-personal |
-| **Typical frequency** | 1 per stage (3 per session with the practice on) |
+| **Typical frequency** | 1 per stage (4 per session with the practices on) |
 
 **Payload**
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `stage` | `"practice" \| "setup1" \| "setup2"` | Part of the session: 'practice', 'setup1' or 'setup2' |
-| `condition` | `"practice" \| "aligned" \| "separated"` | Condition of a stage: 'practice', 'aligned' or 'separated' (never shown to players) |
+| `stage` | `"practice" \| "setup1" \| "practice2" \| "setup2"` | Part of the session: 'practice', 'setup1', 'practice2' or 'setup2' |
+| `condition` | `"practice" \| "aligned" \| "separated"` | Condition of a stage: 'aligned' or 'separated' (never shown to players); a practice has the condition of the setup it precedes ('practice' only in sessions recorded before that rule) |
 | `board` | `"practice" \| "a" \| "b"` | Which of the scenario's boards this stage is played on |
 | `boardId` | `string` | Id of that board file |
 | `pairing` | `object` | K–P pairing used for this label assignment |
@@ -1813,7 +1811,7 @@ A stage began (the practice, Setup 1 or Setup 2): a fresh map from its board, wi
 
 ### `RoundStarted`
 
-A round began, with the weather forecast for the start of the next round shown to everyone: players may now talk, propose and plan their uses.
+A round began, with the weather forecast for the start of the next round (empty except in setup rounds 2 and 4) and the part it opens in: Part A (propose: every seat proposes one use) when separated, Part B (act: plan and lock in) when aligned. Players may talk throughout. Only the seat holding the ground-types layer (Ka) is shown the forecast.
 
 |  |  |
 | --- | --- |
@@ -1822,25 +1820,26 @@ A round began, with the weather forecast for the start of the next round shown t
 | **Changes game state** | yes |
 | **Visible to** | Everyone |
 | **Data class** | non-personal |
-| **Typical frequency** | roundCount per session (default 7: 1 practice + 2 × 3) |
+| **Typical frequency** | roundCount per session (default 14: 2 practices + 2 × 6) |
 
 **Payload**
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `round` | `integer ≥ 1` | Round number in the session (1-based) |
-| `stage` | `"practice" \| "setup1" \| "setup2"` | Part of the session: 'practice', 'setup1' or 'setup2' |
+| `stage` | `"practice" \| "setup1" \| "practice2" \| "setup2"` | Part of the session: 'practice', 'setup1', 'practice2' or 'setup2' |
 | `stageRound` | `integer ≥ 1` | Round number within the stage (1-based) |
 | `spec` | `object` | Effective round definition |
 | `spec.rule` | `"quota" \| "manual"` | Round-completion rule: 'quota' = the round resolves as soon as every active player has locked in; 'manual' = only the facilitator (or the time limit) ends the round |
 | `spec.quota` | `object` | Per-player quotas for the round |
-| `spec.quota.propose` | `integer ≥ 0 \| null` | Max proposals per player in this round (null = unlimited) |
-| `spec.quota.decide` | `integer ≥ 0 \| null` | Uses of their own power each player plans and locks in this round (1–5; the water game uses 2) |
-| `spec.timeLimitSec` | `integer > 0 \| null` | Time limit in seconds (null = none). When it runs out, every seat that has not locked in is locked in with what it planned, and the round resolves |
-| `weather` | `object` | The weather forecast for the start of the next round (drawn from the board's seed, shown while the players act; it acts at the end of this round's resolution; empty in a stage's last round) |
+| `spec.quota.propose` | `integer ≥ 0 \| null` | Not a setting any more (ignored): in Part A of a separated round every player holds exactly 1 live proposal, and a new one replaces it; aligned rounds have no proposals. Kept so older configs (null = unlimited) still read |
+| `spec.quota.decide` | `integer ≥ 0 \| null` | Uses of their own power each player plans and locks in this round (1–5; the water game uses 1) |
+| `spec.timeLimitSec` | `integer > 0 \| null` | Time limit in seconds (null = none), one clock for the whole round (Part A propose + Part B act). When it runs out, every seat that has not locked in is locked in with what it planned (in Part A: nothing, so every use is a pass), and the round resolves |
+| `weather` | `object` | The weather forecast for the start of the next round (drawn from the board's seed, shown to the Ka holder while the players act; it acts at the end of this round's resolution, so it hits at the start of setup rounds 3 and 5; empty in every other round and in practice rounds) |
 | `weather.wetter` | `array<string (pattern)>` | Cells that get wetter (+1) at the start of the next round |
 | `weather.drier` | `array<string (pattern)>` | Cells that get drier (−1) at the start of the next round |
 | `startedBy` | `"facilitator" \| "auto"` | Started by the facilitator, or automatically (roundAdvance = auto) |
+| `part` | `"propose" \| "act"` | The part the round opens in: 'propose' (Part A: every seat proposes one use, no plans or lock-in) when some seat's layer fits another seat's power (separated); 'act' (Part B: plan and lock in, proposals closed) when every seat's layer fits its own power (aligned). Absent in older logs = 'act' |
 
 <details><summary>Example row</summary>
 
@@ -1864,10 +1863,10 @@ A round began, with the weather forecast for the start of the next round shown t
     "spec": {
       "rule": "quota",
       "quota": {
-        "propose": null,
-        "decide": 2
+        "propose": 1,
+        "decide": 1
       },
-      "timeLimitSec": 240
+      "timeLimitSec": 120
     },
     "weather": {
       "wetter": [
@@ -1879,7 +1878,60 @@ A round began, with the weather forecast for the start of the next round shown t
         "F6"
       ]
     },
-    "startedBy": "facilitator"
+    "startedBy": "facilitator",
+    "part": "propose"
+  }
+}
+```
+
+</details>
+
+### `RoundPartChanged`
+
+A round moved from Part A (propose) to Part B (act): proposals are now closed, and every seat plans its own use and locks in. The round's clock runs on (one time limit covers both parts).
+
+|  |  |
+| --- | --- |
+| **Trigger** | Server, the moment every active seat (bound, not withdrawn; disconnected seats count) has a live proposal this round; or the facilitator's 'Move to Part B' (round:act). |
+| **Caused by** | system, facilitator |
+| **Changes game state** | yes |
+| **Visible to** | Everyone |
+| **Data class** | non-personal |
+| **Typical frequency** | ≤ 1 per round, only in rounds that open in Part A (separated) |
+
+**Payload**
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `round` | `integer ≥ 1` | Round whose part changed |
+| `part` | `"act"` | The part the round moved to (always 'act': Part B) |
+| `reason` | `"all_proposed" \| "facilitator"` | Every active seat had proposed, or the facilitator moved the round on |
+| `note` | `string (≤ 200 chars) \| null` | The facilitator's reason (free text, no personal data); null when every seat proposed |
+| `waitingFor` | `array<integer 1–4>` | Seats that had no live proposal yet when the round moved on (empty when every seat proposed) |
+| `msSinceRoundStart` | `number ≥ 0` | Active (un-paused) server time since the round started: how long Part A took (milliseconds) |
+
+<details><summary>Example row</summary>
+
+```json
+{
+  "sessionId": "S-20261116-7KQ2",
+  "seq": 42,
+  "type": "RoundPartChanged",
+  "actorKind": "system",
+  "seat": null,
+  "participantCode": null,
+  "round": 2,
+  "serverTs": 1794826000000.512,
+  "serverWall": "2026-11-16T10:46:40.000Z",
+  "clientTs": null,
+  "clientSeq": null,
+  "payload": {
+    "round": 2,
+    "part": "act",
+    "reason": "all_proposed",
+    "note": null,
+    "waitingFor": [],
+    "msSinceRoundStart": 48210
   }
 }
 ```
@@ -1888,7 +1940,7 @@ A round began, with the weather forecast for the start of the next round shown t
 
 ### `UsePlanned`
 
-A player planned (or cleared) one of their uses this round. Plans can change freely until the player locks in; only the player and the facilitator see them.
+A player planned (or cleared) one of their uses this round, in Part B (act). Plans can change freely until the player locks in; only the player and the facilitator see them.
 
 |  |  |
 | --- | --- |
@@ -1940,27 +1992,27 @@ A player planned (or cleared) one of their uses this round. Plans can change fre
 
 ### `ProposalMade`
 
-A player proposed a use of the power their knowledge layer fits (their own power when aligned, another seat's when separated). Shown to everyone at once; changes nothing.
+A player proposed a use of the power their knowledge layer fits (another seat's power: proposals are made in Part A of a separated round). Shown to everyone at once; changes nothing. A seat holds one live proposal: a new one replaces its earlier one (ActionRevoked by = replaced, logged just before).
 
 |  |  |
 | --- | --- |
-| **Trigger** | Player picks a use with the propose tool and confirms; the server accepts it. |
+| **Trigger** | Player picks a use with the propose tool and confirms in Part A (propose); the server accepts it. The last seat's proposal moves the round to Part B (RoundPartChanged). |
 | **Caused by** | player |
 | **Changes game state** | yes |
 | **Visible to** | Everyone (proposer visible to players if showActorToPlayers) |
 | **Data class** | pseudonymous |
-| **Typical frequency** | unlimited by default (quota.propose) |
+| **Typical frequency** | 1 live per seat per separated round (Part A; a replaced one is revoked); none in aligned rounds |
 
 **Payload**
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `regionId` | `string` | Target of the use, the same in every skin: a province ('NW'), a cell ('C3'), a parcel ('C3+C4') or a line ('row 3', 'col C') |
-| `use` | `Use` | One use of a power: rule (water board), well (water company), parcel (nature fund) or crop (farm advisory) |
+| `regionId` | `string` | Target of the use, the same in every skin: a province ('NW'), a cell ('C3') or a 2 × 2 block ('A1:B2') |
+| `use` | `Use` | One use of a power: rule (water board), well (water company), protect (nature fund) or intensive (farm advisory) |
 | `power` | `"Pa" \| "Pb" \| "Pc" \| "Pd"` | The power proposed: the one the proposer's layer fits |
 | `forSeat` | `integer 1–4 \| null` | The seat holding that power, to whom the proposal is aimed (null if nobody holds it) |
-| `quotaUsed` | `integer ≥ 1` | Proposals this seat has made this round, including this one |
-| `quotaLimit` | `integer \| null` | Proposal quota this round (null = unlimited) |
+| `quotaUsed` | `integer ≥ 1` | Proposals this seat has made this round, including this one and any it replaced or the facilitator revoked (older logs: live ones only) |
+| `quotaLimit` | `integer \| null` | Live proposals a seat may hold this round: 1 (older logs: the proposal quota, null = unlimited) |
 | `priorProposals` | `array<integer 1–4>` | Seats that had already proposed this same use this round |
 | `msSinceRoundStart` | `number ≥ 0` | Active (un-paused) server time since the round started (milliseconds) |
 
@@ -1989,7 +2041,7 @@ A player proposed a use of the power their knowledge layer fits (their own power
     "power": "Pa",
     "forSeat": 1,
     "quotaUsed": 2,
-    "quotaLimit": null,
+    "quotaLimit": 1,
     "priorProposals": [
       3
     ],
@@ -2017,8 +2069,8 @@ One use of a player's own power, locked in. It takes effect when the round resol
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `regionId` | `string` | Target of the use, the same in every skin: a province ('NW'), a cell ('C3'), a parcel ('C3+C4') or a line ('row 3', 'col C') |
-| `use` | `Use` | One use of a power: rule (water board), well (water company), parcel (nature fund) or crop (farm advisory) |
+| `regionId` | `string` | Target of the use, the same in every skin: a province ('NW'), a cell ('C3') or a 2 × 2 block ('A1:B2') |
+| `use` | `Use` | One use of a power: rule (water board), well (water company), protect (nature fund) or intensive (farm advisory) |
 | `slot` | `integer 1–5` | Which of the seat's uses this round (1, 2, …) |
 | `quotaUsed` | `integer ≥ 1` | Uses this seat has locked in this round, including this one |
 | `quotaLimit` | `integer \| null` | Uses per seat this round |
@@ -2165,7 +2217,7 @@ A player's propose / plan / lock-in attempt was refused.
 
 |  |  |
 | --- | --- |
-| **Trigger** | Server validation fails (not active, paused, already locked in, quota used up, a target off the map, a use the rules do not allow, …). |
+| **Trigger** | Server validation fails (not active, paused, already locked in, the wrong part of the round, a target off the map, a use the rules do not allow, …). |
 | **Caused by** | player |
 | **Changes game state** | no |
 | **Visible to** | Facilitator; the acting player gets an error message |
@@ -2178,7 +2230,7 @@ A player's propose / plan / lock-in attempt was refused.
 | --- | --- | --- |
 | `kind` | `"propose" \| "plan" \| "lock"` | What the player tried: propose, plan a use, or lock in |
 | `regionId` | `string` | Target of the use the player tried ('' for a lock-in) |
-| `reason` | `"round_not_active" \| "paused" \| "seat_inactive" \| "unknown_region" \| "quota_exhausted" \| "rule" \| "locked"` | Machine-readable rejection reason |
+| `reason` | `"round_not_active" \| "paused" \| "seat_inactive" \| "unknown_region" \| "quota_exhausted" \| "rule" \| "locked" \| "proposals_closed" \| "propose_first"` | Machine-readable rejection reason ('proposals_closed': a proposal in Part B (act); 'propose_first': a plan or lock-in in Part A (propose)) |
 | `detail` | `string` | Human-readable explanation |
 
 <details><summary>Example row</summary>
@@ -2200,7 +2252,7 @@ A player's propose / plan / lock-in attempt was refused.
     "kind": "plan",
     "regionId": "C3+D4",
     "reason": "rule",
-    "detail": "A parcel is two cells side by side"
+    "detail": "That block is not on the map"
   }
 }
 ```
@@ -2209,12 +2261,12 @@ A player's propose / plan / lock-in attempt was refused.
 
 ### `ActionRevoked`
 
-Facilitator withdrew a proposal (e.g. misclick). The original event is kept.
+A proposal was withdrawn: the facilitator revoked it (e.g. misclick), or the player replaced it with a new one in Part A (one live proposal per seat). The original event is kept.
 
 |  |  |
 | --- | --- |
-| **Trigger** | Facilitator clicks 'Revoke' on a proposal during the active round. |
-| **Caused by** | facilitator |
+| **Trigger** | Facilitator clicks 'Revoke' on a proposal during the active round; or the player proposes again in Part A (logged right before the new ProposalMade). |
+| **Caused by** | facilitator, player |
 | **Changes game state** | yes |
 | **Visible to** | Everyone (the proposal disappears from the map) |
 | **Data class** | pseudonymous |
@@ -2228,7 +2280,8 @@ Facilitator withdrew a proposal (e.g. misclick). The original event is kept.
 | `targetType` | `"ProposalMade"` | Type of the revoked event |
 | `targetSeat` | `integer 1–4` | Seat whose proposal was revoked |
 | `regionId` | `string` | Target of the revoked proposal |
-| `reason` | `string (≤ 200 chars)` | Facilitator's reason (free text, no personal data) |
+| `reason` | `string (≤ 200 chars)` | Facilitator's reason (free text, no personal data); 'replaced' when by = replaced |
+| `by` | `"facilitator" \| "replaced"` | Revoked by the facilitator, or replaced by the seat's new proposal in Part A (absent in older logs = facilitator) |
 
 <details><summary>Example row</summary>
 
@@ -2243,14 +2296,15 @@ Facilitator withdrew a proposal (e.g. misclick). The original event is kept.
   "round": 1,
   "serverTs": 1794826000000.512,
   "serverWall": "2026-11-16T10:46:40.000Z",
-  "clientTs": null,
+  "clientTs": 1794825999995.8,
   "clientSeq": null,
   "payload": {
     "targetSeq": 57,
     "targetType": "ProposalMade",
     "targetSeat": 4,
     "regionId": "row 3",
-    "reason": "misclick"
+    "reason": "misclick",
+    "by": "facilitator"
   }
 }
 ```
@@ -2259,7 +2313,7 @@ Facilitator withdrew a proposal (e.g. misclick). The original event is kept.
 
 ### `RoundResolved`
 
-Every locked-in use of the round took effect at once, in the fixed order (parcels, weather, province rules, crops, wells, loss). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again.
+Every locked-in use of the round took effect at once, in the fixed order (block uses, province uses, wells, the drying of untended provinces, loss, weather). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again.
 
 |  |  |
 | --- | --- |
@@ -2275,13 +2329,14 @@ Every locked-in use of the round took effect at once, in the fixed order (parcel
 | Field | Type | Description |
 | --- | --- | --- |
 | `changes` | `array<CellChange>` | Every change to a cell, in the order of the steps |
-| `records` | `object` | What each power's uses did, by power: rule (province rules set, from → to), well (what each well pumped and delivered), parcel (parcels bought), crop (crops advised and the farms that did well on them) |
+| `records` | `object` | What each power's uses did, by power: rule (each province drained, wetted or sheltered, and its cells at their ideal), well (what each well pumped and delivered), protect (each protected block, the cells raised and its nature doing well), intensive (each intensely farmed block, the cells lowered and its farms doing well) |
 | `records.rule` | `array<object>` | — |
 | `records.rule[].seat` | `integer 1–4` | Seat number (1–4) within the session |
 | `records.rule[].seq` | `integer` | — |
 | `records.rule[].province` | `"NW" \| "NE" \| "SW" \| "SE"` | Province: NW, NE, SW or SE (a quarter of the map) |
-| `records.rule[].from` | `"drain" \| "hold" \| "letin"` | Water board rule: 'drain', 'hold' or 'letin' |
-| `records.rule[].to` | `"drain" \| "hold" \| "letin"` | Water board rule: 'drain', 'hold' or 'letin' |
+| `records.rule[].rule` | `"drain" \| "wet" \| "shelter"` | Water board rule for one province, this round: 'drain', 'wet' or 'shelter' |
+| `records.rule[].ideal` | `array<string (pattern)>` | The province's live cells at their ground's ideal once the uses had acted |
+| `records.rule[].points` | `number` | The board's points for this use: the number of those cells |
 | `records.well` | `array<object>` | — |
 | `records.well[].seat` | `integer 1–4` | Seat number (1–4) within the session |
 | `records.well[].seq` | `integer` | — |
@@ -2289,29 +2344,31 @@ Every locked-in use of the round took effect at once, in the fixed order (parcel
 | `records.well[].site` | `boolean` | The well is on a well site |
 | `records.well[].pumped` | `number` | Levels pumped out of the cells (shared levels count in part) |
 | `records.well[].delivered` | `number` | Water delivered: levels pumped × the yield (well site or not) |
-| `records.parcel` | `array<object>` | — |
-| `records.parcel[].seat` | `integer 1–4` | Seat number (1–4) within the session |
-| `records.parcel[].seq` | `integer` | — |
-| `records.parcel[].cells` | `array<string (pattern)>` | — |
-| `records.parcel[].converted` | `array<string (pattern)>` | Bought farms that turned into nature |
-| `records.crop` | `array<object>` | — |
-| `records.crop[].seat` | `integer 1–4` | Seat number (1–4) within the session |
-| `records.crop[].seq` | `integer` | — |
-| `records.crop[].block` | `string (pattern)` | 2 × 2 block, named by its corners, e.g. 'A1:B2' |
-| `records.crop[].crop` | `"wet" \| "dry"` | Farm advisory crop: 'wet' (does well one level higher) or 'dry' (one lower) |
-| `records.crop[].farms` | `array<string (pattern)>` | The block's farms, which took the crop |
-| `records.crop[].good` | `array<string (pattern)>` | Those that ended the round doing well on it |
-| `records.crop[].points` | `number` | Their yield: the advisory's points for this use |
+| `records.protect` | `array<object>` | — |
+| `records.protect[].seat` | `integer 1–4` | Seat number (1–4) within the session |
+| `records.protect[].seq` | `integer` | — |
+| `records.protect[].block` | `string (pattern)` | 2 × 2 block, named by its corners, e.g. 'A1:B2' |
+| `records.protect[].raised` | `array<string (pattern)>` | The block's cells the +1 raised (not intensely farmed, not at 5) |
+| `records.protect[].good` | `array<string (pattern)>` | The block's live nature cells at a good level once the uses had acted |
+| `records.protect[].points` | `number` | Their habitat value: the fund's points for this use |
+| `records.intensive` | `array<object>` | — |
+| `records.intensive[].seat` | `integer 1–4` | Seat number (1–4) within the session |
+| `records.intensive[].seq` | `integer` | — |
+| `records.intensive[].block` | `string (pattern)` | 2 × 2 block, named by its corners, e.g. 'A1:B2' |
+| `records.intensive[].lowered` | `array<string (pattern)>` | The block's cells the −1 lowered (not protected, not at 0) |
+| `records.intensive[].good` | `array<string (pattern)>` | The block's live farms at a good level once the uses had acted |
+| `records.intensive[].points` | `number` | Their yield: the advisory's points for this use |
+| `untended` | `array<"NW" \| "NE" \| "SW" \| "SE">` | Provinces no use reached this round, which dried out (absent before rule set 6) |
 | `losses` | `array<string (pattern)>` | Cells that died this round (at 0 once the uses had acted) |
 | `map` | `MapState` | The map after the round |
 | `bars` | `object` | The three bars of system health (0–100) |
 | `bars.groundwater` | `number` | Total water on the map as a share of the maximum (%) |
-| `bars.food` | `number` | Share of farms at a good water level: 1–3, or their crop's (%) |
+| `bars.food` | `number` | Share of farms at a good water level: 1–3 (%) |
 | `bars.nature` | `number` | Share of nature still alive (%) |
 | `health` | `number` | System health after the round: the lowest bar (%) |
 | `points` | `map<string, number>` | Private points earned this round, per power |
 | `round` | `integer ≥ 1` | Round resolved |
-| `stage` | `"practice" \| "setup1" \| "setup2"` | Part of the session: 'practice', 'setup1' or 'setup2' |
+| `stage` | `"practice" \| "setup1" \| "practice2" \| "setup2"` | Part of the session: 'practice', 'setup1', 'practice2' or 'setup2' |
 | `stageRound` | `integer ≥ 1` | Round within the stage |
 | `weather` | `object` | The weather that was applied, last (the forecast of this round) |
 | `weather.wetter` | `array<string (pattern)>` | Cells that get wetter (+1) at the start of the next round |
@@ -2347,7 +2404,7 @@ Every locked-in use of the round took effect at once, in the fixed order (parcel
     "changes": [
       {
         "cell": "A1",
-        "step": "rules",
+        "step": "provinces",
         "field": "water",
         "from": 3,
         "to": 2,
@@ -2408,8 +2465,9 @@ Every locked-in use of the round took effect at once, in the fixed order (parcel
           "seat": 1,
           "seq": 88,
           "province": "NW",
-          "from": "hold",
-          "to": "drain"
+          "rule": "drain",
+          "ideal": [],
+          "points": 0
         }
       ],
       "well": [
@@ -2422,9 +2480,10 @@ Every locked-in use of the round took effect at once, in the fixed order (parcel
           "delivered": 9
         }
       ],
-      "parcel": [],
-      "crop": []
+      "protect": [],
+      "intensive": []
     },
+    "untended": [],
     "losses": [
       "A2"
     ],
@@ -2454,28 +2513,6 @@ Every locked-in use of the round took effect at once, in the fixed order (parcel
           "lost": false,
           "bought": false
         }
-      },
-      "rules": {
-        "NW": {
-          "rule": "drain",
-          "seq": 88,
-          "seat": 1
-        },
-        "NE": {
-          "rule": "hold",
-          "seq": null,
-          "seat": null
-        },
-        "SW": {
-          "rule": "hold",
-          "seq": null,
-          "seat": null
-        },
-        "SE": {
-          "rule": "hold",
-          "seq": null,
-          "seat": null
-        }
       }
     },
     "bars": {
@@ -2485,19 +2522,19 @@ Every locked-in use of the round took effect at once, in the fixed order (parcel
     },
     "health": 40,
     "points": {
-      "Pa": 2,
+      "Pa": 0,
       "Pb": 9,
       "Pc": 0,
       "Pd": 0
     },
     "seatPoints": {
-      "1": 2,
+      "1": 0,
       "2": 9,
       "3": 0,
       "4": 0
     },
     "seatTotals": {
-      "1": 2,
+      "1": 0,
       "2": 9,
       "3": 0,
       "4": 0
@@ -2569,7 +2606,7 @@ A round ended (right after it resolved, unless the facilitator ended the game fi
 
 ### `StageCompleted`
 
-A stage ended: the collapse line is checked once (if health ended below it, everyone lost this setup) and every private score is revealed to all players.
+A stage ended: for a setup the collapse line is checked once (if health ended below it, everyone lost this setup); for a practice nothing is checked. Every private score of the stage is revealed to all players.
 
 |  |  |
 | --- | --- |
@@ -2584,15 +2621,16 @@ A stage ended: the collapse line is checked once (if health ended below it, ever
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `stage` | `"practice" \| "setup1" \| "setup2"` | Part of the session: 'practice', 'setup1' or 'setup2' |
-| `condition` | `"practice" \| "aligned" \| "separated"` | Condition of a stage: 'practice', 'aligned' or 'separated' (never shown to players) |
+| `stage` | `"practice" \| "setup1" \| "practice2" \| "setup2"` | Part of the session: 'practice', 'setup1', 'practice2' or 'setup2' |
+| `condition` | `"practice" \| "aligned" \| "separated"` | Condition of a stage: 'aligned' or 'separated' (never shown to players); a practice has the condition of the setup it precedes ('practice' only in sessions recorded before that rule) |
 | `bars` | `object` | The three bars of system health (0–100) |
 | `bars.groundwater` | `number` | Total water on the map as a share of the maximum (%) |
-| `bars.food` | `number` | Share of farms at a good water level: 1–3, or their crop's (%) |
+| `bars.food` | `number` | Share of farms at a good water level: 1–3 (%) |
 | `bars.nature` | `number` | Share of nature still alive (%) |
 | `health` | `number` | System health at the end of the stage (%) |
 | `collapseLine` | `number` | The collapse line (%) |
-| `collapsed` | `boolean` | Health ended below the collapse line: everyone lost this setup |
+| `checked` | `boolean` | The collapse line was checked: true for a setup, false for a practice (and absent in old logs = true) |
+| `collapsed` | `boolean` | Health ended below the collapse line: everyone lost this setup (always false when not checked) |
 | `totals` | `map<string, number>` | Private score of every seat in this stage, keyed by seat number |
 | `roundsPlayed` | `integer ≥ 0` | Rounds of the stage that resolved |
 
@@ -2621,6 +2659,7 @@ A stage ended: the collapse line is checked once (if health ended below it, ever
     },
     "health": 55,
     "collapseLine": 50,
+    "checked": true,
     "collapsed": false,
     "totals": {
       "1": 31,
@@ -2628,7 +2667,7 @@ A stage ended: the collapse line is checked once (if health ended below it, ever
       "3": 9,
       "4": 6
     },
-    "roundsPlayed": 3
+    "roundsPlayed": 6
   }
 }
 ```
@@ -3587,7 +3626,7 @@ The browser's answer when the game asked for the microphone, or a later change o
 
 ## One action, all its traces
 
-What is stored when seat 2 proposes a use to another seat. Seat 2 holds the water company (`Pb`). In Setup 1, played separated with pairing D1, it holds the ground-types layer (`Ka`), which fits the water board's power (`Pa`, seat 1), so seat 2 proposes water-board rules ([GAME-RULES.md § 4](GAME-RULES.md#4-powers-and-knowledge-layers)). It points at cell **B2** (the line in the hand, under the board, writes out B2's state, and its ground type from the seat's layer), chooses the *Propose* tile in the action pool left of the board (the rule *Drain* is already chosen), clicks B2 and confirms **Drain North-west** with Enter: B2 lies in province `NW`, and a rule is set for a whole province. Telemetry rows reach the `telemetry` table through the server in batches; the diagram shows the logical order.
+What is stored when seat 2 proposes a use to another seat, in Part A of a separated round (every seat proposes one use before anyone plans). Seat 2 holds the water company (`Pb`). In Setup 1, played separated with pairing D1, it holds the ground-types layer (`Ka`), which fits the water board's power (`Pa`, seat 1), so seat 2 proposes water-board rules ([GAME-RULES.md § 4](GAME-RULES.md#4-powers-and-knowledge-layers)). It points at cell **B2** (the line in the hand, under the board, writes out B2's state, and its ground type from the seat's layer), chooses the *Propose* tile in the action pool left of the board (the rule *Drain* is already chosen), clicks B2 and confirms **Drain North-west** with Enter: B2 lies in province `NW`, and a rule is set for a whole province. Telemetry rows reach the `telemetry` table through the server in batches; the diagram shows the logical order.
 
 ```mermaid
 sequenceDiagram
@@ -3628,11 +3667,13 @@ The resulting rows, ordered by client time (t = 0 at the first `state_received`)
 | 4050 | telemetry | id 1203 | `tool_select` | `{"tool":"propose"}` | |
 | 5600 | telemetry | id 1204 | `action_draft` | `{"kind":"propose","regionId":"NW","outcome":"opened"}` | The proposal waits in the hand to be confirmed: the pool's rule (Drain, the default) for B2's province |
 | 6900 | telemetry | id 1205 | `action_draft` | `{"kind":"propose","regionId":"NW","outcome":"confirmed"}` | |
-| 6903 | **events** | **seq 58** | **`ProposalMade`** | `{"regionId":"NW","use":{"power":"rule","province":"NW","rule":"drain"},"power":"Pa","forSeat":1,"quotaUsed":1,"quotaLimit":null,"priorProposals":[],"msSinceRoundStart":51234}` | `client_ts` = t 6900, `client_seq` = 7, `actor_kind` = player |
+| 6903 | **events** | **seq 58** | **`ProposalMade`** | `{"regionId":"NW","use":{"power":"rule","province":"NW","rule":"drain"},"power":"Pa","forSeat":1,"quotaUsed":1,"quotaLimit":1,"priorProposals":[],"msSinceRoundStart":51234}` | `client_ts` = t 6900, `client_seq` = 7, `actor_kind` = player |
 | 6910 | telemetry | id 1206 | `state_received` | `{"seq":58}` | The other three clients send their own `state_received` 58 rows |
 | 7900 | telemetry | id 1207 | `region_hover` | `{"regionId":"B2","durationMs":2700}` | Second hover, from t = 5200 |
 
 In `actions.csv` this becomes one row with `stage` = `setup1`, `condition` = `separated`, `stage_round` = 1, `kind` = `propose`, `k_label` = `Ka`, `p_label` = `Pb`, `power` = `Pa`, `for_seat` = 1, `region_id` = `NW`, `option` = `drain`, `region_name` = `Drain North-west` (in the water skin), `reaction_ms` = 6903 (from seeing state 57 to the accepted proposal) and `ms_since_prev_own_action` measured from this seat's previous proposal or lock-in in the round. `slot`, `locked_by` and `effect` stay empty, because a proposal changes nothing; `health_after` is system health once round 2 has resolved. `events.csv`, `telemetry.csv` and `speech_segments.csv` carry the same `stage` and `condition` columns.
+
+Had seat 2 proposed before, this proposal would have replaced it: an `ActionRevoked` (`by` = `replaced`, same `client_ts` and `client_seq`) just before the `ProposalMade`, and the earlier row in `actions.csv` gets `revoked` = 1 and `revoke_kind` = `replaced`. Once the last of the four seats has proposed, the server logs `RoundPartChanged` (`reason` = `all_proposed`, `msSinceRoundStart` = how long Part A took): the round is in Part B, and `rounds.csv` gets `part_b_ts` and `propose_ms`.
 
 If seat 1 (the water board) then plans Drain North-west and locks in, the plan is a `UsePlanned` event (in `events.csv` only), and **Lock in** is one intent that logs a `DecisionMade` for each planned use and then `SeatLockedIn`, all with the same `client_ts` and `client_seq`. The `DecisionMade` row in `actions.csv` has `kind` = `decide`, `power` = `Pa`, `for_seat` = 1, `slot` = 1, `locked_by` = `player` and `prior_proposals` = `2` (seat 2 proposed this use first). When the round resolves, `RoundResolved` records what every use did: `effect` fills in (e.g. `NW hold→drain; 9 cells changed`), and `rounds.csv`, `scores.csv` and `cells.csv` get the bars and health, every seat's points and the map after the round.
 
@@ -3656,19 +3697,19 @@ Stored verbatim in `SessionCreated.config` and in `sessions.config_json`. Defaul
 | `rules` | `string (pattern)` | `"let-in"` | Game rules: what the four powers do and how a round resolves (id from game/rules.ts; see GAME-RULES.md) |
 | `seatCount` | `integer 1–4` | `4` | Number of player seats (4 for real sessions; fewer for pilots) |
 | `game` | `object` | — | Practice, the two conditions and the skin |
-| `game.practice` | `boolean` | `true` | Play one practice round on the practice board (aligned) before Setup 1 |
+| `game.practice` | `boolean` | `true` | Play one practice round on the practice board before each setup, in the condition of the setup it precedes |
 | `game.order` | `"aligned-first" \| "separated-first"` | `"aligned-first"` | Which condition is Setup 1: 'aligned-first' or 'separated-first' (balance this across groups) |
 | `game.separatedPairing` | `integer 1–6` | `1` | The fully dissociated pairing (D1–D6) used in the separated condition, the same for every group |
 | `game.boardOrder` | `"a-b" \| "b-a"` | `"a-b"` | Which of the scenario's two matched boards Setup 1 uses: 'a-b' (board A, then B) or 'b-a' |
-| `game.roundsPerCondition` | `integer 1–10` | `3` | Rounds in each setup (3 in the design) |
+| `game.roundsPerCondition` | `integer 1–10` | `6` | Rounds in each setup (6 in the design) |
 | `game.skin` | `string (pattern)` | `"water"` | Skin the players see: 'water' (themed) or 'abstract' (config/skins/<id>.json) |
 | `defaultRound` | `object` | — | Round definition used for every round unless overridden |
 | `defaultRound.rule` | `"quota" \| "manual"` | `"quota"` | Round-completion rule: 'quota' = the round resolves as soon as every active player has locked in; 'manual' = only the facilitator (or the time limit) ends the round |
 | `defaultRound.quota` | `object` | — | Per-player quotas for the round |
-| `defaultRound.quota.propose` | `integer ≥ 0 \| null` | `null` | Max proposals per player in this round (null = unlimited) |
-| `defaultRound.quota.decide` | `integer ≥ 0 \| null` | `2` | Uses of their own power each player plans and locks in this round (1–5; the water game uses 2) |
-| `defaultRound.timeLimitSec` | `integer > 0 \| null` | `240` | Time limit in seconds (null = none). When it runs out, every seat that has not locked in is locked in with what it planned, and the round resolves |
-| `roundOverrides` | `map<string, { rule?: "quota" \| "manual", quota?: { propose?: integer ≥ 0 \| null, decide?: integer ≥ 0 \| null }, timeLimitSec?: integer > 0 \| null }>` | — | Per-round overrides keyed by the session's round number (1 = practice when it is on), e.g. { '1': { ... } } |
+| `defaultRound.quota.propose` | `integer ≥ 0 \| null` | `1` | Not a setting any more (ignored): in Part A of a separated round every player holds exactly 1 live proposal, and a new one replaces it; aligned rounds have no proposals. Kept so older configs (null = unlimited) still read |
+| `defaultRound.quota.decide` | `integer ≥ 0 \| null` | `1` | Uses of their own power each player plans and locks in this round (1–5; the water game uses 1) |
+| `defaultRound.timeLimitSec` | `integer > 0 \| null` | `120` | Time limit in seconds (null = none), one clock for the whole round (Part A propose + Part B act). When it runs out, every seat that has not locked in is locked in with what it planned (in Part A: nothing, so every use is a pass), and the round resolves |
+| `roundOverrides` | `map<string, { rule?: "quota" \| "manual", quota?: { propose?: integer ≥ 0 \| null, decide?: integer ≥ 0 \| null }, timeLimitSec?: integer > 0 \| null }>` | — | Per-round overrides keyed by the session's round number (1 = the first practice when it is on), e.g. { '1': { ... } } |
 | `roundAdvance` | `"facilitator" \| "auto"` | `"facilitator"` | Who starts the next round after one completes |
 | `autoAdvanceDelaySec` | `integer ≥ 0` | `10` | Delay before the next round starts when roundAdvance = 'auto' |
 | `clearHighlightsEachRound` | `boolean` | `true` | If true, the map only shows the current round's proposals; the map itself always carries over from round to round |
@@ -3684,6 +3725,7 @@ Stored verbatim in `SessionCreated.config` and in `sessions.config_json`. Defaul
 | `visibility.showActorToPlayers` | `boolean` | `true` | Players see which seat made each proposal (and, in the round summary, each decision) |
 | `visibility.showOwnLabels` | `boolean` | `true` | Players see their own K/P labels next to their power and layer |
 | `visibility.showOtherLabelsToPlayers` | `boolean` | `false` | Players see which knowledge layer the other seats hold (every seat's power is always shown: it is their role) |
+| `visibility.showLayerHolder` | `boolean` | `true` | Players are told which seat holds the knowledge layer their own power needs (in the aligned condition: themselves); off: they have to find out by asking |
 | `visibility.showOthersProgress` | `boolean` | `true` | Players see the other seats' proposal counts (whether a seat has locked in is always shown) |
 | `tags` | `array<string (≤ 40 chars, pattern)>` | — | Researcher-entered session tags, e.g. ['pilot', 'condition-A'] (entered comma-separated; no personal data) |
 
@@ -3693,7 +3735,7 @@ Stored verbatim in `SessionCreated.config` and in `sessions.config_json`. Defaul
 
 Every seat holds one power (P) for the whole session and, in each stage, one knowledge layer (K). The facilitator gives every seat its power in setup step 09 (**Labels**): seat 1 the first power, seat 2 the second, and so on, or shuffled. This is saved at once as a `LabelsAssigned` event (method `manual`, or `random` with its seed), with the layers of the first stage. **K is never chosen freely.** At the start of every stage the server logs `StageStarted` and then `LabelsAssigned` (method `condition`, with `stage`): each seat gets the layer that the stage's pairing pairs with its power, K = pairedK(P, pairing). The power stays; the layer may change from stage to stage ([GAME-RULES.md § 2](GAME-RULES.md#2-a-session-practice-setup-1-setup-2)). There are two kinds of **pairing**:
 
-- **Aligned**: each seat holds the same letter for K and P (Ka–Pa, Kb–Pb, Kc–Pc, Kd–Pd). Used for the practice and for the aligned setup.
+- **Aligned**: each seat holds the same letter for K and P (Ka–Pa, Kb–Pb, Kc–Pc, Kd–Pd). Used for the aligned setup and for the practice before it.
 - **Fully dissociated**: used for the separated setup. Which one (D1–D6) is set in setup step 01 (`game.separatedPairing`), the same for every group. No seat holds the same letter for K and P, **and** no two seats mirror each other. A "player pair" such as Ka–Pd plus Kd–Pa is excluded. Following the links K → P → (same letter as K) visits all four letters in one loop. There are exactly **3! = 6** such pairings, numbered **D1–D6** in the order below.
 
   Of the 9 pairings without a same-letter seat, the other 3 (Ka–Pb + Kb–Pa with Kc–Pd + Kd–Pc, and so on) consist of two player pairs and are not allowed.
@@ -3898,8 +3940,9 @@ Who sat where, with which labels, and their onboarding status; which seats were 
 | `p_label` | string | Power (Pa–Pd), the same for the whole session: Pa water board, Pb water company, Pc nature fund, Pd farm advisory | LabelsAssigned |
 | `k_label` | string | Knowledge layer (Ka–Kd) in the last stage played | last LabelsAssigned |
 | `view` | string | Map view id shown to the seat in the last stage (= k_label) | last LabelsAssigned |
-| `k_practice` | string | Knowledge layer in the practice (empty without one) | LabelsAssigned (stage practice) |
+| `k_practice` | string | Knowledge layer in the first practice, before Setup 1 (empty without one) | LabelsAssigned (stage practice) |
 | `k_setup1` | string | Knowledge layer in Setup 1 | LabelsAssigned (stage setup1) |
+| `k_practice2` | string | Knowledge layer in the second practice, before Setup 2 (empty without one) | LabelsAssigned (stage practice2) |
 | `k_setup2` | string | Knowledge layer in Setup 2 | LabelsAssigned (stage setup2) |
 | `consent_status` | string | pending \| given \| declined \| skipped | ConsentRecorded (skipped if consent step disabled) |
 | `consent_version` | string | Consent form version answered | ConsentRecorded.formVersion |
@@ -3920,8 +3963,8 @@ Analysis-ready table of every proposal and every locked-in use, with the stage, 
 | --- | --- | --- | --- |
 | `session_id` | string | Session id, e.g. S-20261116-7KQ2 | envelope.sessionId |
 | `seq` | integer | Event seq of the action | envelope.seq |
-| `stage` | string | Part of the session: practice \| setup1 \| setup2 (empty before the first round) | StageStarted / the round's stage |
-| `condition` | string | Condition of that stage: practice \| aligned \| separated (players never saw this) | StageStarted.condition / config.game |
+| `stage` | string | Part of the session: practice (before Setup 1) \| setup1 \| practice2 (before Setup 2) \| setup2 (empty before the first round) | StageStarted / the round's stage |
+| `condition` | string | Condition of that stage: aligned \| separated (players never saw this); a practice has the condition of the setup it precedes (old sessions: practice) | StageStarted.condition / config.game |
 | `round` | integer | Round number in the session | envelope.round |
 | `stage_round` | integer | Round within the stage (1-based) | RoundStarted.stageRound |
 | `seat` | integer | Seat number (1–4) | envelope.seat / SeatBound.seat |
@@ -3932,8 +3975,8 @@ Analysis-ready table of every proposal and every locked-in use, with the stage, 
 | `kind` | string | propose (a proposal) \| decide (a locked-in use) | event type |
 | `power` | string | Power of the use (Pa–Pd): for a proposal the one the proposer's layer fits, for a decision the seat's own | ProposalMade.power / seat's P |
 | `for_seat` | integer | Seat holding that power: to whom a proposal is aimed (= seat for a decision; empty if nobody held it) | ProposalMade.forSeat |
-| `region_id` | string | Target of the use, the same in every skin: NW \| C3 \| C3+C4 \| A1:B2 (before 2026-12-02 also row 3 \| col C) | payload.regionId |
-| `option` | string | Rule (drain \| hold \| letin) or crop (wet \| dry; before 2026-12-02 a campaign's advice, irrigate \| drain); empty for wells and parcels | payload.use |
+| `region_id` | string | Target of the use, the same in every skin: NW \| C3 \| A1:B2 (before rule set 6 also C3+C4, a parcel; before 2026-12-02 also row 3 \| col C) | payload.regionId |
+| `option` | string | The water board's rule: drain \| wet \| shelter (before rule set 6 a standing rule, drain \| hold \| letin, or a crop, wet \| dry; before 2026-12-02 a campaign's advice, irrigate \| drain); empty for the other powers | payload.use |
 | `region_name` | string | The use in the session's skin, e.g. 'Drain North-west', 'Buy C3 + C4' | payload.use + skin |
 | `use_json` | json | The use as recorded, e.g. {"power":"well","cell":"C3"} | payload.use |
 | `slot` | integer | Decisions: which of the seat's uses this round (1, 2, …) | DecisionMade.slot |
@@ -3944,25 +3987,26 @@ Analysis-ready table of every proposal and every locked-in use, with the stage, 
 | `ms_since_round_start` | number | Active (un-paused) server ms since the round started | payload.msSinceRoundStart |
 | `ms_since_prev_own_action` | number | Server ms since this seat's previous proposal or lock-in in the same round (empty for the first) | derived from server_ts |
 | `reaction_ms` | number | server_ts minus clientTs of this seat's latest state_received telemetry before the action (time from seeing the latest state to acting); empty if none | derived: telemetry state_received |
-| `quota_used` | integer | Proposals / locked-in uses of the seat this round, incl. this one | payload.quotaUsed |
-| `quota_limit` | integer | Proposal quota / uses per seat this round (empty = unlimited) | payload.quotaLimit |
+| `quota_used` | integer | Proposals: the seat's n-th proposal this round, incl. this one and any it replaced (older logs: live ones only); decisions: its n-th locked-in use | payload.quotaUsed |
+| `quota_limit` | integer | Proposals: live proposals a seat may hold (1; empty in older logs = unlimited); decisions: uses per seat this round | payload.quotaLimit |
 | `prior_proposals` | seat-list | Seats that had proposed this same use earlier this round | payload.priorProposals |
 | `locked_by` | string | Decisions: player \| time_limit \| facilitator (who locked the seat in) | DecisionMade.lockedBy |
-| `effect` | string | Decisions: what the use did when the round resolved, e.g. 'NW hold→drain; 9 cells changed', 'pumped 4, delivered 12 (well site)', 'bought C3+C4', '2 farms followed (A1, B1)' | RoundResolved |
+| `effect` | string | Decisions: what the use did when the round resolved, e.g. 'drain NW; 9 cells lowered; 3 at their ground's ideal', 'pumped 4, delivered 12 (well site)', 'protected A1:B2; raised A1, B1; 1 nature doing well (B1)' | RoundResolved |
 | `health_after` | number | System health (%) after the action's round resolved (empty if it never resolved) | RoundResolved.health |
 | `revoked` | bool01 | 1 if the proposal was withdrawn or the decision undone by unlocking the seat | ActionRevoked / SeatUnlocked |
 | `revoked_by_seq` | integer | seq of the ActionRevoked / SeatUnlocked event (empty if not revoked) | ActionRevoked.seq / SeatUnlocked.seq |
+| `revoke_kind` | string | How it was revoked: replaced (the seat proposed again in Part A) \| facilitator (revoked by the facilitator) \| unlock (the facilitator unlocked the seat); empty if not revoked | ActionRevoked.by / SeatUnlocked |
 
 #### `stages.csv`
 
-The parts of the session with their condition, board and pairing, and how each ended: the bars, system health and the collapse check. _Unit:_ one row per stage started (practice, Setup 1, Setup 2). _Data class:_ non-personal.
+The parts of the session with their condition, board and pairing, and how each ended: the bars, system health and the collapse check. _Unit:_ one row per stage started (practice, Setup 1, practice 2, Setup 2). _Data class:_ non-personal.
 
 | Column | Type | Description | Source |
 | --- | --- | --- | --- |
 | `session_id` | string | Session id, e.g. S-20261116-7KQ2 | envelope.sessionId |
-| `stage` | string | Part of the session: practice \| setup1 \| setup2 (empty before the first round) | StageStarted / the round's stage |
-| `condition` | string | Condition of that stage: practice \| aligned \| separated (players never saw this) | StageStarted.condition / config.game |
-| `position` | integer | Order in the session: 0 = practice, 1 = Setup 1, 2 = Setup 2 | STAGES |
+| `stage` | string | Part of the session: practice (before Setup 1) \| setup1 \| practice2 (before Setup 2) \| setup2 (empty before the first round) | StageStarted / the round's stage |
+| `condition` | string | Condition of that stage: aligned \| separated (players never saw this); a practice has the condition of the setup it precedes (old sessions: practice) | StageStarted.condition / config.game |
+| `position` | integer | Fixed slot of the stage: 0 = practice, 1 = Setup 1, 2 = practice2, 3 = Setup 2 (a session without practices has only 1 and 3) | STAGES |
 | `board` | string | Board of the scenario: practice \| a \| b | StageStarted.board |
 | `board_id` | string | Id of the board file | StageStarted.boardId |
 | `pairing` | string | K–P pairing: 'aligned' or 'D1'…'D6' | StageStarted.pairing |
@@ -3974,26 +4018,30 @@ The parts of the session with their condition, board and pairing, and how each e
 | `nature_end` | number | Nature bar at the end (%) | StageCompleted.bars |
 | `health_end` | number | System health at the end: the lowest bar (%) | StageCompleted.health |
 | `collapse_line` | number | Collapse line (%) | StageCompleted.collapseLine |
-| `collapsed` | bool01 | 1 if health ended below the collapse line (everyone lost this setup); empty if the stage did not end | StageCompleted.collapsed |
+| `collapsed` | bool01 | 1 if health ended below the collapse line (everyone lost this setup); empty if the stage did not end or is a practice (the collapse line is only checked at the end of a setup) | StageCompleted.collapsed |
 
 #### `rounds.csv`
 
-What every round did to the shared map: its weather, the standing rules after it, losses and purchases, the three bars and system health (requirement R3). _Unit:_ one row per resolved round. _Data class:_ non-personal.
+What every round did to the shared map: its weather, the provinces that dried out, losses, the protected and intensely farmed blocks, the three bars and system health (requirement R3). _Unit:_ one row per resolved round. _Data class:_ non-personal.
 
 | Column | Type | Description | Source |
 | --- | --- | --- | --- |
 | `session_id` | string | Session id, e.g. S-20261116-7KQ2 | envelope.sessionId |
-| `stage` | string | Part of the session: practice \| setup1 \| setup2 (empty before the first round) | StageStarted / the round's stage |
-| `condition` | string | Condition of that stage: practice \| aligned \| separated (players never saw this) | StageStarted.condition / config.game |
+| `stage` | string | Part of the session: practice (before Setup 1) \| setup1 \| practice2 (before Setup 2) \| setup2 (empty before the first round) | StageStarted / the round's stage |
+| `condition` | string | Condition of that stage: aligned \| separated (players never saw this); a practice has the condition of the setup it precedes (old sessions: practice) | StageStarted.condition / config.game |
 | `round` | integer | Round number in the session | RoundResolved.round |
 | `stage_round` | integer | Round within the stage (1-based) | RoundStarted.stageRound |
 | `wetter` | string | Cells the weather made wetter at the end of this round (the forecast shown during it), space-separated | RoundResolved.weather |
 | `drier` | string | Cells it made drier, space-separated | RoundResolved.weather |
-| `rules_after` | json | Standing rule of every province after the round, e.g. {"NW":"drain",…} | RoundResolved.map.rules |
 | `uses` | integer | Uses locked in this round (all seats) | DecisionMade |
+| `opened_in` | string | The part the round opened in: propose (Part A first: separated) \| act (no Part A: aligned, and rounds of logs from before the two parts) | RoundStarted.part |
+| `part_b_ts` | number | Server time Part B (act) began, epoch ms: the round's start when it opened in act; empty if the round ended in Part A (the time ran out or the facilitator ended it before every seat proposed) | RoundStarted / RoundPartChanged |
+| `propose_ms` | integer | Active (un-paused) time Part A took, ms: from the round's start to RoundPartChanged; 0 when the round opened in act; empty if the round ended in Part A | RoundPartChanged.msSinceRoundStart |
+| `part_b_by` | string | What moved the round to Part B: all_proposed (every active seat had proposed) \| facilitator (round:act); empty when it opened in act or never left Part A | RoundPartChanged.reason |
+| `untended` | string | Provinces no use reached this round, which dried out, space-separated (empty before rule set 6) | RoundResolved.untended |
 | `losses` | string | Cells that died this round (at 0 once the uses had acted), space-separated | RoundResolved.losses |
-| `purchases` | string | Parcels bought this round, e.g. 'C3+C4 E5+E6' | RoundResolved.records.parcel |
-| `crops` | string | Crops advised this round, block and crop, e.g. 'A1:B2 wet C3:D4 dry' | RoundResolved.records.crop |
+| `protected` | string | Blocks the nature fund protected this round, e.g. 'A1:B2 C3:D4' (empty before rule set 6) | RoundResolved.records.protect |
+| `intensive` | string | Blocks the farm advisory farmed intensely this round, e.g. 'E1:F2' (empty before rule set 6) | RoundResolved.records.intensive |
 | `groundwater` | number | Groundwater bar after the round (%) | RoundResolved.bars |
 | `food` | number | Farms bar after the round (%) | RoundResolved.bars |
 | `nature` | number | Nature bar after the round (%) | RoundResolved.bars |
@@ -4008,8 +4056,8 @@ Every seat's private points per round and its private score in the stage after t
 | Column | Type | Description | Source |
 | --- | --- | --- | --- |
 | `session_id` | string | Session id, e.g. S-20261116-7KQ2 | envelope.sessionId |
-| `stage` | string | Part of the session: practice \| setup1 \| setup2 (empty before the first round) | StageStarted / the round's stage |
-| `condition` | string | Condition of that stage: practice \| aligned \| separated (players never saw this) | StageStarted.condition / config.game |
+| `stage` | string | Part of the session: practice (before Setup 1) \| setup1 \| practice2 (before Setup 2) \| setup2 (empty before the first round) | StageStarted / the round's stage |
+| `condition` | string | Condition of that stage: aligned \| separated (players never saw this); a practice has the condition of the setup it precedes (old sessions: practice) | StageStarted.condition / config.game |
 | `round` | integer | Round number in the session | RoundResolved.round |
 | `stage_round` | integer | Round within the stage (1-based) | RoundStarted.stageRound |
 | `seat` | integer | Seat number (1–4) | envelope.seat / SeatBound.seat |
@@ -4027,17 +4075,15 @@ The public map, cell by cell, at the start of every stage and after every round,
 | Column | Type | Description | Source |
 | --- | --- | --- | --- |
 | `session_id` | string | Session id, e.g. S-20261116-7KQ2 | envelope.sessionId |
-| `stage` | string | Part of the session: practice \| setup1 \| setup2 (empty before the first round) | StageStarted / the round's stage |
-| `condition` | string | Condition of that stage: practice \| aligned \| separated (players never saw this) | StageStarted.condition / config.game |
+| `stage` | string | Part of the session: practice (before Setup 1) \| setup1 \| practice2 (before Setup 2) \| setup2 (empty before the first round) | StageStarted / the round's stage |
+| `condition` | string | Condition of that stage: aligned \| separated (players never saw this); a practice has the condition of the setup it precedes (old sessions: practice) | StageStarted.condition / config.game |
 | `after_round` | integer | Round after which the snapshot was taken (session numbering); empty = the start of the stage | RoundResolved.round |
 | `cell` | string | Cell id, e.g. C3 | board |
 | `province` | string | NW \| NE \| SW \| SE | geometry |
 | `land` | string | farm \| nature | map |
 | `water` | integer | Water level 0–5 | map |
 | `lost` | bool01 | 1 if the cell is dead (lost for good) | map |
-| `bought` | bool01 | 1 if bought by the nature fund | map |
-| `crop` | string | Crop the farm advisory advised for the round: wet \| dry; empty = the usual crop | map |
-| `rule` | string | Standing rule of the cell's province | map.rules |
+| `bought` | bool01 | 1 if bought by the nature fund (rule sets before 6; always 0 since) | map |
 | `ground` | string | Layer Ka: peat \| clay \| sand | board |
 | `well_site` | bool01 | Layer Kb: 1 if a well site | board |
 | `habitat` | integer | Layer Kc: habitat value 0–3 | board |
@@ -4051,7 +4097,7 @@ The scenario's three board files, whole (starting map and all four knowledge lay
 | --- | --- | --- | --- |
 | `scenario` | json | { id, title, version, hash } | SessionCreated.scenario |
 | `files` | json | { practice, a, b }: the board files as recorded | SessionCreated.boards |
-| `stages` | json | { practice?, setup1, setup2 }: the board key each stage used | StageStarted.board / config.game |
+| `stages` | json | { practice?, setup1, practice2?, setup2 }: the board key each stage used | StageStarted.board / config.game |
 
 #### `events.csv`
 
@@ -4066,8 +4112,8 @@ The complete event log (envelope + JSON payload). DemographicsSubmitted payloads
 | `seat` | integer | Seat (empty for session-level events) | envelope.seat |
 | `participant_code` | string | Pseudonymous participant code (anonymised export: random A-XXXXXX id) | envelope.participantCode |
 | `round` | integer | Round at the time (0 = before round 1) | envelope.round |
-| `stage` | string | Part of the session: practice \| setup1 \| setup2 (empty before the first round) | StageStarted / the round's stage |
-| `condition` | string | Condition of that stage: practice \| aligned \| separated (players never saw this) | StageStarted.condition / config.game |
+| `stage` | string | Part of the session: practice (before Setup 1) \| setup1 \| practice2 (before Setup 2) \| setup2 (empty before the first round) | StageStarted / the round's stage |
+| `condition` | string | Condition of that stage: aligned \| separated (players never saw this); a practice has the condition of the setup it precedes (old sessions: practice) | StageStarted.condition / config.game |
 | `server_ts` | epoch-ms | Server timestamp | envelope.serverTs |
 | `server_wall` | iso-datetime | Server wall-clock time | envelope.serverWall |
 | `client_ts` | epoch-ms | Corrected client timestamp (player events only) | envelope.clientTs |
@@ -4085,8 +4131,8 @@ Fine-grained UI behaviour (hover, inspect, pan/zoom, focus, idle, acks, clock sy
 | `seat` | integer | Seat number (1–4) | envelope.seat / SeatBound.seat |
 | `participant_code` | string | Pseudonymous participant code (anonymised export: random A-XXXXXX id) | envelope.participantCode |
 | `round` | integer | Round when received | telemetry.round |
-| `stage` | string | Part of the session: practice \| setup1 \| setup2 (empty before the first round) | StageStarted / the round's stage |
-| `condition` | string | Condition of that stage: practice \| aligned \| separated (players never saw this) | StageStarted.condition / config.game |
+| `stage` | string | Part of the session: practice (before Setup 1) \| setup1 \| practice2 (before Setup 2) \| setup2 (empty before the first round) | StageStarted / the round's stage |
+| `condition` | string | Condition of that stage: aligned \| separated (players never saw this); a practice has the condition of the setup it precedes (old sessions: practice) | StageStarted.condition / config.game |
 | `type` | string | Telemetry type (see DATA-TYPES.md) | telemetry.type |
 | `client_ts` | epoch-ms | Corrected client timestamp | telemetry.client_ts |
 | `client_offset_ms` | number | Clock offset the client applied | telemetry.client_offset_ms |
@@ -4168,8 +4214,8 @@ Who spoke when, from the speaker attribution run in the DATABASE tab: it compare
 | `end_server_ts` | epoch-ms | End of the speech (server clock) | attribution segment.endTs |
 | `duration_ms` | number | end_server_ts − start_server_ts | attribution segment.durationMs |
 | `round` | integer | Round in progress when the speech started (0 = before round 1) | event log at start_server_ts |
-| `stage` | string | Part of the session: practice \| setup1 \| setup2 (empty before the first round) | StageStarted / the round's stage |
-| `condition` | string | Condition of that stage: practice \| aligned \| separated (players never saw this) | StageStarted.condition / config.game |
+| `stage` | string | Part of the session: practice (before Setup 1) \| setup1 \| practice2 (before Setup 2) \| setup2 (empty before the first round) | StageStarted / the round's stage |
+| `condition` | string | Condition of that stage: aligned \| separated (players never saw this); a practice has the condition of the setup it precedes (old sessions: practice) | StageStarted.condition / config.game |
 | `phase` | string | Session phase when the speech started, e.g. onboarding, round_active, round_complete | event log at start_server_ts |
 | `paused` | bool01 | 1 if the game was paused when the speech started | GamePaused / GameResumed |
 | `recording_paused` | bool01 | 1 if recording was paused when the speech started (only possible at the edge of a pause) | RecordingPaused / RecordingResumed |
