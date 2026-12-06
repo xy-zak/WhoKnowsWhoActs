@@ -29,8 +29,8 @@ gitGraph TB:
   branch hood-tools
   commit id: "AR-08 Power set" type: NORMAL tag: "MAJOR"
   commit id: "AR-09 Private score basis" type: REVERSE
-  commit id: "AR-10 Uses per round" type: HIGHLIGHT
-  commit id: "AR-11 Round sequence" type: HIGHLIGHT
+  commit id: "AR-10 Uses per round" type: NORMAL
+  commit id: "AR-11 Round sequence" type: NORMAL
   commit id: "AR-12 Private score basis" type: HIGHLIGHT
   commit id: "AR-13 Loss condition" type: HIGHLIGHT
   commit id: "AR-14 Collapse check" type: HIGHLIGHT
@@ -59,12 +59,12 @@ gitGraph TB:
   merge power-scales id: "merge-power-scales"
   branch map-views
   commit id: "AR-24 Knowledge form" type: HIGHLIGHT tag: "MAJOR"
-  commit id: "AR-25 Private score measures" type: HIGHLIGHT
+  commit id: "AR-25 Private score measures" type: NORMAL
   commit id: "AR-26 Weather" type: REVERSE
   checkout main
   merge map-views id: "merge-map-views"
   branch let-in
-  commit id: "AR-27 Power set" type: HIGHLIGHT tag: "MAJOR"
+  commit id: "AR-27 Power set" type: NORMAL tag: "MAJOR"
   commit id: "AR-28 Starting board" type: HIGHLIGHT
   commit id: "AR-29 Starting health" type: REVERSE
   commit id: "AR-30 Shared score" type: REVERSE
@@ -91,14 +91,14 @@ gitGraph TB:
   commit id: "AR-38 Action input" type: HIGHLIGHT
   commit id: "AR-39 Round forecast" type: NORMAL
   commit id: "AR-40 Others' badges" type: NORMAL
-  commit id: "AR-41 Play screen layout" type: HIGHLIGHT
+  commit id: "AR-41 Play screen layout" type: NORMAL
   commit id: "AR-42 Information cards" type: HIGHLIGHT
   commit id: "AR-43 Board look" type: NORMAL
   commit id: "AR-44 Reach display" type: HIGHLIGHT
   commit id: "AR-45 Pieces" type: NORMAL
   commit id: "AR-46 Trust layer display" type: NORMAL
   checkout crop-advice
-  commit id: "AR-47 Power set" type: HIGHLIGHT tag: "MAJOR"
+  commit id: "AR-47 Power set" type: NORMAL tag: "MAJOR"
   branch crop-yield
   commit id: "AR-48 Knowledge form" type: NORMAL tag: "MAJOR · open"
   commit id: "AR-49 Private score measures" type: NORMAL tag: "open"
@@ -114,7 +114,7 @@ gitGraph TB:
   commit id: "AR-56 Cell state" type: HIGHLIGHT
   commit id: "AR-57 Cell death" type: HIGHLIGHT
   commit id: "AR-58 Farm death" type: NORMAL tag: "open"
-  commit id: "AR-59 Weather" type: HIGHLIGHT
+  commit id: "AR-59 Weather" type: NORMAL
   commit id: "AR-60 Dead cell display" type: HIGHLIGHT
   checkout player-screen
   commit id: "AR-61 Tile icons" type: HIGHLIGHT
@@ -125,6 +125,10 @@ gitGraph TB:
   checkout main
   merge player-screen id: "merge-player-screen"
   branch now-next
+  checkout main
+  branch who-knows
+  checkout main
+  branch block-layers
   checkout crop-advice
   commit id: "AR-66 Good levels" type: NORMAL tag: "open"
   commit id: "AR-67 Collapse line level" type: NORMAL tag: "open"
@@ -133,6 +137,55 @@ gitGraph TB:
   commit id: "AR-69 Others' badges" type: NORMAL tag: "open"
   commit id: "AR-70 Good level display" type: NORMAL tag: "open"
   commit id: "AR-71 Pieces" type: NORMAL tag: "open"
+  checkout share-prompt
+  commit id: "AR-72 Score explanation" type: HIGHLIGHT
+  checkout plan-this
+  commit id: "AR-73 Round summary" type: HIGHLIGHT
+  checkout now-next
+  commit id: "AR-74 Health forecast" type: HIGHLIGHT
+  checkout plan-this
+  commit id: "AR-75 Proposal forecast" type: HIGHLIGHT
+  checkout who-knows
+  commit id: "AR-76 Layer holders" type: HIGHLIGHT tag: "MAJOR"
+  checkout crop-yield
+  commit id: "AR-77 Private score measures" type: NORMAL
+  checkout block-layers
+  commit id: "AR-78 Knowledge form" type: NORMAL tag: "MAJOR · open"
+  checkout crop-advice
+  commit id: "AR-79 Uses per round" type: HIGHLIGHT
+  branch one-round
+  checkout crop-advice
+  commit id: "AR-80 Well sharing" type: NORMAL tag: "open"
+  checkout now-next
+  commit id: "AR-81 Others' badges" type: NORMAL tag: "open"
+  checkout one-round
+  commit id: "AR-82 Power set" type: HIGHLIGHT tag: "MAJOR"
+  commit id: "AR-84 Private score measures" type: HIGHLIGHT
+  commit id: "AR-85 Weather" type: HIGHLIGHT
+  commit id: "AR-86 Inaction pressure" type: HIGHLIGHT
+  commit id: "AR-87 Session layout" type: HIGHLIGHT
+  commit id: "AR-88 Round time limit" type: HIGHLIGHT
+  checkout crop-advice
+  merge one-round id: "merge-one-round"
+  branch forecast-holder
+  checkout crop-advice
+  branch propose-first
+  checkout forecast-holder
+  commit id: "AR-83 Weather forecast holder" type: HIGHLIGHT tag: "MAJOR"
+  checkout propose-first
+  commit id: "AR-89 Round sequence" type: HIGHLIGHT tag: "MAJOR"
+  commit id: "AR-90 Proposal quota" type: HIGHLIGHT
+  checkout now-next
+  commit id: "AR-91 Pieces" type: HIGHLIGHT
+  checkout plan-this
+  commit id: "AR-92 Proposal display" type: HIGHLIGHT
+  checkout now-next
+  commit id: "AR-93 Play screen layout" type: HIGHLIGHT
+  checkout crop-advice
+  merge forecast-holder id: "merge-forecast-holder"
+  merge propose-first id: "merge-propose-first"
+  checkout main
+  merge who-knows id: "merge-who-knows"
 ```
 
 ## Current design
@@ -142,34 +195,34 @@ gitGraph TB:
 | Base game | Design from scratch | [[Game Design Changelog#AR-02 · Base game · Design from scratch\|AR-02]] | — |
 | Requirements | Minimum requirements before any rule | [[Game Design Changelog#AR-01 · Requirements · Minimum requirements before any rule\|AR-01]] | — |
 | Theme | Water management in a fictional place | [[Game Design Changelog#AR-03 · Theme · Water management in a fictional place\|AR-03]] | — |
-| Knowledge form | Each layer is a different view of the map | [[Game Design Changelog#AR-24 · Knowledge form · Each layer is a different view of the map\|AR-24]] | [[Game Design Changelog#AR-48 · Knowledge form · Farm advisory's layer is crop yield per block instead of trust\|AR-48]] Farm advisory's layer is crop yield per block instead of trust |
+| Knowledge form | Each layer is a different view of the map | [[Game Design Changelog#AR-24 · Knowledge form · Each layer is a different view of the map\|AR-24]] | [[Game Design Changelog#AR-48 · Knowledge form · Farm advisory's layer is crop yield per block instead of trust\|AR-48]] Farm advisory's layer is crop yield per block instead of trust; [[Game Design Changelog#AR-78 · Knowledge form · Ground types and habitat value per 2 × 2 block\|AR-78]] Ground types and habitat value per 2 × 2 block |
 | Map size | 6 × 6 cells | [[Game Design Changelog#AR-05 · Map size · 6 × 6 cells\|AR-05]] | — |
 | Cell state | Six water levels, 0 to 5 | [[Game Design Changelog#AR-56 · Cell state · Six water levels, 0 to 5\|AR-56]] | — |
 | Shared score | System health is the weakest of three bars | [[Game Design Changelog#AR-22 · Shared score · System health is the weakest of three bars\|AR-22]] | — |
-| Power set | Farm advisory advises a wet or dry crop for a block instead of a row or column campaign | [[Game Design Changelog#AR-47 · Power set · Farm advisory advises a wet or dry crop for a block instead of a row or column campaign\|AR-47]] | — |
+| Power set | Every power acts only in the round it is used | [[Game Design Changelog#AR-82 · Power set · Every power acts only in the round it is used\|AR-82]] | — |
 | Private score basis | Only the effectiveness of one's own power | [[Game Design Changelog#AR-12 · Private score basis · Only the effectiveness of one's own power\|AR-12]] | — |
-| Uses per round | Two actions per player per round | [[Game Design Changelog#AR-10 · Uses per round · Two actions per player per round\|AR-10]] | — |
-| Round sequence | Talk, lock in, resolve together | [[Game Design Changelog#AR-11 · Round sequence · Talk, lock in, resolve together\|AR-11]] | — |
+| Uses per round | One use per player per round | [[Game Design Changelog#AR-79 · Uses per round · One use per player per round\|AR-79]] | — |
+| Round sequence | Separated rounds open with a proposal part before the action part | [[Game Design Changelog#AR-89 · Round sequence · Separated rounds open with a proposal part before the action part\|AR-89]] | — |
 | Loss condition | Collapse line on the shared score | [[Game Design Changelog#AR-13 · Loss condition · Collapse line on the shared score\|AR-13]] | — |
 | Collapse check | Once, at the end of the condition | [[Game Design Changelog#AR-14 · Collapse check · Once, at the end of the condition\|AR-14]] | — |
 | Action modes | One action per power, effect set by context | [[Game Design Changelog#AR-18 · Action modes · One action per power, effect set by context\|AR-18]] | — |
 | Treasure budget | *(dropped)* | — | — |
 | Map grouping | Four provinces of 3 × 3 | [[Game Design Changelog#AR-19 · Map grouping · Four provinces of 3 × 3\|AR-19]] | — |
-| Weather | The forecast acts at the start of the next round, and the last round has none | [[Game Design Changelog#AR-59 · Weather · The forecast acts at the start of the next round, and the last round has none\|AR-59]] | — |
-| Private score measures | One measure per power, in its own terms | [[Game Design Changelog#AR-25 · Private score measures · One measure per power, in its own terms\|AR-25]] | [[Game Design Changelog#AR-49 · Private score measures · Farm advisory scores the yield of advised farms that do well\|AR-49]] Farm advisory scores the yield of advised farms that do well |
+| Weather | Only at the start of setup rounds 3 and 5 | [[Game Design Changelog#AR-85 · Weather · Only at the start of setup rounds 3 and 5\|AR-85]] | — |
+| Private score measures | Each power scores only on what its use reached this round | [[Game Design Changelog#AR-84 · Private score measures · Each power scores only on what its use reached this round\|AR-84]] | [[Game Design Changelog#AR-49 · Private score measures · Farm advisory scores the yield of advised farms that do well\|AR-49]] Farm advisory scores the yield of advised farms that do well |
 | Starting board | Wet and dry provinces at the start | [[Game Design Changelog#AR-28 · Starting board · Wet and dry provinces at the start\|AR-28]] | — |
 | Starting health | *(dropped)* | — | — |
 | Action input | Choose the move under the board, then click a cell | [[Game Design Changelog#AR-38 · Action input · Choose the move under the board, then click a cell\|AR-38]] | — |
 | Round forecast | A crop's badge says whether the farm does well on it | [[Game Design Changelog#AR-52 · Round forecast · A crop's badge says whether the farm does well on it\|AR-52]] | — |
-| Others' badges | *(new, under test)* | — | [[Game Design Changelog#AR-69 · Others' badges · A grey ? in every strip for the other players\|AR-69]] A grey ? in every strip for the other players |
+| Others' badges | *(new, under test)* | — | [[Game Design Changelog#AR-69 · Others' badges · A grey ? in every strip for the other players\|AR-69]] A grey ? in every strip for the other players; [[Game Design Changelog#AR-81 · Others' badges · The other players' planned uses shown in place of the ?\|AR-81]] The other players' planned uses shown in place of the ? |
 | Player identity | Players shown by their power's colour and icon | [[Game Design Changelog#AR-35 · Player identity · Players shown by their power's colour and icon\|AR-35]] | — |
 | Proposal adoption | *(new, under test)* | — | [[Game Design Changelog#AR-36 · Proposal adoption · One click to plan a proposal made for you\|AR-36]] One click to plan a proposal made for you |
 | Sharing prompt | *(new, under test)* | — | [[Game Design Changelog#AR-37 · Sharing prompt · Separated players told to share what they know\|AR-37]] Separated players told to share what they know |
-| Play screen layout | Shared information on top, the action pool at the left, the hand at the bottom | [[Game Design Changelog#AR-41 · Play screen layout · Shared information on top, the action pool at the left, the hand at the bottom\|AR-41]] | — |
+| Play screen layout | Fixed-size hand, pool and feed so the board never rescales | [[Game Design Changelog#AR-93 · Play screen layout · Fixed-size hand, pool and feed so the board never rescales\|AR-93]] | — |
 | Information cards | Only icons round the board; pointing pulls a card up over it | [[Game Design Changelog#AR-42 · Information cards · Only icons round the board; pointing pulls a card up over it\|AR-42]] | — |
 | Board look | Rounded tiles with a firmer outline | [[Game Design Changelog#AR-63 · Board look · Rounded tiles with a firmer outline\|AR-63]] | [[Game Design Changelog#AR-68 · Board look · Now over next: the cell now on top, the next round in a strip at its foot\|AR-68]] Now over next: the cell now on top, the next round in a strip at its foot |
 | Reach display | The tiles a use reaches lift and the rest of the board dims | [[Game Design Changelog#AR-44 · Reach display · The tiles a use reaches lift and the rest of the board dims\|AR-44]] | — |
-| Pieces | *(new, under test)* | — | [[Game Design Changelog#AR-71 · Pieces · Proposals as small rings until a tile lifts\|AR-71]] Proposals as small rings until a tile lifts |
+| Pieces | Solid for what will act, hollow speech bubbles for suggestions | [[Game Design Changelog#AR-91 · Pieces · Solid for what will act, hollow speech bubbles for suggestions\|AR-91]] | [[Game Design Changelog#AR-71 · Pieces · Proposals as small rings until a tile lifts\|AR-71]] Proposals as small rings until a tile lifts |
 | Trust layer display | *(dropped)* | — | — |
 | Crop yield display | One small square per point, on the farms of each block | [[Game Design Changelog#AR-50 · Crop yield display · One small square per point, on the farms of each block\|AR-50]] | — |
 | Standing rule display | A chip on each tile of the province instead of a banner | [[Game Design Changelog#AR-55 · Standing rule display · A chip on each tile of the province instead of a banner\|AR-55]] | — |
@@ -183,3 +236,15 @@ gitGraph TB:
 | Good levels | *(new, under test)* | — | [[Game Design Changelog#AR-66 · Good levels · Farms do well at 1–3 and nature at 3–5\|AR-66]] Farms do well at 1–3 and nature at 3–5 |
 | Collapse line level | *(new, under test)* | — | [[Game Design Changelog#AR-67 · Collapse line level · The collapse line at 30 % instead of 50 %\|AR-67]] The collapse line at 30 % instead of 50 % |
 | Good level display | *(new, under test)* | — | [[Game Design Changelog#AR-70 · Good level display · A pale band behind the droplets at the land's good levels\|AR-70]] A pale band behind the droplets at the land's good levels |
+| Score explanation | Every player is told how each power scores | [[Game Design Changelog#AR-72 · Score explanation · Every player is told how each power scores\|AR-72]] | — |
+| Round summary | Advisers see what the uses of the power they serve earned | [[Game Design Changelog#AR-73 · Round summary · Advisers see what the uses of the power they serve earned\|AR-73]] | — |
+| Health forecast | The bars with your own plan | [[Game Design Changelog#AR-74 · Health forecast · The bars with your own plan\|AR-74]] | — |
+| Proposal forecast | A proposal shows what it does and what it is worth to the proposer's layer | [[Game Design Changelog#AR-75 · Proposal forecast · A proposal shows what it does and what it is worth to the proposer's layer\|AR-75]] | — |
+| Layer holders | Players are told who holds the layer their power needs | [[Game Design Changelog#AR-76 · Layer holders · Players are told who holds the layer their power needs\|AR-76]] | — |
+| Well sharing | *(new, under test)* | — | [[Game Design Changelog#AR-80 · Well sharing · A company's two wells may not reach the same cell\|AR-80]] A company's two wells may not reach the same cell |
+| Inaction pressure | A province no use reaches dries out by 1 | [[Game Design Changelog#AR-86 · Inaction pressure · A province no use reaches dries out by 1\|AR-86]] | — |
+| Session layout | A practice before each setup, and six rounds per setup | [[Game Design Changelog#AR-87 · Session layout · A practice before each setup, and six rounds per setup\|AR-87]] | — |
+| Round time limit | 120 seconds instead of 240 | [[Game Design Changelog#AR-88 · Round time limit · 120 seconds instead of 240\|AR-88]] | — |
+| Weather forecast holder | Only the holder of ground types sees the weather forecast | [[Game Design Changelog#AR-83 · Weather forecast holder · Only the holder of ground types sees the weather forecast\|AR-83]] | — |
+| Proposal quota | One proposal per seat per round, replaceable, no pass | [[Game Design Changelog#AR-90 · Proposal quota · One proposal per seat per round, replaceable, no pass\|AR-90]] | — |
+| Proposal display | A feed beside the board, the one for you pinned and highlighted | [[Game Design Changelog#AR-92 · Proposal display · A feed beside the board, the one for you pinned and highlighted\|AR-92]] | — |

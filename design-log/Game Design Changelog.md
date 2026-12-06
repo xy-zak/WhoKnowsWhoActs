@@ -129,7 +129,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Mixing the shared score into the private one hides the trade-off the game should make visible.
 
 ### AR-10 · Uses per round · Two actions per player per round
-> branch: hood-tools · scale: minor · parents: AR-09 · date: 2026-11-27 · evidence: desk analysis · status: kept
+> branch: hood-tools · scale: minor · parents: AR-09 · date: 2026-11-27 · evidence: desk analysis · status: superseded by AR-79
 
 - **Plan:** Set how often each player acts so a condition yields enough decisions to analyse.
 - **Act:** Gave every player 2 uses of their power per round, 6 per three-round condition.
@@ -137,7 +137,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept; the paper test checks whether two uses of a blunt power per round is too much.
 
 ### AR-11 · Round sequence · Talk, lock in, resolve together
-> branch: hood-tools · scale: minor · parents: AR-10 · date: 2026-11-27 · evidence: desk analysis · status: kept
+> branch: hood-tools · scale: minor · parents: AR-10 · date: 2026-11-27 · evidence: desk analysis · status: superseded by AR-89
 
 - **Plan:** Stop whoever acts first or last from gaining an advantage.
 - **Act:** Each round, players talk and propose, then lock in their actions, which all resolve at once in a fixed order with shortfalls shared equally.
@@ -249,7 +249,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept; that translation is the talk the study measures, and agent runs must show the layers are worth the same (V1).
 
 ### AR-25 · Private score measures · One measure per power, in its own terms
-> branch: map-views · scale: minor · parents: AR-24 · date: 2026-11-27 · evidence: desk analysis · status: kept
+> branch: map-views · scale: minor · parents: AR-24 · date: 2026-11-27 · evidence: desk analysis · status: superseded by AR-77
 
 - **Plan:** Tie each private score to how well that seat's own power worked.
 - **Act:** Scored the water board on cells matching their ground ideal, the company on water delivered, the fund on bought habitat still alive and the advisory on farms that followed.
@@ -265,7 +265,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** The removal only works together with steps AR-27 to AR-30, and stays open until they are tested.
 
 ### AR-27 · Power set · Water board rule becomes Drain, Hold or Let in
-> branch: let-in · scale: major · parents: AR-26 · date: 2026-11-27 · evidence: feedback · status: kept
+> branch: let-in · scale: major · parents: AR-26 · date: 2026-11-27 · evidence: feedback · status: superseded by AR-82
 
 - **Plan:** Give the system a source of water once weather is gone.
 - **Act:** Replaced Retain with Let in, which brings river water into a province.
@@ -404,7 +404,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 ![After: one badge per cell, the player's own effect; the other players' proposals are dashed pieces (the well at B1, the purchase at A5 and A6).](images/board-own-effect-only.png)
 
 ### AR-41 · Play screen layout · Shared information on top, the action pool at the left, the hand at the bottom
-> branch: player-screen · scale: minor · parents: AR-40 · date: 2026-12-02 · evidence: feedback · status: kept
+> branch: player-screen · scale: minor · parents: AR-40 · date: 2026-12-02 · evidence: feedback · status: superseded by AR-93
 
 - **Plan:** In the design review the board and the areas round it were crowded, with different kinds of information mixed together. Group the information by kind and give each kind a fixed place at the table, so that a player can tell what something is from where it sits, without a title.
 - **Act:** Split the play screen into three areas. Along the top, as the far side of the table, is what everyone shares: the round and its steps, the timer, system health, the other players, the round's results, messages and the key to the board. A rail left of the board is the action pool: plan or propose, the power's options, and the proposals lying on the table. Along the bottom is the player's own hand: their role, their knowledge and score, what a click does, their two uses and Lock in. The left column (health and players) and the right-hand mat are gone, and so is the legend under the board.
@@ -480,7 +480,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 ![After: faint ruled blocks with their level at the centre.](images/proposals-see-through.png)
 
 ### AR-47 · Power set · Farm advisory advises a wet or dry crop for a block instead of a row or column campaign
-> branch: crop-advice · scale: major · parents: AR-32 · date: 2026-12-02 · evidence: playtest · status: kept
+> branch: crop-advice · scale: major · parents: AR-32 · date: 2026-12-02 · evidence: playtest · status: superseded by AR-82
 
 - **Plan:** In a review of the four powers the campaign was clearly the hardest to play: two options before a click (row or column, and the advice), an outcome that depended on whether farmers followed, and a reach that crossed three trust blocks. Give the farm advisory a power with the same form as the others (one click and at most one option, no condition on the outcome), and expect its uses to be as easy to plan and to propose as a well or a parcel.
 - **Act:** The advisory picks a 2 × 2 block and a Wet crop or a Dry crop. For that round the block's farms do well at 3–4 (wet, the same levels as nature) or at 1–2 (dry) instead of 2–3, and the water does not change; the crop comes off at the next resolution unless the block is advised again. Its two uses in a round must be for different blocks, and only farms take a crop (a farm bought in the same round has turned into nature first). Resolution step 4 is now the crops; lines are gone from the map; rule set `let-in` v2. Of AR-23's four kinds of reach and duration, "depends on people following" is gone: the crop lasts one round, like a well, and reaches a block (P2, P6).
@@ -596,7 +596,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Pending; test with agent runs whether the farms bar now falls much faster than nature, and whether the water company's wells, which can take a farm to 0, become a threat players talk about.
 
 ### AR-59 · Weather · The forecast acts at the start of the next round, and the last round has none
-> branch: crop-advice · scale: minor · parents: AR-58 · date: 2026-12-02 · evidence: feedback · status: kept
+> branch: crop-advice · scale: minor · parents: AR-58 · date: 2026-12-02 · evidence: feedback · status: superseded by AR-85
 
 - **Plan:** In the design review the weather should act before any player goes, so that what players see during a round is a forecast for the start of the next one.
 - **Act:** Each round's weather draw (AR-31) is shown while the players plan and acts last in the resolution, after the uses and the deaths, so it opens the next round. The last round of a setup has no forecast and no weather after it, so the one-round practice has none. The hand's line for the pointed cell reads "after the uses N …, then the weather ±1: M next round", and the effect badges compare the levels once the uses have acted.
@@ -707,3 +707,188 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Act:** On the play screen proposals are small rings in their power's colour at the top of a tile; when the tile lifts (pointed at, or in a use's reach) they open into outlined chips with their proposer above the strip. Nothing is decided yet, so they never join the strip.
 - **Observe:** Not tested yet.
 - **Reflect:** Pending; test whether players still notice proposals made for them, and find what is proposed where.
+
+### AR-72 · Score explanation · Every player is told how each power scores
+> branch: share-prompt · scale: minor · parents: AR-37 · date: 2026-12-06 · evidence: feedback · status: kept
+
+- **Plan:** A desk analysis of what each seat must know per turn found that neither the briefing nor the role cards say how any power scores, so a separated player may not know what their own points depend on until the holder of their layer explains it; state each power's points in one line, the same in both conditions.
+- **Act:** Built as a tiny worked example rather than a line of text: the role card and each seat in the other players' card show the score icon, what counts on a tile (a tile at its ideal ✓, a drop delivered, a bought ◆ with a habitat ●, an advised ▲ doing well ✓ with a yield ■) and → +1, with the sentence only in the tip; the same in both conditions, no layer's values.
+- **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
+- **Reflect:** Kept; next, test whether separated players ask for the right knowledge sooner and judge proposals made for them better, without the line acting as a prompt to share that only matters in one condition (compare AR-37).
+
+### AR-73 · Round summary · Advisers see what the uses of the power they serve earned
+> branch: plan-this · scale: minor · parents: AR-36 · date: 2026-12-06 · evidence: feedback · status: kept
+
+- **Plan:** The same analysis found that a separated adviser can never check their advice: the summary hides what another seat's use did (K7) and scores show only at the end of a setup, while an aligned holder sees the result of every use their layer serves; give both the same feedback.
+- **Act:** Built: the round summary now carries the effect of every use of the power the seat's layer fits (aligned: its own, as before; separated: the seat it advises, e.g. "delivered 12 (well site)"), and the results card picks those uses out with the power's colour, a larger badge and the knowledge mark; each role's effect text was checked to reveal no layer but the one the seat holds (K7), and no seat total is shown.
+- **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
+- **Reflect:** Kept; next, test whether separated advisers correct their advice across rounds (fidelity and timeliness of proposals) and whether it adds talk about past results rather than replacing it.
+
+### AR-74 · Health forecast · The bars with your own plan
+> branch: now-next · scale: minor · parents: AR-71 · date: 2026-12-06 · evidence: feedback · status: kept
+
+- **Plan:** Every seat's stake in system health depends on the weakest bar, and players now work out their own effect on it in their heads; show the bars as they would be with the player's own planned uses, as the tiles already do per cell (AR-68).
+- **Act:** Built: each bar draws the dots it would gain or lose after the round with the player's own plan (and the use under the pointer, as a live preview), with a ▲/▼ cue on the bars, the health figure and the health tab, measured after the weather like the tiles' next level; own uses only, never recorded, the same in both conditions.
+- **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
+- **Reflect:** Kept; next, test whether players avoid moves that pull the weakest bar down, and whether health then rises in both conditions so much that the difference between conditions shrinks.
+
+### AR-75 · Proposal forecast · A proposal shows what it does and what it is worth to the proposer's layer
+> branch: plan-this · scale: minor · parents: AR-73 · date: 2026-12-06 · evidence: feedback · status: kept
+
+- **Plan:** To advise another power a separated player must model that power's rules and what its points depend on; let the proposal itself show its effect and the value the proposer's layer gives it, so advice takes reading a number rather than learning a second power.
+- **Act:** Built: proposals already had the planned uses' tile badges; a value chip (score icon and +6) now shows the points the use adds to the power the player's layer fits, worked out on the player's own screen from their layer and never sent; generalised to any use whose power the player's layer fits, so in the aligned condition the player's own planned uses show it too, in the separated condition only their proposals.
+- **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
+- **Reflect:** Kept; next, test whether proposal fidelity rises and whether, with Plan this (AR-36), advice shrinks to propose-and-click with little talk.
+
+### AR-76 · Layer holders · Players are told who holds the layer their power needs
+> branch: who-knows · scale: major · parents: AR-65 · date: 2026-12-06 · evidence: feedback · status: kept
+
+- **Plan:** With other seats' layers hidden (showOtherLabelsToPlayers off), a separated player must first find out who holds the knowledge they need, an extra search at the start of every separated setup; decide whether that search is part of what is measured or only load.
+- **Act:** Built behind a new setting, showLayerHolder (on by default): the role card shows the knowledge icon with the holding seat's role badge, and that seat carries the knowledge mark among the other players; aligned it is the player themselves; no layer's contents are shown.
+- **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
+- **Reflect:** Kept; players are told who holds the knowledge their power needs (showLayerHolder on), so finding the holder is not part of what is measured.
+
+### AR-77 · Private score measures · Each power scores on its own uses only
+> branch: crop-yield · scale: minor · parents: AR-50 · date: 2026-12-06 · evidence: feedback · status: superseded by AR-84
+
+- **Plan:** Private points now depend on other seats' uses in the same round (the advisory's on three seats, the water board's and the company's on two), so every player must guess hidden plans and every adviser must model them too; count each seat's points on the start-of-round map with the standing rules and its own uses only, which is exactly its forecast.
+- **Act:** Built in rule set version 5: each power's points for the round come from a second pass of the resolution with only its own uses (the start-of-round map, the standing rules, the weather), while every use still changes the real map, the bars and the health; a power with no uses is paid on the map with no uses; the results card's points carry the tip "you are paid for what your own uses did". It ends the shared attribution AR-25 accepted as a limitation and would supersede AR-25 if kept.
+- **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
+- **Reflect:** Kept; next, test with agent runs whether the powers stay balanced (V1, V2) and whether players still negotiate when only health ties their uses together.
+
+### AR-78 · Knowledge form · Ground types and habitat value per 2 × 2 block
+> branch: block-layers · scale: major · parents: AR-65 · date: 2026-12-06 · evidence: desk analysis · status: open
+
+- **Plan:** Ground types and habitat value hold 36 facts each while well sites hold 4 and crop yield 9 (AR-48), which is hard to say aloud and makes coverage hard to count; give ground and habitat the block resolution crop yield already has.
+- **Act:** Not built yet; one ground type and one habitat value per 2 × 2 block (9 each), so the four layers hold 9, 4, 9 and 9 facts; blocks in columns C–D and rows 3–4 still cross province borders, keeping the water board's trade-off inside a province (AR-28). The boards would be generated again.
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test whether separated players pass a layer in fewer, whole phrases ("C3:D4 is peat"), whether coverage becomes countable per block, and with agent runs whether the layers stay of equal value (V1).
+
+### AR-79 · Uses per round · One use per player per round
+> branch: crop-advice · scale: minor · parents: AR-67 · date: 2026-12-06 · evidence: feedback · status: kept
+
+- **Plan:** Two uses per round double the options to weigh, the advice to give and the effects to forecast; try one, which is already a setting (quota.decide) and needs no code.
+- **Act:** Built as the default with the one-round powers (AR-82): quota.decide is 1 for every seat, and the hand shows a single use slot. It would supersede AR-10 if kept.
+- **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
+- **Reflect:** Kept; next, pilot whether health still moves enough over three rounds on boards tuned for two uses, and whether half the proposals and decisions per setup leave the mediator measures too thin.
+
+### AR-80 · Well sharing · A company's two wells may not reach the same cell
+> branch: crop-advice · scale: minor · parents: AR-79 · date: 2026-12-06 · evidence: desk analysis · status: open
+
+- **Plan:** When a cell cannot give every well a level it shares what it has, in fractions, which players and advisers have to work out; this only happens when the company's own two wells overlap, so forbid that.
+- **Act:** Not built yet; the use check would refuse a second well whose reach shares a cell with the first, and fractional sharing would go. Spill-over to the side neighbours stays, since most of the advisory's dependence on wells comes from it and AR-77 would already remove that from scoring.
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test with agent runs whether the company's best wells and points change, and whether players still miss the sharing rule.
+
+### AR-81 · Others' badges · The other players' planned uses shown in place of the ?
+> branch: now-next · scale: minor · parents: AR-74 · date: 2026-12-06 · evidence: desk analysis · status: open
+
+- **Plan:** An alternative to AR-69: other seats' plans are the one quantity no player can see or forecast, so show them instead of a ? the same on every tile.
+- **Act:** Not built yet; each next-round strip would show the other seats' planned (or at least locked-in) uses as chips, the same in both conditions.
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test whether play turns sequential (late lockers reacting) and shifts who enacts decisions, and whether separated advisers then see whether their advice was taken; with AR-77 kept, plans only matter for health and AR-74 may be enough.
+
+### AR-82 · Power set · Every power acts only in the round it is used
+> branch: one-round · scale: major · parents: AR-79 · date: 2026-12-06 · evidence: feedback · status: kept
+
+- **Plan:** Standing rules and permanent purchases keep acting in later rounds, so players must track what was set rounds ago and the fund earns without acting; make every use act in its own round only, with the levels it leaves as the only carry-over.
+- **Act:** Built in rule set version 6. Water board: Drain −1 or Wet +1 on all 9 cells of one province, or Shelter a province from this round's weather (only in a weather round); no standing rules, no Hold and no starting rules. Nature fund: protects a 2 × 2 block, +1 on its cells and no player's use may lower them this round; nothing is bought and farms stay farms. Farm advisory: farms a 2 × 2 block intensely, −1 and no player's use may raise them; crops are gone and farms do well at 1–3. Water company unchanged, but a protected cell gives no water. The fund and the advisory on one block cancel each other out. Resolution: blocks, provinces, wells, drying, points and deaths, weather.
+- **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
+- **Reflect:** Kept; next, test with agent runs and a pilot whether the four powers stay balanced (V1, V2) and whether the block clashes between the fund and the advisory, and the Shelter dilemma, make players talk; would supersede AR-27, AR-28's starting rules and AR-47 if kept.
+
+### AR-84 · Private score measures · Each power scores only on what its use reached this round
+> branch: one-round · scale: minor · parents: AR-82 · date: 2026-12-06 · evidence: feedback · status: kept
+
+- **Plan:** With one-round powers, passive income (the board's whole map at its ideal, the fund's bought cells every round) no longer fits; pay each power only for the cells its own use reached this round, still from a pass with only its own uses (AR-77).
+- **Act:** Built: water board, the cells of the province it acted on (Drain, Wet or Shelter) alive at their ground's ideal; company, water delivered; fund, the habitat value of the protected block's live nature at 3–5; advisory, the block's yield for each live farm at 1–3; no use scores 0. Points are counted before the weather, so Shelter pays only for cells already at their ideal.
+- **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
+- **Reflect:** Kept; next, check with agent runs that the four powers earn about the same per use (V1) and whether Shelter is chosen at all when it pays little.
+
+### AR-85 · Weather · Only at the start of setup rounds 3 and 5
+> branch: one-round · scale: minor · parents: AR-84 · date: 2026-12-06 · evidence: feedback · status: kept
+
+- **Plan:** Weather every round is noise the water board cannot plan for; make it two known events per setup, so the forecast and Shelter have a moment that matters.
+- **Act:** Built: the weather is drawn and forecast in setup rounds 2 and 4 and acts once those rounds' uses have, so it hits at the start of rounds 3 and 5; practice rounds and every other round have none (a third of the cells wetter, a third drier, as before).
+- **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
+- **Reflect:** Kept; next, test whether two weather hits are enough to matter for health and whether players anticipate them.
+
+### AR-86 · Inaction pressure · A province no use reaches dries out by 1
+> branch: one-round · scale: minor · parents: AR-85 · date: 2026-12-06 · evidence: feedback · status: kept
+
+- **Plan:** Without standing drains and starting rules nothing pushes health down, so doing nothing would be safe; add one simple rule that punishes inaction and is beaten by spreading the uses out, which takes agreement.
+- **Act:** Built: after the uses, every province no use reached loses 1 on all its cells, before the deaths and the weather; a use that changes nothing (Shelter, a cancelled block) still tends its province, and a block or well reaching two provinces tends both. The forecast shows a province the player's own use doesn't reach as drying unless someone acts there.
+- **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
+- **Reflect:** Kept; next, agent runs must show that everyone passing collapses and spreading out stays safe; check whether a centre block (C3:D4, reaching all four provinces) makes tending too easy.
+
+### AR-87 · Session layout · A practice before each setup, and six rounds per setup
+> branch: one-round · scale: minor · parents: AR-86 · date: 2026-12-06 · evidence: feedback · status: kept
+
+- **Plan:** One use per round halves the actions per setup; give each condition six rounds and its own practice round in that condition, so players meet the separated pairing before it counts.
+- **Act:** Built: 14 rounds, a one-round practice (in the condition and labels of the setup it precedes, on the practice board, no collapse check) before each six-round setup; the setup order stays counterbalanced; both practices show as Practice.
+- **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
+- **Reflect:** Kept; next, pilot whether the session length is acceptable and whether the second practice gives away that the setups differ (C3).
+
+### AR-88 · Round time limit · 120 seconds instead of 240
+> branch: one-round · scale: minor · parents: AR-87 · date: 2026-12-06 · evidence: feedback · status: kept
+
+- **Plan:** With one use per round there is half as much to plan and agree, and 14 rounds at 240 s would be up to 56 minutes of play.
+- **Act:** Built: the default time limit is 120 s, which caps play at 28 minutes.
+- **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
+- **Reflect:** Kept; next, pilot whether 120 s leaves time to talk in the separated setup.
+
+### AR-83 · Weather forecast holder · Only the holder of ground types sees the weather forecast
+> branch: forecast-holder · scale: major · parents: AR-88 · date: 2026-12-06 · evidence: feedback · status: kept
+
+- **Plan:** With Shelter, the forecast becomes knowledge that serves the water board's lever; if the board saw it in both conditions it would act on aligned knowledge in the separated one, so let the forecast travel with the ground-types layer (Ka).
+- **Act:** Built: a player's view carries the round's forecast only for the seat holding Ka (aligned the water board, separated the seat that must warn it); everyone sees which rounds have weather (a cloud on the round counter, with ? for non-holders), and what the weather did is public in the round summary afterwards. The facilitator sees everything.
+- **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
+- **Reflect:** Kept; next, test whether separated holders warn the board in time to shelter (timeliness of proposals) and whether the extra item tips the knowledge balance towards Ka (V1).
+
+### AR-89 · Round sequence · Separated rounds open with a proposal part before the action part
+> branch: propose-first · scale: major · parents: AR-88 · date: 2026-12-06 · evidence: feedback · status: kept
+
+- **Plan:** Proposals could come at any time or not at all, so advice often arrived after the served player had planned, or never; give every round where knowledge and power are separated a proposal part first, so everyone advises before anyone acts.
+- **Act:** Built: a round where any seat's knowledge fits another power opens in Part A, propose; when every active seat has a live proposal it moves on by itself to Part B, act (plan and lock in as before), and proposals close. Aligned rounds (and the aligned practice) open in Part B. One clock of 120 s covers both parts; if it runs out in Part A, nobody acts. The facilitator can move a stalled round to Part B; the switch, its reason and the time Part A took are recorded.
+- **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
+- **Reflect:** Kept; next, pilot whether Part A finishes well within the clock, whether the forced proposals carry the knowledge (fidelity) or become token moves, and whether the extra step in separated rounds alone changes how long players talk.
+
+### AR-90 · Proposal quota · One proposal per seat per round, replaceable, no pass
+> branch: propose-first · scale: minor · parents: AR-89 · date: 2026-12-06 · evidence: feedback · status: kept
+
+- **Plan:** With a proposal part, each seat must give exactly one proposal; a second only replaces the first, so the part ends when everyone has said one thing.
+- **Act:** Built: one live proposal per seat per round (a new one revokes the earlier one, recorded as replaced); no pass button, a seat passes only by letting the clock run out; the proposal-quota setting is gone. The proposal count is now constant, so it stops being a measure; coverage, fidelity, timeliness and deference remain.
+- **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
+- **Reflect:** Kept; next, check that replacing is used to correct advice and not to stall the switch.
+
+### AR-91 · Pieces · Solid for what will act, hollow speech bubbles for suggestions
+> branch: now-next · scale: minor · parents: AR-81 · date: 2026-12-06 · evidence: feedback · status: kept
+
+- **Plan:** Planned uses and proposals looked alike on the board; tell "this will happen" from "this is a suggestion" at a glance, without dashes (AR-45).
+- **Act:** Built: in Part B the tiles a use reaches lift on a solid edge and a planned use is a filled chip with the power's icon; in Part A they lift on a hollow edge with a small speech bubble, and a proposal is a speech bubble with the proposer's badge, the one for the viewer on a tint of their colour with a bright edge; others' proposals stay small rings until pointed at. The part decides the tool, so the Plan/Propose switch and its keys are gone.
+- **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
+- **Reflect:** Kept; next, check in a pilot whether players can tell their own action, their proposal and a proposal for them apart without reading.
+
+### AR-92 · Proposal display · A feed beside the board, the one for you pinned and highlighted
+> branch: plan-this · scale: minor · parents: AR-75 · date: 2026-12-06 · evidence: feedback · status: kept
+
+- **Plan:** Proposals sat in a small card in the action pool that players had to open; a proposal made for someone should reach them without looking for it.
+- **Act:** Built: an always-open column on the right of the board lists the round's proposals (proposer → power, the use's mark and where it acts, the proposer's own value chip); the one for the viewer is pinned at the top in their colour with Plan this in Part B, and comes in once with a stronger tint; in Part A its head shows who has proposed so far. Pointing at an entry lifts its tiles.
+- **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
+- **Reflect:** Kept; next, check whether Plan this is used more often and sooner than with the card, and whether the feed draws attention away from the board.
+
+### AR-93 · Play screen layout · Fixed-size hand, pool and feed so the board never rescales
+> branch: now-next · scale: minor · parents: AR-91 · date: 2026-12-06 · evidence: feedback · status: kept
+
+- **Plan:** The board took the space the hand and pool left, and both changed size with their text, so the whole map moved while a player pointed and clicked (measured: the hint grew from 39 to 64 px at 1366 × 680).
+- **Act:** Built: the pool and the feed are fixed-width columns and the hand has a fixed height, with the hint and the cell readout cut to one line (the full text in the tip); measured, the map keeps its size through pointing, planning and proposing at 1920 × 945 and 1366 × 680.
+- **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
+- **Reflect:** Kept; next, confirm on the session laptops that nothing moves and that no text players need is cut short.
+
+### Merge · forecast-holder · The weather forecast with the ground types joins the design
+> date: 2026-12-06
+
+### Merge · propose-first · Propose, then act, joins the design
+> date: 2026-12-06
+
+### Merge · who-knows · Players told who holds their knowledge joins the design
+> date: 2026-12-06
