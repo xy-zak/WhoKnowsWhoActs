@@ -2,7 +2,7 @@ import type { Board } from "../board";
 import type { PLabel } from "../labels";
 import type { DeepReadonly } from "../state";
 import type { CellState, MapState } from "./model";
-import { POWER_OF, roleOf, roleOfUse, type Use } from "./roles";
+import { POWER_OF, type RoundInfo, roleOf, roleOfUse, type Use } from "./roles";
 
 export { type PowerId, type Use, type UseOf, UseSchema } from "./roles";
 
@@ -13,33 +13,34 @@ export { type PowerId, type Use, type UseOf, UseSchema } from "./roles";
  * DECISION), or proposed by the seat whose knowledge layer fits that power
  * (a PROPOSAL). Both carry the same Use object (UseSchema, roles/index.ts):
  *
- *   rule    { province, rule }   water board: Drain / Hold / Let in for a whole province
- *   well    { cell }             water company: a well at one cell (pumps it and its side neighbours)
- *   parcel  { cells: [a, b] }    nature fund: buy two side-by-side cells
- *   crop    { block, crop }      farm advisory: a wet or dry crop for a 2 × 2 block of farms
+ *   rule       { province, rule }   water board: Drain / Wet / Shelter a whole province
+ *   well       { cell }             water company: a well at one cell (pumps it and its side neighbours)
+ *   protect    { block }            nature fund: protect a 2 × 2 block
+ *   intensive  { block }            farm advisory: farm a 2 × 2 block intensely
  *
+ * Every use acts in the round it is used and no other (rule set 6).
  * Every use has a TARGET, an id the same in every skin and easy to say aloud:
- * "NW", "C3", "C3+C4", "A1:B2". The target is the `regionId` of the event and
+ * "NW", "C3", "A1:B2". The target is the `regionId` of the event and
  * the export. What each power's use does and allows is in its role file;
  * these functions pick the role of the use.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
-/** Same use in a canonical form (a parcel's cells in reading order), so equal uses compare equal. */
+/** Same use in a canonical form, so equal uses compare equal. */
 export function normaliseUse(use: DeepReadonly<Use>): Use {
   return roleOfUse(use).normalise(use);
 }
 
-/** Target of a use, the same in every skin: "NW", "C3", "C3+C4", "A1:B2". */
+/** Target of a use, the same in every skin: "NW", "C3", "A1:B2". */
 export function targetOfUse(use: DeepReadonly<Use>): string {
   return roleOfUse(use).target(use);
 }
 
-/** The option chosen with the target: the rule (drain/hold/letin) or the crop (wet/dry); null for wells and parcels. */
+/** The option chosen with the target: the water board's rule (drain/wet/shelter); null for the others. */
 export function optionOfUse(use: DeepReadonly<Use>): string | null {
   return roleOfUse(use).option(use);
 }
 
-/** A key that is equal for equal uses: "rule|NW|drain", "well|C3|", "parcel|C3+C4|", "crop|A1:B2|wet". */
+/** A key that is equal for equal uses: "rule|NW|drain", "well|C3|", "protect|A1:B2|", "intensive|A1:B2|". */
 export function keyOfUse(use: DeepReadonly<Use>): string {
   return `${use.power}|${targetOfUse(use)}|${optionOfUse(use) ?? ""}`;
 }
@@ -52,8 +53,8 @@ export function sameUse(
 }
 
 /**
- * Cells a use reaches (for its reach on the map). With the public map's cells, only the cells it
- * can act on (a crop: the block's farms).
+ * Cells a use reaches (for its reach on the map, and the land it tends this round). `cells`, the
+ * public map's, may narrow it to the cells it acts on (no role does so now).
  */
 export function cellsOfUse(
   board: Board,
@@ -70,7 +71,8 @@ export function anchorOfUse(board: Board, use: DeepReadonly<Use>): string {
 
 /**
  * Is `use` a valid use of power `p` on this map? Returns a reason when it is not, else null.
- * `others` are the seat's other uses this round (planned or locked), checked for clashes.
+ * `others` are the seat's other uses this round (planned or locked), checked for clashes. `round`
+ * is what is known of the round (its weather: a Shelter needs some); left out, it is not checked.
  */
 export function checkUse(
   board: Board,
@@ -78,22 +80,25 @@ export function checkUse(
   p: PLabel,
   use: DeepReadonly<Use>,
   others: readonly (DeepReadonly<Use> | null)[] = [],
+  round?: RoundInfo,
 ): string | null {
   if (use.power !== POWER_OF[p]) return `That is not a use of your power`;
-  return roleOfUse(use).check(board, map, use, others);
+  return roleOfUse(use).check(board, map, use, others, round);
 }
 
 /**
  * Every valid use of power `p` on this map, given the seat's other uses this round (for agents,
- * fake players and searches). Small: 12 rules, 36 wells, ≤ 60 parcels, 18 crops on a 6 × 6 map.
+ * fake players and searches). Small: 12 rules, 36 wells, 9 protections, 9 intensive farmings on a
+ * 6 × 6 map.
  */
 export function possibleUses(
   board: Board,
   map: DeepReadonly<MapState> | null,
   p: PLabel,
   others: readonly (DeepReadonly<Use> | null)[] = [],
+  round?: RoundInfo,
 ): Use[] {
   return roleOf(p)
     .candidates(board)
-    .filter((u) => checkUse(board, map, p, u, others) === null);
+    .filter((u) => checkUse(board, map, p, u, others, round) === null);
 }

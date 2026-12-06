@@ -54,7 +54,11 @@ export const ICON_TABLE = {
   idle: { iconoir: "Hourglass", meaning: "Idle / waiting" },
   hidden: { iconoir: "EyeClosed", meaning: "Tab hidden / not visible" },
   // map actions
-  propose: { iconoir: "MapPin", meaning: "Propose a use (shown to everyone, changes nothing)" },
+  propose: {
+    iconoir: "ChatBubbleEmpty",
+    meaning:
+      "Propose a use: a suggestion, shown to everyone, that changes nothing (Part A; the feed; a proposal on the board)",
+  },
   decide: {
     iconoir: "DoubleCheck",
     meaning: "Plan a use of your own power (Plan here, Change, Plan this; your uses this round)",
@@ -66,10 +70,19 @@ export const ICON_TABLE = {
   water: { iconoir: "Droplet", meaning: "Water: one droplet per level on the map" },
   wetter: { iconoir: "Rain", meaning: "Weather: wetter this round (+1)" },
   drier: { iconoir: "SunLight", meaning: "Weather: drier this round (−1)" },
-  rolePa: { iconoir: "SeaWaves", meaning: "Power Pa (water board): province rules" },
+  weather: {
+    iconoir: "CloudSunny",
+    meaning: "A round with weather (setup rounds 2 and 4); only the ground-types holder sees where it hits",
+  },
+  shelter: {
+    iconoir: "Umbrella",
+    meaning: "The water board's Shelter: the weather skips a province this round",
+  },
+  drying: { iconoir: "DropletHalf", meaning: "Untended land dries out: −1 on a province no use reaches" },
+  rolePa: { iconoir: "SeaWaves", meaning: "Power Pa (water board): drain, wet or shelter a province" },
   rolePb: { iconoir: "OilIndustry", meaning: "Power Pb (water company): wells (a pump)" },
-  rolePc: { iconoir: "Leaf", meaning: "Power Pc (nature fund): buying parcels" },
-  rolePd: { iconoir: "Megaphone", meaning: "Power Pd (farm advisory): crop advice" },
+  rolePc: { iconoir: "Leaf", meaning: "Power Pc (nature fund): protecting a block" },
+  rolePd: { iconoir: "Megaphone", meaning: "Power Pd (farm advisory): farming a block intensely" },
   unknown: { iconoir: "QuestionMark", meaning: "Not known yet: what another player will do" },
   health: { iconoir: "Heart", meaning: "System health: the shared score" },
   score: { iconoir: "Trophy", meaning: "A private score" },

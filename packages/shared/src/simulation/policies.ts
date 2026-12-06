@@ -12,12 +12,14 @@ import { definePolicy, type PlayerPolicy, randomTurn, registerPolicy } from "./p
  *     id: "own-layer",
  *     version: "1",
  *     name: "Own layer",
- *     description: "Never proposes; plans the uses its own layer says are best.",
+ *     description: "Proposes anything in Part A; plans the uses its own layer says are best.",
  *     params: z.object({}),
  *     act(view, ctx) {
  *       // view.map.cells = the public map; view.map.layer = this seat's OWN knowledge layer;
  *       // view.me.power = its power; view.me.plan = its planned uses; view.me.proposesFor = the
  *       // power its layer fits. ownUses(view, slot) lists every valid use of its power.
+ *       // view.roundPart: "propose" (Part A: it must propose once, view.me.proposed) or "act"
+ *       // (Part B: plan and lock in; proposals closed).
  *       // Return { kind: "plan", slot, use }, { kind: "propose", use }, { kind: "lock" } or null.
  *       // Use ctx.random() for every random choice, ctx.memory to remember things between turns.
  *       return null;
@@ -33,18 +35,28 @@ import { definePolicy, type PlayerPolicy, randomTurn, registerPolicy } from "./p
 /** Baseline: random proposals and random uses, then lock in. */
 export const randomPolicy = definePolicy({
   id: "random",
-  version: "3",
+  version: "4",
   name: "Random",
   description:
-    "Baseline. Each round it may propose a random use of the power its layer fits, plans a random valid use of its own power into each slot, then locks in. It ignores the map and its layer.",
+    "Baseline. In Part A of a round it proposes a random use of the power its layer fits (and may replace it); in Part B it plans a random valid use of its own power into each slot, then locks in. It ignores the map and its layer.",
   params: z.object({
     proposeBias: z
       .number()
       .min(0)
       .max(1)
       .default(0.5)
-      .describe("Chance, on each turn while it still may, of making a proposal first"),
-    proposals: z.number().int().min(0).max(20).default(1).describe("Most proposals per round"),
+      .describe(
+        "Chance, on each turn in Part A after it has proposed, of replacing its proposal with a new one (while it has made fewer than `proposals`)",
+      ),
+    proposals: z
+      .number()
+      .int()
+      .min(0)
+      .max(20)
+      .default(1)
+      .describe(
+        "Most proposals per round, replacements included (0 or 1 = it never replaces its proposal; it always makes the one Part A asks for)",
+      ),
     passBias: z.number().min(0).max(1).default(0).describe("Chance of leaving a slot empty (a pass)"),
   }),
   act(view, ctx) {

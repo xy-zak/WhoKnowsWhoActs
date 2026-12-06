@@ -19,6 +19,11 @@ export interface Draft {
   notes: string;
   /** Furthest step reached (0-based), for the stepper's ✓ marks. */
   reached: number;
+  /**
+   * Version of the rule set the draft was made under. A draft from another version is dropped on
+   * load, so a change of rules (e.g. fewer uses, more rounds) brings in its new defaults.
+   */
+  rulesVersion?: string;
 }
 
 const KEY = "wkwa.setup.draft";
@@ -34,13 +39,28 @@ export function emptyDraft(defaults?: SessionConfig): Draft {
     simParamsText: JSON.stringify(config.simulation.params, null, 2),
     notes: "",
     reached: 0,
+    rulesVersion: getGameRules(config.rules)?.version,
   };
+}
+
+/** The saved draft was made under another version of its rule set (or before drafts recorded one). */
+export function isStaleDraft(saved: unknown): boolean {
+  const d = saved as Partial<Draft> | null;
+  const rules = getGameRules(d?.config?.rules ?? DEFAULT_GAME_RULES);
+  return !rules || d?.rulesVersion !== rules.version;
 }
 
 export function loadDraft(): Draft | null {
   try {
     const raw = store.getItem(KEY);
-    return raw ? reviveDraft(JSON.parse(raw)) : null;
+    if (!raw) return null;
+    const saved: unknown = JSON.parse(raw);
+    // the rules changed since: start again from the server's defaults for them
+    if (isStaleDraft(saved)) {
+      clearDraft();
+      return null;
+    }
+    return reviveDraft(saved);
   } catch {
     return null;
   }

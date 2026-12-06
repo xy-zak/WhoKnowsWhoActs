@@ -23,7 +23,7 @@ describe("briefing", () => {
       });
       expect(briefing.markdown).not.toMatch(/\{\{/);
       expect(briefing.markdown).toContain(skin.powers.Pa.name);
-      expect(briefing.markdown).toContain("Plan** your 3 uses");
+      expect(briefing.markdown).toContain("Plan** your use (3 per round)");
     });
   }
 

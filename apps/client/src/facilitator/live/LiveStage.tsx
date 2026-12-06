@@ -7,7 +7,9 @@ import {
   effectOf,
   fakeSeats,
   hasParticipants,
+  hasWeather,
   isOnboardingComplete,
+  isPracticeStage,
   isSimulated,
   nextOnboardingStep,
   pairingName,
@@ -19,6 +21,7 @@ import {
   roundRemainingMs,
   rulesFor,
   seatList,
+  seatsYetToPropose,
   stageOfRound,
   stagePlan,
   type Use,
@@ -67,7 +70,9 @@ function lifecycle(st: ReadonlyGameState): {
         label:
           plan.stage === "practice"
             ? "Practice"
-            : `${plan.stage === "setup1" ? "S1" : "S2"} R${r - plan.firstRound + 1}`,
+            : plan.stage === "practice2"
+              ? "Practice 2"
+              : `${plan.stage === "setup1" ? "S1" : "S2"} R${r - plan.firstRound + 1}`,
       });
   steps.push({ key: "wrapup", label: "Wrap-up" });
   const last = steps.length - 1;
@@ -93,8 +98,9 @@ function roundLabel(st: ReadonlyGameState, round: number): string {
   const plan = stageOfRound(st.config, round);
   if (!plan) return `round ${round}`;
   const name = stageName(st.skin, plan.stage);
-  if (plan.stage === "practice") return `${name} round`;
-  return `${name} · round ${round - plan.firstRound + 1} of ${plan.lastRound - plan.firstRound + 1} (${plan.condition})`;
+  if (isPracticeStage(plan.stage)) return `${name} round (${plan.condition})`;
+  const n = round - plan.firstRound + 1;
+  return `${name} · round ${n} of ${plan.lastRound - plan.firstRound + 1}${hasWeather(plan.stage, n) ? ", weather" : ""} (${plan.condition})`;
 }
 
 /* ─────────────────────────── NEXT panel ─────────────────────────── */
@@ -172,9 +178,14 @@ function NextPanel({
     const proposals = active.reduce((n, s) => n + quotaUsed(st, s.seat, "propose"), 0);
     const locked = active.filter((s) => s.lockedIn).length;
     const left = roundRemainingMs(st, now);
+    const partA = st.roundPart === "propose";
+    const yet = seatsYetToPropose(st);
+    const progress = partA
+      ? `Part A (propose) · ${active.length - yet.length}/${active.length} proposed${yet.length ? ` · waiting for seat ${yet.join(", ")}` : ""}`
+      : `${st.rounds.at(-1)?.openedIn === "propose" ? "Part B (act) · " : ""}${locked}/${active.length} locked in · ${proposals} proposal${proposals === 1 ? "" : "s"}`;
     prompt = st.paused
       ? `Round ${st.round} paused${st.pauseReason === "disconnect" ? " — a player disconnected" : ""}.`
-      : `${roundLabel(st, st.round)} in progress · ${locked}/${active.length} locked in · ${proposals} proposal${proposals === 1 ? "" : "s"} · ${fmtDuration(roundActiveMs(st, now))}${left !== null ? ` · ${fmtDuration(left)} left` : ""}`;
+      : `${roundLabel(st, st.round)} in progress · ${progress} · ${fmtDuration(roundActiveMs(st, now))}${left !== null ? ` · ${fmtDuration(left)} left` : ""}`;
     action = () => conn.run(st.paused ? "game:resume" : "game:pause", {}, st.paused ? "Resumed" : "Paused");
     primary = st.paused ? (
       <Button
@@ -198,26 +209,48 @@ function NextPanel({
         Pause
       </Button>
     );
-    secondary = (
+    const moveOn = partA ? (
       <Button
-        icon="endRound"
-        tip="End this round now: every seat that has not locked in is locked in with what it planned, and the round resolves"
+        icon="next"
+        tip="Move the round to Part B now, without waiting for the seats that have not proposed (e.g. a stalled seat). The clock runs on"
         onClick={async () => {
           if (
             await confirm({
-              title: `End round ${st.round} now?`,
-              message:
-                "Every seat that has not locked in yet is locked in with what it planned (an empty use is a pass), and the round resolves now.",
-              confirmLabel: "End round",
-              danger: true,
-              icon: "endRound",
+              title: `Move round ${st.round} to Part B now?`,
+              message: `Proposals close and every seat plans its own use and locks in.${yet.length ? ` Seat ${yet.join(", ")} has not proposed yet (logged).` : ""}`,
+              confirmLabel: "Move to Part B",
+              icon: "next",
             })
           )
-            conn.run("round:end", {}, "Round ended");
+            conn.run("round:act", { reason: "facilitator" }, "Round moved to Part B");
         }}
       >
-        End round now
+        Move to Part B
       </Button>
+    ) : null;
+    secondary = (
+      <>
+        {moveOn}
+        <Button
+          icon="endRound"
+          tip="End this round now: every seat that has not locked in is locked in with what it planned, and the round resolves"
+          onClick={async () => {
+            if (
+              await confirm({
+                title: `End round ${st.round} now?`,
+                message:
+                  "Every seat that has not locked in yet is locked in with what it planned (an empty use is a pass), and the round resolves now.",
+                confirmLabel: "End round",
+                danger: true,
+                icon: "endRound",
+              })
+            )
+              conn.run("round:end", {}, "Round ended");
+          }}
+        >
+          End round now
+        </Button>
+      </>
     );
   } else if (st.phase === "round_complete" && calStatus === "running") {
     prompt = `Round ${st.round} complete. Calibration running again: keep the room quiet.`;
@@ -639,10 +672,16 @@ function RoundResult({ st }: { st: ReadonlyGameState }) {
           </tbody>
         </table>
         <span className="hint">
-          Weather: ▲ {res.weather.wetter.length} wetter, ▼ {res.weather.drier.length} drier ·{" "}
-          {res.changes.length} changes · lost: {res.losses.join(" ") || "none"} · bought:{" "}
-          {res.records.parcel.map((p) => p.cells.join("+")).join(" ") || "none"} ·{" "}
-          {roundCountOf(st.config) - st.round} round{roundCountOf(st.config) - st.round === 1 ? "" : "s"} left
+          Weather: ▲ {res.weather.wetter.length} wetter, ▼ {res.weather.drier.length} drier
+          {res.records.rule.some((r) => r.rule === "shelter")
+            ? ` (sheltered: ${res.records.rule
+                .filter((r) => r.rule === "shelter")
+                .map((r) => r.province)
+                .join(" ")})`
+            : ""}{" "}
+          · dried out (no use reached): {res.untended?.join(" ") || "none"} · {res.changes.length} changes ·
+          lost: {res.losses.join(" ") || "none"} · {roundCountOf(st.config) - st.round} round
+          {roundCountOf(st.config) - st.round === 1 ? "" : "s"} left
         </span>
       </div>
     </Panel>

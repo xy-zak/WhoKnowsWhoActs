@@ -102,7 +102,7 @@ test("audio: onboarding → hold → mic check → ready → calibration → rec
   await expect(p1.getByText("Round 1 results")).toBeVisible({ timeout: 30_000 });
   await startRound(fac, /^Start Setup 2/);
   await Promise.all([
-    planUse(p1, "E5", { rule: "Let in" }).then(() => lockIn(p1)),
+    planUse(p1, "E5", { rule: "Wet" }).then(() => lockIn(p1)),
     planUse(p2, "B5").then(() => lockIn(p2)),
   ]);
   for (const p of [p1, p2]) await expect(p.getByText(PARTICIPANT_CODE)).toBeVisible({ timeout: 30_000 });

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { type BoardFile, forecastRound, parseBoard, resolveRound, startMap, type Use } from "../src/game";
+import {
+  type BoardFile,
+  forecastBars,
+  forecastRound,
+  parseBoard,
+  resolveRound,
+  startMap,
+  type Use,
+} from "../src/game";
 
 /*        A B C D E F
  *  land  F F N N F F   row 1
@@ -25,58 +33,64 @@ const FILE: BoardFile = {
 const board = parseBoard(FILE);
 const map = startMap(board);
 const cells = map.cells;
-const rules = { NW: "drain", NE: "hold", SW: "letin", SE: "hold" } as const;
 const weather = { wetter: ["A1", "D1"], drier: ["B2", "D4"] };
+const at = { size: board.size, cells, weather };
 
 describe("forecast", () => {
-  it("adds the standing rules, then the weather last, clamped like the resolution", () => {
-    const f = forecastRound({ size: board.size, cells, rules, weather });
-    // A1: 5, Drain −1 → 4, then wetter → 5
-    expect(f.A1).toMatchObject({ now: 5, weather: 1, rule: -1, mine: 0, acted: 4, next: 5, touched: false });
-    // B2: 2, Drain → 1, then drier → 0 (after the check: it does not die this round)
-    expect(f.B2).toMatchObject({ now: 2, weather: -1, rule: -1, acted: 1, next: 0, lost: false });
-    // D1: Hold; wetter
-    expect(f.D1).toMatchObject({ weather: 1, rule: 0, next: 4 });
-    // A4: Let in
-    expect(f.A4).toMatchObject({ weather: 0, rule: 1, next: 4 });
+  it("with none of the viewer's uses, shows every province as untended: drying, then the weather last", () => {
+    const f = forecastRound(at);
+    // A1: 5, dries to 4, then wetter → 5
+    expect(f.A1).toMatchObject({ now: 5, mine: 0, dry: -1, weather: 1, acted: 4, next: 5, untended: true });
+    expect(f.A1).toMatchObject({ touched: false, protected: false, intensive: false, sheltered: false });
+    // B2: 2, dries to 1, then drier → 0 (after the check: it does not die this round)
+    expect(f.B2).toMatchObject({ now: 2, dry: -1, weather: -1, acted: 1, next: 0, lost: false });
+    expect(Object.values(f).every((c) => c.untended)).toBe(true);
   });
 
-  it("adds the viewer's own wells and a new rule of their own", () => {
-    const wells = forecastRound({
-      size: board.size,
-      cells,
-      rules,
-      weather,
-      mine: { power: "Pb", uses: [{ power: "well", cell: "E2" }] },
-    });
-    // E2 and its side neighbours each give one level
+  it("adds the viewer's own wells, and does not dry the provinces they reach", () => {
+    const wells = forecastRound({ ...at, mine: { power: "Pb", uses: [{ power: "well", cell: "E2" }] } });
+    // E2 and its side neighbours (all in NE) each give one level
     for (const id of ["E2", "D2", "F2", "E1", "E3"])
-      expect(wells[id]).toMatchObject({ mine: -1, touched: true });
+      expect(wells[id]).toMatchObject({ mine: -1, dry: 0, touched: true, untended: false });
     expect(wells.E2!.next).toBe(2);
-    expect(wells.D3!.touched).toBe(false);
-
-    const rule = forecastRound({
-      size: board.size,
-      cells,
-      rules,
-      weather,
-      mine: { power: "Pa", uses: [{ power: "rule", province: "NW", rule: "letin" }] },
-    });
-    // the new rule replaces the standing Drain: +1 instead of −1, and it is the viewer's
-    expect(rule.C3).toMatchObject({ rule: 1, ruleMine: true, mine: 0, next: 4 });
-    expect(rule.D3).toMatchObject({ rule: 0, ruleMine: false });
+    // D3 is in NE too: tended by the well, so it does not dry, though the well does not reach it
+    expect(wells.D3).toMatchObject({ touched: false, untended: false, dry: 0, next: 3 });
+    // NW is not reached: it dries unless someone acts there
+    expect(wells.C3).toMatchObject({ untended: true, dry: -1, next: 2 });
   });
 
-  it("says which farms a crop makes do well, from the public map alone", () => {
-    const use: Use = { power: "crop", block: "A1:B2", crop: "wet" };
-    const f = forecastRound({ size: board.size, cells, rules, weather, mine: { power: "Pd", uses: [use] } });
-    // A1: 5 → NW drains it to 4: on a wet crop (2–4) it does well (the weather after it does not count)
-    expect(f.A1).toMatchObject({ acted: 4, next: 5, crop: "wet", good: true, touched: true, mine: 0 });
-    // B2: 2 → 1 does not
-    expect(f.B2).toMatchObject({ acted: 1, crop: "wet", good: false, touched: true });
-    expect(f.C1).toMatchObject({ crop: null, touched: false });
-    const without = forecastRound({ size: board.size, cells, rules, weather });
-    expect(without.A1).toMatchObject({ acted: 4, crop: null, good: false });
+  it("adds the viewer's Drain or Wet, once, and shows a Shelter keeping the weather off", () => {
+    const wet = forecastRound({
+      ...at,
+      mine: { power: "Pa", uses: [{ power: "rule", province: "NW", rule: "wet" }] },
+    });
+    expect(wet.C3).toMatchObject({ mine: 1, dry: 0, untended: false, touched: true, next: 4 });
+    expect(wet.D3).toMatchObject({ mine: 0, dry: -1, untended: true, touched: false });
+    const shelter = forecastRound({
+      ...at,
+      mine: { power: "Pa", uses: [{ power: "rule", province: "NW", rule: "shelter" }] },
+    });
+    // A1 would get wetter, B2 drier: sheltered, neither changes
+    expect(shelter.A1).toMatchObject({ mine: 0, dry: 0, weather: 0, sheltered: true, next: 5 });
+    expect(shelter.B2).toMatchObject({ weather: 0, sheltered: true, next: 2 });
+    // NE is not sheltered: D1 dries, then the weather
+    expect(shelter.D1).toMatchObject({ dry: -1, weather: 1, sheltered: false, next: 3 });
+  });
+
+  it("marks the viewer's protected and intensely farmed blocks, and which farms do well", () => {
+    const protect = forecastRound({
+      ...at,
+      mine: { power: "Pc", uses: [{ power: "protect", block: "A1:B2" }] },
+    });
+    expect(protect.A1).toMatchObject({ protected: true, intensive: false, mine: 0, touched: true }); // 5 stays 5
+    expect(protect.B2).toMatchObject({ protected: true, mine: 1, acted: 3 });
+    expect(protect.C1).toMatchObject({ protected: false, touched: false, untended: false });
+    const use: Use = { power: "intensive", block: "A1:B2" };
+    const farm = forecastRound({ ...at, mine: { power: "Pd", uses: [use] } });
+    // A1: 5 → 4, still too wet for a farm (1–3); A2: 3 → 2 and B2: 2 → 1 do well
+    expect(farm.A1).toMatchObject({ intensive: true, mine: -1, acted: 4, good: false });
+    expect(farm.A2).toMatchObject({ intensive: true, acted: 2, good: true });
+    expect(farm.B2).toMatchObject({ acted: 1, good: true });
   });
 
   it("agrees with the real resolution when the viewer is the only one acting", () => {
@@ -84,45 +98,56 @@ describe("forecast", () => {
       { power: "well", cell: "B5" },
       { power: "well", cell: "C6" },
     ];
-    const f = forecastRound({ size: board.size, cells, rules, weather, mine: { power: "Pb", uses } });
+    const f = forecastRound({ ...at, mine: { power: "Pb", uses } });
     const real = resolveRound({
       board,
-      map: {
-        ...map,
-        rules: {
-          NW: { rule: "drain", seq: null, seat: null },
-          NE: { rule: "hold", seq: null, seat: null },
-          SW: { rule: "letin", seq: null, seat: null },
-          SE: { rule: "hold", seq: null, seat: null },
-        },
-      },
+      map,
       weather,
       uses: uses.map((use, i) => ({ seat: 2, seq: i + 1, slot: i + 1, p: "Pb", use })),
     });
     for (const id of board.cells) {
       expect(f[id]!.next).toBe(real.map.cells[id]!.water);
-      expect(f[id]!.now + f[id]!.weather + f[id]!.rule + f[id]!.mine).toBe(f[id]!.next);
+      expect(f[id]!.now + f[id]!.mine + f[id]!.dry + f[id]!.weather).toBe(f[id]!.next);
     }
   });
 
-  it("marks the viewer's parcel and the cells that would die", () => {
+  it("marks the cells that would die", () => {
     const dry = {
       ...cells,
       C1: { ...cells.C1!, water: 1 as const },
-      D1: { ...cells.D1!, water: 1 as const },
+      F1: { ...cells.F1!, water: 1 as const },
     };
     const f = forecastRound({
       size: board.size,
       cells: dry,
-      rules,
-      weather: { wetter: ["C1"], drier: ["D1"] },
-      mine: { power: "Pc", uses: [{ power: "parcel", cells: ["A2", "A3"] }] },
+      weather: { wetter: ["C1"], drier: ["F1"] },
+      mine: { power: "Pd", uses: [{ power: "intensive", block: "C1:D2" }] },
     });
-    expect(f.A2).toMatchObject({ bought: true, touched: true, rule: 0 }); // bought: Drain skips it
-    expect(f.A3).toMatchObject({ bought: true });
-    // C1 is drained to 0: it dies, and the rain after it does not save it
+    // C1 is farmed down to 0: it dies, and the rain after it does not save it
     expect(f.C1).toMatchObject({ acted: 0, next: 1, lost: true });
-    // D1 reaches 0 only with the weather: alive, with a round to be saved
-    expect(f.D1).toMatchObject({ acted: 1, next: 0, lost: false });
+    // F1 (NE, tended by the farming of D1 and D2) reaches 0 only with the weather: alive, a round to be saved
+    expect(f.F1).toMatchObject({ dry: 0, acted: 1, next: 0, lost: false });
+    // without the viewer's use, the drying takes it to 0 before the weather: it dies
+    expect(forecastRound({ size: board.size, cells: dry, weather: null }).F1).toMatchObject({
+      acted: 0,
+      lost: true,
+    });
+  });
+
+  it("forecasts the bars like the resolution's, after the weather, from the viewer's own plan", () => {
+    const uses: Use[] = [{ power: "well", cell: "E2" }];
+    const f = forecastRound({ ...at, mine: { power: "Pb", uses } });
+    const b = forecastBars({ ...at, mine: { power: "Pb", uses } });
+    // the same map the tiles' "next" describes
+    const total = board.cells.reduce((s, id) => s + f[id]!.next, 0);
+    expect(b.bars.groundwater).toBeCloseTo((100 * total) / (board.cells.length * 5), 6);
+    expect(b.health).toBe(Math.min(b.bars.groundwater, b.bars.food, b.bars.nature));
+    // a well pumps 5 levels, but it keeps NE from drying (9 levels): the groundwater is higher with it
+    const none = forecastBars(at);
+    expect(b.bars.groundwater).toBeGreaterThan(none.bars.groundwater);
+    // a dead nature cell lowers the nature bar
+    const dry = { ...cells, C1: { ...cells.C1!, water: 1 as const } };
+    const lost = forecastBars({ ...at, cells: dry });
+    expect(lost.bars.nature).toBeLessThan(100);
   });
 });

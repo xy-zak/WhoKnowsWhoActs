@@ -1,7 +1,8 @@
-import { cellsOfUse, type PLabel, type PlayerView, type ProposalMark, type Skin } from "@wkwa/shared";
-import type { CSSProperties, ReactNode } from "react";
+import { FORECAST_LAYER, type PLabel, type PlayerView, type ProposalMark, type Skin } from "@wkwa/shared";
+import type { CSSProperties } from "react";
 import { ROLE_ICON } from "../../map/MapView";
-import { powerName, skinOr, textOfUse } from "../../map/names";
+import { powerName, skinOr } from "../../map/names";
+import { SCORE_LOOK } from "../../map/roleLook";
 import { Icon, kColour, kOnColour } from "../../ui";
 
 /** A role's badge: a square in the power's colour with its icon (themed skins) or its letter (plain). */
@@ -39,48 +40,65 @@ export function RoleBadge({
   );
 }
 
-/** Who a proposal is from, in words. */
-function proposerText(view: PlayerView, p: ProposalMark): string {
-  if (p.mine) return "You";
-  if (p.seat === null) return "A player";
-  const power = view.others.find((o) => o.seat === p.seat)?.power ?? null;
-  return power ? `${powerName(view.skin, power)} (seat ${p.seat})` : `Seat ${p.seat}`;
+/** The power of the seat that made a proposal (null: the session hides proposers, or it is unknown). */
+export function proposerPower(view: PlayerView, p: ProposalMark): PLabel | null {
+  if (p.mine) return view.me.power;
+  return p.seat === null ? null : (view.others.find((o) => o.seat === p.seat)?.power ?? null);
 }
 
-/** One proposal as a line: the power it is for and what it does; pointing at it points out its cells. */
-export function ProposalLine({
+/**
+ * How a power scores, as a tiny worked example: what counts on a tile, then `→ +1`, with the
+ * trophy in front for "points". No layer's values, no sentence; the words are the tip and the
+ * accessible name. docs/UI-RULES.md § 20.4.
+ */
+export function ScoreSum({ power, skin }: { power: PLabel; skin: Skin | null }) {
+  const look = SCORE_LOOK[power];
+  const tip = look.tip(skin);
+  return (
+    <span className="gm-sum" role="img" aria-label={tip} data-tip={tip} data-testid={`score-sum-${power}`}>
+      <Icon name="score" size={16} />
+      <span className="gm-sum-eq">
+        {look.earns(skin)}
+        <span aria-hidden="true">→</span>
+        <span className="gm-sum-pts">+1</span>
+      </span>
+    </span>
+  );
+}
+
+/**
+ * Who holds the knowledge a power needs: the knowledge icon, then that seat's role badge and number.
+ * Named after the seat in its tip, so it is never colour alone. AR-76.
+ */
+export function LayerHolderPair({
   view,
-  p,
-  onHighlight,
-  showFrom = false,
-  action,
+  seat,
+  withSeat = true,
 }: {
   view: PlayerView;
-  p: ProposalMark;
-  onHighlight: (cells: string[] | null) => void;
-  showFrom?: boolean;
-  action?: ReactNode;
+  seat: number;
+  withSeat?: boolean;
 }) {
-  const cells = cellsOfUse(view.map.board, p.use, view.map.cells);
+  const power =
+    seat === view.me.seat ? view.me.power : (view.others.find((o) => o.seat === seat)?.power ?? null);
+  const who =
+    seat === view.me.seat ? "you" : `${power ? powerName(view.skin, power) : "seat"} (seat ${seat})`;
+  const tip = `Your knowledge comes from ${who}`;
   return (
-    <div
-      className="gm-line"
-      data-testid="proposal"
-      onPointerEnter={() => onHighlight(cells)}
-      onPointerLeave={() => onHighlight(null)}
-    >
-      <RoleBadge power={p.power} skin={view.skin} size="sm" outline />
-      <span className="grow">
-        {showFrom && <span className="muted">{proposerText(view, p)}: </span>}
-        {textOfUse(view.skin, p.use)}
-        {p.forMe && (
-          <>
-            {" "}
-            <span className="tag primary">for you</span>
-          </>
-        )}
-      </span>
-      {action}
-    </div>
+    <span className="gm-holder" role="img" aria-label={tip} data-tip={tip} data-testid="layer-holder">
+      <Icon name="knowledge" size={16} />
+      <RoleBadge power={power} skin={view.skin} size="sm" />
+      {withSeat && <span className="faint small">seat {seat}</span>}
+    </span>
   );
+}
+
+/**
+ * The forecast: whether this player sees it (they hold the layer it comes with) and, when that layer
+ * fits another seat's power (separated), whom they must pass it on to.
+ */
+export function forecastOf(view: PlayerView): { holder: boolean; passTo: PlayerView["me"]["proposesFor"] } {
+  const holder = view.me.layer === FORECAST_LAYER;
+  const fits = view.me.proposesFor;
+  return { holder, passTo: holder && fits && fits.power !== view.me.power ? fits : null };
 }

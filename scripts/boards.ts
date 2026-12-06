@@ -44,11 +44,13 @@ const SIZE = { cols: 6, rows: 6 };
  * The numbers the boards were built and matched with (rule set v2's good levels and collapse line).
  * The rules have moved on (AR-66, AR-67: farms 1–3, nature 3–5, the line at 30 %), but the boards are
  * kept as they were, so the generator still checks them against these; the summary below prints both.
+ * They were built before untended land dried out (rule set 6), so the drying is off here.
  */
 const BUILT_WITH = {
   ...LET_IN,
   good: { farm: { min: 2, max: 3 }, nature: { min: 3, max: 4 } },
   collapseLine: 50,
+  drying: 0,
 } as unknown as GameNumbers;
 const LINE = BUILT_WITH.collapseLine;
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "scenarios", "let-in");
@@ -206,7 +208,7 @@ function candidate(spec: Spec, seed: string): BoardFile {
   };
 }
 
-/** Health after `n` rounds of nobody acting (the board's own weather, the starting rules). */
+/** Health after `n` rounds of nobody acting (the board's own weather every round; with the current rules, every province dries). */
 function idleHealth(board: GameBoard, n: number, numbers: GameNumbers = BUILT_WITH): number {
   let map: MapState = startMap(board);
   for (let round = 1; round <= n; round++)

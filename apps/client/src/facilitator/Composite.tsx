@@ -10,6 +10,8 @@ import {
   LET_IN,
   layerView,
   type PLabel,
+  PROVINCES,
+  type Province,
   playerView,
   provinceOf,
   type ReadonlyGameState,
@@ -19,6 +21,7 @@ import {
   seatList,
   stagePlan,
   startMap,
+  tendedProvinces,
   type Use,
 } from "@wkwa/shared";
 import { useMemo, useState } from "react";
@@ -30,12 +33,10 @@ import {
   pct,
   powerName,
   provinceName,
-  ruleName,
   skinOr,
   stageName,
   textOfUse,
 } from "../map/names";
-import { RULE_GLYPH } from "../map/roleLook";
 import { Button, Check, LabelTag, Panel, SeatDot, StatusTag } from "../ui";
 import { OccupantTags } from "./seats";
 
@@ -52,11 +53,14 @@ function CellDetail({
   state,
   scenario,
   cell,
+  untended,
   onRevoke,
 }: {
   state: ReadonlyGameState;
   scenario: Scenario;
   cell: string;
+  /** Provinces no planned use reaches this round. */
+  untended: readonly Province[] | null;
   onRevoke?: (seq: number) => void;
 }) {
   const skin = state.skin;
@@ -86,7 +90,6 @@ function CellDetail({
             <td>
               {sk.land[c.land]}
               {c.lost && ` · ✕ ${sk.terms.lost}`}
-              {c.bought && ` · ◆ ${sk.terms.bought}`}
               {c.land !== board.land[cell] && (
                 <span className="muted"> (was {sk.land[board.land[cell]!]})</span>
               )}
@@ -106,16 +109,18 @@ function CellDetail({
           <tr>
             <th>Province</th>
             <td>
-              {province} {provinceName(skin, province)} · {RULE_GLYPH[map.rules[province].rule]}{" "}
-              {ruleName(skin, map.rules[province].rule)}
+              {province} {provinceName(skin, province)}
+              {untended?.includes(province) && (
+                <span
+                  className="muted"
+                  data-tip="No planned use reaches this province: it dries out (−1 on every cell) unless someone plans a use there"
+                >
+                  {" "}
+                  · {sk.terms.untended}, dries −1
+                </span>
+              )}
             </td>
           </tr>
-          {c.crop && (
-            <tr>
-              <th>Crop</th>
-              <td>{sk.crops[c.crop]} (this round)</td>
-            </tr>
-          )}
           {K_LABELS.map((k) => (
             <tr key={k}>
               <th>
@@ -219,6 +224,13 @@ export function CompositeMap({
         )
       : []),
   ];
+  // while a round runs: the provinces no seat's planned use reaches, which dry out unless someone plans there
+  const untended = useMemo(() => {
+    if (!plansOn || state.phase !== "round_active") return null;
+    const planned = seatList(state).flatMap((s) => (state.plans[s.seat] ?? []).filter((u) => u !== null));
+    const tended = tendedProvinces(board.size, planned as Use[]);
+    return PROVINCES.filter((p) => !tended.has(p));
+  }, [state, board, plansOn]);
   const hoverMarkers = Object.entries(presence)
     .filter(([, r]) => r)
     .map(([seat, regionId]) => ({ seat: Number(seat), regionId: regionId! }));
@@ -246,7 +258,7 @@ export function CompositeMap({
               />
             </span>
           ))}
-          <span data-tip="Draw every seat's planned uses (dashed) and locked-in uses (solid)">
+          <span data-tip="Draw every seat's planned uses (filled) and locked-in uses (filled, ink ring), what they shield and the provinces nobody reaches (grey, they dry out)">
             <Check label="plans" checked={plansOn} onChange={setPlansOn} />
           </span>
         </span>
@@ -270,8 +282,8 @@ export function CompositeMap({
               board={board.size}
               skin={skin}
               cells={map.cells}
-              rules={Object.fromEntries(Object.entries(map.rules).map(([p, r]) => [p, r.rule])) as never}
               weather={state.weather}
+              untended={untended}
               layers={layers}
               uses={uses}
               hoverMarkers={hoverMarkers}
@@ -298,15 +310,22 @@ export function CompositeMap({
               }
             >
               <div className="scroll-area" style={{ maxHeight: "36.25rem" }}>
-                <CellDetail state={state} scenario={scenario} cell={selected} onRevoke={onRevoke} />
+                <CellDetail
+                  state={state}
+                  scenario={scenario}
+                  cell={selected}
+                  untended={untended}
+                  onRevoke={onRevoke}
+                />
               </div>
             </Panel>
           )}
         </div>
         <span className="hint">
-          Dotted outlines = the cell a seat is hovering now. Labels: proposals S‹seat›, plans ‹seat›·‹use›.
-          Click a cell to see every layer there. Rules: {rules.name} v{state.rules?.version ?? rules.version},
-          collapse line {LET_IN.collapseLine} %.
+          Outlines = the cell a seat is hovering now. Labels: proposals S‹seat›, plans ‹seat›·‹use›. Grey −1 =
+          a province no planned use reaches: it dries out. The weather forecast is drawn on every map here;
+          among the players only the ground-types holder sees it. Click a cell to see every layer there.
+          Rules: {rules.name} v{state.rules?.version ?? rules.version}, collapse line {LET_IN.collapseLine} %.
         </span>
       </div>
     </Panel>
@@ -371,7 +390,7 @@ export function PlayerMirrors({
                   board={pv?.map.board ?? state.board ?? { cols: 6, rows: 6 }}
                   skin={skin}
                   cells={pv?.map.cells ?? null}
-                  rules={pv?.map.rules ?? null}
+                  weather={pv?.map.weather ?? null}
                   layers={pv?.map.layer ? [pv.map.layer] : []}
                   uses={[
                     ...(pv?.proposals ?? []).map(

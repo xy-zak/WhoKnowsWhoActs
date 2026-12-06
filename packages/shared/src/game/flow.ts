@@ -1,8 +1,17 @@
 import { roundSpecFor } from "../config";
 import type { PayloadOf } from "../events";
 import { pairedK } from "../labels";
-import { stageOfRound, stageRound } from "../stages";
-import { currentBoard, currentStage, lastResolution, type ReadonlyGameState, seatList } from "../state";
+import { openingPartOf, PROPOSALS_PER_SEAT } from "../rules/roundRules";
+import { hasWeather, isPracticeStage, stageOfRound, stageRound } from "../stages";
+import {
+  actionsOf,
+  currentBoard,
+  currentStage,
+  lastResolution,
+  type ReadonlyGameState,
+  seatList,
+  seatsYetToPropose,
+} from "../state";
 import { startMap } from "./boardFile";
 import { barsOf, healthOf } from "./resolve";
 import {
@@ -23,8 +32,11 @@ import { drawWeather, NO_WEATHER } from "./weather";
  * state. The server appends them in this order (SessionManager), and the
  * tests build sessions with the same functions, so both agree:
  *
- *   start of a round   [StageStarted + LabelsAssigned when a stage begins] → RoundStarted (with the weather)
- *   during the round   ProposalMade · UsePlanned · DecisionMade × uses + SeatLockedIn
+ *   start of a round   [StageStarted + LabelsAssigned when a stage begins] → RoundStarted (with the weather
+ *                      and the part it opens in: "propose" when separated, "act" when aligned)
+ *   Part A (propose)   [ActionRevoked (by = replaced)] → ProposalMade, per proposal; once every active
+ *                      seat has one (or the facilitator moves on): RoundPartChanged (part = act)
+ *   Part B (act)       UsePlanned · DecisionMade × uses + SeatLockedIn
  *   end of the round   [DecisionMade + SeatLockedIn for every seat not locked in] → RoundResolved
  *                      → RoundCompleted → [StageCompleted at the end of a stage]
  *
@@ -61,8 +73,9 @@ export function stageStartFor(
 
 /**
  * RoundStarted for `round` (call after the stage has started): the round spec and the weather forecast
- * for the start of the next round (it acts at the end of this round's resolution; the last round of a
- * stage has none, AR-59).
+ * for the start of the next round (it acts at the end of this round's resolution). Only setup rounds
+ * 2 and 4 have weather (WEATHER_SETUP_ROUNDS in stages.ts), so it hits at the start of rounds 3 and 5;
+ * every other round, and every practice round, has none.
  */
 export function roundStartFor(
   state: ReadonlyGameState,
@@ -78,9 +91,48 @@ export function roundStartFor(
     stage: plan.stage,
     stageRound: sr,
     spec: roundSpecFor(state.config, round),
-    weather: round >= plan.lastRound ? NO_WEATHER : drawWeather(board, sr, rulesFor(state).numbers),
+    weather: hasWeather(plan.stage, sr) ? drawWeather(board, sr, rulesFor(state).numbers) : NO_WEATHER,
     startedBy,
+    part: openingPartOf(state),
   };
+}
+
+/**
+ * RoundPartChanged moving the current round to Part B (act): because every active seat has proposed,
+ * or because the facilitator moved it on (`note`: their reason). Null when the round is not in Part A.
+ */
+export function partChangeFor(
+  state: ReadonlyGameState,
+  reason: PayloadOf<"RoundPartChanged">["reason"],
+  note: string | null,
+  msSinceRoundStart: number,
+): PayloadOf<"RoundPartChanged"> | null {
+  if (state.phase !== "round_active" || state.roundPart !== "propose") return null;
+  return {
+    round: state.round,
+    part: "act",
+    reason,
+    note: reason === "facilitator" ? note || null : null,
+    waitingFor: seatsYetToPropose(state),
+    msSinceRoundStart,
+  };
+}
+
+/**
+ * ActionRevoked for the live proposal(s) a new proposal of `seat` replaces (a seat holds one live
+ * proposal in Part A). Empty when the seat has none.
+ */
+export function replacedProposalsFor(state: ReadonlyGameState, seat: number): PayloadOf<"ActionRevoked">[] {
+  const live = actionsOf(state, seat, state.round, "propose");
+  // keep the newest PROPOSALS_PER_SEAT - 1 (none): the new proposal takes the free place
+  return live.slice(0, Math.max(0, live.length - (PROPOSALS_PER_SEAT - 1))).map((a) => ({
+    targetSeq: a.seq,
+    targetType: "ProposalMade" as const,
+    targetSeat: seat,
+    regionId: a.regionId,
+    reason: "replaced",
+    by: "replaced" as const,
+  }));
 }
 
 /** Seats (sorted) that proposed `use` earlier this round. */
@@ -104,16 +156,17 @@ export function proposalFor(
   const power = proposalPowerOf(state, seat);
   if (!power) throw new Error(`Seat ${seat} has no layer`);
   const u = normaliseUse(use);
-  const used = state.actions.filter(
-    (a) => a.kind === "propose" && a.seat === seat && a.round === state.round && !a.revoked,
+  // every proposal of the seat this round, also the ones it replaced or the facilitator revoked
+  const made = state.actions.filter(
+    (a) => a.kind === "propose" && a.seat === seat && a.round === state.round,
   );
   return {
     regionId: targetOfUse(u),
     use: u,
     power,
     forSeat: seatWithPower(state, power),
-    quotaUsed: used.length + 1,
-    quotaLimit: state.roundSpec?.quota.propose ?? null,
+    quotaUsed: made.length + 1,
+    quotaLimit: PROPOSALS_PER_SEAT,
     priorProposals: proposersOf(state, u),
     msSinceRoundStart,
   };
@@ -195,6 +248,7 @@ export function stageCompletionFor(state: ReadonlyGameState): PayloadOf<"StageCo
       : { groundwater: 0, food: 0, nature: 0 };
   const health = last ? last.health : healthOf(bars);
   const line = rulesFor(state).numbers.collapseLine;
+  const checked = !isPracticeStage(st.stage);
   const totals = stageTotals(state);
   return {
     stage: st.stage,
@@ -202,7 +256,8 @@ export function stageCompletionFor(state: ReadonlyGameState): PayloadOf<"StageCo
     bars,
     health,
     collapseLine: line,
-    collapsed: health < line,
+    checked,
+    collapsed: checked && health < line,
     totals: Object.fromEntries(Object.entries(totals).map(([k, v]) => [String(k), v])),
     roundsPlayed: state.resolutions.filter((r) => r.stage === st.stage).length,
   };

@@ -48,7 +48,7 @@ export const current = (fac: Page, key: string) =>
   expect(fac.locator(`.acc-step.current[data-step="${key}"]`)).toBeVisible();
 
 export interface Rounds {
-  /** Uses of their power per player per round (default 2). */
+  /** Uses of their power per player per round (default 1). */
   uses?: number;
   /** Proposals per player per round (default unlimited). */
   propose?: number | null;
@@ -68,7 +68,7 @@ export interface SessionPlan {
   scenario?: string;
   /** Default: no practice, one round per setup. */
   game?: Game;
-  /** Default: 2 uses per player, unlimited proposals, the default time limit. */
+  /** Default: 1 use per player, unlimited proposals, the default time limit. */
   rounds?: Rounds;
   /** Simulated players (agents): pace and seed; no clients, onboarding or key sheet. */
   simulated?: { pace?: "watchable" | "quick"; seed?: string };
@@ -101,7 +101,7 @@ const STEP_HANDLERS: Record<string, StepHandler> = {
   },
   rounds: async (_fac, plan, step) => {
     const r = plan.rounds ?? {};
-    await step.getByRole("spinbutton", { name: "Uses per player per round" }).fill(String(r.uses ?? 2));
+    await step.getByRole("spinbutton", { name: "Uses per player per round" }).fill(String(r.uses ?? 1));
     if (r.propose !== undefined && r.propose !== null) {
       // proposals are unlimited by default: untick that first
       const unlimited = step.getByRole("checkbox", { name: "unlimited" });
@@ -353,13 +353,9 @@ export const recTag = (page: Page, state: string) => page.locator(`.rec-tag.rec-
 /** A cell of the map ("C3"). */
 export const cell = (page: Page, id: string) => page.locator(`g[data-cell="${id}"] rect.map-cell`).first();
 
-/** Options of a use: the rule (water board), the crop (farm advisory), the second cell (nature fund). */
+/** Options of a use: the water board's rule for the round (Shelter only in a round with weather). The other powers have none. */
 export interface UseOpts {
-  rule?: "Drain" | "Hold" | "Let in";
-  /** The crop for the block of the clicked cell. */
-  crop?: "Wet crop" | "Dry crop";
-  /** The parcel's other cell, right of or below `at`. */
-  second?: string;
+  rule?: "Drain" | "Wet" | "Shelter";
 }
 
 /** The note that opens a new part of the game (a new map, the layer now held): "Got it". */
@@ -369,33 +365,43 @@ export async function dismissStageIntro(page: Page) {
   await expect(notice).toHaveCount(0);
 }
 
-/** The action pool left of the board: choose plan or propose and the power's options (tiles), then click a cell. */
-async function place(page: Page, kind: "Plan" | "Propose", at: string, o: UseOpts) {
+/**
+ * The action pool left of the board: the part of the round decides what a click does (Part A
+ * proposes a use of the power the player's knowledge fits, Part B plans their own), shown by the
+ * piece in hand at the top of the pool. Wait for that piece, choose the power's options (tiles), then
+ * click a cell.
+ */
+async function place(page: Page, piece: RegExp, at: string, o: UseOpts) {
   await dismissStageIntro(page);
   const pool = page.locator(".gm-pool");
-  const option = (name: RegExp) => pool.getByRole("radio", { name }).first().click();
-  await option(new RegExp(`^${kind}`));
-  if (o.rule) await option(new RegExp(`^${o.rule}$`));
-  if (o.crop) await option(new RegExp(`^${o.crop}$`));
-  if (o.second) await option(o.second[0] === at[0] ? /^Down$/ : /^Across$/);
+  await expect(pool.getByRole("button", { name: piece })).toBeVisible({ timeout: 30_000 });
+  if (o.rule)
+    await pool
+      .getByRole("radio", { name: new RegExp(`^${o.rule}$`) })
+      .first()
+      .click();
   await cell(page, at).click();
-  if (kind === "Propose") {
-    await expect(page.getByTestId("pending-proposal")).toBeVisible();
-    await page.keyboard.press("Enter");
-    await expect(page.getByTestId("pending-proposal")).toHaveCount(0);
-  }
 }
 
-/** Plan the next empty use of the player's own power at cell `at` (with the power's options). */
+/** Plan the next empty use of the player's own power at cell `at` (Part B, or an aligned round). */
 export async function planUse(page: Page, at: string, o: UseOpts = {}) {
   const planned = () => page.locator(".gm-slot.filled").count();
   const before = await planned();
-  await place(page, "Plan", at, o);
+  await place(page, /^Plan/, at, o);
   await expect.poll(planned).toBe(before + 1);
 }
 
-/** Propose a use of the power the player's layer fits, at cell `at`. */
-export const proposeUse = (page: Page, at: string, o: UseOpts = {}) => place(page, "Propose", at, o);
+/**
+ * Propose a use of the power the player's layer fits, at cell `at` (Part A of a separated round). A
+ * click sends it at once and replaces the player's earlier proposal: their entry in the feed changes.
+ */
+export async function proposeUse(page: Page, at: string, o: UseOpts = {}) {
+  const mine = page.locator('[data-testid="proposal"].mine .gm-entry-says');
+  const said = async () => ((await mine.count()) ? await mine.first().getAttribute("aria-label") : null);
+  const before = await said();
+  await place(page, /^Propose/, at, o);
+  await expect.poll(said).not.toBe(before);
+}
 
 /** Lock in (and confirm): the player's uses are final for the round. */
 export async function lockIn(page: Page) {

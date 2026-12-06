@@ -5,10 +5,10 @@
     "order": "aligned-first",
     "separatedPairing": 1,
     "boardOrder": "a-b",
-    "roundsPerCondition": 3,
+    "roundsPerCondition": 6,
     "skin": "water"
   },
-  "defaultRound": { "rule": "quota", "quota": { "propose": null, "decide": 2 }, "timeLimitSec": 240 },
+  "defaultRound": { "rule": "quota", "quota": { "propose": 1, "decide": 1 }, "timeLimitSec": 120 },
   "roundOverrides": {},
   "roundAdvance": "facilitator",
   "autoAdvanceDelaySec": 10,
@@ -20,6 +20,7 @@
     "showActorToPlayers": true,
     "showOwnLabels": true,
     "showOtherLabelsToPlayers": false,
+    "showLayerHolder": true,
     "showOthersProgress": true
   },
   "tags": []

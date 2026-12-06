@@ -6,23 +6,23 @@
   "powers": {
     "Pa": {
       "name": "Water board",
-      "action": "Set a province rule",
-      "description": "Sets a standing rule for a whole province: Drain lowers every cell each round, Hold leaves them, Let in brings in river water. The rule stays until you change it, and Drain skips bought land."
+      "action": "Drain, wet or shelter a province",
+      "description": "Acts on a whole province for this round only: Drain lowers every cell one level, Wet brings in river water to raise every cell one level, Shelter keeps the weather off its cells at the end of the round."
     },
     "Pb": {
       "name": "Water company",
       "action": "Drill a well",
-      "description": "A well pumps water from its cell and from the cells beside it, and you deliver that water. On a well site the same pumping delivers much more."
+      "description": "A well pumps water from its cell and from the cells beside it this round, and you deliver that water. On a well site the same pumping delivers much more. Protected land gives no water."
     },
     "Pc": {
       "name": "Nature fund",
-      "action": "Buy a parcel",
-      "description": "Buys two cells side by side, for good. A bought farm becomes nature, and drain rules and wells can no longer lower bought land."
+      "action": "Protect a block",
+      "description": "Protects a block of 2 × 2 cells for this round: its cells get one level wetter, and nobody can lower them this round (no draining, no wells, no intensive farming)."
     },
     "Pd": {
       "name": "Farm advisory",
-      "action": "Advise a crop",
-      "description": "Advises the farms of one block of 2 × 2 cells to sow a wet crop or a dry crop for this round. A wet crop does well one level wetter than usual, a dry crop one level drier; the water itself does not change."
+      "action": "Farm a block intensely",
+      "description": "Farms a block of 2 × 2 cells intensely for this round: its cells get one level drier, and nobody can raise them this round (no wetting, no protection)."
     }
   },
   "layers": {
@@ -43,21 +43,20 @@
   "land": { "farm": "Farm", "nature": "Nature" },
   "levels": { "0": "Dried out", "1": "Parched", "2": "Dry", "3": "Moist", "4": "Wet", "5": "Flooded" },
   "provinces": { "NW": "North-west", "NE": "North-east", "SW": "South-west", "SE": "South-east" },
-  "rules": { "drain": "Drain", "hold": "Hold", "letin": "Let in" },
-  "crops": { "wet": "Wet crop", "dry": "Dry crop" },
+  "rules": { "drain": "Drain", "wet": "Wet", "shelter": "Shelter" },
   "ground": { "peat": "Peat", "clay": "Clay", "sand": "Sand" },
   "yield": { "1": "Low yield", "2": "Medium yield", "3": "High yield" },
   "bars": { "groundwater": "Groundwater", "food": "Farms", "nature": "Nature", "health": "System health" },
   "terms": {
     "well": "well",
     "wellSite": "well site",
-    "buy": "buy",
-    "parcel": "parcel",
+    "protect": "protect",
+    "intensive": "farm intensely",
     "block": "block",
     "water": "water",
     "points": "points",
     "lost": "lost",
-    "bought": "bought",
+    "untended": "untended",
     "wetter": "wetter",
     "drier": "drier",
     "collapse": "collapse line"

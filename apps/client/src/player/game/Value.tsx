@@ -1,0 +1,29 @@
+import { signed } from "../../map/MapView";
+import { Icon } from "../../ui";
+
+/** What a use is worth to the player, worked out on their own screen (AR-75). */
+export interface UseValue {
+  points: number;
+  /** In words, for the tip and the accessible name. */
+  tip: string;
+}
+
+/**
+ * A use's value as a compact chip: the score icon and its signed points (`+6`). It is the player's
+ * own number, from their own layer, so a proposal's chip is never sent to the others. The sentence is
+ * the tip and the accessible name. docs/UI-RULES.md § 20.4.
+ */
+export function ValueChip({ value, preview = false }: { value: UseValue; preview?: boolean }) {
+  return (
+    <span
+      className={`gm-value${preview ? " preview" : ""}${value.points < 0 ? " neg" : ""}`}
+      role="img"
+      aria-label={value.tip}
+      data-tip={value.tip}
+      data-testid="use-value"
+    >
+      <Icon name="score" size={16} />
+      <span>{signed(value.points)}</span>
+    </span>
+  );
+}

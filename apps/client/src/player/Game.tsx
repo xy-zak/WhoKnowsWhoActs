@@ -1,33 +1,44 @@
 import {
-  type ActionKind,
   cellsOfUse,
   checkUse,
   type PlayerView,
+  PROVINCES,
   type ProposalMark,
-  quotaLeft,
+  roleOfUse,
+  sameUse,
   targetOfUse,
+  tendedProvinces,
   type Use,
 } from "@wkwa/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type CellEffect, describeCell, type MapReach, type MapUse, MapView, signed } from "../map/MapView";
-import { skinOr, textOfUse } from "../map/names";
+import { powerName, skinOr, textOfUse } from "../map/names";
 import { LineIcons, useBusy } from "../ui";
 import type { PlayerConnection } from "./connection";
+import { Feed } from "./game/Feed";
 import { Hand, type Hint } from "./game/Hand";
 import { Pool } from "./game/Pool";
+import { proposerPower } from "./game/parts";
 import { nextText } from "./game/Results";
 import { SharedCards } from "./game/Shared";
 import { TopBar } from "./game/TopBar";
 import {
+  barsWith,
   effectsOf,
   forecastWith,
+  fullText,
+  kindOf,
   mapOf,
   NEW_TOOL,
+  partOf,
   powerOfTool,
   problemOf,
   type Tool,
+  toolForRound,
   toolUseAt,
+  valueWith,
 } from "./game/tool";
+import type { UseValue } from "./game/Value";
 import { RecordingProblem } from "./RecordingIndicator";
 import "./game/game.css";
 
@@ -37,20 +48,22 @@ const HOVER_MIN_MS = 150;
 
 /**
  * The play screen, laid out as a board game on a table. Where a thing sits says what it is: what
- * everyone shares along the top (the round, health, the players, results, messages, the key); the
- * action pool at the left of the board (plan or propose, the power's options, the proposals on the
- * table); the player's own hand along the bottom (role, knowledge, score, what a click does, their
- * two uses, lock in). Everything round the board is a tab whose card pulls up over the board, so
- * the board takes the screen. Pointing at the board shows what the use would reach and do; a click
- * places it. docs/UI-RULES.md § 20.
+ * everyone shares along the top (the round and its part, health, the players, results, messages, the
+ * key); the action pool at the left of the board (the piece in hand, the power's options); the
+ * proposals in a feed at its right; the player's own hand along the bottom (role, knowledge, score,
+ * what a click does, their use this round, lock in). The part of the round decides what a click does:
+ * in Part A (separated rounds) it proposes a use of the power the player's knowledge fits, replacing
+ * their proposal; in Part B it plans their own use. The pool, the feed and the hand have fixed sizes,
+ * so the board never moves while the player points, plans or proposes. docs/UI-RULES.md § 20.
  */
 export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView }) {
   const skin = view.skin;
   const board = view.map.board;
   const me = view.me;
-  const [tool, setTool] = useState<Tool>(NEW_TOOL);
+  const [chosen, setTool] = useState<Tool>(NEW_TOOL);
   const [hover, setHover] = useState<string | null>(null);
-  const [pending, setPending] = useState<Use | null>(null);
+  /** A proposal in the feed under the pointer, or one of the player's uses in the hand: its tiles lift. */
+  const [pointed, setPointed] = useState<ProposalMark | null>(null);
   const [highlight, setHighlight] = useState<string[] | null>(null);
   const [noticeSeen, setNoticeSeen] = useState<string | null>(null);
   const [resultsSeen, setResultsSeen] = useState<string | null>(null);
@@ -61,15 +74,22 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
   const active = view.phase === "round_active" && !view.paused;
   const between =
     view.phase === "round_complete" && view.summary !== null && view.summary.round === view.round;
-  const canPlan = active && !me.lockedIn && me.power !== null;
-  const canPropose = active && me.proposesFor !== null && quotaLeft(me.quota.propose) > 0;
-  const kind: ActionKind = tool.kind === "propose" && me.proposesFor ? "propose" : "decide";
+  // the part decides what a click does: Part A proposes, Part B plans
+  const part = partOf(view);
+  const kind = kindOf(view);
+  const canPlan = active && part === "act" && !me.lockedIn && me.power !== null;
+  const canPropose = active && part === "propose" && me.proposesFor !== null;
   const power = powerOfTool(view, kind);
+  // the chosen options, where each can be used this round (a Shelter only with weather)
+  const tool = toolForRound(view, power, chosen);
   const can = kind === "decide" ? canPlan : canPropose;
+  const myProposal = view.proposals.find((p) => p.mine) ?? null;
 
   /* ── the use under the pointer: what it reaches, and why it can't go there ── */
-  const hoverUse = hover && power && can && !pending ? toolUseAt(board, power, tool, hover) : null;
+  const hoverUse = hover && power && can ? toolUseAt(board, power, tool, hover) : null;
   const problem = hoverUse && power ? problemOf(view, kind, power, hoverUse) : null;
+  // the tiles that lift: the use under the pointer (a proposal hollow, a use solid), else a proposal
+  // pointed at in the feed (hollow), else one of the player's uses pointed at in the hand (solid)
   const reach: MapReach | null =
     hoverUse && power
       ? {
@@ -78,14 +98,16 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
           proposal: kind === "propose",
           blocked: problem !== null,
         }
-      : pending && me.proposesFor
+      : pointed
         ? {
-            cells: cellsOfUse(board, pending, view.map.cells),
-            power: me.proposesFor.power,
+            cells: cellsOfUse(board, pointed.use, view.map.cells),
+            power: pointed.power,
             proposal: true,
             blocked: false,
           }
-        : null;
+        : highlight && me.power
+          ? { cells: highlight, power: me.power, proposal: false, blocked: false }
+          : null;
 
   /* ── what the player's uses do: the plan (filled badges) and the use under the pointer (outlined) ── */
   const myUses = useMemo(() => me.plan.filter((u): u is Use => u !== null), [me.plan]);
@@ -99,65 +121,88 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
     if (!base || !planned || !me.power) return [null, planned ?? base];
     let projected = planned;
     const out: Record<string, CellEffect> = effectsOf(
+      board,
       me.power,
-      myUses.flatMap((u) => cellsOfUse(board, u, view.map.cells)),
+      myUses,
+      view.map.cells,
       base,
       planned,
       false,
     );
-    const shown = (hoverUse && !problem ? hoverUse : null) ?? pending;
-    const shownPower = hoverUse && !problem ? power : pending ? (me.proposesFor?.power ?? null) : null;
+    const shown = hoverUse && !problem ? hoverUse : null;
+    const shownPower = shown ? power : null;
     if (shown && shownPower) {
       const mine = shownPower === me.power && kind === "decide";
       const without = mine ? planned : base;
       const withIt = forecastWith(view, shownPower, mine ? [...myUses, shown] : [shown]);
       if (withIt) {
-        Object.assign(
-          out,
-          effectsOf(shownPower, cellsOfUse(board, shown, view.map.cells), without, withIt, true),
-        );
+        Object.assign(out, effectsOf(board, shownPower, [shown], view.map.cells, without, withIt, true));
         if (mine) projected = withIt;
       }
     }
     return [out, projected];
-  }, [base, planned, me.power, me.proposesFor, myUses, hoverUse, problem, pending, power, kind, view, board]);
+  }, [base, planned, me.power, myUses, hoverUse, problem, power, kind, view, board]);
 
-  /* ── placing: a plan goes straight into the next empty use; a proposal waits to be confirmed ── */
+  /* ── the health after the round with the plan, and the use under the pointer (AR-74) ── */
+  const previewUse = hoverUse && !problem && kind === "decide" ? hoverUse : null;
+  const healthForecast = useMemo(
+    () =>
+      between || view.phase !== "round_active" || !me.power
+        ? null
+        : barsWith(view, me.power, previewUse ? [...myUses, previewUse] : myUses),
+    [view, between, me.power, myUses, previewUse],
+  );
+
+  /* ── what a use is worth to the player's own layer (AR-75): a use of the power the layer fits, never sent ── */
+  const worthOf = useCallback(
+    (use: Use, alongside: readonly Use[]): UseValue | null => {
+      const points = valueWith(view, use, alongside);
+      if (points === null) return null;
+      const who = powerName(skin, roleOfUse(use).p);
+      return {
+        points,
+        tip: `With what you know, this ${who} use is worth ${signed(points)} points to the ${who}, if only it acts. Only you see this`,
+      };
+    },
+    [view, skin],
+  );
+  const shownUse = hoverUse && !problem ? hoverUse : null;
+  const hoverValue = useMemo(
+    () => (!between && shownUse ? worthOf(shownUse, kind === "decide" ? myUses : []) : null),
+    [between, shownUse, worthOf, kind, myUses],
+  );
+  const slotValues = useMemo(
+    () =>
+      between
+        ? []
+        : me.plan.map((u) =>
+            u
+              ? worthOf(
+                  u,
+                  myUses.filter((o) => o !== u),
+                )
+              : null,
+          ),
+    [between, me.plan, myUses, worthOf],
+  );
+
+  /* ── placing: straight from the click. A use goes into the next empty slot; a proposal is sent at
+     once and replaces the player's earlier one (Part A), so there is nothing to confirm ── */
   const place = (cell: string) => {
-    if (!power || !can || pending) return;
+    if (!power || !can) return;
     const use = toolUseAt(board, power, tool, cell);
     if (!use || problemOf(view, kind, power, use)) return;
     const regionId = targetOfUse(use);
     conn.track("action_draft", { kind, regionId, outcome: "opened" });
-    if (kind === "propose") return setPending(use);
     conn.track("action_draft", { kind, regionId, outcome: "confirmed" });
     void run(async () => {
-      const ack = await conn.intent({ kind: "plan", slot: me.plan.indexOf(null) + 1, use });
+      const ack = await conn.intent(
+        kind === "propose"
+          ? { kind: "propose", use }
+          : { kind: "plan", slot: me.plan.indexOf(null) + 1, use },
+      );
       if (!ack.ok && ack.reason !== "duplicate") conn.showToast(ack.detail || "Not possible");
     });
-  };
-
-  const propose = () => {
-    const use = pending;
-    if (!use || busy) return;
-    conn.track("action_draft", { kind: "propose", regionId: targetOfUse(use), outcome: "confirmed" });
-    void run(async () => {
-      const ack = await conn.intent({ kind: "propose", use });
-      if (!ack.ok && ack.reason !== "duplicate") conn.showToast(ack.detail || "Not possible");
-    });
-    setPending(null);
-  };
-
-  const cancelPending = useCallback(() => {
-    if (pending)
-      conn.track("action_draft", { kind: "propose", regionId: targetOfUse(pending), outcome: "cancelled" });
-    setPending(null);
-  }, [pending, conn]);
-
-  const changeTool = (t: Tool) => {
-    if (t.kind !== tool.kind) conn.track("tool_select", { tool: t.kind });
-    cancelPending();
-    setTool(t);
   };
 
   const clearSlot = (n: number) =>
@@ -189,31 +234,11 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
     [run, conn],
   );
 
-  // a proposal waiting to be confirmed goes when proposing is no longer possible, and with a new round
-  useEffect(() => {
-    if (!canPropose) setPending(null);
-  }, [canPropose]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset whenever a new round starts
   useEffect(() => {
-    setPending(null);
+    setPointed(null);
     setHighlight(null);
   }, [view.round]);
-
-  // keyboard: D plan · P propose · Enter confirms a proposal · Esc cancels it
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement && e.target.type !== "radio") return;
-      if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector(".popup")) return;
-      if (pending && e.key === "Enter") {
-        e.preventDefault();
-        propose();
-      } else if (pending && e.key === "Escape") cancelPending();
-      else if ((e.key === "p" || e.key === "P") && me.proposesFor) changeTool({ ...tool, kind: "propose" });
-      else if (e.key === "d" || e.key === "D") changeTool({ ...tool, kind: "decide" });
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
 
   /* ── telemetry: hovering a cell (and the facilitator's live "who is pointing where") ── */
   const onEnter = (id: string) => {
@@ -251,6 +276,8 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
             style: "proposal",
             label: p.mine ? "you" : p.seat ? `S${p.seat}` : "?",
             seat: p.seat,
+            from: proposerPower(view, p),
+            standing: p.mine ? "mine" : p.forMe ? "forViewer" : undefined,
           }),
         ),
         ...(me.power
@@ -260,25 +287,40 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
                 : [],
             )
           : []),
-        ...(pending && me.proposesFor
-          ? [{ use: pending, power: me.proposesFor.power, style: "proposal" as const, label: "you" }]
-          : []),
       ];
   const changes = between ? Object.fromEntries(summary!.cells.map((c) => [c.cell, c])) : null;
+  // between rounds: the provinces no use reached last round, which dried out (every use is in the summary)
+  const dried = useMemo(
+    () =>
+      between && summary
+        ? PROVINCES.filter(
+            (p) =>
+              !tendedProvinces(
+                board,
+                summary.uses.map((u) => u.use),
+              ).has(p),
+          )
+        : null,
+    [between, summary, board],
+  );
 
-  // the hover text of a cell: where its level is heading, from what the player can know: the uses act,
-  // a cell at 0 then dies, and the weather forecast opens the next round
+  // the readout of a cell: where its level is heading, from what the player can know: their uses act,
+  // a province none of them reaches dries unless someone acts there, a cell at 0 then dies, and the
+  // weather forecast (if the player sees it) opens the next round
   const tip = (cell: string) => {
-    const f = planned?.[cell] ?? base?.[cell];
+    const f = projection?.[cell] ?? base?.[cell];
     if (!f) return undefined;
-    const terms = [`rule ${signed(f.rule)}`];
-    if (f.touched) terms.push(`your uses ${signed(f.mine)}`);
-    const crop = f.crop
-      ? `; on a ${skinOr(view.skin).crops[f.crop].toLowerCase()} it ${f.good ? "does" : "does not do"} well`
-      : "";
-    const dies = f.lost ? `: it dies (${skinOr(view.skin).terms.lost})` : "";
-    const weather = f.weather ? `; then the weather ${signed(f.weather)}: ${f.next} next round` : "";
-    return `after the uses ${f.acted} (${terms.join(", ")})${dies}${crop}${weather}, before the others act`;
+    const sk = skinOr(view.skin);
+    const terms: string[] = [];
+    if (f.touched) terms.push(`your use ${signed(f.mine)}`);
+    if (f.untended && f.dry) terms.push(`${sk.terms.untended} ${signed(f.dry)} unless someone acts here`);
+    const dies = f.lost ? `: it dies (${sk.terms.lost})` : "";
+    const weather = f.sheltered
+      ? "; sheltered from the weather"
+      : f.weather
+        ? `; then the weather ${signed(f.weather)}: ${f.next} next round`
+        : "";
+    return `after the uses ${f.acted}${terms.length ? ` (${terms.join(", ")})` : ""}${dies}${weather}, before the others act`;
   };
 
   // what a click would do, or why it can't
@@ -289,29 +331,42 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
         tone: "muted",
       };
     if (!active) return { text: "Wait for the round to start", tone: "muted" };
-    if (kind === "decide" && me.lockedIn)
+    if (part === "propose") {
+      const fits = me.proposesFor ? powerName(skin, me.proposesFor.power) : null;
+      if (!power || !can || !fits)
+        return { text: "Part A: the others propose. Wait for Part B", tone: "muted" };
+      if (problem) return { text: problem, tone: "danger" };
+      if (hoverUse && myProposal && sameUse(hoverUse, myProposal.use))
+        return { value: hoverValue, text: `Your proposal: ${textOfUse(skin, hoverUse)}`, tone: "muted" };
+      if (hoverUse)
+        return {
+          value: hoverValue,
+          text: `${myProposal ? "Click to propose this instead" : "Click to propose"}: ${textOfUse(skin, hoverUse)}`,
+        };
+      const waiting = [me.proposed, ...view.others.filter((o) => !o.withdrawn).map((o) => o.proposed)].filter(
+        (x) => !x,
+      ).length;
       return {
-        text: me.proposesFor
-          ? "You have locked in. You can still propose: choose Propose"
-          : "You have locked in. Waiting for the others",
+        text: myProposal
+          ? `You propose ${textOfUse(skin, myProposal.use)}. ${waiting ? `Waiting for ${waiting} more` : "Part B is next"}; click the board to change it`
+          : `Part A: tell the ${fits} what to do. Point at the board, click to propose`,
         tone: "muted",
       };
+    }
+    if (me.lockedIn) return { text: "You have locked in. Waiting for the others", tone: "muted" };
     if (!power || !can) return { text: "Nothing to place now", tone: "muted" };
     if (problem) return { text: problem, tone: "danger" };
     if (hoverUse)
       return {
-        text:
-          kind === "decide"
-            ? `Click to plan use ${me.plan.indexOf(null) + 1}: ${textOfUse(skin, hoverUse)}`
-            : `Click to propose: ${textOfUse(skin, hoverUse)}`,
+        value: hoverValue,
+        text: `Click to plan use ${me.plan.indexOf(null) + 1}: ${textOfUse(skin, hoverUse)}`,
       };
     return {
-      text:
-        kind === "decide"
-          ? me.plan.includes(null)
-            ? "Point at the board: what your use would reach lights up. Click to place it"
-            : "Both uses are planned. Lock in, or clear one to place another"
-          : "Point at the board to see the proposal. Click to propose it",
+      text: me.plan.includes(null)
+        ? view.proposals.some((p) => p.forMe)
+          ? "Point at the board and click to plan your use, or Plan this on the proposal for you"
+          : "Point at the board: what your use would reach lights up. Click to place it"
+        : `${fullText(view)}. Lock in, or clear ${me.plan.length === 1 ? "it" : "one"} to place another`,
       tone: "muted",
     };
   })();
@@ -327,7 +382,6 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
     ? [
         describeCell(skin, hover, {
           board,
-          rules: view.map.rules,
           cells: view.map.cells,
           weather: between ? summary!.weather : view.map.weather,
           layers: view.map.layer ? [view.map.layer] : [],
@@ -352,21 +406,12 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
               onResultsDone={() => setResultsSeen(resultsKey)}
               messagePinned={lastMessage > messageSeen}
               onMessageDone={() => setMessageSeen(lastMessage)}
+              healthForecast={healthForecast}
             />
           }
         />
         <div className="gm-main">
-          <Pool
-            view={view}
-            tool={{ ...tool, kind }}
-            power={between ? null : power}
-            canPlan={canPlan}
-            canPropose={canPropose}
-            busy={busy}
-            onTool={changeTool}
-            onAdopt={adopt}
-            onHighlight={setHighlight}
-          />
+          <Pool view={view} kind={kind} tool={tool} power={between ? null : power} onTool={setTool} />
           <main className="gm-board">
             <RecordingProblem conn={conn} view={view} />
             <div className="gm-map">
@@ -374,7 +419,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
                 board={board}
                 skin={skin}
                 cells={view.map.cells}
-                rules={view.map.rules}
+                untended={dried}
                 weather={between ? summary!.weather : view.map.weather}
                 layers={view.map.layer ? [view.map.layer] : []}
                 uses={uses}
@@ -383,7 +428,6 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
                 play
                 projection={projection}
                 viewer={me.power}
-                highlight={highlight}
                 changes={changes}
                 interactive
                 blocked={!hoverUse || problem !== null}
@@ -406,6 +450,15 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
               )}
             </div>
           </main>
+          <Feed
+            view={view}
+            part={part}
+            canPlan={canPlan}
+            busy={busy}
+            worthOf={(p) => (between ? null : worthOf(p.use, []))}
+            onAdopt={adopt}
+            onPoint={setPointed}
+          />
         </div>
         <Hand
           view={view}
@@ -413,11 +466,9 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
           busy={busy}
           hint={hint}
           readout={readout}
-          pending={pending}
+          slotValues={slotValues}
           notice={notice}
           onNoticeDone={() => setNoticeSeen(stageKey)}
-          onPropose={propose}
-          onCancel={cancelPending}
           onClear={clearSlot}
           onLock={lockIn}
           onHighlight={setHighlight}

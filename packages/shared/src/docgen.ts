@@ -68,7 +68,7 @@ const NAMED_UNIONS: Array<{ name: string; link: string; key: string; values: str
     name: "CellChange",
     link: "GAME-RULES.md#6-resolving-a-round",
     key: "field",
-    values: "bought,crop,land,lost,water",
+    values: "lost,water",
   },
 ];
 

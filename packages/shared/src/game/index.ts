@@ -9,4 +9,5 @@ export * from "./resolve";
 export * from "./roles";
 export * from "./skin";
 export * from "./uses";
+export * from "./value";
 export * from "./weather";

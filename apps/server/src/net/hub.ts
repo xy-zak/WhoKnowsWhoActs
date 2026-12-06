@@ -699,6 +699,7 @@ export class Hub {
     act("simulation:start", () => s().startSimulation());
     act("round:start", () => s().startRound("facilitator"));
     act("round:end", () => s().endRound());
+    act("round:act", (msg) => s().moveToAct(msg.reason));
     act("game:pause", () => s().pause());
     act("game:resume", () => s().resume());
     act("action:revoke", (msg) => s().revoke(msg.seq, msg.reason));

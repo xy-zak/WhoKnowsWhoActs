@@ -2,139 +2,114 @@ import { z } from "zod";
 import { SeatSchema } from "../../labels";
 import { BlockIdSchema, blockOf, blocksOf, CellIdSchema, cellsOfBlock, onBoard } from "../geometry";
 import { Rows, readBlockGrid } from "../grid";
-import type { CellState } from "../model";
 import { defineRole } from "./role";
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * Pd · FARM ADVISORY — crop advice for a block of farms      ↔  Kd · CROP YIELD
+ * Pd · FARM ADVISORY — farms a 2 × 2 block intensely, this round  ↔  Kd · CROP YIELD
  *
- * Power (AR-47): advise a crop for a 2 × 2 block, a Wet crop or a Dry crop.
- * For this round, the block's farms do well one level higher (2–4) or one
- * lower (1–2: never at 0, where a cell dies) than the usual 1–3. The water does not change:
- * the advisory moves what counts as good, not the water. A crop lasts the
- * round; at the next round's resolution every farm is back on the usual crop
- * unless it is advised again. Its two uses in a round must be for different
- * blocks.
+ * Power (rule set 6): farm a 2 × 2 block intensely (the nine blocks A1:B2 …
+ * E5:F6). In the round it is used, and no other: −1 water on its 4 cells,
+ * and no player's use may raise those cells (the water board's Wet, the
+ * nature fund's protection). The weather is nobody's use and still acts.
+ * Protecting the same block blocks the −1 in turn, so the two cancel out
+ * there. Its uses in a round must be for different blocks.
+ * Farms do well at the usual good levels (1–3, AR-66); there are no crops.
  * Layer (AR-48): the yield of each block, 1–3: how much a farm there that
  * does well is worth.
- * Points: the yield of every advised farm that ends the round doing well.
+ * Points: the block's yield for each of its farms that is alive and at a good
+ * farm level once the uses have acted.
  * ═══════════════════════════════════════════════════════════════════════════ */
-
-export const CROPS = ["wet", "dry"] as const;
-export type Crop = (typeof CROPS)[number];
-export const CropSchema = z
-  .enum(CROPS)
-  .describe("Farm advisory crop: 'wet' (does well one level higher) or 'dry' (one lower)");
 
 export const YIELD_LEVELS = ["1", "2", "3"] as const;
 export type YieldLevel = (typeof YIELD_LEVELS)[number];
 
 export const FARM_ADVISORY_NUMBERS = {
-  /** How far each crop moves a farm's good levels (the usual 1–3), for the round it is advised. */
-  crop: { wet: 1, dry: -1 } satisfies Record<Crop, number>,
+  /** Change per cell of an intensely farmed block, the round it is farmed. */
+  intensive: -1,
 };
 
-/** The good levels of a farm on a crop (null: the usual crop); never 0, where a cell dies, nor above 5. */
-export function cropRange(
-  usual: { readonly min: number; readonly max: number },
-  crop: Crop | null | undefined,
-  shift: Readonly<Record<Crop, number>> = FARM_ADVISORY_NUMBERS.crop,
-): { min: number; max: number } {
-  const d = crop ? shift[crop] : 0;
-  return { min: Math.max(1, usual.min + d), max: Math.min(5, usual.max + d) };
-}
-
-export const CropUseSchema = z.object({
-  power: z.literal("crop").describe("Farm advisory"),
+export const IntensiveUseSchema = z.object({
+  power: z.literal("intensive").describe("Farm advisory"),
   block: BlockIdSchema,
-  crop: CropSchema,
 });
-export type CropUse = z.infer<typeof CropUseSchema>;
+export type IntensiveUse = z.infer<typeof IntensiveUseSchema>;
 
-const CropRecordSchema = z.object({
+const IntensiveRecordSchema = z.object({
   seat: SeatSchema,
   seq: z.number().int(),
   block: BlockIdSchema,
-  crop: CropSchema,
-  farms: z.array(CellIdSchema).describe("The block's farms, which took the crop"),
-  good: z.array(CellIdSchema).describe("Those that ended the round doing well on it"),
+  lowered: z.array(CellIdSchema).describe("The block's cells the −1 lowered (not protected, not at 0)"),
+  good: z.array(CellIdSchema).describe("The block's live farms at a good level once the uses had acted"),
   points: z.number().describe("Their yield: the advisory's points for this use"),
 });
 
-/** The live farms of a block (all its cells when the map is not known); a dead farm takes no crop. */
-const farmsOf = (block: string, cells?: Readonly<Record<string, CellState>> | null) =>
-  cellsOfBlock(block).filter((c) => !cells || (cells[c]?.land === "farm" && !cells[c]?.lost));
+export type IntensiveRecord = z.infer<typeof IntensiveRecordSchema>;
 
-export type CropRecord = z.infer<typeof CropRecordSchema>;
+/** The cells of a block that are on the board. */
+const blockCells = (size: { cols: number; rows: number }, block: string) =>
+  cellsOfBlock(block).filter((c) => onBoard(size, c));
 
-export const farmAdvisory = defineRole<CropUse, CropRecord, "yield", { yields: Record<string, YieldLevel> }>({
+export const farmAdvisory = defineRole<
+  IntensiveUse,
+  IntensiveRecord,
+  "yield",
+  { yields: Record<string, YieldLevel> }
+>({
   p: "Pd",
   name: "farm advisory",
-  power: "crop",
-  summary: "advises a wet or a dry crop for a 2 × 2 block of farms ↔ crop yield per block",
+  power: "intensive",
+  summary:
+    "farms a 2 × 2 block intensely for the round: −1 water, and no use may raise it ↔ crop yield per block",
   numbers: FARM_ADVISORY_NUMBERS,
 
-  options: [{ key: "crop", values: CROPS }],
-  useAt: (size, cell, o) =>
-    onBoard(size, cell)
-      ? { power: "crop", block: blockOf(cell), crop: o.crop === "dry" ? "dry" : "wet" }
-      : null,
+  options: [],
+  useAt: (size, cell) => (onBoard(size, cell) ? { power: "intensive", block: blockOf(cell) } : null),
   normalise: (u) => ({ ...u }),
   target: (u) => u.block,
-  option: (u) => u.crop,
-  reach: (size, u, cells) => farmsOf(u.block, cells).filter((c) => onBoard(size, c)),
+  option: () => null,
+  reach: (size, u) => blockCells(size, u.block),
   check(size, _map, u, others) {
     if (!blocksOf(size).includes(u.block)) return "That block is not on the map";
-    if (others.some((o) => o?.power === "crop" && o.block === u.block))
-      return "Each block can get only one crop per round";
+    if (others.some((o) => o?.power === "intensive" && o.block === u.block))
+      return "Each block can be farmed intensely only once per round";
     return null;
   },
-  candidates: (size) =>
-    blocksOf(size).flatMap((block) => CROPS.map((crop) => ({ power: "crop" as const, block, crop }))),
-  describe: (skin, u) => `${skin.crops[u.crop]} in ${skin.terms.block} ${u.block}`,
+  candidates: (size) => blocksOf(size).map((block) => ({ power: "intensive" as const, block })),
+  describe: (skin, u) =>
+    `${skin.terms.intensive.charAt(0).toUpperCase()}${skin.terms.intensive.slice(1)} ${skin.terms.block} ${u.block}`,
 
-  step: "crops",
-  record: CropRecordSchema,
-  // last round's crops come off, then the advised farms take this round's
+  step: "blocks",
+  guards: (size, u) => ({ noRaise: blockCells(size, u.block) }),
+  record: IntensiveRecordSchema,
   resolve(ctx, uses) {
-    const next = new Map<string, { crop: Crop; seq: number }>();
-    const records = uses.map((u) => {
-      const farms = farmsOf(u.use.block, ctx.map.cells);
-      for (const f of farms) next.set(f, { crop: u.use.crop, seq: u.seq });
-      return { seat: u.seat, seq: u.seq, block: u.use.block, crop: u.use.crop, farms, good: [], points: 0 };
+    return uses.map((u) => {
+      const lowered = blockCells(ctx.board.size, u.use.block).filter(
+        (cell) =>
+          !!ctx.map.cells[cell] &&
+          ctx.setWater(cell, ctx.map.cells[cell].water + ctx.numbers.intensive, [u.seq]),
+      );
+      return { seat: u.seat, seq: u.seq, block: u.use.block, lowered, good: [], points: 0 };
     });
-    for (const cell of ctx.board.cells) {
-      const c = ctx.map.cells[cell]!;
-      const to = next.get(cell);
-      if ((c.crop ?? null) === (to?.crop ?? null)) continue;
-      ctx.note({ cell, field: "crop", from: c.crop ?? null, to: to?.crop ?? null, seqs: to ? [to.seq] : [] });
-      c.crop = to?.crop ?? null;
-    }
-    return records;
   },
-  // after the last step: which advised farms do well, and what they yield
-  settle(board, map, records, n) {
-    return records.map((r) => {
-      const good = r.farms.filter((f) => {
-        const c = map.cells[f];
-        const range = cropRange(n.good.farm, r.crop, n.crop);
-        return c?.land === "farm" && c.crop === r.crop && c.water >= range.min && c.water <= range.max;
+  settle: (board, map, records, n) =>
+    records.map((r) => {
+      const good = blockCells(board.size, r.block).filter((id) => {
+        const c = map.cells[id];
+        return c?.land === "farm" && !c.lost && c.water >= n.good.farm.min && c.water <= n.good.farm.max;
       });
       return { ...r, good, points: good.length * Number(board.yields[r.block] ?? "1") };
-    });
-  },
+    }),
   points: (_board, _map, records) => records.reduce((s, r) => s + r.points, 0),
   effect(records, _changes, seq) {
     const r = records.find((x) => x.seq === seq);
-    if (!r?.farms.length) return "no farms in the block";
-    return `${r.crop} crop on ${r.farms.join(", ")}; ${r.good.length} doing well${r.good.length ? ` (${r.good.join(", ")})` : ""}`;
+    if (!r) return "no effect";
+    return `farmed ${r.block} intensely; ${r.lowered.length ? `lowered ${r.lowered.join(", ")}` : "lowered nothing"}; ${r.good.length} farm${r.good.length === 1 ? "" : "s"} doing well${r.good.length ? ` (${r.good.join(", ")})` : ""}`;
   },
 
   params: (n) => ({
-    "crop: good levels of an advised farm": `wet crop ${cropRange(n.good.farm, "wet", n.crop).min}–${cropRange(n.good.farm, "wet", n.crop).max}, dry crop ${cropRange(n.good.farm, "dry", n.crop).min}–${cropRange(n.good.farm, "dry", n.crop).max} (the usual ${n.good.farm.min}–${n.good.farm.max}); for the round it is advised`,
-    "crop: reach": "the farms of one 2 × 2 block; one crop per block per round",
+    "farm advisory: farm a block intensely, this round": `${n.intensive} on the 4 cells of one 2 × 2 block, and no player's use may raise them that round (wet, protection); the weather still acts`,
   }),
-  pointsText: "the yield of advised farms that end the round doing well",
+  pointsText: "the block's yield for each of its live farms at a good level",
 
   layer: {
     id: "yield",
@@ -149,6 +124,7 @@ export const farmAdvisory = defineRole<CropUse, CropRecord, "yield", { yields: R
       ),
     }),
     view: (board) => ({ yields: { ...board.yields } }),
+    toBoard: (v) => ({ yields: { ...v.yields } }),
     textAt: (skin, v, cell) => {
       const y = v.yields[blockOf(cell)];
       return y ? `${skin.yield[y]} (${y} per farm doing well, block ${blockOf(cell)})` : null;

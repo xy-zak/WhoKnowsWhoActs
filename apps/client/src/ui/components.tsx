@@ -336,6 +336,8 @@ export function GridTable({
 export interface StepDef {
   key: string;
   label: string;
+  /** What stands for the step's number (the play screen's parts: `A`, `B`; empty for none). Default `01`, `02` … */
+  num?: string;
 }
 
 /** "07": the shown number of the step at 0-based index `i`. */
@@ -375,7 +377,7 @@ export function Stepper({
               aria-current={isCurrent ? "step" : undefined}
             >
               <span className="glyph">{stepGlyph({ current: isCurrent, done: isDone })}</span>
-              {stepNum(i)} {s.label}
+              {s.num ?? stepNum(i)} {s.label}
             </button>
           </li>
         );

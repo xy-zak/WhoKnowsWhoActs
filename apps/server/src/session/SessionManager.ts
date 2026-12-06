@@ -13,6 +13,7 @@ import {
   cellsOf,
   checkSimulationConfig,
   type EventType,
+  everyoneHasProposed,
   type FakePlayerPace,
   type GameState,
   generateParticipantCode,
@@ -42,12 +43,14 @@ import {
   pairedK,
   parseSessionConfig,
   parseTelemetryItem,
+  partChangeFor,
   planFor,
   proposalFor,
   quotaUsed,
   RECORDING_PHASES,
   type ReadonlyGameState,
   randomCrockford,
+  replacedProposalsFor,
   resolutionFor,
   resolvePolicyParams,
   roundActiveMs,
@@ -668,6 +671,21 @@ export class SessionManager {
   }
 
   /**
+   * Move the active round from Part A (propose) to Part B (act) now, without waiting for the seats
+   * that have not proposed (e.g. a stalled seat in a pilot). The round's clock runs on.
+   */
+  moveToAct(reason: string) {
+    this.run(() => {
+      this.requirePhase("round_active");
+      if (this.state.roundPart !== "propose")
+        throw new CommandError("The round is not in Part A (propose): it is already in Part B");
+      const ms = Math.round(roundActiveMs(this.state, this.clock()));
+      const change = partChangeFor(this.state, "facilitator", reason.trim() || null, ms);
+      if (change) this.append({ type: "RoundPartChanged", actorKind: "facilitator", payload: change });
+    });
+  }
+
+  /**
    * End the active round: every active seat that has not locked in is locked in with what it
    * planned (by the time limit or the facilitator), the round resolves (RoundResolved), then
    * completes.
@@ -773,12 +791,14 @@ export class SessionManager {
       if (a.revoked) throw new CommandError("Already revoked");
       if (a.round !== this.state.round)
         throw new CommandError("Only proposals of the current round can be withdrawn");
+      // (in Part A the seat then has no proposal again: the round waits for its new one)
       this.seatEvent(a.seat, "ActionRevoked", "facilitator", {
         targetSeq: seq,
         targetType: "ProposalMade",
         targetSeat: a.seat,
         regionId: a.regionId,
         reason,
+        by: "facilitator",
       });
     });
   }
@@ -1261,6 +1281,9 @@ export class SessionManager {
     let ev: StoredEvent;
     switch (msg.kind) {
       case "propose":
+        // one live proposal per seat: a new one replaces the earlier one
+        for (const r of replacedProposalsFor(st, seat))
+          this.seatEvent(seat, "ActionRevoked", "player", r, msg.clientTs, msg.clientSeq);
         ev = this.seatEvent(
           seat,
           "ProposalMade",
@@ -1269,6 +1292,7 @@ export class SessionManager {
           msg.clientTs,
           msg.clientSeq,
         );
+        this.afterAction();
         break;
       case "plan":
         ev = this.seatEvent(
@@ -1288,8 +1312,16 @@ export class SessionManager {
     return { ok: true, seq: ev.seq };
   }
 
-  /** Resolve the round once every active seat has locked in (after a lock-in or a withdrawal). */
+  /**
+   * After a proposal, a lock-in or a withdrawal: move the round to Part B once every active seat has
+   * proposed; resolve it once every active seat has locked in.
+   */
   private afterAction() {
+    if (everyoneHasProposed(this.state)) {
+      const ms = Math.round(roundActiveMs(this.state, this.clock()));
+      const change = partChangeFor(this.state, "all_proposed", null, ms);
+      if (change) this.append({ type: "RoundPartChanged", actorKind: "system", payload: change });
+    }
     if (this.state.phase === "round_active" && roundIsComplete(this.state)) {
       this.finishRound("quota_met");
     }

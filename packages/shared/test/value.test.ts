@@ -1,0 +1,125 @@
+import { describe, expect, it } from "vitest";
+import {
+  type BoardFile,
+  LET_IN,
+  layerFits,
+  layerView,
+  parseBoard,
+  pointsWith,
+  ROLE_LIST,
+  resolveRound,
+  startMap,
+  type Use,
+  valueOfUse,
+} from "../src/game";
+
+const FILE: BoardFile = {
+  id: "value-test",
+  title: "Value test",
+  version: "1",
+  size: { cols: 4, rows: 4 },
+  land: ["FFNN", "FFNN", "NNFF", "NNFF"],
+  water: ["3333", "3333", "3333", "3333"],
+  ground: ["PPCC", "PPCC", "SSCC", "SSCC"],
+  habitat: ["0123", "0123", "0123", "0123"],
+  yields: ["32", "11"],
+  wellSites: ["B1", "C3"],
+  weatherSeed: "value",
+};
+const board = parseBoard(FILE);
+const cells = startMap(board).cells;
+// 4 × 4: each province is one 2 × 2 block (NW farms, NE nature, SW nature, SE farms)
+const input = { size: board.size, cells, weather: null };
+const view = (k: "Ka" | "Kb" | "Kc" | "Kd") => layerView(board, k, LET_IN);
+
+describe("value of a use to the layer's holder", () => {
+  it("a layer view round-trips into the board fields it came from", () => {
+    for (const role of ROLE_LIST) {
+      const v = view(role.layer.k);
+      const fields = role.layer.toBoard(v as never) as Record<string, unknown>;
+      const key = role.layer.file.key;
+      expect(fields[key]).toEqual((board as unknown as Record<string, unknown>)[key]);
+    }
+  });
+
+  it("water company: a well on a site is worth three per level, elsewhere one", () => {
+    const site: Use = { power: "well", cell: "B1" };
+    const plain: Use = { power: "well", cell: "B3" };
+    // B1 on the edge row: itself, A1, C1, B2 give one level each
+    expect(valueOfUse(input, view("Kb"), site)).toBe(12);
+    expect(valueOfUse(input, view("Kb"), plain)).toBe(5);
+    expect(layerFits(view("Kb"))).toBe("Pb");
+  });
+
+  it("nature fund: the habitat of the protected block's nature at a good level", () => {
+    // C1:D2 is nature at 3 → 4: habitat 2 + 3 + 2 + 3
+    expect(valueOfUse(input, view("Kc"), { power: "protect", block: "C1:D2" })).toBe(10);
+    // A3:B4: habitat 0 + 1 + 0 + 1
+    expect(valueOfUse(input, view("Kc"), { power: "protect", block: "A3:B4" })).toBe(2);
+    // a block of farms is worth nothing to the fund
+    expect(valueOfUse(input, view("Kc"), { power: "protect", block: "A1:B2" })).toBe(0);
+  });
+
+  it("farm advisory: the block's yield for each of its farms at a good level", () => {
+    // A1:B2 is farms at 3 → 2, yield 3; C3:D4 farms, yield 1; C1:D2 is nature
+    expect(valueOfUse(input, view("Kd"), { power: "intensive", block: "A1:B2" })).toBe(12);
+    expect(valueOfUse(input, view("Kd"), { power: "intensive", block: "C3:D4" })).toBe(4);
+    expect(valueOfUse(input, view("Kd"), { power: "intensive", block: "C1:D2" })).toBe(0);
+    // farms at 1 are farmed to 0: not good (they die)
+    const parched = Object.fromEntries(
+      Object.entries(cells).map(([id, c]) => [id, { ...c, water: 1 as const }]),
+    );
+    expect(valueOfUse({ ...input, cells: parched }, view("Kd"), { power: "intensive", block: "A1:B2" })).toBe(
+      0,
+    );
+  });
+
+  it("water board: the cells of its province it leaves at their ground's ideal", () => {
+    const ground = view("Ka");
+    const set = (province: "NW" | "NE", rule: "drain" | "wet" | "shelter"): Use => ({
+      power: "rule",
+      province,
+      rule,
+    });
+    // NW is peat (ideal 4) at 3: Wet brings its four cells to the ideal, Shelter and Drain do not
+    expect(LET_IN.groundIdeal.peat).toBe(4);
+    expect(valueOfUse(input, ground, set("NW", "wet"))).toBe(4);
+    expect(valueOfUse(input, ground, set("NW", "shelter"))).toBe(0);
+    expect(valueOfUse(input, ground, set("NW", "drain"))).toBe(0);
+    // NE is clay (ideal 3) at 3: any use that leaves it at 3 scores its four cells
+    expect(valueOfUse(input, ground, set("NE", "shelter"))).toBe(4);
+    // clay in SE at 3 is at its ideal too, but the board did not act there: it does not count
+    expect(pointsWith(input, ground, [set("NW", "wet")])).toBe(4);
+    expect(pointsWith(input, ground, [])).toBe(0);
+  });
+
+  it("is null for a use of a power the layer does not fit, and counts the alongside uses", () => {
+    expect(valueOfUse(input, view("Kb"), { power: "intensive", block: "A1:B2" })).toBeNull();
+    // two wells reaching a shared cell share its level: the second is worth less alone than apart
+    const a: Use = { power: "well", cell: "B3" };
+    const b: Use = { power: "well", cell: "C3" };
+    const alone = valueOfUse(input, view("Kb"), b);
+    const together = valueOfUse(input, view("Kb"), b, [a]);
+    expect(together).not.toBeNull();
+    expect(alone).not.toBeNull();
+  });
+
+  it("agrees with the real resolution when nobody else acts", () => {
+    const use: Use = { power: "well", cell: "C3" };
+    const real = resolveRound({
+      board,
+      map: { cells: { ...cells } },
+      weather: { wetter: [], drier: [] },
+      uses: [{ seat: 2, seq: 1, slot: 1, p: "Pb", use }],
+    });
+    expect(pointsWith(input, view("Kb"), [use])).toBe(real.points.Pb);
+    const protect: Use = { power: "protect", block: "C1:D2" };
+    const withFund = resolveRound({
+      board,
+      map: { cells: { ...cells } },
+      weather: { wetter: [], drier: [] },
+      uses: [{ seat: 3, seq: 1, slot: 1, p: "Pc", use: protect }],
+    });
+    expect(pointsWith(input, view("Kc"), [protect])).toBe(withFund.points.Pc);
+  });
+});

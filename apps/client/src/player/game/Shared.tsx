@@ -1,10 +1,10 @@
-import type { PlayerView } from "@wkwa/shared";
-import { HealthBars } from "../../map/HealthBars";
+import type { Bars, PlayerView } from "@wkwa/shared";
+import { HealthBars, Trend } from "../../map/HealthBars";
 import { MapLegend } from "../../map/MapView";
 import { pct, powerName, skinOr } from "../../map/names";
 import { Callout, Icon, StatusTag, type Tone } from "../../ui";
 import { PullCard } from "./Card";
-import { RoleBadge } from "./parts";
+import { LayerHolderPair, RoleBadge, ScoreSum } from "./parts";
 import { RoundResults } from "./Results";
 
 /** A seat's state at the table, as a status tag. */
@@ -27,8 +27,11 @@ export function SharedCards({
   onResultsDone,
   messagePinned,
   onMessageDone,
+  healthForecast = null,
 }: {
   view: PlayerView;
+  /** The bars after this round with only the player's own plan, and the use under the pointer (AR-74). */
+  healthForecast?: { bars: Bars; health: number } | null;
   resultsPinned: boolean;
   onResultsDone: () => void;
   messagePinned: boolean;
@@ -52,10 +55,25 @@ export function SharedCards({
             <span className={`gm-count${below ? " t-danger" : ""}`}>
               <Icon name="health" size={20} />
               <span>{pct(h.health)} %</span>
+              {healthForecast && (
+                <Trend
+                  from={h.health}
+                  to={healthForecast.health}
+                  warn={healthForecast.health < h.collapseLine}
+                  what={sk.bars.health}
+                />
+              )}
             </span>
           }
         >
-          <HealthBars skin={skin} bars={h.bars} health={h.health} line={h.collapseLine} stacked />
+          <HealthBars
+            skin={skin}
+            bars={h.bars}
+            health={h.health}
+            line={h.collapseLine}
+            stacked
+            forecast={healthForecast}
+          />
         </PullCard>
       )}
       <PullCard
@@ -67,6 +85,11 @@ export function SharedCards({
             {view.others.map((o) => (
               <span key={o.seat} className={`gm-seat${o.lockedIn ? " in" : ""}${o.connected ? "" : " off"}`}>
                 <RoleBadge power={o.power} skin={skin} size="sm" />
+                {o.seat === view.me.layerHolder?.seat && (
+                  <span className="gm-seat-know" aria-hidden="true">
+                    <Icon name="knowledge" size={16} />
+                  </span>
+                )}
               </span>
             ))}
           </span>
@@ -81,6 +104,10 @@ export function SharedCards({
                 <span className="grow">
                   {powerName(skin, o.power)} <span className="faint small">seat {o.seat}</span>
                 </span>
+                {o.power && <ScoreSum power={o.power} skin={skin} />}
+                {o.seat === view.me.layerHolder?.seat && (
+                  <LayerHolderPair view={view} seat={o.seat} withSeat={false} />
+                )}
                 <StatusTag tone={state.tone} tip={`Seat ${o.seat}: ${state.text}`}>
                   {state.text}
                 </StatusTag>

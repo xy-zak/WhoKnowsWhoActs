@@ -288,10 +288,13 @@ export function applyEvent(state: GameState, ev: StoredEvent): GameState {
       state.plans = {};
       break;
     }
-    case "RoundStarted":
+    case "RoundStarted": {
+      // older logs have no part: their rounds behave as before (plan, lock in, propose at any time)
+      const part = ev.payload.part ?? "act";
       state.phase = "round_active";
       state.round = ev.payload.round;
       state.roundSpec = ev.payload.spec;
+      state.roundPart = part;
       state.roundStartedTs = ev.serverTs;
       state.roundPausedMs = 0;
       state.paused = false;
@@ -309,8 +312,22 @@ export function applyEvent(state: GameState, ev: StoredEvent): GameState {
         startedTs: ev.serverTs,
         endedTs: null,
         reason: null,
+        openedIn: part,
+        actStartedTs: part === "act" ? ev.serverTs : null,
+        actBy: null,
       });
       break;
+    }
+    case "RoundPartChanged": {
+      if (state.phase !== "round_active" || state.round !== ev.payload.round) break;
+      state.roundPart = ev.payload.part;
+      const r = state.rounds.find((x) => x.round === ev.payload.round);
+      if (r && r.actStartedTs === null) {
+        r.actStartedTs = ev.serverTs;
+        r.actBy = ev.payload.reason;
+      }
+      break;
+    }
     case "UsePlanned": {
       const s = seatOf(ev.seat);
       if (!s) break;
@@ -411,6 +428,7 @@ export function applyEvent(state: GameState, ev: StoredEvent): GameState {
       state.pauseReason = null;
       state.pausedSince = null;
       state.phase = "round_complete";
+      state.roundPart = null;
       state.weather = null;
       const r = state.rounds.find((x) => x.round === ev.payload.round);
       if (r) {
@@ -426,6 +444,7 @@ export function applyEvent(state: GameState, ev: StoredEvent): GameState {
           health: ev.payload.health,
           bars: ev.payload.bars,
           collapseLine: ev.payload.collapseLine,
+          checked: ev.payload.checked ?? true,
           collapsed: ev.payload.collapsed,
           totals: numberKeys(ev.payload.totals),
           completedTs: ev.serverTs,
@@ -456,16 +475,19 @@ export function applyEvent(state: GameState, ev: StoredEvent): GameState {
     }
     case "GameCompleted":
       state.phase = "game_complete";
+      state.roundPart = null;
       state.endReason = ev.payload.reason;
       state.paused = false;
       state.audio.gameCompleteTs = ev.serverTs;
       break;
     case "SessionClosed":
       state.phase = "closed";
+      state.roundPart = null;
       state.paused = false;
       break;
     case "SessionAborted":
       state.phase = "aborted";
+      state.roundPart = null;
       state.endReason = ev.payload.reason;
       state.paused = false;
       break;

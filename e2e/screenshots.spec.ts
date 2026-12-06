@@ -172,27 +172,23 @@ scenario(
     for (const p of [p1, p2, p3, p4])
       await expect(p.getByTestId("stage")).toHaveText("Setup 1 · round 1 of 1");
     await shot(p1, "client/07-game-round-start");
+    // aligned: the round is only Part B (act), so everyone plans at once; proposals come in Setup 2
     await Promise.all([
       (async () => {
-        await proposeUse(p2, "C3");
         await p2.waitForTimeout(4000);
         await planUse(p2, "F6");
       })(),
       (async () => {
-        await proposeUse(p3, "D4", { second: "D5" });
         await p3.waitForTimeout(2500);
-        await planUse(p3, "B5", { second: "B6" });
+        await planUse(p3, "B5");
       })(),
       (async () => {
         await p4.waitForTimeout(1500);
-        await proposeUse(p4, "E2", { crop: "Wet crop" });
-        await p4.waitForTimeout(3000);
-        await planUse(p4, "C4", { crop: "Dry crop" });
+        await planUse(p4, "C4");
       })(),
     ]);
-    await proposeUse(p1, "C3", { rule: "Drain" });
     await p1.waitForTimeout(2000);
-    await planUse(p1, "D4", { rule: "Let in" });
+    await planUse(p1, "D4", { rule: "Wet" });
 
     // player: pointing at the board shows what the use would reach and do; the hand under the board
     await dismissStageIntro(p1);
@@ -205,14 +201,8 @@ scenario(
     await shot(p1, "client/09-game-confirm");
     await crop(p1, "client/part-confirm-prompt", p1.locator(".gm-board"));
 
-    // player: a proposal waits under the board to be confirmed (everyone sees it at once)
-    await p1.keyboard.press("p");
-    await cell(p1, "E2").click();
-    await expect(p1.getByTestId("pending-proposal")).toBeVisible();
-    await shot(p1, "client/10-game-propose-tool");
+    // player: the top bar (the round's part: Act → Results in an aligned round)
     await crop(p1, "client/part-tool-bar", p1.locator(".gm-top"));
-    await p1.keyboard.press("Escape");
-    await p1.keyboard.press("d");
     await crop(p1, "client/part-status-line", p1.getByTestId("round-track"));
     await crop(
       p1,
@@ -306,11 +296,20 @@ scenario(
     /* ── Setup 2: everyone plans and locks in, so the game completes ── */
     for (const p of [p1, p2, p3, p4])
       await expect(p.getByTestId("stage")).toHaveText("Setup 2 · round 1 of 1");
+    // separated: Part A first, every seat proposes for the power its knowledge fits (the feed shows
+    // who has); the round moves to Part B when the last one has
+    await Promise.all([proposeUse(p2, "C3"), proposeUse(p3, "D4"), proposeUse(p4, "E2")]);
+    await dismissStageIntro(p1);
+    await cell(p1, "E2").hover();
+    await p1.waitForTimeout(400);
+    await shot(p1, "client/10-game-propose-tool");
+    await proposeUse(p1, "C3");
+    await expect(p1.getByTestId("round-part")).toContainText("Act");
     await Promise.all([
-      planUse(p1, "A1", { rule: "Hold" }).then(() => lockIn(p1)),
+      planUse(p1, "A1", { rule: "Wet" }).then(() => lockIn(p1)),
       planUse(p2, "B5").then(() => lockIn(p2)),
-      planUse(p3, "E1", { second: "F1" }).then(() => lockIn(p3)),
-      planUse(p4, "A3", { crop: "Wet crop" }).then(() => lockIn(p4)),
+      planUse(p3, "E1").then(() => lockIn(p3)),
+      planUse(p4, "A3").then(() => lockIn(p4)),
     ]);
 
     /* ── game complete ── */
@@ -417,8 +416,7 @@ scenario("small-grid", "one player PC and three fake players", async ({ page: fa
   await fac.getByRole("button", { name: /^Start Setup 1/ }).click();
   await expect(rp.getByTestId("stage")).toHaveText("Setup 1 · round 1 of 1");
   await planUse(rp, "B2", { rule: "Drain" });
-  await proposeUse(rp, "E5", { rule: "Let in" });
-  await planUse(rp, "D4", { rule: "Let in" });
+  await planUse(rp, "D4", { rule: "Wet" });
   await rp.waitForTimeout(4000); // the fake players act too
   await cell(rp, "C3").hover();
   await shot(rp, "client/game-small-grid");

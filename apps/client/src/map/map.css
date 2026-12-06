@@ -56,6 +56,23 @@
 .map-cell-hit.lit .map-cell-edge {
   fill: var(--edge);
 }
+/* a proposal under the pointer: the tiles lift on a hollow edge (a suggestion; solid is what will act),
+   with a speech bubble at the top of each */
+.map-cell-hit.lit.suggest .map-cell-edge {
+  fill: var(--panel);
+  stroke: var(--edge);
+  stroke-width: 2;
+}
+.map-cell-hit.lit.suggest .map-cell {
+  stroke: var(--edge);
+}
+.map-suggest {
+  fill: var(--panel);
+  stroke-width: 1.75;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: map-pop var(--t-fade) var(--ease) both;
+}
 .map-blocked-wash {
   fill: color-mix(in srgb, var(--danger) 16%, transparent);
   animation: map-fade var(--t-fade) var(--ease) both;
@@ -188,7 +205,8 @@
 .map-term.locked rect {
   stroke-width: 2.25;
 }
-.map-term.others rect {
+.map-term.others rect,
+.map-term.dry rect {
   stroke: var(--faint);
 }
 .map-term.preview {
@@ -250,7 +268,7 @@
   stroke: none;
 }
 
-/* ── provinces: a name above (north) or below (south); the standing rule is a chip on each tile ── */
+/* ── provinces: a name above (north) or below (south) ── */
 .map-province-name {
   fill: var(--muted);
   font-size: 17px;
@@ -290,7 +308,7 @@
   fill: var(--text);
 }
 
-/* ── chips: a row on each tile, one per use that acts on it (and the standing rule); a chip pops in
+/* ── chips: a row on each tile, one per use that acts on it (and the drying, grey); a chip pops in
    when placed. A proposal is outlined and see-through, a planned use filled, a locked-in one ringed ── */
 .map-chip {
   transform-box: fill-box;
@@ -303,11 +321,45 @@
 .map-chip.locked rect {
   stroke-width: 2.5;
 }
+/* a proposal: a hollow speech bubble with its proposer's badge; the others' see-through, the viewer's
+   own in full, one for the viewer in full with a bright edge in their colour */
+.map-bubble {
+  fill: var(--panel);
+  stroke: var(--k);
+  stroke-width: 1.75;
+}
 .map-chip.proposal {
   opacity: 0.6;
 }
-.map-chip.standing {
+.map-chip.proposal.mine,
+.map-chip.proposal.for-me {
+  opacity: 1;
+}
+.map-chip.for-me .map-bubble {
+  fill: color-mix(in srgb, var(--k) 16%, var(--panel));
+  stroke-width: 3;
+}
+.map-proposer-glyph {
+  font-size: 10px;
+  font-weight: var(--fw-strong);
+}
+/* the drying of a province no use reaches: grey, like the other unknowns; it is nobody's piece, so it does not pop */
+.map-chip.dry {
   animation: none;
+}
+
+/* ── what a use shields this round (top left: ▼ / ▲ struck through), and the weather a Shelter keeps
+   off (struck through): one stroke across, in the ink of what it crosses ── */
+.map-strike {
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.map-guard .map-strike {
+  stroke-width: 1.75;
+}
+.map-weather.kept > :not(.map-strike) {
+  opacity: 0.45;
 }
 .map-chip-glyph {
   font-size: 15px;
@@ -429,13 +481,31 @@
   line-height: 1.2;
   text-align: center;
 }
-.legend-chip.standing {
-  border-color: transparent;
-  background: color-mix(in oklab, var(--k) 32%, var(--panel));
+.legend-bubble {
+  fill: var(--panel);
+  stroke: var(--k, var(--text));
+  stroke-width: 1.75;
 }
-.legend-chip.proposal {
-  opacity: 0.6;
+.legend-bubble.for-me {
+  fill: color-mix(in srgb, var(--k) 16%, var(--panel));
+  stroke-width: 3;
+}
+/* a lifted tile: on a solid edge (a use will act), on a hollow one (a proposal) */
+.legend-lift {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.2em;
+  border: 1.5px solid var(--map-stroke);
+  border-radius: 4px;
   background: var(--panel);
+  box-shadow: 0 0.2em 0 0 var(--k);
+}
+.legend-lift.suggest {
+  border-color: var(--k);
+  box-shadow:
+    0 0.2em 0 -0.05em var(--panel),
+    0 0.2em 0 0.05em var(--k);
 }
 .legend-chip.plan {
   background: var(--text);
@@ -510,6 +580,10 @@
   border-color: var(--danger);
   background: var(--danger);
   color: var(--on-accent);
+}
+.legend-chip.others .legend-icon {
+  width: 1em;
+  height: 1em;
 }
 .legend-chip.others {
   border-color: var(--faint);

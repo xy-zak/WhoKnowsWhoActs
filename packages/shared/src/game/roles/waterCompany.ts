@@ -8,7 +8,8 @@ import { defineRole } from "./role";
  * Pb · WATER COMPANY — a well with spill-over              ↔  Kb · WELL SITES
  *
  * Power: drill a well at a cell. It pumps one level from the cell and from
- * each side neighbour (not dried-out or bought cells) and delivers that water.
+ * each side neighbour (not dried-out cells, nor cells protected this round)
+ * and delivers that water. It acts in the round it is drilled only.
  * A cell that cannot give every well that reaches it a level shares what it
  * has equally (fractions of a level are allowed in the delivery).
  * Layer: a few cells where a well delivers 3 water per level pumped instead of 1.
@@ -69,7 +70,7 @@ export const waterCompany = defineRole<WellUse, Delivery, "sites", { sites: stri
     const wells = uses.map((u) => ({
       ...u,
       targets: [u.use.cell, ...sideNeighbours(board.size, u.use.cell)].filter(
-        (c) => map.cells[c] && !map.cells[c].bought,
+        (c) => map.cells[c] && ctx.canLower(c),
       ),
       pumped: 0,
     }));
@@ -109,7 +110,7 @@ export const waterCompany = defineRole<WellUse, Delivery, "sites", { sites: stri
   },
 
   params: (n) => ({
-    "well: pumped per cell": `${n.well.pump} level from the well cell and each side neighbour (not dried-out (0) or bought cells)`,
+    "well: pumped per cell": `${n.well.pump} level from the well cell and each side neighbour, the round it is drilled (not dried-out (0) cells, nor cells protected this round)`,
     "well: water delivered per level": `${n.well.yieldAtSite} at a well site, ${n.well.yieldElsewhere} elsewhere`,
   }),
   pointsText: "water delivered",
@@ -127,6 +128,7 @@ export const waterCompany = defineRole<WellUse, Delivery, "sites", { sites: stri
       return { wellSites: [...sites] };
     },
     view: (board) => ({ sites: [...board.wellSites] }),
+    toBoard: (v) => ({ wellSites: [...v.sites] }),
     textAt: (skin, v, cell) => (v.sites.includes(cell) ? skin.terms.wellSite : null),
   },
 });

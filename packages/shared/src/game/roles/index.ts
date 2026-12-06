@@ -3,8 +3,8 @@ import type { KLabel, PLabel } from "../../labels";
 import type { DeepReadonly } from "../../state";
 import type { GameBoard } from "../boardFile";
 import type { GameNumbers } from "../numbers";
-import { CropUseSchema, farmAdvisory } from "./farmAdvisory";
-import { natureFund, ParcelUseSchema } from "./natureFund";
+import { farmAdvisory, IntensiveUseSchema } from "./farmAdvisory";
+import { natureFund, ProtectUseSchema } from "./natureFund";
 import type { Role } from "./role";
 import { RuleUseSchema, waterBoard } from "./waterBoard";
 import { WellUseSchema, waterCompany } from "./waterCompany";
@@ -14,11 +14,14 @@ import { WellUseSchema, waterCompany } from "./waterCompany";
  * layers are defined (docs/GAME-RULES.md § 4). Each row is a role file in
  * this folder; the contract every role meets is in role.ts.
  *
- *   P   power           use     file             K   layer          what it holds
- *   Pa  water board     rule    waterBoard.ts    Ka  ground         ground type per cell
- *   Pb  water company   well    waterCompany.ts  Kb  sites          a few well sites
- *   Pc  nature fund     parcel  natureFund.ts    Kc  habitat        habitat value per cell
- *   Pd  farm advisory   crop    farmAdvisory.ts  Kd  yield          crop yield per 2 × 2 block
+ *   P   power           use        file             K   layer      what it holds
+ *   Pa  water board     rule       waterBoard.ts    Ka  ground     ground type per cell
+ *   Pb  water company   well       waterCompany.ts  Kb  sites      a few well sites
+ *   Pc  nature fund     protect    natureFund.ts    Kc  habitat    habitat value per cell
+ *   Pd  farm advisory   intensive  farmAdvisory.ts  Kd  yield      crop yield per 2 × 2 block
+ *
+ * Every use acts in the round it is used and no other (rule set 6): only the
+ * water levels and the dead cells it leaves carry over.
  *
  * A layer FITS the power of the same role (the same letter: Ka fits Pa).
  * Aligned, every seat holds the layer of its own power; separated, a layer
@@ -38,9 +41,9 @@ export const ROLE_LIST = [waterBoard, waterCompany, natureFund, farmAdvisory] as
 
 /** One use of a power: one branch per role. */
 export const UseSchema = z
-  .discriminatedUnion("power", [RuleUseSchema, WellUseSchema, ParcelUseSchema, CropUseSchema])
+  .discriminatedUnion("power", [RuleUseSchema, WellUseSchema, ProtectUseSchema, IntensiveUseSchema])
   .describe(
-    "One use of a power: rule (water board), well (water company), parcel (nature fund) or crop (farm advisory)",
+    "One use of a power: rule (water board), well (water company), protect (nature fund) or intensive (farm advisory)",
   );
 export type Use = z.infer<typeof UseSchema>;
 export type PowerId = Use["power"];
@@ -117,7 +120,7 @@ export function layerView(board: DeepReadonly<GameBoard>, k: KLabel, numbers: Ga
 export const ResolutionRecordsSchema = z
   .object(Object.fromEntries(ROLE_LIST.map((r) => [r.power, z.array(r.record)])))
   .describe(
-    "What each power's uses did, by power: rule (province rules set, from → to), well (what each well pumped and delivered), parcel (parcels bought), crop (crops advised and the farms that did well on them)",
+    "What each power's uses did, by power: rule (each province drained, wetted or sheltered, and its cells at their ideal), well (what each well pumped and delivered), protect (each protected block, the cells raised and its nature doing well), intensive (each intensely farmed block, the cells lowered and its farms doing well)",
   ) as unknown as z.ZodType<ResolutionRecords>;
 
 export * from "./farmAdvisory";

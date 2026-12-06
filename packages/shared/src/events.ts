@@ -12,7 +12,7 @@ import { WeatherSchema } from "./game/weather";
 import { KLabelSchema, LabelPairingSchema, PLabelSchema, SeatSchema, ViewIdSchema } from "./labels";
 import { defineRecord } from "./meta";
 import { BoardKeySchema, ConditionSchema, StageIdSchema } from "./stages";
-import { ONBOARDING_STEPS } from "./state";
+import { ONBOARDING_STEPS, ROUND_PARTS } from "./state";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * GAME EVENTS — the append-only, authoritative log of a session.
@@ -54,16 +54,10 @@ const EXAMPLE_BOARD = {
   yields: ["2"],
   weatherSeed: "example",
 };
-const EXAMPLE_RULES = {
-  NW: { rule: "drain", seq: 88, seat: 1 },
-  NE: { rule: "hold", seq: null, seat: null },
-  SW: { rule: "hold", seq: null, seat: null },
-  SE: { rule: "hold", seq: null, seat: null },
-} as const;
 const Target = z
   .string()
   .describe(
-    "Target of the use, the same in every skin: a province ('NW'), a cell ('C3'), a parcel ('C3+C4') or a line ('row 3', 'col C')",
+    "Target of the use, the same in every skin: a province ('NW'), a cell ('C3') or a 2 × 2 block ('A1:B2')",
   );
 const Slot = z.number().int().min(1).max(5).describe("Which of the seat's uses this round (1, 2, …)");
 const PerSeat = (d: string) =>
@@ -652,13 +646,13 @@ export const EVENT_DEFS = {
 
   StageStarted: defineRecord({
     summary:
-      "A stage began (the practice, Setup 1 or Setup 2): a fresh map from its board, with its condition and pairing. The players see only the stage's name, never its condition.",
+      "A stage began (a practice, Setup 1 or Setup 2): a fresh map from its board, with its condition and pairing. The players see only the stage's name, never its condition.",
     trigger: "Server, right before the first RoundStarted of the stage (the facilitator starts that round).",
     actors: ["system"],
     changesState: true,
     visibleTo: "Everyone (players see the stage's name and the new map)",
     dataClass: "non-personal",
-    frequency: "1 per stage (3 per session with the practice on)",
+    frequency: "1 per stage (4 per session with the practices on)",
     payload: z.object({
       stage: StageIdSchema,
       condition: ConditionSchema,
@@ -681,38 +675,81 @@ export const EVENT_DEFS = {
 
   RoundStarted: defineRecord({
     summary:
-      "A round began, with the weather forecast for the start of the next round shown to everyone: players may now talk, propose and plan their uses.",
+      "A round began, with the weather forecast for the start of the next round (empty except in setup rounds 2 and 4) and the part it opens in: Part A (propose: every seat proposes one use) when separated, Part B (act: plan and lock in) when aligned. Players may talk throughout. Only the seat holding the ground-types layer (Ka) is shown the forecast.",
     trigger: "Facilitator clicks 'Start round' (or auto-advance timer fires).",
     actors: ["facilitator", "system"],
     changesState: true,
     visibleTo: "Everyone",
     dataClass: "non-personal",
-    frequency: "roundCount per session (default 7: 1 practice + 2 × 3)",
+    frequency: "roundCount per session (default 14: 2 practices + 2 × 6)",
     payload: z.object({
       round: z.number().int().min(1).describe("Round number in the session (1-based)"),
       stage: StageIdSchema,
       stageRound: z.number().int().min(1).describe("Round number within the stage (1-based)"),
       spec: RoundSpecSchema.describe("Effective round definition"),
       weather: WeatherSchema.describe(
-        "The weather forecast for the start of the next round (drawn from the board's seed, shown while the players act; it acts at the end of this round's resolution; empty in a stage's last round)",
+        "The weather forecast for the start of the next round (drawn from the board's seed, shown to the Ka holder while the players act; it acts at the end of this round's resolution, so it hits at the start of setup rounds 3 and 5; empty in every other round and in practice rounds)",
       ),
       startedBy: z
         .enum(["facilitator", "auto"])
         .describe("Started by the facilitator, or automatically (roundAdvance = auto)"),
+      part: z
+        .enum(ROUND_PARTS)
+        .default("act")
+        .describe(
+          "The part the round opens in: 'propose' (Part A: every seat proposes one use, no plans or lock-in) when some seat's layer fits another seat's power (separated); 'act' (Part B: plan and lock in, proposals closed) when every seat's layer fits its own power (aligned). Absent in older logs = 'act'",
+        ),
     }),
     example: {
       round: 2,
       stage: "setup1",
       stageRound: 1,
-      spec: { rule: "quota", quota: { propose: null, decide: 2 }, timeLimitSec: 240 },
+      spec: { rule: "quota", quota: { propose: 1, decide: 1 }, timeLimitSec: 120 },
       weather: { wetter: ["A1", "C4"], drier: ["B2", "F6"] },
       startedBy: "facilitator",
+      part: "propose",
+    },
+  }),
+
+  RoundPartChanged: defineRecord({
+    summary:
+      "A round moved from Part A (propose) to Part B (act): proposals are now closed, and every seat plans its own use and locks in. The round's clock runs on (one time limit covers both parts).",
+    trigger:
+      "Server, the moment every active seat (bound, not withdrawn; disconnected seats count) has a live proposal this round; or the facilitator's 'Move to Part B' (round:act).",
+    actors: ["system", "facilitator"],
+    changesState: true,
+    visibleTo: "Everyone",
+    dataClass: "non-personal",
+    frequency: "≤ 1 per round, only in rounds that open in Part A (separated)",
+    payload: z.object({
+      round: z.number().int().min(1).describe("Round whose part changed"),
+      part: z.literal("act").describe("The part the round moved to (always 'act': Part B)"),
+      reason: z
+        .enum(["all_proposed", "facilitator"])
+        .describe("Every active seat had proposed, or the facilitator moved the round on"),
+      note: z
+        .string()
+        .max(200)
+        .nullable()
+        .describe("The facilitator's reason (free text, no personal data); null when every seat proposed"),
+      waitingFor: SeatList.describe(
+        "Seats that had no live proposal yet when the round moved on (empty when every seat proposed)",
+      ),
+      msSinceRoundStart: Ms("Active (un-paused) server time since the round started: how long Part A took"),
+    }),
+    example: {
+      round: 2,
+      part: "act",
+      reason: "all_proposed",
+      note: null,
+      waitingFor: [],
+      msSinceRoundStart: 48210,
     },
   }),
 
   UsePlanned: defineRecord({
     summary:
-      "A player planned (or cleared) one of their uses this round. Plans can change freely until the player locks in; only the player and the facilitator see them.",
+      "A player planned (or cleared) one of their uses this round, in Part B (act). Plans can change freely until the player locks in; only the player and the facilitator see them.",
     trigger: "Player picks a use with their power tool and confirms it into a slot, or clears a slot.",
     actors: ["player"],
     changesState: true,
@@ -730,13 +767,15 @@ export const EVENT_DEFS = {
 
   ProposalMade: defineRecord({
     summary:
-      "A player proposed a use of the power their knowledge layer fits (their own power when aligned, another seat's when separated). Shown to everyone at once; changes nothing.",
-    trigger: "Player picks a use with the propose tool and confirms; the server accepts it.",
+      "A player proposed a use of the power their knowledge layer fits (another seat's power: proposals are made in Part A of a separated round). Shown to everyone at once; changes nothing. A seat holds one live proposal: a new one replaces its earlier one (ActionRevoked by = replaced, logged just before).",
+    trigger:
+      "Player picks a use with the propose tool and confirms in Part A (propose); the server accepts it. The last seat's proposal moves the round to Part B (RoundPartChanged).",
     actors: ["player"],
     changesState: true,
     visibleTo: "Everyone (proposer visible to players if showActorToPlayers)",
     dataClass: "pseudonymous",
-    frequency: "unlimited by default (quota.propose)",
+    frequency:
+      "1 live per seat per separated round (Part A; a replaced one is revoked); none in aligned rounds",
     payload: z.object({
       regionId: Target,
       use: UseSchema,
@@ -748,8 +787,16 @@ export const EVENT_DEFS = {
         .number()
         .int()
         .min(1)
-        .describe("Proposals this seat has made this round, including this one"),
-      quotaLimit: z.number().int().nullable().describe("Proposal quota this round (null = unlimited)"),
+        .describe(
+          "Proposals this seat has made this round, including this one and any it replaced or the facilitator revoked (older logs: live ones only)",
+        ),
+      quotaLimit: z
+        .number()
+        .int()
+        .nullable()
+        .describe(
+          "Live proposals a seat may hold this round: 1 (older logs: the proposal quota, null = unlimited)",
+        ),
       priorProposals: SeatList.describe("Seats that had already proposed this same use this round"),
       msSinceRoundStart: Ms("Active (un-paused) server time since the round started"),
     }),
@@ -759,7 +806,7 @@ export const EVENT_DEFS = {
       power: "Pa",
       forSeat: 1,
       quotaUsed: 2,
-      quotaLimit: null,
+      quotaLimit: 1,
       priorProposals: [3],
       msSinceRoundStart: 51234,
     },
@@ -842,7 +889,7 @@ export const EVENT_DEFS = {
   IntentRejected: defineRecord({
     summary: "A player's propose / plan / lock-in attempt was refused.",
     trigger:
-      "Server validation fails (not active, paused, already locked in, quota used up, a target off the map, a use the rules do not allow, …).",
+      "Server validation fails (not active, paused, already locked in, the wrong part of the round, a target off the map, a use the rules do not allow, …).",
     actors: ["player"],
     changesState: false,
     visibleTo: "Facilitator; the acting player gets an error message",
@@ -862,22 +909,28 @@ export const EVENT_DEFS = {
           "quota_exhausted",
           "rule",
           "locked",
+          "proposals_closed",
+          "propose_first",
         ])
-        .describe("Machine-readable rejection reason"),
+        .describe(
+          "Machine-readable rejection reason ('proposals_closed': a proposal in Part B (act); 'propose_first': a plan or lock-in in Part A (propose))",
+        ),
       detail: z.string().describe("Human-readable explanation"),
     }),
     example: {
       kind: "plan",
       regionId: "C3+D4",
       reason: "rule",
-      detail: "A parcel is two cells side by side",
+      detail: "That block is not on the map",
     },
   }),
 
   ActionRevoked: defineRecord({
-    summary: "Facilitator withdrew a proposal (e.g. misclick). The original event is kept.",
-    trigger: "Facilitator clicks 'Revoke' on a proposal during the active round.",
-    actors: ["facilitator"],
+    summary:
+      "A proposal was withdrawn: the facilitator revoked it (e.g. misclick), or the player replaced it with a new one in Part A (one live proposal per seat). The original event is kept.",
+    trigger:
+      "Facilitator clicks 'Revoke' on a proposal during the active round; or the player proposes again in Part A (logged right before the new ProposalMade).",
+    actors: ["facilitator", "player"],
     changesState: true,
     visibleTo: "Everyone (the proposal disappears from the map)",
     dataClass: "pseudonymous",
@@ -887,7 +940,16 @@ export const EVENT_DEFS = {
       targetType: z.enum(["ProposalMade"]).describe("Type of the revoked event"),
       targetSeat: SeatSchema.describe("Seat whose proposal was revoked"),
       regionId: z.string().describe("Target of the revoked proposal"),
-      reason: z.string().max(200).describe("Facilitator's reason (free text, no personal data)"),
+      reason: z
+        .string()
+        .max(200)
+        .describe("Facilitator's reason (free text, no personal data); 'replaced' when by = replaced"),
+      by: z
+        .enum(["facilitator", "replaced"])
+        .default("facilitator")
+        .describe(
+          "Revoked by the facilitator, or replaced by the seat's new proposal in Part A (absent in older logs = facilitator)",
+        ),
     }),
     example: {
       targetSeq: 57,
@@ -895,12 +957,13 @@ export const EVENT_DEFS = {
       targetSeat: 4,
       regionId: "row 3",
       reason: "misclick",
+      by: "facilitator",
     },
   }),
 
   RoundResolved: defineRecord({
     summary:
-      "Every locked-in use of the round took effect at once, in the fixed order (parcels, weather, province rules, crops, wells, loss). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again.",
+      "Every locked-in use of the round took effect at once, in the fixed order (block uses, province uses, wells, the drying of untended provinces, loss, weather). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again.",
     trigger:
       "Server, as soon as every active seat has locked in, or when the time limit runs out, or the facilitator ends the round.",
     actors: ["system"],
@@ -923,7 +986,7 @@ export const EVENT_DEFS = {
       stageRound: 1,
       weather: { wetter: ["A1"], drier: [] },
       changes: [
-        { cell: "A1", step: "rules", field: "water", from: 3, to: 2, seqs: [88] },
+        { cell: "A1", step: "provinces", field: "water", from: 3, to: 2, seqs: [88] },
         { cell: "B2", step: "wells", field: "water", from: 3, to: 2, seqs: [90] },
         { cell: "B1", step: "wells", field: "water", from: 4, to: 3, seqs: [90] },
         { cell: "A2", step: "wells", field: "water", from: 1, to: 0, seqs: [90] },
@@ -931,11 +994,12 @@ export const EVENT_DEFS = {
         { cell: "A1", step: "weather", field: "water", from: 2, to: 3, seqs: [] },
       ],
       records: {
-        rule: [{ seat: 1, seq: 88, province: "NW", from: "hold", to: "drain" }],
+        rule: [{ seat: 1, seq: 88, province: "NW", rule: "drain", ideal: [], points: 0 }],
         well: [{ seat: 2, seq: 90, cell: "B2", site: true, pumped: 3, delivered: 9 }],
-        parcel: [],
-        crop: [],
+        protect: [],
+        intensive: [],
       },
+      untended: [],
       losses: ["A2"],
       map: {
         cells: {
@@ -944,13 +1008,12 @@ export const EVENT_DEFS = {
           A2: { land: "nature", water: 0, lost: true, bought: false },
           B2: { land: "farm", water: 2, lost: false, bought: false },
         },
-        rules: EXAMPLE_RULES,
       },
       bars: { groundwater: 40, food: 100, nature: 50 },
       health: 40,
-      points: { Pa: 2, Pb: 9, Pc: 0, Pd: 0 },
-      seatPoints: { "1": 2, "2": 9, "3": 0, "4": 0 },
-      seatTotals: { "1": 2, "2": 9, "3": 0, "4": 0 },
+      points: { Pa: 0, Pb: 9, Pc: 0, Pd: 0 },
+      seatPoints: { "1": 0, "2": 9, "3": 0, "4": 0 },
+      seatTotals: { "1": 0, "2": 9, "3": 0, "4": 0 },
     },
   }),
 
@@ -987,7 +1050,7 @@ export const EVENT_DEFS = {
 
   StageCompleted: defineRecord({
     summary:
-      "A stage ended: the collapse line is checked once (if health ended below it, everyone lost this setup) and every private score is revealed to all players.",
+      "A stage ended: for a setup the collapse line is checked once (if health ended below it, everyone lost this setup); for a practice nothing is checked. Every private score of the stage is revealed to all players.",
     trigger: "Server, right after the last round of the stage completed.",
     actors: ["system"],
     changesState: true,
@@ -1000,7 +1063,17 @@ export const EVENT_DEFS = {
       bars: BarsSchema,
       health: z.number().describe("System health at the end of the stage (%)"),
       collapseLine: z.number().describe("The collapse line (%)"),
-      collapsed: z.boolean().describe("Health ended below the collapse line: everyone lost this setup"),
+      checked: z
+        .boolean()
+        .default(true)
+        .describe(
+          "The collapse line was checked: true for a setup, false for a practice (and absent in old logs = true)",
+        ),
+      collapsed: z
+        .boolean()
+        .describe(
+          "Health ended below the collapse line: everyone lost this setup (always false when not checked)",
+        ),
       totals: PerSeat("Private score of every seat in this stage"),
       roundsPlayed: z.number().int().min(0).describe("Rounds of the stage that resolved"),
     }),
@@ -1010,9 +1083,10 @@ export const EVENT_DEFS = {
       bars: { groundwater: 55, food: 72.2, nature: 88.9 },
       health: 55,
       collapseLine: 50,
+      checked: true,
       collapsed: false,
       totals: { "1": 31, "2": 27, "3": 9, "4": 6 },
-      roundsPlayed: 3,
+      roundsPlayed: 6,
     },
   }),
 

@@ -1,22 +1,104 @@
-import { type PlayerView, roundActiveMs } from "@wkwa/shared";
-import type { ReactNode } from "react";
+import { FORECAST_LAYER, hasWeather, type PlayerView, roleOf, roundActiveMs } from "@wkwa/shared";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { fmtDuration } from "../../common/format";
-import { stageName } from "../../map/names";
-import { AsciiProgress, Icon, StatusTag, Stepper, useNow } from "../../ui";
+import { layerName, powerName, stageName } from "../../map/names";
+import { Icon, StatusTag, type StepDef, Stepper, useNow } from "../../ui";
 import type { PlayerConnection } from "../connection";
 import { RecordingTag } from "../RecordingIndicator";
+import { forecastOf, RoleBadge } from "./parts";
+import { hasProposePart, partOf } from "./tool";
 
-/** The steps of a round, as the top bar shows them. */
-const STEPS = [
-  { key: "plan", label: "Talk and plan" },
-  { key: "lock", label: "Lock in" },
-  { key: "results", label: "Results" },
-];
+/** The steps of a round, as the top bar shows them: Part A (separated rounds only), Part B, the results. */
+function stepsOf(view: PlayerView): StepDef[] {
+  return hasProposePart(view)
+    ? [
+        { key: "propose", num: "A", label: "Propose" },
+        { key: "act", num: "B", label: "Act" },
+        { key: "results", num: "", label: "Results" },
+      ]
+    : [
+        { key: "act", num: "", label: "Act" },
+        { key: "results", num: "", label: "Results" },
+      ];
+}
 
-/** Where the player is in the round: 0 talk and plan, 1 locked in (waiting), 2 results. */
-function stepOf(view: PlayerView): number {
-  if (view.phase !== "round_active") return 2;
-  return view.me.lockedIn ? 1 : 0;
+/** Where the player is in the round: the index of the current step of stepsOf. */
+function stepOf(view: PlayerView, steps: readonly StepDef[]): number {
+  const part = partOf(view);
+  return steps.findIndex((s) => s.key === (part ?? "results"));
+}
+
+/**
+ * Counts the moves from Part A to Part B while the screen is open, so the top bar can mark the moment
+ * once (a calm wash over the bar, the new step rising in: docs/UI-RULES.md § 14).
+ */
+function usePartMoves(view: PlayerView): number {
+  const prev = useRef(view.roundPart);
+  const [moves, setMoves] = useState(0);
+  useEffect(() => {
+    if (prev.current === "propose" && view.roundPart === "act") setMoves((n) => n + 1);
+    prev.current = view.roundPart;
+  }, [view.roundPart]);
+  return moves;
+}
+
+/**
+ * The rounds of the part as dots (done and current filled), with the weather icon on the rounds that
+ * have weather (a setup's rounds 2 and 4: it hits at their end), so everyone knows when a Shelter can
+ * be used. Only the forecast's holder sees where it hits: everyone else gets a grey ? beside each
+ * weather icon; a holder whose knowledge fits another power (separated) gets, in a weather round, →
+ * and that power's badge: the forecast is theirs to pass on. The words are the tip.
+ */
+function RoundTrack({ view }: { view: PlayerView }) {
+  const st = view.stage;
+  if (!st) return null;
+  const skin = view.skin;
+  const { holder, passTo } = forecastOf(view);
+  const rounds = Array.from({ length: st.rounds }, (_, i) => i + 1);
+  const wx = rounds.filter((r) => hasWeather(st.stage, r));
+  // the seat that holds the forecast, when it is the layer this player's own power needs (and the session says)
+  const ask =
+    view.me.power && roleOf(view.me.power).layer.k === FORECAST_LAYER ? view.me.layerHolder?.seat : null;
+  const where = holder
+    ? passTo
+      ? `You see where it hits: tell the ${powerName(skin, passTo.power)}${passTo.seat ? ` (seat ${passTo.seat})` : ""}, who can shelter a province`
+      : "You see where it hits, on the board"
+    : `Only the player who knows ${layerName(skin, FORECAST_LAYER).toLowerCase()} sees where it hits${ask ? `: ask seat ${ask}` : ""}`;
+  const tip = wx.length
+    ? `Round ${st.round} of ${st.rounds}. Weather in round${wx.length === 1 ? "" : "s"} ${wx.join(" and ")}: it hits at the end of the round. ${where}`
+    : `Round ${st.round} of ${st.rounds}. No weather in this part`;
+  return (
+    <span
+      className="ascii-progress gm-rounds"
+      role="img"
+      aria-label={tip}
+      data-tip={tip}
+      data-testid="round-dots"
+    >
+      {rounds.map((r) => (
+        <span
+          key={r}
+          className={`gm-round ${r <= st.round ? "on" : "off"}`}
+          data-weather={wx.includes(r) || undefined}
+        >
+          {wx.includes(r) ? (
+            <>
+              <Icon name="weather" size={16} />
+              {!holder && <span className="gm-round-q">?</span>}
+            </>
+          ) : (
+            <i />
+          )}
+        </span>
+      ))}
+      {passTo && wx.includes(st.round) && (
+        <span className="gm-pass">
+          <span aria-hidden="true">→</span>
+          <RoleBadge power={passTo.power} skin={skin} size="sm" />
+        </span>
+      )}
+    </span>
+  );
 }
 
 /**
@@ -39,17 +121,27 @@ export function TopBar({
       ? limit * 1000 - roundActiveMs(view, conn.clock.now())
       : null;
   const stage = view.stage;
-  const step = stepOf(view);
+  const steps = stepsOf(view);
+  const step = stepOf(view, steps);
+  const moves = usePartMoves(view);
+  const part = partOf(view);
   const waiting = view.others.filter((o) => !o.withdrawn && !o.lockedIn).length;
   return (
     <header className="gm-top" data-testid="round-track">
       <span className="gm-stage" data-testid="stage">
         {stage ? `${stageName(view.skin, stage.stage)} · round ${stage.round} of ${stage.rounds}` : "–"}
       </span>
-      {stage && <AsciiProgress used={stage.round} limit={stage.rounds} width={stage.rounds} text={null} />}
-      <Stepper steps={STEPS} current={step} completed={(i) => i < step} />
+      <RoundTrack view={view} />
+      {moves > 0 && <span key={moves} className="gm-top-wash" aria-hidden="true" />}
+      <span
+        key={`${part}-${moves}`}
+        className={`gm-steps${moves > 0 ? " moved" : ""}`}
+        data-testid="round-part"
+      >
+        <Stepper steps={steps} current={step} completed={(i) => i < step} />
+      </span>
       {view.paused && <StatusTag tone="warn">paused</StatusTag>}
-      {step === 1 && waiting > 0 && (
+      {part === "act" && view.me.lockedIn && waiting > 0 && (
         <span className="small muted">
           waiting for {waiting} player{waiting === 1 ? "" : "s"}
         </span>
@@ -61,7 +153,11 @@ export function TopBar({
       {left !== null && (
         <span
           className={`gm-timer${left < 60_000 ? " t-warn" : ""}`}
-          data-tip="Time left in this round. When it runs out, everyone's plan counts as locked in"
+          data-tip={
+            part === "propose"
+              ? "Time left in this round, for both parts. If it runs out before everyone has proposed, nobody acts this round"
+              : "Time left in this round. When it runs out, everyone's plan counts as locked in"
+          }
           data-testid="timer"
         >
           <Icon name="timeline" size={20} />

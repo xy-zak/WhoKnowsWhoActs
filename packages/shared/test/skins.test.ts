@@ -26,12 +26,12 @@ describe("skins (config/skins)", () => {
 
   it("names every use in the skin's words", () => {
     const water = skins.find((s) => s.skin.id === "water")!.skin;
-    expect(describeUse(water, { power: "rule", province: "NW", rule: "letin" })).toBe("Let in North-west");
-    expect(describeUse(water, { power: "crop", block: "C3:D4", crop: "wet" })).toBe(
-      "Wet crop in block C3:D4",
-    );
+    expect(describeUse(water, { power: "rule", province: "NW", rule: "wet" })).toBe("Wet North-west");
+    expect(describeUse(water, { power: "rule", province: "SE", rule: "shelter" })).toBe("Shelter South-east");
+    expect(describeUse(water, { power: "protect", block: "C3:D4" })).toBe("Protect block C3:D4");
+    expect(describeUse(water, { power: "intensive", block: "C3:D4" })).toBe("Farm intensely block C3:D4");
     const abstract = skins.find((s) => s.skin.id === "abstract")!.skin;
-    expect(describeUse(abstract, { power: "parcel", cells: ["C3", "C4"] })).toBe("Claim C3 + C4");
+    expect(describeUse(abstract, { power: "protect", block: "A1:B2" })).toBe("Lock block A1:B2");
   });
 
   it("composes the briefing with every skin, leaving no placeholder", () => {

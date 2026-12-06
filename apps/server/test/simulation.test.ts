@@ -78,13 +78,13 @@ describe("simulated players", () => {
     cleanup(srv.dir);
   });
 
-  it("plays a whole default game with agents: 7 rounds, 2 uses per seat per round", () => {
+  it("plays a whole default game with agents: 14 rounds, 1 use per seat per round", () => {
     expect(sessionId).toMatch(/^SIM-\d{8}-[0-9A-Z]{4}$/);
     const events = srv.ctx.stores.simulated.listEvents(sessionId);
-    expect(decisionsOf(events)).toHaveLength(4 * 2 * 7);
-    expect(events.filter((e) => e.type === "RoundCompleted")).toHaveLength(7); // rounds advanced on their own
-    expect(events.filter((e) => e.type === "RoundResolved")).toHaveLength(7);
-    expect(events.filter((e) => e.type === "StageCompleted")).toHaveLength(3);
+    expect(decisionsOf(events)).toHaveLength(4 * 1 * 14);
+    expect(events.filter((e) => e.type === "RoundCompleted")).toHaveLength(14); // rounds advanced on their own
+    expect(events.filter((e) => e.type === "RoundResolved")).toHaveLength(14);
+    expect(events.filter((e) => e.type === "StageCompleted")).toHaveLength(4); // two practices and two setups
     expect(events.at(-1)?.type).toBe("GameCompleted");
   });
 
@@ -102,7 +102,7 @@ describe("simulated players", () => {
       [1, 2, 3, 4].map((seat) => ({
         seat,
         policy: "random",
-        policyVersion: "3",
+        policyVersion: "4",
         params: { proposeBias: 0.5, proposals: 1, passBias: 0 },
         seed: `TESTSEED:${seat}`,
       })),
@@ -254,8 +254,13 @@ describe("simulated players", () => {
   });
 
   it("resumes a simulated session after a restart and the agents carry on", async () => {
-    const id = await startSimulation(fac, { simulation: { minDelayMs: 40, maxDelayMs: 60 } });
-    await fac.waitForDashboard((d) => (d.state?.actions.length ?? 0) >= 4, 10_000);
+    // rounds advance on their own, so the agents carry on even if the round ended before the restart
+    const id = await startSimulation(fac, {
+      roundAdvance: "auto",
+      autoAdvanceDelaySec: 0,
+      simulation: { minDelayMs: 40, maxDelayMs: 60 },
+    });
+    await fac.waitForDashboard((d) => (d.state?.actions.length ?? 0) >= 2, 10_000);
     fac.close();
     await srv.close();
     closed = true;

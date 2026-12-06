@@ -13,18 +13,20 @@ import {
   playerView,
   randomPolicy,
   resolvePolicyParams,
+  type SessionConfigInput,
   seatPolicyId,
   seededRandom,
+  type Use,
 } from "../src";
-import { lock, newSession, plan, startRound } from "./helpers";
+import { lock, newSession, plan, propose, startRound } from "./helpers";
 
 /** A simulated session with agents in every seat, labelled, at round 1. */
-const simulatedSession = (seatCount = 2) =>
+const simulatedSession = (seatCount = 2, game: SessionConfigInput["game"] = {}) =>
   newSession({
     sessionId: "SIM-TEST-0001",
     agents: true,
     config: normaliseForPlayers(
-      parseSessionConfig({ players: "simulated", seatCount, simulation: { seed: "S" } }),
+      parseSessionConfig({ players: "simulated", seatCount, game, simulation: { seed: "S" } }),
     ),
   });
 
@@ -102,7 +104,7 @@ describe("AgentBound in the reducer", () => {
     for (const s of Object.values(st.seats)) {
       expect(s).toMatchObject({
         bound: true,
-        agent: { policy: "random", policyVersion: "3", params: { proposeBias: 0.5 }, seed: `S:${s.seat}` },
+        agent: { policy: "random", policyVersion: "4", params: { proposeBias: 0.5 }, seed: `S:${s.seat}` },
         participantCode: null,
         terminal: null,
         connected: true,
@@ -118,17 +120,15 @@ describe("random policy", () => {
     expect(randomPolicy.act(view(log.state, 1), ctx())).toBeNull();
   });
 
-  it("proposes, plans a valid use of its own power into each slot, then locks in; reproducible from its seed", () => {
+  it("aligned round (no Part A): plans a valid use of its own power, never proposes; reproducible from its seed", () => {
     const log = simulatedSession();
     startRound(log);
+    expect(log.state.roundPart).toBe("act");
     const v = view(log.state, 1);
     const c = ctx("seed-1", { proposeBias: 1 });
     const first = randomPolicy.act(v, c);
-    expect(first).toMatchObject({ kind: "propose" });
-    expect((first as { use: { power: string } }).use.power).toBe("rule"); // aligned: seat 1's layer fits its own power
-    // one proposal per round by default: then it plans
-    const second = randomPolicy.act(v, c);
-    expect(second).toMatchObject({ kind: "plan", slot: 1 });
+    expect(first).toMatchObject({ kind: "plan", slot: 1 });
+    expect((first as { use: { power: string } }).use.power).toBe("rule"); // seat 1 holds the water board
     const run = (seed: string) => {
       const cc = ctx(seed);
       return Array.from({ length: 5 }, () => randomPolicy.act(v, cc));
@@ -137,11 +137,42 @@ describe("random policy", () => {
     expect(run("seed-1")).not.toEqual(run("seed-2"));
   });
 
+  it("separated round: proposes once in Part A, waits for the others, then plans in Part B", () => {
+    const log = simulatedSession(4, { practice: false, order: "separated-first" });
+    startRound(log);
+    expect(log.state.roundPart).toBe("propose");
+    const c = ctx("seed-1");
+    const first = randomPolicy.act(view(log.state, 1), c);
+    expect(first).toMatchObject({ kind: "propose" });
+    const power = view(log.state, 1).me.proposesFor!.power;
+    expect(power).not.toBe("Pa");
+    expect(propose(log, 1, (first as { use: Use }).use).ok).toBe(true);
+    // it has proposed: with proposals = 1 it never replaces, it waits
+    expect(randomPolicy.act(view(log.state, 1), c)).toBeNull();
+    for (const seat of [2, 3, 4]) {
+      const a = randomPolicy.act(view(log.state, seat), ctx(`s${seat}`));
+      expect(a).toMatchObject({ kind: "propose" });
+      expect(propose(log, seat, (a as { use: Use }).use).ok).toBe(true);
+    }
+    expect(log.state.roundPart).toBe("act");
+    expect(randomPolicy.act(view(log.state, 1), c)).toMatchObject({ kind: "plan", slot: 1 });
+  });
+
+  it("replaces its proposal with proposeBias while it has made fewer than `proposals`", () => {
+    const log = simulatedSession(4, { practice: false, order: "separated-first" });
+    startRound(log);
+    const c = ctx("x", { proposeBias: 1, proposals: 2 });
+    const a = randomPolicy.act(view(log.state, 1), c) as { use: Use };
+    propose(log, 1, a.use);
+    expect(randomPolicy.act(view(log.state, 1), c)).toMatchObject({ kind: "propose" });
+    expect(randomPolicy.act(view(log.state, 1), c)).toBeNull(); // two made: no more
+  });
+
   it("locks in once every slot is planned, and stops after locking in", () => {
     const log = simulatedSession();
     startRound(log);
     plan(log, 1, 1, { power: "rule", province: "NW", rule: "drain" });
-    plan(log, 1, 2, { power: "rule", province: "SE", rule: "letin" });
+    plan(log, 1, 2, { power: "rule", province: "SE", rule: "wet" });
     expect(randomPolicy.act(view(log.state, 1), ctx("x", { proposeBias: 0 }))).toEqual({ kind: "lock" });
     lock(log, 1);
     expect(randomPolicy.act(view(log.state, 1), ctx("x", { proposeBias: 0 }))).toBeNull();
@@ -151,8 +182,7 @@ describe("random policy", () => {
     const log = simulatedSession();
     startRound(log);
     const c = ctx("x", { proposeBias: 0, passBias: 1 });
-    expect(randomPolicy.act(view(log.state, 1), c)).toBeNull();
-    expect(randomPolicy.act(view(log.state, 1), c)).toBeNull();
+    expect(randomPolicy.act(view(log.state, 1), c)).toBeNull(); // the one use is passed
     expect(randomPolicy.act(view(log.state, 1), c)).toEqual({ kind: "lock" });
   });
 });

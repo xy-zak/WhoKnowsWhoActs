@@ -1,9 +1,7 @@
 import type { z } from "zod";
 import { PolicyIdSchema, type SimulationConfig } from "../config";
-import type { Province } from "../game/geometry";
-import type { MapState } from "../game/model";
 import { possibleUses, type Use } from "../game/uses";
-import { type PlayerView, quotaLeft } from "../projections";
+import type { PlayerView } from "../projections";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * SIMULATED PLAYERS — the contract between the harness and an agent policy.
@@ -25,9 +23,10 @@ import { type PlayerView, quotaLeft } from "../projections";
 
 /**
  * One action an agent wants to take on its turn: the same three intents a player's browser sends.
- *  - propose a use of the power its layer fits (view.me.proposesFor);
- *  - plan a use of its own power into a slot (or clear it with use: null);
- *  - lock in its plan for the round.
+ *  - propose a use of the power its layer fits (view.me.proposesFor), in Part A only
+ *    (view.roundPart === "propose"); every seat must propose once before the round moves on;
+ *  - plan a use of its own power into a slot (or clear it with use: null), in Part B only;
+ *  - lock in its plan for the round, in Part B only.
  */
 export type AgentAction =
   | { kind: "propose"; use: Use }
@@ -160,41 +159,39 @@ export function canAct(view: PlayerView): boolean {
   return view.phase === "round_active" && !view.paused && !view.me.withdrawn;
 }
 
-/** Proposals this seat may still make this round (Infinity when unlimited). */
-export function proposalsLeft(view: PlayerView): number {
-  return quotaLeft(view.me.quota.propose);
+/** The round is in Part A (propose): every seat proposes one use; nobody plans or locks in yet. */
+export function inProposePart(view: PlayerView): boolean {
+  return view.phase === "round_active" && view.roundPart === "propose";
 }
 
 /** Every valid use of this seat's own power right now, given its other planned slots. */
 export function ownUses(view: PlayerView, slot: number): Use[] {
-  if (!view.me.power || !view.map.cells || !view.map.rules) return [];
-  const map = { cells: view.map.cells, rules: provinceRules(view) };
+  if (!view.me.power || !view.map.cells) return [];
   return possibleUses(
     view.map.board,
-    map,
+    { cells: view.map.cells },
     view.me.power,
     view.me.plan.filter((_, i) => i !== slot - 1),
+    { weather: view.map.weather },
   );
 }
 
 /** Every valid use this seat may propose right now (of the power its layer fits). */
 export function proposableUses(view: PlayerView): Use[] {
   const p = view.me.proposesFor?.power;
-  if (!p || !view.map.cells || !view.map.rules) return [];
-  return possibleUses(view.map.board, { cells: view.map.cells, rules: provinceRules(view) }, p);
-}
-
-function provinceRules(view: PlayerView): MapState["rules"] {
-  const out = {} as MapState["rules"];
-  for (const [p, rule] of Object.entries(view.map.rules ?? {}))
-    out[p as Province] = { rule, seq: null, seat: null };
-  return out;
+  if (!p || !view.map.cells) return [];
+  return possibleUses(view.map.board, { cells: view.map.cells }, p, [], { weather: view.map.weather });
 }
 
 /**
- * One random turn: maybe a proposal (at most `proposals` per round), then a random use into each
- * empty slot (a slot is left empty with chance `passBias`), then lock in. Used by the random policy,
- * the fake players and the external test bots. `memory` keeps the count of proposals per round.
+ * One random turn, by the part of the round.
+ *  - Part A (propose): propose a random use of the power its layer fits if it has no live proposal
+ *    yet; once it has one, replace it with chance `proposeBias` per turn while it has made fewer
+ *    than `proposals` this round (1 = never replaces); else wait for the others.
+ *  - Part B (act): a random use into each empty slot (a slot is left empty with chance `passBias`),
+ *    then lock in. Proposals are closed.
+ * Used by the random policy, the fake players and the external test bots. `memory` keeps the count
+ * of proposals per round and the passed slots.
  */
 export function randomTurn(
   view: PlayerView,
@@ -203,14 +200,15 @@ export function randomTurn(
   opts: { proposeBias: number; proposals: number; passBias: number },
 ): AgentAction | null {
   if (!canAct(view)) return null;
-  const key = `proposed:${view.round}`;
-  const proposed = (memory[key] as number | undefined) ?? 0;
-  if (proposed < opts.proposals && proposalsLeft(view) > 0 && random() < opts.proposeBias) {
+  if (inProposePart(view)) {
+    const key = `proposed:${view.round}`;
+    const proposed = (memory[key] as number | undefined) ?? 0;
+    const replace = view.me.proposed && proposed < opts.proposals && random() < opts.proposeBias;
+    if (view.me.proposed && !replace) return null;
     const options = proposableUses(view);
-    if (options.length) {
-      memory[key] = proposed + 1;
-      return { kind: "propose", use: pick(options, random) };
-    }
+    if (!options.length) return null;
+    memory[key] = proposed + 1;
+    return { kind: "propose", use: pick(options, random) };
   }
   if (view.me.lockedIn) return null;
   const passKey = `passed:${view.round}`;

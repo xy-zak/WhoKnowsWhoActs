@@ -62,12 +62,12 @@ test("full session: setup → one player browser + three bots → both setups �
     await startRound(fac);
     await expect(p.getByTestId("stage")).toHaveText("Setup 1 · round 1 of 1");
     await expect(p.getByTestId("stage-notice")).toContainText("Ground types");
+    // an aligned round is only Part B (act): no proposals, the click plans at once
+    await expect(p.getByTestId("round-part")).not.toContainText("Propose");
     await planUse(p, "B2", { rule: "Drain" });
-    await proposeUse(p, "E5", { rule: "Let in" });
-    await expect(p.getByTestId("proposal").filter({ hasText: "Let in South-east" })).toContainText("for you");
-    await planUse(p, "E5", { rule: "Let in" });
+    await planUse(p, "E5", { rule: "Wet" });
     await expect(p.getByTestId("slot-1")).toContainText("Drain North-west");
-    await expect(p.getByTestId("slot-2")).toContainText("Let in South-east");
+    await expect(p.getByTestId("slot-2")).toContainText("Wet South-east");
     await lockIn(p);
     // the bots lock in too: the round resolves and the mat shows its results, with the end of Setup 1
     await expect(p.getByText("Round 1 results")).toBeVisible({ timeout: 30_000 });
@@ -78,7 +78,9 @@ test("full session: setup → one player browser + three bots → both setups �
     await startRound(fac);
     await expect(p.getByTestId("stage")).toHaveText("Setup 2 · round 1 of 1");
     await expect(p.getByTestId("stage-notice")).not.toContainText("Ground types");
-    await planUse(p, "C3", { rule: "Hold" });
+    // separated: Part A first, every seat proposes for the power its knowledge fits; then Part B
+    await proposeUse(p, "C3");
+    await planUse(p, "C3", { rule: "Wet" });
     await lockIn(p);
     await expect(p.getByText(PARTICIPANT_CODE)).toBeVisible({ timeout: 30_000 });
     await expect(p.getByTestId("stage-result")).toContainText("Setup 2 is over");

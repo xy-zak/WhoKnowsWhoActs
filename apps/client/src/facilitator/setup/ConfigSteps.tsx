@@ -29,6 +29,7 @@ import {
   seatPolicyId,
   stagePlan,
   startMap,
+  WEATHER_SETUP_ROUNDS,
 } from "@wkwa/shared";
 import { type TextareaHTMLAttributes, useEffect, useMemo, useState } from "react";
 import { HealthBars } from "../../map/HealthBars";
@@ -229,7 +230,7 @@ export function ScenarioStep({
               <option value="b-a">Setup 1 on board B, Setup 2 on board A</option>
             </select>
           </Field>
-          <Field label="Rounds per setup" hint="3 in the design.">
+          <Field label="Rounds per setup" hint="6 in the design.">
             <input
               type="number"
               min={1}
@@ -243,7 +244,7 @@ export function ScenarioStep({
           </Field>
         </div>
         <Check
-          label="Practice round on the practice board first (aligned, 1 round)"
+          label="Practice round on the practice board before each setup (1 round each, in the condition of the setup that follows)"
           checked={g.practice}
           onChange={(v) => setGame({ practice: v })}
         />
@@ -251,13 +252,14 @@ export function ScenarioStep({
           {plan.map((p) => (
             <div key={p.stage}>
               <strong>{stageName(skin, p.stage)}</strong>: {p.lastRound - p.firstRound + 1} round
-              {p.lastRound > p.firstRound ? "s" : ""} on {BOARD_LABEL[p.board]} ·{" "}
-              {p.condition === "practice" ? "aligned" : p.condition}
+              {p.lastRound > p.firstRound ? "s" : ""} on {BOARD_LABEL[p.board]} · {p.condition}
               {p.pairing.mode === "dissociated" ? ` (D${p.pairing.id})` : ""}
             </div>
           ))}
           <div className="muted small">
-            {roundCountOf(c)} rounds in all. Players only see the parts' names, never the conditions.
+            {roundCountOf(c)} rounds in all. Weather in rounds {WEATHER_SETUP_ROUNDS.join(" and ")} of each
+            setup, never in a practice. Players only see the parts' names ("Practice", "Setup 1", "Setup 2"),
+            never the conditions.
           </div>
         </Callout>
       </div>
@@ -298,13 +300,7 @@ export function ScenarioStep({
               line={rules?.numbers.collapseLine ?? 50}
             />
             <div style={{ height: "min(560px, 62vh)" }}>
-              <MapView
-                board={board.size}
-                skin={skin}
-                cells={start.cells}
-                rules={Object.fromEntries(Object.entries(start.rules).map(([p, r]) => [p, r.rule])) as never}
-                layers={layers}
-              />
+              <MapView board={board.size} skin={skin} cells={start.cells} layers={layers} />
             </div>
             <MapLegend skin={skin} layers={layers} />
           </>
@@ -318,33 +314,6 @@ export function ScenarioStep({
 
 /* ─── 02 ROUNDS ─── */
 
-function QuotaInput({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: number | null;
-  onChange: (v: number | null) => void;
-}) {
-  return (
-    <Field label={label}>
-      <span className="row nowrap">
-        <input
-          type="number"
-          min={0}
-          aria-label={label}
-          style={{ width: "5rem" }}
-          value={value ?? ""}
-          disabled={value === null}
-          onChange={(e) => onChange(Math.max(0, Number(e.target.value)))}
-        />
-        <Check label="unlimited" checked={value === null} onChange={(u) => onChange(u ? null : 5)} />
-      </span>
-    </Field>
-  );
-}
-
 export function RoundsStep({ d, upd }: { d: Draft; upd: Upd }) {
   const c = d.config;
   const r = c.defaultRound;
@@ -354,24 +323,19 @@ export function RoundsStep({ d, upd }: { d: Draft; upd: Upd }) {
       <div className="grid-2">
         <Field
           label="Uses per player per round"
-          hint="2 in the design; every seat gets the same number (P6)."
+          hint="1 in the design; every seat gets the same number (P6)."
         >
           <input
             type="number"
             min={1}
             max={5}
             aria-label="Uses per player per round"
-            value={r.quota.decide ?? 2}
+            value={r.quota.decide ?? 1}
             onChange={(e) =>
               setRound({ quota: { ...r.quota, decide: Math.min(5, Math.max(1, Number(e.target.value))) } })
             }
           />
         </Field>
-        <QuotaInput
-          label="Proposals per player"
-          value={r.quota.propose}
-          onChange={(v) => setRound({ quota: { ...r.quota, propose: v } })}
-        />
         <Field label="A round ends when">
           <select value={r.rule} onChange={(e) => setRound({ rule: e.target.value as RoundSpec["rule"] })}>
             <option value="quota">every player has locked in</option>
@@ -380,7 +344,7 @@ export function RoundsStep({ d, upd }: { d: Draft; upd: Upd }) {
         </Field>
         <Field
           label="Time limit (seconds)"
-          hint="Empty = no limit. When it runs out, what each player planned is locked in. Paused time does not count."
+          hint="120 in the design; empty = no limit. One clock for the whole round, both parts. When it runs out, what each player planned is locked in (in Part A nothing: every use is a pass). Paused time does not count."
         >
           <input
             type="number"
@@ -421,15 +385,14 @@ export function RoundsStep({ d, upd }: { d: Draft; upd: Upd }) {
         rows={5}
         value={d.overridesText}
         onChange={(e) => upd({ overridesText: e.target.value })}
-        placeholder={
-          '{ "1": { "rule": "quota", "quota": { "propose": null, "decide": 2 }, "timeLimitSec": 300 } }'
-        }
+        placeholder={'{ "1": { "rule": "quota", "quota": { "decide": 1 }, "timeLimitSec": 300 } }'}
       />
       <Callout icon="rounds">
-        {roundCountOf(c)} rounds (numbered through the session, see step 01). Each round every player plans{" "}
-        {r.quota.decide ?? 2} use{(r.quota.decide ?? 2) === 1 ? "" : "s"} of their power and locks in;{" "}
-        {r.quota.propose === null ? "proposals are unlimited" : `up to ${r.quota.propose} proposals`}. The
-        round resolves {r.rule === "quota" ? "once everyone has locked in" : "when you end it"}
+        {roundCountOf(c)} rounds (numbered through the session, see step 01). In a separated round every
+        player first proposes one use (Part A; a new proposal replaces it), and the round moves on once all
+        have. Then every player plans {r.quota.decide ?? 1} use{(r.quota.decide ?? 1) === 1 ? "" : "s"} of
+        their power and locks in (Part B; aligned rounds start here). The round resolves{" "}
+        {r.rule === "quota" ? "once everyone has locked in" : "when you end it"}
         {r.timeLimitSec ? `, or after ${r.timeLimitSec} s` : ""}.
       </Callout>
     </div>
@@ -700,6 +663,11 @@ export function PlayersStep({ d, upd }: { d: Draft; upd: Upd }) {
             label="Other seats' knowledge layers (powers are always shown)"
             checked={c.visibility.showOtherLabelsToPlayers}
             onChange={(v) => vis({ showOtherLabelsToPlayers: v })}
+          />
+          <Check
+            label="Which seat holds the layer their own power needs"
+            checked={c.visibility.showLayerHolder}
+            onChange={(v) => vis({ showLayerHolder: v })}
           />
           <Check
             label="Other seats' quota progress"

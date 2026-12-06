@@ -400,10 +400,10 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
     switch (i) {
       case 0:
         return sc
-          ? `${sc.title} · ${cfg.game.practice ? "practice + " : ""}${cfg.game.order === "aligned-first" ? "aligned → separated" : "separated → aligned"} (D${cfg.game.separatedPairing}) · boards ${cfg.game.boardOrder === "a-b" ? "A, B" : "B, A"} · skin ${cfg.game.skin}`
+          ? `${sc.title} · ${cfg.game.practice ? "practices + " : ""}${cfg.game.order === "aligned-first" ? "aligned → separated" : "separated → aligned"} (D${cfg.game.separatedPairing}) · boards ${cfg.game.boardOrder === "a-b" ? "A, B" : "B, A"} · skin ${cfg.game.skin}`
           : "not chosen";
       case 1:
-        return `${roundCountOf(cfg)} rounds · ${r.quota.decide ?? 2} uses · proposals ${r.quota.propose ?? "∞"}${r.timeLimitSec ? ` · ${r.timeLimitSec}s` : ""}`;
+        return `${roundCountOf(cfg)} rounds · ${r.quota.decide ?? 1} uses · 1 proposal${r.timeLimitSec ? ` · ${r.timeLimitSec}s` : ""}`;
       case WHO:
         return "real participants · participant database";
       case PLAYERS:

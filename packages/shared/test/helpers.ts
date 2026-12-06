@@ -5,6 +5,7 @@ import {
   cellsOf,
   type EventType,
   EXAMPLE_SKIN,
+  everyoneHasProposed,
   type GameState,
   initialState,
   letInRules,
@@ -12,10 +13,14 @@ import {
   type OnboardingStep,
   onboardingStepsFor,
   type PayloadOf,
+  type PLabel,
   pairedK,
+  partChangeFor,
   planFor,
   proposalFor,
+  proposalPowerOf,
   readScenarioBoards,
+  replacedProposalsFor,
   resolutionFor,
   roundCountOf,
   roundStartFor,
@@ -23,6 +28,7 @@ import {
   type SessionConfigInput,
   SessionConfigSchema,
   type StoredEvent,
+  seatsYetToPropose,
   stageCompletionFor,
   stageStartFor,
   type Use,
@@ -148,7 +154,7 @@ export function newSession(setup: SessionSetup = {}): EventLog {
         {
           seat,
           policy: "random",
-          policyVersion: "3",
+          policyVersion: "4",
           params: { proposeBias: 0.5, proposals: 1, passBias: 0 },
           seed: `S:${seat}`,
         },
@@ -268,11 +274,56 @@ export function startRound(log: EventLog) {
 
 const playerEvent = (seat: number) => ({ seat, code: code(seat), actor: "player" as const });
 
-/** Validate and record a proposal, the way the server does. */
+/**
+ * Validate and record a proposal, the way the server does: it replaces the seat's earlier proposal
+ * (ActionRevoked by = replaced), and the last seat's proposal moves the round to Part B.
+ */
 export function propose(log: EventLog, seat: number, use: Use): ValidationResult {
   const v = validateIntent(log.state, seat, { kind: "propose", use });
-  if (v.ok) log.push("ProposalMade", proposalFor(log.state, seat, use, 0), playerEvent(seat));
+  if (!v.ok) return v;
+  for (const r of replacedProposalsFor(log.state, seat)) log.push("ActionRevoked", r, playerEvent(seat));
+  log.push("ProposalMade", proposalFor(log.state, seat, use, 0), playerEvent(seat));
+  if (everyoneHasProposed(log.state))
+    log.push("RoundPartChanged", partChangeFor(log.state, "all_proposed", null, 0)!);
   return v;
+}
+
+/** A valid use of each power, on the test boards (the water board's rule, a well, protect, intensive farming). */
+export const USE_OF: Record<PLabel, Use> = {
+  Pa: { power: "rule", province: "NW", rule: "drain" },
+  Pb: { power: "well", cell: "B2" },
+  Pc: { power: "protect", block: "C1:D2" },
+  Pd: { power: "intensive", block: "A1:B2" },
+};
+export const useOf = (p: PLabel): Use => USE_OF[p];
+
+/** A valid proposal for `seat` now: a use of the power its layer fits. */
+export function proposalOf(log: EventLog, seat: number): Use {
+  const p = proposalPowerOf(log.state, seat);
+  if (!p) throw new Error(`Seat ${seat} has no layer`);
+  return USE_OF[p];
+}
+
+/** Every active seat without a live proposal proposes (Part A); the last one moves the round to Part B. */
+export function proposeAll(log: EventLog) {
+  for (const seat of seatsYetToPropose(log.state)) {
+    const v = propose(log, seat, proposalOf(log, seat));
+    if (!v.ok) throw new Error(`seat ${seat} could not propose: ${v.detail}`);
+  }
+}
+
+/** A ready session whose first round is separated (no practice): it opens in Part A. */
+export function separatedSession(config: SessionConfigInput = {}): EventLog {
+  return readySession({
+    ...config,
+    game: { practice: false, order: "separated-first", separatedPairing: 1, ...config.game },
+  });
+}
+
+/** The facilitator moves the round to Part B now (round:act); no-op outside Part A. */
+export function moveToAct(log: EventLog, note = "test") {
+  const p = partChangeFor(log.state, "facilitator", note, 0);
+  if (p) log.push("RoundPartChanged", p, { actor: "facilitator" });
 }
 
 /** Validate and record a planned use (or a cleared slot), the way the server does. */
@@ -328,9 +379,13 @@ export function endRound(log: EventLog, reason: PayloadOf<"RoundCompleted">["rea
     log.push("GameCompleted", { roundsPlayed: log.state.round, reason: "all_rounds" });
 }
 
-/** Play one whole round: start it, plan each seat's uses, lock everyone in, resolve. */
+/**
+ * Play one whole round: start it, [skip Part A: the facilitator moves it to Part B], plan each seat's
+ * uses, lock everyone in, resolve.
+ */
 export function playRound(log: EventLog, uses: Record<number, Array<Use | null>> = {}) {
   startRound(log);
+  moveToAct(log);
   for (const [seat, list] of Object.entries(uses))
     list.forEach((u, i) => {
       const v = plan(log, Number(seat), i + 1, u);

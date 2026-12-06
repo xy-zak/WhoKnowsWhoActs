@@ -1,18 +1,21 @@
 import {
   blockOf,
-  type Crop,
-  cropRange,
   type GameNumbers,
   type GroundType,
   type LayerId,
   type LayerView,
   type PLabel,
+  PROVINCES,
+  type Province,
   type ProvinceRule,
   parseCell,
   type Skin,
+  targetOfUse,
   type Use,
 } from "@wkwa/shared";
 import type { ReactNode } from "react";
+import { Icon, kColour, kOnColour } from "../ui";
+import { SvgIcon } from "../ui/Icon";
 import type { IconName } from "../ui/icons";
 import { skinOr } from "./names";
 
@@ -22,9 +25,11 @@ import { skinOr } from "./names";
  * What a power does and what a layer holds is defined once, in
  * packages/shared/src/game/roles/ (one file per role). This file holds only
  * how they look: the icon of each power, the tiles of each option in the
- * action pool (docs/UI-RULES.md § 20.3), the glyph on a use's chip, and each
- * knowledge layer's mark inside its round badge on a tile and in the key. A new role, or a new
- * option, gets its look here; every name still comes from the skin.
+ * action pool (docs/UI-RULES.md § 20.3), the mark on a use's chip, the marks
+ * of what a use shields this round (its guards), each knowledge layer's mark
+ * inside its round badge on a tile and in the key, and how each power scores
+ * (AR-72). A new role, or a new option, gets its look here; every name still
+ * comes from the skin.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
 /** The icon of each power (its role badge and the pieces of its uses). */
@@ -35,16 +40,29 @@ export const ROLE_ICON: Record<PLabel, IconName> = {
   Pd: "rolePd",
 };
 
-/** Glyph of a province rule on the map: ▼ drain, ■ hold, ▲ let in. */
-export const RULE_GLYPH: Record<ProvinceRule, string> = { drain: "▼", hold: "■", letin: "▲" };
-/** Glyph of a crop: ▲ wet (does well one level higher), ▼ dry (one lower). */
-export const CROP_GLYPH: Record<Crop, string> = { wet: "▲", dry: "▼" };
+/**
+ * A mark on a chip, a strip term or an option tile: a glyph (Allo's own symbols only), or a line icon
+ * on a themed skin (`icon`, with the glyph standing in on a plain skin).
+ */
+export interface Mark {
+  glyph: string;
+  icon?: IconName;
+}
+
+/** The water board's uses, this round only: ▼ drain, ▲ wet, an umbrella for shelter (□ on a plain skin). */
+export const RULE_MARK: Record<ProvinceRule, Mark> = {
+  drain: { glyph: "▼" },
+  wet: { glyph: "▲" },
+  shelter: { glyph: "□", icon: "shelter" },
+};
+
+/** The drying of untended land: a half droplet (▼ on a plain skin), in grey like the other unknowns. */
+export const DRY_MARK: Mark = { glyph: "▼", icon: "drying" };
 
 const sign = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0");
 
 /** One value of an option, as a tile in the action pool. */
-export interface OptionTile {
-  glyph: string;
+export interface OptionTile extends Mark {
   /** Its name (the tile's accessible name and its card's title). */
   name: string;
   /** What it does, on its card. */
@@ -61,47 +79,66 @@ export const OPTION_LOOK: Record<
     tile: (v, skin, n) => {
       const r = v as ProvinceRule;
       return {
-        glyph: RULE_GLYPH[r],
+        ...RULE_MARK[r],
         name: skin.rules[r],
-        says: `${sign(n.rule[r])} for every cell of the province, every round, until changed${r === "drain" ? " (not bought cells)" : ""}.`,
-      };
-    },
-  },
-  parcel: {
-    label: "Parcel",
-    tile: (v) =>
-      v === "down"
-        ? { glyph: "↕", name: "Down", says: "The cell you click and the one below it." }
-        : { glyph: "↔", name: "Across", says: "The cell you click and the one right of it." },
-  },
-  crop: {
-    label: "Crop",
-    tile: (v, skin, n) => {
-      const c = v as Crop;
-      const r = cropRange(n.good.farm, c, n.crop);
-      return {
-        glyph: CROP_GLYPH[c],
-        name: skin.crops[c],
-        says: `For this round, the farms of the block you click do well at ${r.min}–${r.max} instead of ${n.good.farm.min}–${n.good.farm.max}. The water stays as it is.`,
+        says:
+          r === "shelter"
+            ? "The weather skips the province you click at the end of this round. Only in a round with weather."
+            : `${sign(n.rule[r])} on the 9 cells of the province you click, this round only (not on a cell no use may ${r === "drain" ? "lower" : "raise"}).`,
       };
     },
   },
 };
 
 /**
- * The glyph on a use's chip on one tile it reaches: its option's (a rule, a crop); on a cell beside
- * a well, an arrow to the well (the water goes there); else null, for the power's icon.
+ * The mark on a use's chip on one tile it reaches: its option's (the water board's rule); on a cell
+ * beside a well, an arrow to the well (the water goes there); else null, for the power's icon.
  */
-export function chipGlyph(use: Use, cell: string): string | null {
-  if (use.power === "rule") return RULE_GLYPH[use.rule];
-  if (use.power === "crop") return CROP_GLYPH[use.crop];
+export function chipMark(use: Use, cell: string): Mark | null {
+  if (use.power === "rule") return RULE_MARK[use.rule];
   if (use.power === "well" && cell !== use.cell) {
     const a = parseCell(cell);
     const b = parseCell(use.cell);
-    if (a && b) return b.col > a.col ? "→" : b.col < a.col ? "←" : b.row > a.row ? "↓" : "↑";
+    if (a && b) return { glyph: b.col > a.col ? "→" : b.col < a.col ? "←" : b.row > a.row ? "↓" : "↑" };
   }
   return null;
 }
+
+/** A use's own mark, at its target (a rule's ▼ ▲ or umbrella; null for the power's icon): the feed and the key. */
+export function markOfUse(use: Use): Mark | null {
+  return chipMark(use, targetOfUse(use));
+}
+
+/** Where a use acts, in the skin's words: a province's name, else its cell or block (`C3`, `A1:B2`). */
+export function targetText(skin: Skin | null, use: Use): string {
+  const t = targetOfUse(use);
+  return (PROVINCES as readonly string[]).includes(t) ? skinOr(skin).provinces[t as Province] : t;
+}
+
+/**
+ * A proposal's piece: a speech bubble, a rounded box with a short tail at its bottom left, so a
+ * suggestion never looks like a use that will act (a filled chip). `(x, y)` is its top left, `w` × `h`
+ * its box; the tail hangs `tail` below it.
+ */
+export function bubblePath(x: number, y: number, w: number, h: number, r: number, tail: number): string {
+  const b = y + h;
+  return [
+    `M ${x + r} ${y} H ${x + w - r} A ${r} ${r} 0 0 1 ${x + w} ${y + r} V ${b - r}`,
+    `A ${r} ${r} 0 0 1 ${x + w - r} ${b} H ${x + r + tail * 1.4} L ${x + r - 1} ${b + tail} L ${x + r + 1} ${b}`,
+    `A ${r} ${r} 0 0 1 ${x} ${b - r} V ${y + r} A ${r} ${r} 0 0 1 ${x + r} ${y} Z`,
+  ].join(" ");
+}
+
+/**
+ * What a use shields this round (its role's `guards`), as a round badge in its power's colour with
+ * the move it forbids struck through: ▼ struck, no use may lower the cell (protected); ▲ struck, no
+ * use may raise it (farmed intensely). A Shelter's guard strikes through the weather instead.
+ */
+export const GUARD_LOOK = {
+  noLower: { glyph: "▼", says: "no use may lower it this round" },
+  noRaise: { glyph: "▲", says: "no use may raise it this round" },
+} as const;
+export type GuardKind = keyof typeof GUARD_LOOK;
 
 /** A well site: a ring round a dot, in the layer's colour. */
 export function SiteMark({ x, y, colour }: { x: number; y: number; colour: string }) {
@@ -240,3 +277,281 @@ export function layerKey(view: LayerView, skin: Skin | null, colour: string): Re
   const look = LAYER_LOOK[view.layer] as { key: (v: LayerView, s: Skin | null, c: string) => ReactNode };
   return look.key(view, skin, colour);
 }
+
+/** A swatch in the key and the score examples: a 24 × 24 drawing set like the text. */
+function Svg24({ children, label }: { children: ReactNode; label?: string }) {
+  return (
+    <svg
+      width="1.5em"
+      height="1.5em"
+      viewBox="0 0 24 24"
+      aria-hidden={!label}
+      aria-label={label}
+      className="legend-icon"
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** A mark drawn at the centre (cx, cy) of a chip or badge: the line icon on a themed skin, else the glyph. */
+export function MarkIn({
+  mark,
+  cx,
+  cy,
+  size,
+  colour,
+  themed,
+  className = "map-chip-glyph",
+}: {
+  mark: Mark;
+  cx: number;
+  cy: number;
+  size: number;
+  colour: string;
+  themed: boolean;
+  className?: string;
+}) {
+  return mark.icon && themed ? (
+    <SvgIcon
+      name={mark.icon}
+      x={cx - size / 2}
+      y={cy - size / 2}
+      size={size}
+      color={colour}
+      strokeWidth={2}
+    />
+  ) : (
+    <text x={cx} y={cy + size * 0.33} textAnchor="middle" className={className} style={{ fill: colour }}>
+      {mark.glyph}
+    </text>
+  );
+}
+
+/**
+ * A use's chip as the key and the score examples draw it: a rounded square filled in the power's
+ * colour with its option's mark, or the power's icon (its letter on a plain skin).
+ */
+export function PowerChip({
+  p,
+  skin,
+  mark = null,
+  proposal = false,
+}: {
+  p: PLabel;
+  skin: Skin | null;
+  mark?: Mark | null;
+  /** A proposal: a hollow speech bubble in the power's colour (bubblePath), not a filled chip. */
+  proposal?: boolean;
+}) {
+  const themed = skinOr(skin).mapIcons !== "plain";
+  const on = proposal ? kColour(p) : kOnColour(p);
+  const cy = proposal ? 10.5 : 12;
+  return (
+    <Svg24>
+      {proposal ? (
+        <path
+          d={bubblePath(1.5, 1.5, 21, 18, 5, 3.5)}
+          style={{ fill: "var(--panel)", stroke: kColour(p), strokeWidth: 1.75 }}
+        />
+      ) : (
+        <rect x={1.5} y={1.5} width={21} height={21} rx={5} style={{ fill: kColour(p) }} />
+      )}
+      {mark ? (
+        <MarkIn mark={mark} cx={12} cy={cy} size={15} colour={on} themed={themed} />
+      ) : themed ? (
+        <SvgIcon name={ROLE_ICON[p]} x={4} y={cy - 8} size={16} color={on} strokeWidth={1.9} />
+      ) : (
+        <MarkIn mark={{ glyph: p.charAt(1) }} cx={12} cy={cy} size={15} colour={on} themed={false} />
+      )}
+    </Svg24>
+  );
+}
+
+/** A guard's round badge (GUARD_LOOK), drawn at (cx, cy) on a tile or in the key: the forbidden move, struck through. */
+export function GuardBadge({
+  guard,
+  p,
+  cx,
+  cy,
+  r,
+}: {
+  guard: GuardKind;
+  p: PLabel;
+  cx: number;
+  cy: number;
+  r: number;
+}) {
+  const on = kOnColour(p);
+  const d = r * 0.62;
+  return (
+    <g className="map-guard" data-guard={guard} data-power={p}>
+      <circle
+        className="map-round filled"
+        cx={cx}
+        cy={cy}
+        r={r}
+        style={{ fill: kColour(p), stroke: kColour(p) }}
+      />
+      <text className="map-round-glyph" x={cx} y={cy + r * 0.4} textAnchor="middle" style={{ fill: on }}>
+        {GUARD_LOOK[guard].glyph}
+      </text>
+      <line className="map-strike" x1={cx - d} y1={cy - d} x2={cx + d} y2={cy + d} style={{ stroke: on }} />
+    </g>
+  );
+}
+
+/** A guard's badge in the key. */
+export function GuardSwatch({ guard, p }: { guard: GuardKind; p: PLabel }) {
+  return (
+    <Svg24>
+      <GuardBadge guard={guard} p={p} cx={12} cy={12} r={10.5} />
+    </Svg24>
+  );
+}
+
+/** A mark in a layer's colour, typed like the layer's key (● habitat, ■ yield). */
+function LayerDots({ p, glyph }: { p: PLabel; glyph: string }) {
+  return <span style={{ color: kColour(p) }}>{glyph}</span>;
+}
+
+/**
+ * How each power scores, as a tiny worked example in the board's own look (AR-72): what has to
+ * stand on the board (`earns`, pieces of a tile) and the points it brings are drawn by ScoreSum
+ * (parts.tsx) as `earns → +1`. Each power scores only on what its own use reached this round, so the
+ * example starts with the use's chip. It never shows a layer's values: only the kind of thing that
+ * counts. `tip` says it in words, in the skin's names.
+ */
+export const SCORE_LOOK: Record<
+  PLabel,
+  { earns: (skin: Skin | null) => ReactNode; tip: (skin: Skin | null) => string }
+> = {
+  // a cell of the province it acted on, at its ground's ideal level: the use's chip, a tile with a tick
+  Pa: {
+    earns: (skin) => (
+      <>
+        <PowerChip p="Pa" skin={skin} />
+        <span className="map-sw">✓</span>
+      </>
+    ),
+    tip: (skin) =>
+      `One point for every live cell at the ideal ${skinOr(skin).terms.water} level of its ground type, in the province you acted on this round`,
+  },
+  // water delivered: the well's chip, a droplet
+  Pb: {
+    earns: (skin) => (
+      <>
+        <PowerChip p="Pb" skin={skin} />
+        <Icon name="water" size={16} />
+      </>
+    ),
+    tip: (skin) => `One point for every level of ${skinOr(skin).terms.water} your well delivers this round`,
+  },
+  // habitat value of the block's live nature at a good level: the use's chip, one dot per point
+  Pc: {
+    earns: (skin) => (
+      <>
+        <PowerChip p="Pc" skin={skin} />
+        <span className="strong">✓</span>
+        <LayerDots p="Pc" glyph="●" />
+      </>
+    ),
+    tip: (skin) => {
+      const sk = skinOr(skin);
+      return `One point for every point of habitat value of a live ${sk.land.nature.toLowerCase()} cell at a good level, in the ${sk.terms.block} you ${sk.terms.protect} this round`;
+    },
+  },
+  // yield of the block's live farms at a good level: the use's chip, a tick, one square per point
+  Pd: {
+    earns: (skin) => (
+      <>
+        <PowerChip p="Pd" skin={skin} />
+        <span className="strong">✓</span>
+        <LayerDots p="Pd" glyph="■" />
+      </>
+    ),
+    tip: (skin) => {
+      const sk = skinOr(skin);
+      return `For every live ${sk.land.farm.toLowerCase()} at a good level, in the ${sk.terms.block} you ${sk.terms.intensive} this round: the ${sk.terms.block}'s yield`;
+    },
+  },
+};
+
+/** One entry of the key to the board (MapLegend). */
+export interface KeyEntry {
+  key: string;
+  swatch: ReactNode;
+  text: string;
+  tip: string;
+}
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** Each power's entries in the key to the board: what its uses leave on a tile, this round only. */
+export const KEY_LOOK: Record<PLabel, (skin: Skin | null, n: GameNumbers) => KeyEntry[]> = {
+  Pa: (skin, n) => {
+    const sk = skinOr(skin);
+    return [
+      {
+        key: "rule",
+        swatch: (
+          <>
+            <PowerChip p="Pa" skin={skin} mark={RULE_MARK.drain} />
+            <PowerChip p="Pa" skin={skin} mark={RULE_MARK.wet} />
+            <PowerChip p="Pa" skin={skin} mark={RULE_MARK.shelter} />
+          </>
+        ),
+        text: `${sk.rules.drain} ${sign(n.rule.drain)}, ${sk.rules.wet} ${sign(n.rule.wet)}, ${sk.rules.shelter}`,
+        tip: `The ${sk.powers.Pa.name.toLowerCase()}'s use, on the 9 cells of a province, this round only. ${sk.rules.shelter}: the weather skips them (the forecast struck through)`,
+      },
+    ];
+  },
+  Pb: (skin) => {
+    const sk = skinOr(skin);
+    return [
+      {
+        key: "well",
+        swatch: (
+          <>
+            <PowerChip p="Pb" skin={skin} />
+            <PowerChip p="Pb" skin={skin} mark={{ glyph: "→" }} />
+          </>
+        ),
+        text: `${cap(sk.terms.well)}, → to the ${sk.terms.well}`,
+        tip: `A ${sk.terms.well} pumps 1 level from its cell and from each cell beside it (the arrow points to the ${sk.terms.well}), this round only`,
+      },
+    ];
+  },
+  Pc: (skin, n) => {
+    const sk = skinOr(skin);
+    return [
+      {
+        key: "protect",
+        swatch: (
+          <>
+            <PowerChip p="Pc" skin={skin} />
+            <GuardSwatch guard="noLower" p="Pc" />
+          </>
+        ),
+        text: `${cap(sk.terms.protect)} ${sign(n.protect)}, no lowering`,
+        tip: `${cap(sk.terms.protect)} a ${sk.terms.block} of 2 × 2 cells: ${sign(n.protect)} on each, and ${GUARD_LOOK.noLower.says} (▼ struck through)`,
+      },
+    ];
+  },
+  Pd: (skin, n) => {
+    const sk = skinOr(skin);
+    return [
+      {
+        key: "intensive",
+        swatch: (
+          <>
+            <PowerChip p="Pd" skin={skin} />
+            <GuardSwatch guard="noRaise" p="Pd" />
+          </>
+        ),
+        text: `${cap(sk.terms.intensive)} ${sign(n.intensive)}, no raising`,
+        tip: `${cap(sk.terms.intensive)} a ${sk.terms.block} of 2 × 2 cells: ${sign(n.intensive)} on each, and ${GUARD_LOOK.noRaise.says} (▲ struck through)`,
+      },
+    ];
+  },
+};

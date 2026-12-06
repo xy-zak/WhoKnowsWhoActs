@@ -22,6 +22,15 @@ export const PHASES = [
 export type Phase = (typeof PHASES)[number];
 
 export type ConsentStatus = "pending" | "given" | "declined" | "skipped";
+
+/**
+ * The two parts of a round (docs/GAME-RULES.md, "The round"). `propose` (Part A): every active seat
+ * makes exactly one proposal (a new one replaces its earlier one); nobody plans or locks in. `act`
+ * (Part B): every seat plans its own use and locks in; proposals are closed. A round where every
+ * seat's layer fits its own power (aligned) has no Part A: it opens in `act`. One clock covers both.
+ */
+export const ROUND_PARTS = ["propose", "act"] as const;
+export type RoundPart = (typeof ROUND_PARTS)[number];
 /**
  * Every onboarding step, in the order a player of a new session does them. `mic_check` is used only
  * when the session records audio: it comes last, as part 1 of "Mic check & calibration", and opens
@@ -112,7 +121,9 @@ export interface StageResult {
   health: number;
   bars: Bars;
   collapseLine: number;
-  /** Health ended below the collapse line: everyone lost this setup. */
+  /** The collapse line was checked (a setup: yes; a practice: no). */
+  checked: boolean;
+  /** Health ended below the collapse line: everyone lost this setup (false when not checked). */
   collapsed: boolean;
   /** Private score of every seat (the sum of its points over the stage's rounds). */
   totals: Record<number, number>;
@@ -151,6 +162,12 @@ export interface RoundRecord {
   startedTs: number;
   endedTs: number | null;
   reason: PayloadOf<"RoundCompleted">["reason"] | null;
+  /** The part the round opened in (RoundStarted.part; "act" for rounds of older logs). */
+  openedIn: RoundPart;
+  /** When Part B ("act") began: the round's start when it opened in act, else the RoundPartChanged. */
+  actStartedTs: number | null;
+  /** What moved the round to Part B (null while in Part A, and for a round that opened in act). */
+  actBy: PayloadOf<"RoundPartChanged">["reason"] | null;
 }
 
 /** One seat's turn in the calibration (server clock). */
@@ -276,6 +293,11 @@ export interface GameState {
   pausedSince: number | null;
   round: number;
   roundSpec: RoundSpec | null;
+  /**
+   * The part of the active round: "propose" (Part A) or "act" (Part B); null outside an active
+   * round. Set by RoundStarted.part (absent in older logs = "act") and RoundPartChanged.
+   */
+  roundPart: RoundPart | null;
   roundStartedTs: number | null;
   roundPausedMs: number;
   rounds: RoundRecord[];
@@ -384,6 +406,7 @@ export function initialState(): GameState {
     pausedSince: null,
     round: 0,
     roundSpec: null,
+    roundPart: null,
     roundStartedTs: null,
     roundPausedMs: 0,
     rounds: [],
@@ -593,6 +616,22 @@ export function actionsOf(
   return state.actions.filter(
     (a) => a.seat === seat && a.round === round && !a.revoked && (kind === undefined || a.kind === kind),
   );
+}
+
+/** Does `seat` have a live (non-revoked) proposal in the current round? */
+export function hasLiveProposal(state: ReadonlyGameState, seat: number): boolean {
+  return state.round > 0 && actionsOf(state, seat, state.round, "propose").length > 0;
+}
+
+/**
+ * Seats Part A ("propose") still waits for: active seats (bound, not withdrawn; a disconnected one
+ * still counts) that hold a knowledge layer and have no live proposal this round. Empty outside Part A.
+ */
+export function seatsYetToPropose(state: ReadonlyGameState): number[] {
+  if (state.phase !== "round_active" || state.roundPart !== "propose") return [];
+  return activeSeats(state)
+    .filter((s) => s.k !== null && !hasLiveProposal(state, s.seat))
+    .map((s) => s.seat);
 }
 
 /** Live (non-revoked) proposals currently shown on the map: this stage's (only this round's when clearHighlightsEachRound). */

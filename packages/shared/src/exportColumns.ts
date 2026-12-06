@@ -79,13 +79,13 @@ const CODE: ExportColumn = col(
 const STAGE: ExportColumn = col(
   "stage",
   "string",
-  "Part of the session: practice | setup1 | setup2 (empty before the first round)",
+  "Part of the session: practice (before Setup 1) | setup1 | practice2 (before Setup 2) | setup2 (empty before the first round)",
   "StageStarted / the round's stage",
 );
 const CONDITION: ExportColumn = col(
   "condition",
   "string",
-  "Condition of that stage: practice | aligned | separated (players never saw this)",
+  "Condition of that stage: aligned | separated (players never saw this); a practice has the condition of the setup it precedes (old sessions: practice)",
   "StageStarted.condition / config.game",
 );
 const STAGE_ROUND: ExportColumn = col(
@@ -192,10 +192,16 @@ export const EXPORT_FILES: ExportFileDef[] = [
       col(
         "k_practice",
         "string",
-        "Knowledge layer in the practice (empty without one)",
+        "Knowledge layer in the first practice, before Setup 1 (empty without one)",
         "LabelsAssigned (stage practice)",
       ),
       col("k_setup1", "string", "Knowledge layer in Setup 1", "LabelsAssigned (stage setup1)"),
+      col(
+        "k_practice2",
+        "string",
+        "Knowledge layer in the second practice, before Setup 2 (empty without one)",
+        "LabelsAssigned (stage practice2)",
+      ),
       col("k_setup2", "string", "Knowledge layer in Setup 2", "LabelsAssigned (stage setup2)"),
       col(
         "consent_status",
@@ -270,13 +276,13 @@ export const EXPORT_FILES: ExportFileDef[] = [
       col(
         "region_id",
         "string",
-        "Target of the use, the same in every skin: NW | C3 | C3+C4 | A1:B2 (before 2026-12-02 also row 3 | col C)",
+        "Target of the use, the same in every skin: NW | C3 | A1:B2 (before rule set 6 also C3+C4, a parcel; before 2026-12-02 also row 3 | col C)",
         "payload.regionId",
       ),
       col(
         "option",
         "string",
-        "Rule (drain | hold | letin) or crop (wet | dry; before 2026-12-02 a campaign's advice, irrigate | drain); empty for wells and parcels",
+        "The water board's rule: drain | wet | shelter (before rule set 6 a standing rule, drain | hold | letin, or a crop, wet | dry; before 2026-12-02 a campaign's advice, irrigate | drain); empty for the other powers",
         "payload.use",
       ),
       col(
@@ -317,13 +323,13 @@ export const EXPORT_FILES: ExportFileDef[] = [
       col(
         "quota_used",
         "integer",
-        "Proposals / locked-in uses of the seat this round, incl. this one",
+        "Proposals: the seat's n-th proposal this round, incl. this one and any it replaced (older logs: live ones only); decisions: its n-th locked-in use",
         "payload.quotaUsed",
       ),
       col(
         "quota_limit",
         "integer",
-        "Proposal quota / uses per seat this round (empty = unlimited)",
+        "Proposals: live proposals a seat may hold (1; empty in older logs = unlimited); decisions: uses per seat this round",
         "payload.quotaLimit",
       ),
       col(
@@ -341,7 +347,7 @@ export const EXPORT_FILES: ExportFileDef[] = [
       col(
         "effect",
         "string",
-        "Decisions: what the use did when the round resolved, e.g. 'NW hold→drain; 9 cells changed', 'pumped 4, delivered 12 (well site)', 'bought C3+C4', '2 farms followed (A1, B1)'",
+        "Decisions: what the use did when the round resolved, e.g. 'drain NW; 9 cells lowered; 3 at their ground's ideal', 'pumped 4, delivered 12 (well site)', 'protected A1:B2; raised A1, B1; 1 nature doing well (B1)'",
         "RoundResolved",
       ),
       col(
@@ -362,12 +368,18 @@ export const EXPORT_FILES: ExportFileDef[] = [
         "seq of the ActionRevoked / SeatUnlocked event (empty if not revoked)",
         "ActionRevoked.seq / SeatUnlocked.seq",
       ),
+      col(
+        "revoke_kind",
+        "string",
+        "How it was revoked: replaced (the seat proposed again in Part A) | facilitator (revoked by the facilitator) | unlock (the facilitator unlocked the seat); empty if not revoked",
+        "ActionRevoked.by / SeatUnlocked",
+      ),
     ],
   },
   {
     file: "stages.csv",
     format: "csv",
-    rowUnit: "one row per stage started (practice, Setup 1, Setup 2)",
+    rowUnit: "one row per stage started (practice, Setup 1, practice 2, Setup 2)",
     description:
       "The parts of the session with their condition, board and pairing, and how each ended: the bars, system health and the collapse check.",
     dataClass: "non-personal",
@@ -375,7 +387,12 @@ export const EXPORT_FILES: ExportFileDef[] = [
       SESSION_ID,
       STAGE,
       CONDITION,
-      col("position", "integer", "Order in the session: 0 = practice, 1 = Setup 1, 2 = Setup 2", "STAGES"),
+      col(
+        "position",
+        "integer",
+        "Fixed slot of the stage: 0 = practice, 1 = Setup 1, 2 = practice2, 3 = Setup 2 (a session without practices has only 1 and 3)",
+        "STAGES",
+      ),
       col("board", "string", "Board of the scenario: practice | a | b", "StageStarted.board"),
       col("board_id", "string", "Id of the board file", "StageStarted.boardId"),
       col("pairing", "string", "K–P pairing: 'aligned' or 'D1'…'D6'", "StageStarted.pairing"),
@@ -395,7 +412,7 @@ export const EXPORT_FILES: ExportFileDef[] = [
       col(
         "collapsed",
         "bool01",
-        "1 if health ended below the collapse line (everyone lost this setup); empty if the stage did not end",
+        "1 if health ended below the collapse line (everyone lost this setup); empty if the stage did not end or is a practice (the collapse line is only checked at the end of a setup)",
         "StageCompleted.collapsed",
       ),
     ],
@@ -405,7 +422,7 @@ export const EXPORT_FILES: ExportFileDef[] = [
     format: "csv",
     rowUnit: "one row per resolved round",
     description:
-      "What every round did to the shared map: its weather, the standing rules after it, losses and purchases, the three bars and system health (requirement R3).",
+      "What every round did to the shared map: its weather, the provinces that dried out, losses, the protected and intensely farmed blocks, the three bars and system health (requirement R3).",
     dataClass: "non-personal",
     columns: [
       SESSION_ID,
@@ -420,13 +437,37 @@ export const EXPORT_FILES: ExportFileDef[] = [
         "RoundResolved.weather",
       ),
       col("drier", "string", "Cells it made drier, space-separated", "RoundResolved.weather"),
-      col(
-        "rules_after",
-        "json",
-        'Standing rule of every province after the round, e.g. {"NW":"drain",…}',
-        "RoundResolved.map.rules",
-      ),
       col("uses", "integer", "Uses locked in this round (all seats)", "DecisionMade"),
+      col(
+        "opened_in",
+        "string",
+        "The part the round opened in: propose (Part A first: separated) | act (no Part A: aligned, and rounds of logs from before the two parts)",
+        "RoundStarted.part",
+      ),
+      col(
+        "part_b_ts",
+        "number",
+        "Server time Part B (act) began, epoch ms: the round's start when it opened in act; empty if the round ended in Part A (the time ran out or the facilitator ended it before every seat proposed)",
+        "RoundStarted / RoundPartChanged",
+      ),
+      col(
+        "propose_ms",
+        "integer",
+        "Active (un-paused) time Part A took, ms: from the round's start to RoundPartChanged; 0 when the round opened in act; empty if the round ended in Part A",
+        "RoundPartChanged.msSinceRoundStart",
+      ),
+      col(
+        "part_b_by",
+        "string",
+        "What moved the round to Part B: all_proposed (every active seat had proposed) | facilitator (round:act); empty when it opened in act or never left Part A",
+        "RoundPartChanged.reason",
+      ),
+      col(
+        "untended",
+        "string",
+        "Provinces no use reached this round, which dried out, space-separated (empty before rule set 6)",
+        "RoundResolved.untended",
+      ),
       col(
         "losses",
         "string",
@@ -434,16 +475,16 @@ export const EXPORT_FILES: ExportFileDef[] = [
         "RoundResolved.losses",
       ),
       col(
-        "purchases",
+        "protected",
         "string",
-        "Parcels bought this round, e.g. 'C3+C4 E5+E6'",
-        "RoundResolved.records.parcel",
+        "Blocks the nature fund protected this round, e.g. 'A1:B2 C3:D4' (empty before rule set 6)",
+        "RoundResolved.records.protect",
       ),
       col(
-        "crops",
+        "intensive",
         "string",
-        "Crops advised this round, block and crop, e.g. 'A1:B2 wet C3:D4 dry'",
-        "RoundResolved.records.crop",
+        "Blocks the farm advisory farmed intensely this round, e.g. 'E1:F2' (empty before rule set 6)",
+        "RoundResolved.records.intensive",
       ),
       col("groundwater", "number", "Groundwater bar after the round (%)", "RoundResolved.bars"),
       col("food", "number", "Farms bar after the round (%)", "RoundResolved.bars"),
@@ -512,14 +553,7 @@ export const EXPORT_FILES: ExportFileDef[] = [
       col("land", "string", "farm | nature", "map"),
       col("water", "integer", "Water level 0–5", "map"),
       col("lost", "bool01", "1 if the cell is dead (lost for good)", "map"),
-      col("bought", "bool01", "1 if bought by the nature fund", "map"),
-      col(
-        "crop",
-        "string",
-        "Crop the farm advisory advised for the round: wet | dry; empty = the usual crop",
-        "map",
-      ),
-      col("rule", "string", "Standing rule of the cell's province", "map.rules"),
+      col("bought", "bool01", "1 if bought by the nature fund (rule sets before 6; always 0 since)", "map"),
       col("ground", "string", "Layer Ka: peat | clay | sand", "board"),
       col("well_site", "bool01", "Layer Kb: 1 if a well site", "board"),
       col("habitat", "integer", "Layer Kc: habitat value 0–3", "board"),
@@ -539,7 +573,7 @@ export const EXPORT_FILES: ExportFileDef[] = [
       col(
         "stages",
         "json",
-        "{ practice?, setup1, setup2 }: the board key each stage used",
+        "{ practice?, setup1, practice2?, setup2 }: the board key each stage used",
         "StageStarted.board / config.game",
       ),
     ],

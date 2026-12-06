@@ -4,7 +4,7 @@ import type { DeepReadonly } from "../state";
 import { PROVINCES } from "./geometry";
 import { LAND_USES, LEVELS } from "./model";
 import { LET_IN } from "./numbers";
-import { CROPS, GROUND_TYPES, PROVINCE_RULES, roleOfUse, type Use, YIELD_LEVELS } from "./roles";
+import { GROUND_TYPES, PROVINCE_RULES, roleOfUse, type Use, YIELD_LEVELS } from "./roles";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * SKINS — every name a player sees (requirements T1–T5).
@@ -42,7 +42,7 @@ export const SkinSchema = z
             p,
             z.object({
               name: Name.describe("Name of the seat's role, e.g. 'Water board'"),
-              action: Name.describe("What one use is called, e.g. 'Set a province rule'"),
+              action: Name.describe("What one use is called, e.g. 'Drain, wet or shelter a province'"),
               description: Text.describe("One or two sentences on what one use does"),
             }),
           ]),
@@ -63,8 +63,7 @@ export const SkinSchema = z
     land: names(LAND_USES, "Names of the land uses"),
     levels: names(LEVELS.map(String) as ["0", "1", "2", "3", "4", "5"], "Names of the water levels 0–5"),
     provinces: names(PROVINCES, "Names of the provinces"),
-    rules: names(PROVINCE_RULES, "Names of the water board's rules"),
-    crops: names(CROPS, "Names of the farm advisory's crops"),
+    rules: names(PROVINCE_RULES, "Names of the water board's rules (Drain, Wet, Shelter)"),
     ground: names(GROUND_TYPES, "Names of the ground types"),
     yield: names(YIELD_LEVELS, "Names of the crop yields 1–3 (the farm advisory's layer)"),
     bars: names(
@@ -75,13 +74,13 @@ export const SkinSchema = z
       .object({
         well: Name,
         wellSite: Name,
-        buy: Name,
-        parcel: Name,
+        protect: Name.describe("The nature fund's use, as a verb: 'protect'"),
+        intensive: Name.describe("The farm advisory's use, as a verb: 'farm intensely'"),
         block: Name,
         water: Name,
         points: Name,
         lost: Name,
-        bought: Name,
+        untended: Name.describe("A province no use reaches this round, which dries out: 'untended'"),
         wetter: Name,
         drier: Name,
         collapse: Name,
@@ -95,7 +94,7 @@ export const SkinSchema = z
   .describe("Every name a player sees (no numbers, no rules)");
 export type Skin = z.infer<typeof SkinSchema>;
 
-/** One use in the skin's words: "Drain North-west", "Well at C3", "Buy C3 + C4", "Wet crop in block A1:B2". */
+/** One use in the skin's words: "Drain North-west", "Well at C3", "Protect block A1:B2", "Farm intensely block A1:B2". */
 export function describeUse(skin: Skin, use: DeepReadonly<Use>): string {
   return roleOfUse(use).describe(skin, use);
 }
@@ -130,10 +129,10 @@ export const EXAMPLE_SKIN: Skin = {
   description: "",
   mapIcons: "themed",
   powers: {
-    Pa: { name: "Water board", action: "Set a province rule", description: "…" },
+    Pa: { name: "Water board", action: "Drain, wet or shelter a province", description: "…" },
     Pb: { name: "Water company", action: "Drill a well", description: "…" },
-    Pc: { name: "Nature fund", action: "Buy a parcel", description: "…" },
-    Pd: { name: "Farm advisory", action: "Advise a crop", description: "…" },
+    Pc: { name: "Nature fund", action: "Protect a block", description: "…" },
+    Pd: { name: "Farm advisory", action: "Farm a block intensely", description: "…" },
   },
   layers: {
     Ka: { name: "Ground types", description: "…" },
@@ -144,21 +143,20 @@ export const EXAMPLE_SKIN: Skin = {
   land: { farm: "Farm", nature: "Nature" },
   levels: { "0": "Dried out", "1": "Parched", "2": "Dry", "3": "Moist", "4": "Wet", "5": "Flooded" },
   provinces: { NW: "North-west", NE: "North-east", SW: "South-west", SE: "South-east" },
-  rules: { drain: "Drain", hold: "Hold", letin: "Let in" },
-  crops: { wet: "Wet crop", dry: "Dry crop" },
+  rules: { drain: "Drain", wet: "Wet", shelter: "Shelter" },
   ground: { peat: "Peat", clay: "Clay", sand: "Sand" },
   yield: { "1": "Low yield", "2": "Medium yield", "3": "High yield" },
   bars: { groundwater: "Groundwater", food: "Farms", nature: "Nature", health: "System health" },
   terms: {
     well: "well",
     wellSite: "well site",
-    buy: "buy",
-    parcel: "parcel",
+    protect: "protect",
+    intensive: "farm intensely",
     block: "block",
     water: "water",
     points: "points",
     lost: "lost",
-    bought: "bought",
+    untended: "untended",
     wetter: "wetter",
     drier: "drier",
     collapse: "collapse line",

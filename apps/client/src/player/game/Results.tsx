@@ -1,27 +1,41 @@
-import type { PlayerView, RoundSummary, StageResultView } from "@wkwa/shared";
-import { pct, powerName, skinOr, stageName, textOfUse } from "../../map/names";
-import { GridTable } from "../../ui";
+import {
+  LET_IN,
+  type PlayerView,
+  PROVINCES,
+  type RoundSummary,
+  type StageResultView,
+  tendedProvinces,
+} from "@wkwa/shared";
+import type { CSSProperties } from "react";
+import { pct, powerName, provinceName, skinOr, stageName, textOfUse } from "../../map/names";
+import { GridTable, Icon, kColour, LabelTag } from "../../ui";
 import { RoleBadge } from "./parts";
 
 /** What comes next, in words ("round 3", "Setup 2" …). */
 export function nextText(view: PlayerView, summary: RoundSummary): string | null {
-  const sk = skinOr(view.skin);
   if (view.stageResult === null) return `round ${summary.stageRound + 1}`;
-  if (view.stage?.stage === "practice") return sk.stages.setup1;
-  if (view.stage?.stage === "setup1") return sk.stages.setup2;
-  return null;
+  const next = view.stage?.next ?? null;
+  return next ? stageName(view.skin, next) : null;
 }
 
 /**
  * Between rounds, on the results card that comes down over the board (the board shows each cell's
  * change): the end of the part when it is over, health before → after, the player's points and
- * every use of the round.
+ * every use of the round. The uses the player's knowledge served (AR-73: a separated adviser's
+ * advice) stand out: the power's colour, a bigger badge, the knowledge mark and what they earned
+ * in strong ink.
  */
 export function RoundResults({ view, summary }: { view: PlayerView; summary: RoundSummary }) {
   const skin = view.skin;
   const sk = skinOr(skin);
-  const line = view.health?.collapseLine ?? 50;
+  const line = view.health?.collapseLine ?? LET_IN.collapseLine;
   const up = summary.after.health - summary.before.health;
+  // the provinces no use reached, which dried out (every use of the round is in the summary)
+  const tended = tendedProvinces(
+    view.map.board,
+    summary.uses.map((u) => u.use),
+  );
+  const dried = PROVINCES.filter((p) => !tended.has(p));
   return (
     <div className="col gap-3" data-testid="results-card">
       {view.stageResult && <StageResultBlock view={view} result={view.stageResult} />}
@@ -34,8 +48,22 @@ export function RoundResults({ view, summary }: { view: PlayerView; summary: Rou
           {up > 0 ? `▲ ${pct(up)}` : up < 0 ? `▼ ${pct(-up)}` : "no change"}
         </span>
       </p>
+      {dried.length > 0 && (
+        <p
+          className="m-0 gm-dried"
+          data-tip="No use reached these provinces this round: every cell in them lost 1"
+          data-testid="dried"
+        >
+          <Icon name="drying" size={20} />
+          <span className="muted">{sk.terms.untended} −1:</span>{" "}
+          {dried.map((p) => provinceName(skin, p)).join(", ")}
+        </p>
+      )}
       {summary.myPoints !== null && (
-        <p className="m-0">
+        <p
+          className="m-0"
+          data-tip="You are paid for what your own uses did: the others' uses change the map and health, never your points"
+        >
           Your points this round <strong>+{pct(summary.myPoints)}</strong>
           {view.me.score && <span className="muted"> · score {pct(view.me.score.total)}</span>}
         </p>
@@ -44,16 +72,31 @@ export function RoundResults({ view, summary }: { view: PlayerView; summary: Rou
         <span className="label">Every use this round</span>
         {summary.uses.length === 0 && <span className="faint small">Nobody used their power.</span>}
         {summary.uses.map((u) => (
-          <div key={`${u.power}-${u.slot}-${u.regionId}`} className="gm-line small">
-            <RoleBadge power={u.power} skin={skin} size="sm" />
+          <div
+            key={`${u.power}-${u.slot}-${u.regionId}`}
+            className={`gm-line small gm-use${u.advised ? " advised" : ""}`}
+            style={u.advised ? ({ "--k": kColour(u.power) } as CSSProperties) : undefined}
+            data-testid={u.advised ? "advised-use" : undefined}
+          >
+            <RoleBadge power={u.power} skin={skin} size={u.advised ? "md" : "sm"} />
             <span className="grow">
               <span className="muted">
                 {powerName(skin, u.power)}
                 {u.mine ? " (you)" : ""}:
               </span>{" "}
               {textOfUse(skin, u.use)}
-              {u.effect && <span className="muted"> · {u.effect}</span>}
+              {u.effect && <span className={u.advised ? "strong" : "muted"}> · {u.effect}</span>}
             </span>
+            {u.advised && view.me.layer && (
+              <span className="gm-served">
+                <Icon name="knowledge" size={16} />
+                <LabelTag
+                  label={view.me.layer}
+                  tip={`Your knowledge served this: the ${powerName(skin, u.power)}'s use and what it earned.`}
+                  filled
+                />
+              </span>
+            )}
           </div>
         ))}
       </div>
@@ -73,9 +116,11 @@ export function StageResultBlock({ view, result }: { view: PlayerView; result: S
     <div className={`callout${result.collapsed ? " danger" : " live"}`} data-testid="stage-result">
       <p className="strong">
         {stageName(skin, result.stage)} is over:{" "}
-        {result.collapsed
-          ? `${sk.bars.health} ${pct(result.health)} % is below the ${sk.terms.collapse} (${result.collapseLine} %): everyone loses this part`
-          : `${sk.bars.health} ${pct(result.health)} % stayed above the ${sk.terms.collapse} (${result.collapseLine} %)`}
+        {!result.checked
+          ? `${sk.bars.health} ${pct(result.health)} %. This part only practised: nothing is lost`
+          : result.collapsed
+            ? `${sk.bars.health} ${pct(result.health)} % is below the ${sk.terms.collapse} (${result.collapseLine} %): everyone loses this part`
+            : `${sk.bars.health} ${pct(result.health)} % stayed above the ${sk.terms.collapse} (${result.collapseLine} %)`}
       </p>
       <GridTable head={["Role", "Seat", "Score"]}>
         {seats.map((s) => (

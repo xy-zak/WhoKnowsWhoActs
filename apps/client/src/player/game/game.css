@@ -2,14 +2,22 @@
  * The play screen (player/Game.tsx): a board game on the page, in the same look
  * as every other screen (docs/UI-RULES.md § 20). Where a thing sits says what
  * it is: what everyone shares along the top, the action pool at the left of
- * the board, the player's own hand along the bottom. Round the board only tabs
- * show; their cards pull up over the board.
+ * the board, the proposals in a feed at its right, the player's own hand along
+ * the bottom. Round the board only tabs show; their cards pull up over the
+ * board. The pool, the feed and the hand have fixed sizes, so the board keeps
+ * its size and place whatever the player points at, plans or proposes.
  * Built from the shared components and recipes (ui/theme.css); only the
  * layout and the few game pieces are here.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
 .gm {
+  /* fixed sizes round the board: nothing the player does changes them (docs/UI-RULES.md § 20.1) */
+  --pool-w: 4.75rem;
+  --feed-w: 17.5rem;
+  --hand-h: 4.5rem;
   display: grid;
+  /* one column the window's width: a long line in the hand or the bar is cut short, never widens it */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
 }
@@ -32,6 +40,61 @@
 .gm-stage {
   font-size: var(--fs-title);
   letter-spacing: var(--ls-title);
+  white-space: nowrap;
+}
+/* the round's parts (A Propose → B Act → Results); when Part B starts, a calm wash over the bar
+   fades out once and the new step rises in (§ 14) */
+.gm-steps {
+  display: inline-flex;
+}
+.gm-steps.moved {
+  animation: fade-in var(--t-fade) var(--ease) both;
+}
+.gm-top-wash {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--done-fill);
+  pointer-events: none;
+  animation: gm-wash 1.6s var(--ease) both;
+}
+@keyframes gm-wash {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+/* the rounds of the part: a dot each (filled up to the current one), the weather icon on the rounds
+   with weather; a grey ? beside it for those who do not see the forecast, → a badge for its holder
+   who must pass it on */
+.gm-rounds {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+.gm-round {
+  display: inline-flex;
+  align-items: center;
+}
+.gm-round.off .icon {
+  color: var(--faint);
+}
+.gm-round[data-weather] {
+  margin-right: 0.18rem;
+}
+.gm-round-q {
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-strong);
+  color: var(--muted);
+}
+.gm-pass {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  margin-left: var(--s1);
+  color: var(--muted);
 }
 .gm-timer {
   display: inline-flex;
@@ -61,13 +124,13 @@
   filter: grayscale(1);
 }
 
-/* ── the middle of the table: the action pool at the left, the board taking the rest ── */
+/* ── the middle of the table: the action pool at the left, the feed at the right, both of a fixed
+   width, and the board taking the rest ── */
 .gm-main {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: var(--pool-w) minmax(0, 1fr) var(--feed-w);
   gap: 0 var(--s3);
   min-height: 0;
-  padding: 0 var(--gutter) 0 0;
 }
 .gm-board {
   display: flex;
@@ -109,9 +172,16 @@
   flex-direction: column;
   gap: var(--s1);
 }
-.gm-choices + .gm-choices {
+.gm-choices + .gm-choices,
+.gm-piece + .gm-choices {
   padding-top: var(--s3);
   border-top: 1px solid var(--frame);
+}
+/* the piece in hand: the badge of the power a click uses (hollow in Part A: a proposal); it comes in
+   anew when the part changes */
+.gm-piece {
+  display: flex;
+  animation: pop-in var(--t-fade) var(--ease) both;
 }
 /* a choice's card only says what it does: the pointer passes through it to the board */
 .gm-choices .gm-card {
@@ -128,10 +198,10 @@
   position: relative;
   z-index: 3;
   display: flex;
-  flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   gap: var(--s3) var(--s5);
-  min-height: 4.5rem;
+  height: var(--hand-h);
   padding: var(--s2) var(--gutter);
   background: var(--sunken);
   border-top: 1px solid var(--frame);
@@ -141,27 +211,32 @@
   align-items: center;
   gap: var(--s2);
 }
-/* what a click does (or why it can't), and the cell under the pointer in words */
+/* what a click does (or why it can't), and the cell under the pointer in words: one line each, cut
+   short with its full text in its tip, so the hand never grows and the board never moves */
 .gm-say {
   display: flex;
   flex: 1;
-  min-width: 14rem;
+  min-width: 0;
   font-size: var(--fs-small);
 }
 .gm-hint {
   flex-direction: column;
 }
+.gm-hint-line {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+.gm-hint-text,
+.gm-readout {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .gm-readout {
   min-height: 1.4em;
-}
-/* a proposal waiting to be confirmed: a ruled note with its two buttons */
-.gm-say.pending {
-  align-items: center;
-  gap: var(--s3);
-  padding: var(--s2) var(--s3);
-  background: var(--panel);
-  border-left: 2px solid var(--text);
-  animation: fade-in var(--t-fade) var(--ease) both;
 }
 .gm-uses {
   display: flex;
@@ -253,6 +328,8 @@
   opacity: 0;
   visibility: hidden;
   transform: translate(var(--pull-x), var(--pull-y));
+  /* set by PullCard so the card stays inside the window (Card.tsx, useKeepInWindow) */
+  translate: var(--fit-x, 0) 0;
   transition:
     opacity var(--t-fade) var(--ease),
     transform var(--t-fade) var(--ease),
@@ -295,11 +372,6 @@
 }
 .gm-card p {
   margin: 0;
-}
-/* the proposals sit at the foot of the pool: their card rises from there */
-.gm-pull.from-left.gm-proposals > .gm-card {
-  top: auto;
-  bottom: 0;
 }
 .gm-results > .gm-card {
   width: min(30rem, calc(100vw - 2 * var(--gutter)));
@@ -344,21 +416,138 @@
   border-color: var(--frame);
 }
 
-/* ── lines of the sides: a badge, a few words, an action; a proposal points out its cells ── */
+/* ── lines of the sides: a badge, a few words, an action ── */
 .gm-line {
   display: flex;
   align-items: center;
   gap: var(--s2);
   min-width: 0;
 }
-.gm-line[data-testid="proposal"] {
-  padding: 0.125rem var(--s1);
-  margin: 0 calc(-1 * var(--s1));
-  font-size: var(--fs-small);
-  transition: background var(--t-color);
-}
-.gm-line[data-testid="proposal"]:hover {
+
+/* ── the feed, right of the board: the proposals on the table, always open, of a fixed width ── */
+.gm-feed {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--s3) var(--gutter) var(--s3) var(--s3);
   background: var(--sunken);
+  border-left: 1px solid var(--frame);
+}
+.gm-feed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: 1.75rem;
+  color: var(--muted);
+}
+/* an aligned round has no proposals: the column stays, quiet */
+.gm-feed.quiet .gm-feed-head {
+  color: var(--faint);
+}
+/* Part A: every seat's badge, filled once it has proposed, hollow until then */
+.gm-proposers {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.gm-proposer.me {
+  padding-bottom: 0.125rem;
+  border-bottom: var(--stroke) solid var(--text);
+}
+.gm-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* one proposal: proposer → the power it is for, its piece and where it acts (and its value) */
+.gm-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+  padding: var(--s1) var(--s2);
+  font-size: var(--fs-small);
+  background: var(--panel);
+  border: 1px solid var(--frame);
+  transition: border-color var(--t-color);
+}
+.gm-entry:hover,
+.gm-entry:focus-within {
+  border-color: var(--text);
+}
+.gm-entry-says {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--s1);
+  min-width: 0;
+  outline-offset: 0.125rem;
+}
+.gm-entry-to {
+  color: var(--muted);
+}
+.gm-entry-use {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  min-width: 0;
+  margin-left: var(--s1);
+}
+.gm-entry-at {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* its action (Plan this) on a line of its own, at the right */
+.gm-entry > .btn {
+  margin-left: auto;
+}
+.gm-entry.for-me .gm-entry-says {
+  flex-basis: 100%;
+}
+/* the proposal for the player: pinned at the top, in their colour */
+.gm-entry.for-me {
+  background: color-mix(in srgb, var(--k) 12%, var(--panel));
+  border: var(--stroke) solid var(--k);
+}
+/* one that just arrived comes in once, from a stronger tint of the player's colour */
+.gm-entry.fresh {
+  animation: gm-arrive 0.9s var(--ease) both;
+}
+@keyframes gm-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-0.375rem);
+    background: color-mix(in srgb, var(--k) 40%, var(--panel));
+  }
+  30% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── a use on the results card; the ones the player's knowledge served stand out (AR-73) ── */
+.gm-use.advised {
+  padding: var(--s1) var(--s2);
+  margin: 0 calc(-1 * var(--s2));
+  background: color-mix(in srgb, var(--k) 12%, var(--panel));
+  border-left: var(--stroke) solid var(--k);
+}
+.gm-served {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  flex: none;
+  color: var(--k);
 }
 
 /* ── the hand's cards: who you are, what you know ── */
@@ -373,6 +562,41 @@
 }
 .gm-know {
   margin: 0;
+}
+/* how a power scores: a worked example, "what counts → +1" */
+.gm-sum,
+.gm-holder,
+.gm-sum-eq,
+.gm-dried {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.gm-sum {
+  gap: var(--s2);
+  color: var(--muted);
+}
+.gm-sum-pts {
+  font-weight: var(--fw-strong);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.gm-sum .map-sw {
+  width: 1.25em;
+  height: 1.25em;
+}
+/* the seat that holds the layer you need: a knowledge icon on its tab badge */
+.gm-seat {
+  position: relative;
+}
+.gm-seat-know {
+  position: absolute;
+  right: -0.375rem;
+  bottom: -0.375rem;
+  display: grid;
+  place-items: center;
+  background: var(--panel);
+  border-radius: 50%;
 }
 .gm-notice {
   display: flex;
@@ -454,7 +678,17 @@
   }
   .gm-main {
     grid-template-columns: minmax(0, 1fr);
-    padding: 0;
+  }
+  .gm-hand {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: var(--hand-h);
+  }
+  .gm-feed {
+    overflow: visible;
+    padding: var(--s3) var(--gutter);
+    border-left: 0;
+    border-top: 1px solid var(--frame);
   }
   .gm-pool {
     flex-direction: row;
@@ -484,4 +718,26 @@
   .gm-top {
     flex-wrap: wrap;
   }
+}
+
+/* what a use is worth to you (AR-75): the score icon and its points; ringed while only under the pointer */
+.gm-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: 0 var(--s2);
+  border: var(--stroke) solid var(--text);
+  font-weight: var(--fw-strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text);
+  animation: map-pop var(--t-fade) var(--ease) both;
+}
+.gm-value.preview {
+  border-color: var(--frame);
+  color: var(--muted);
+}
+.gm-value.neg {
+  color: var(--danger);
+  border-color: var(--danger);
 }

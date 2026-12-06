@@ -243,7 +243,7 @@ export function StagesMatrix({ st, powers }: { st: ReadonlyGameState; powers: Re
             <th key={p.stage}>
               {stageName(skin, p.stage)}{" "}
               <span className="muted small">
-                {p.condition === "practice" ? "aligned" : p.condition}
+                {p.condition}
                 {p.pairing.mode === "dissociated" ? ` · D${p.pairing.id}` : ""}
               </span>
             </th>

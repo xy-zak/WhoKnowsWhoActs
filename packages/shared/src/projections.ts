@@ -3,15 +3,15 @@ import type { OnboardingContent, RoundSpec, StudyConfig } from "./config";
 import { roundCountOf } from "./config";
 import type { GameBoard } from "./game/boardFile";
 import { startMap } from "./game/boardFile";
-import type { Province } from "./game/geometry";
 import type { Bars, CellState, MapState } from "./game/model";
 import { barsOf, effectOf, healthOf } from "./game/resolve";
-import { type LayerView, layerView, type ProvinceRule, type Use } from "./game/roles";
+import { type LayerView, layerView, type Use } from "./game/roles";
 import {
   healthNow,
   planOf,
   proposalPowerOf,
   rulesFor,
+  seatHoldingLayerFor,
   seatWithPower,
   stageTotals,
   usesPerRound,
@@ -27,7 +27,7 @@ import {
   recordingVerdict,
 } from "./recordingVerdict";
 import { quotaLimit, quotaUsed } from "./rules/roundRules";
-import { type StageId, stageRound } from "./stages";
+import { type StageId, stagePlan, stageRound } from "./stages";
 import {
   type CalibrationStatus,
   type ConsentStatus,
@@ -38,6 +38,7 @@ import {
   type DeepReadonly,
   type GameState,
   hasEnded,
+  hasLiveProposal,
   isMicCheckHeld,
   lastResolution,
   type MicCheckStatus,
@@ -46,6 +47,7 @@ import {
   type Phase,
   type ReadonlyGameState,
   type ReadonlySeatState,
+  type RoundPart,
   seatList,
   visibleProposals,
 } from "./state";
@@ -55,7 +57,7 @@ import {
  *
  * Information asymmetry is enforced HERE, on the server: a player's
  * projection contains the public map (land, water, lost and bought cells,
- * province rules, the round's weather) and only their OWN knowledge layer.
+ * the round's weather, for the seat that holds the forecast) and only their OWN knowledge layer.
  * The other three layers never leave the server towards that player, and
  * neither do the other seats' plans or private scores (revealed only when
  * the stage ends) or anything that would give a layer away (whether a well
@@ -108,8 +110,16 @@ export interface RoundSummary {
     use: Use;
     regionId: string;
     mine: boolean;
-    /** What the use did, for the player's OWN uses only (it could give another seat's layer away). */
+    /**
+     * What the use did, for the player's OWN uses and the uses of the power their layer fits (AR-73).
+     * Another power's effect could give away a layer the player does not hold, so it stays null.
+     */
     effect: string | null;
+    /**
+     * The use is of the power the player's layer fits and is not their own: their knowledge served
+     * it (a separated adviser's advice). Always false in aligned, where that power is their own.
+     */
+    advised: boolean;
   }>;
   /** Cells whose state changed over the round: before and after (the net change, not the steps). */
   cells: Array<{ cell: string; from: CellState; to: CellState }>;
@@ -122,6 +132,8 @@ export interface RoundSummary {
 /** The end of a stage: the collapse check and every private score, revealed to all. */
 export interface StageResultView {
   stage: StageId;
+  /** The collapse line was checked: true for a setup, false for a practice (scores only). */
+  checked: boolean;
   collapsed: boolean;
   health: number;
   collapseLine: number;
@@ -139,10 +151,16 @@ export interface PlayerView {
   round: number;
   roundCount: number;
   roundSpec: RoundSpec | null;
+  /**
+   * The part of the active round: "propose" (Part A: every seat proposes one use of the power its
+   * layer fits; no plans, no lock-in) or "act" (Part B: plan your own use and lock in; proposals
+   * closed). null outside an active round. Aligned rounds open in "act".
+   */
+  roundPart: RoundPart | null;
   roundStartedTs: number | null;
   roundPausedMs: number;
   /** The part of the session being played: its name only (never its condition), round within it, its rounds. */
-  stage: { stage: StageId; round: number; rounds: number } | null;
+  stage: { stage: StageId; round: number; rounds: number; next: StageId | null } | null;
   me: {
     seat: number;
     terminal: number | null;
@@ -154,11 +172,18 @@ export interface PlayerView {
     layer: KLabel | null;
     /** The power this player's layer fits (proposals are uses of it) and the seat holding it. */
     proposesFor: { power: PLabel; seat: number | null } | null;
+    /**
+     * The seat holding the layer that fits this player's own power (themselves when aligned; null
+     * seat: nobody now). The field is null when the session does not say (`showLayerHolder` off).
+     */
+    layerHolder: { seat: number | null } | null;
     consent: ConsentStatus;
     nextStep: OnboardingStep | null;
     withdrawn: boolean;
     /** propose: proposals made / allowed; decide: uses locked in / uses per round. */
     quota: Record<ActionKind, QuotaStatus>;
+    /** This seat has a live (non-revoked) proposal this round. */
+    proposed: boolean;
     /** This round's planned uses, one per slot (null = empty). */
     plan: Array<Use | null>;
     lockedIn: boolean;
@@ -179,14 +204,21 @@ export interface PlayerView {
     k: KLabel | null;
     p: PLabel | null;
     lockedIn: boolean;
+    /** That seat has a live (non-revoked) proposal this round (shown even when actors are hidden). */
+    proposed: boolean;
     progress: Record<ActionKind, QuotaStatus> | null;
   }>;
   map: {
     board: Board;
     /** The public map (null before the first stage). */
     cells: Record<string, CellState> | null;
-    rules: Record<Province, ProvinceRule> | null;
-    /** The weather forecast in this round: it acts once the uses have, opening the next round (empty in a stage's last round). */
+    /**
+     * The weather forecast in this round: it acts once the uses have, opening the next round. It is
+     * KNOWLEDGE held with the ground-types layer: only the seat holding layer Ka sees it (aligned: the
+     * water board itself; separated: the seat that must warn the board). Everyone else gets null, as
+     * does the Ka holder in a round without weather (a setup's rounds 2 and 4 have it, nothing else).
+     * What the weather did is public afterwards, in the round summary.
+     */
     weather: Weather | null;
     /** This player's OWN knowledge layer of the current board. */
     layer: LayerView | null;
@@ -347,6 +379,7 @@ export function roundSummaryFor(state: ReadonlyGameState, seatNo: number | null)
     )
       cells.push({ cell: id, from: { ...from }, to: { ...to } });
   }
+  const advisedPower = seatNo === null ? null : proposalPowerOf(state, seatNo);
   const uses = state.actions
     .filter((a) => a.kind === "decide" && a.round === res.round && !a.revoked)
     .map((a) => {
@@ -358,7 +391,9 @@ export function roundSummaryFor(state: ReadonlyGameState, seatNo: number | null)
         use: a.use as Use,
         regionId: a.regionId,
         mine,
-        effect: mine || seatNo === null ? effectOf(res, a) : null,
+        // an effect only ever shows the layer that fits its own power: the player's own, or the one they hold
+        effect: mine || seatNo === null || a.power === advisedPower ? effectOf(res, a) : null,
+        advised: !mine && seatNo !== null && a.power === advisedPower,
       };
     });
   return {
@@ -379,11 +414,24 @@ export function stageResultFor(state: ReadonlyGameState): StageResultView | null
   if (!st?.result) return null;
   return {
     stage: st.stage,
+    checked: st.result.checked,
     collapsed: st.result.collapsed,
     health: st.result.health,
     collapseLine: st.result.collapseLine,
     totals: { ...st.result.totals },
   };
+}
+
+/** The knowledge layer that carries the weather forecast: the ground types (Ka), which fit the water board. */
+export const FORECAST_LAYER: KLabel = "Ka";
+
+const isEmptyWeather = (w: DeepReadonly<Weather>) => w.wetter.length === 0 && w.drier.length === 0;
+
+/** The stage after `stage` in this session's plan (null after the last). */
+function nextStageOf(state: ReadonlyGameState, stage: StageId): StageId | null {
+  const plan = stagePlan(state.config);
+  const i = plan.findIndex((p) => p.stage === stage);
+  return i >= 0 ? (plan[i + 1]?.stage ?? null) : null;
 }
 
 export function playerView(
@@ -416,6 +464,7 @@ export function playerView(
     round: state.round,
     roundCount: roundCountOf(state.config),
     roundSpec: state.roundSpec,
+    roundPart: state.roundPart,
     roundStartedTs: state.roundStartedTs,
     roundPausedMs: state.roundPausedMs,
     stage: st
@@ -423,6 +472,7 @@ export function playerView(
           stage: st.stage,
           round: Math.max(0, stageRound(st, Math.min(state.round, st.lastRound))),
           rounds: st.lastRound - st.firstRound + 1,
+          next: nextStageOf(state, st.stage),
         }
       : null,
     me: {
@@ -433,10 +483,12 @@ export function playerView(
       power: seat.p,
       layer: seat.k,
       proposesFor: proposesPower ? { power: proposesPower, seat: seatWithPower(state, proposesPower) } : null,
+      layerHolder: vis.showLayerHolder && seat.p ? { seat: seatHoldingLayerFor(state, seat.p) } : null,
       consent: seat.consent,
       nextStep,
       withdrawn: seat.withdrawn,
       quota: quotaFor(state, seat.seat),
+      proposed: hasLiveProposal(state, seatNo),
       plan: planOf(state, seatNo),
       lockedIn: seat.lockedIn,
       score: totals ? { total: totals[seatNo] ?? 0, lastRound: last?.seatPoints[seatNo] ?? null } : null,
@@ -454,18 +506,16 @@ export function playerView(
         k: vis.showOtherLabelsToPlayers ? s.k : null,
         p: vis.showOtherLabelsToPlayers ? s.p : null,
         lockedIn: s.lockedIn,
+        proposed: hasLiveProposal(state, s.seat),
         progress: vis.showOthersProgress && inGame ? quotaFor(state, s.seat) : null,
       })),
     map: {
       board: state.board ?? { cols: 0, rows: 0 },
       cells: state.map ? structuredClone(plainMap(state.map).cells) : null,
-      rules: state.map
-        ? (Object.fromEntries(Object.entries(state.map.rules).map(([p, r]) => [p, r.rule])) as Record<
-            Province,
-            ProvinceRule
-          >)
-        : null,
-      weather: state.weather ? { wetter: [...state.weather.wetter], drier: [...state.weather.drier] } : null,
+      weather:
+        seat.k === FORECAST_LAYER && state.weather && !isEmptyWeather(state.weather)
+          ? { wetter: [...state.weather.wetter], drier: [...state.weather.drier] }
+          : null,
       layer: board && seat.k ? layerView(board, seat.k, rules.numbers) : null,
     },
     health: now_ ? { ...now_, collapseLine: rules.numbers.collapseLine } : null,

@@ -259,6 +259,14 @@ export const SeatUnlock = z.object({
   seat: SeatSchema,
   reason: z.string().max(200).default(""),
 });
+/** Move the active round from Part A (propose) to Part B (act) now, e.g. for a stalled seat in a pilot. */
+export const RoundAct = z.object({
+  reason: z
+    .string()
+    .max(200)
+    .default("")
+    .describe("Facilitator's reason (free text, no personal data), logged in RoundPartChanged.note"),
+});
 export const BroadcastMsg = z.object({ text: z.string().min(1).max(300) });
 export const NoteMsg = z.object({ text: z.string().min(1).max(500) });
 export const WithdrawMsg = z.object({ seat: SeatSchema });
@@ -322,6 +330,7 @@ export const FACILITATOR_SCHEMAS = {
   "recording:resume": Empty,
   "round:start": Empty,
   "round:end": Empty,
+  "round:act": RoundAct,
   "game:pause": Empty,
   "game:resume": Empty,
   "action:revoke": ActionRevoke,
@@ -399,10 +408,10 @@ export const MESSAGES: {
       },
       intent: {
         description:
-          "Propose a use of the power the player's layer fits, plan a use of their own power into a slot (or clear it), or lock in their plan for the round. Validated by the rules (game/uses.ts) and the round state.",
+          "Propose a use of the power the player's layer fits (Part A of a round only; a new proposal replaces the seat's earlier one), plan a use of their own power into a slot or clear it, or lock in their plan for the round (Part B only). Validated by the rules (game/uses.ts) and the round state.",
         ack: "{ ok: true, seq } | { ok: false, reason, detail }",
         logged:
-          "ProposalMade; UsePlanned; DecisionMade per planned use + SeatLockedIn (then RoundResolved, RoundCompleted … once every seat has locked in); or IntentRejected",
+          "[ActionRevoked (by = replaced)] + ProposalMade (+ RoundPartChanged once every active seat has proposed); UsePlanned; DecisionMade per planned use + SeatLockedIn (then RoundResolved, RoundCompleted … once every seat has locked in); or IntentRejected",
       },
       telemetry: {
         description: "Batch of UI telemetry items (every 2 s or 20 items).",
@@ -570,10 +579,16 @@ export const MESSAGES: {
       },
       "round:end": {
         description:
-          "End the current round now: every seat that has not locked in is locked in with what it planned, and the round resolves.",
+          "End the current round now (in either part): every seat that has not locked in is locked in with what it planned (in Part A nothing: every use is a pass), and the round resolves.",
         ack: "Ack",
         logged:
           "DecisionMade + SeatLockedIn (by = facilitator) per seat not locked in, RoundResolved, RoundCompleted (reason = facilitator) [+ StageCompleted at the end of a stage, GameCompleted after the last round]",
+      },
+      "round:act": {
+        description:
+          "Move the active round from Part A (propose) to Part B (act) now, without waiting for the seats that have not proposed (e.g. a stalled seat in a pilot). Only while the round is in Part A.",
+        ack: "Ack",
+        logged: "RoundPartChanged (reason = facilitator, note = the facilitator's reason)",
       },
       "game:pause": {
         description: "Pause the active round.",

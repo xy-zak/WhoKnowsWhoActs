@@ -6,28 +6,53 @@ import type { DeepReadonly } from "./state";
 /* ═══════════════════════════════════════════════════════════════════════════
  * STAGES — the parts of one group's session (docs/GAME-RULES.md § 2):
  *
- *   practice  1 round on the practice board, aligned (optional)
- *   setup1    `roundsPerCondition` rounds on one matched board
- *   setup2    `roundsPerCondition` rounds on the other matched board
+ *   practice   1 round on the practice board, in the condition of Setup 1 (optional)
+ *   setup1     `roundsPerCondition` rounds on one matched board
+ *   practice2  1 round on the practice board, in the condition of Setup 2 (optional)
+ *   setup2     `roundsPerCondition` rounds on the other matched board
  *
  * One setup is the ALIGNED condition and the other the SEPARATED condition
- * (config.game.order). Rounds are numbered through the whole session: with
- * the practice on and 3 rounds per condition, round 1 is the practice,
- * rounds 2–4 Setup 1 and rounds 5–7 Setup 2. Each stage starts on a fresh
- * board; scores and the collapse check belong to one stage.
+ * (config.game.order). Every practice is played in the condition of the setup it
+ * precedes (same labels, same pairing), so the players rehearse the arrangement they
+ * are about to play. Rounds are numbered through the whole session: with the practice
+ * on and 6 rounds per condition, round 1 is the first practice, rounds 2–7 Setup 1,
+ * round 8 the second practice and rounds 9–14 Setup 2. Each stage starts on a fresh
+ * board; scores and the collapse check belong to one stage (the collapse check only to
+ * a setup, never to a practice).
+ *
+ * The id "practice" keeps meaning "the practice before Setup 1" (sessions recorded
+ * before the second practice existed have only that one); "practice2" is new.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
-export const STAGES = ["practice", "setup1", "setup2"] as const;
+export const STAGES = ["practice", "setup1", "practice2", "setup2"] as const;
 export type StageId = (typeof STAGES)[number];
-export const StageIdSchema = z.enum(STAGES).describe("Part of the session: 'practice', 'setup1' or 'setup2'");
+export const StageIdSchema = z
+  .enum(STAGES)
+  .describe("Part of the session: 'practice', 'setup1', 'practice2' or 'setup2'");
+
+/** True for a practice stage ('practice' or 'practice2'): it never has a collapse check. */
+export const isPracticeStage = (stage: StageId): boolean => stage === "practice" || stage === "practice2";
 
 export const CONDITIONS = ["practice", "aligned", "separated"] as const;
 export type Condition = (typeof CONDITIONS)[number];
 export const ConditionSchema = z
   .enum(CONDITIONS)
-  .describe("Condition of a stage: 'practice', 'aligned' or 'separated' (never shown to players)");
+  .describe(
+    "Condition of a stage: 'aligned' or 'separated' (never shown to players); a practice has the condition of the setup it precedes ('practice' only in sessions recorded before that rule)",
+  );
 
-/** The boards of a scenario: the practice board and the two matched boards. */
+/**
+ * The rounds of a setup that have weather, counted within the setup: the weather is drawn and
+ * forecast in these rounds and acts at their end, so it hits at the START of the next round
+ * (rounds 3 and 5). Every other round of a setup, and every practice round, has none.
+ */
+export const WEATHER_SETUP_ROUNDS: readonly number[] = [2, 4];
+
+/** True when round `stageRound` of a stage has a weather forecast (setup rounds in WEATHER_SETUP_ROUNDS only). */
+export function hasWeather(stage: StageId, stageRound: number): boolean {
+  return !isPracticeStage(stage) && WEATHER_SETUP_ROUNDS.includes(stageRound);
+}
+
 export const BOARD_KEYS = ["practice", "a", "b"] as const;
 export type BoardKey = (typeof BOARD_KEYS)[number];
 export const BoardKeySchema = z.enum(BOARD_KEYS).describe("Board of the scenario: 'practice', 'a' or 'b'");
@@ -53,34 +78,21 @@ export function stagePlan(config: DeepReadonly<Pick<SessionConfig, "game">>): St
   const [b1, b2] = g.boardOrder === "a-b" ? (["a", "b"] as const) : (["b", "a"] as const);
   const out: StagePlan[] = [];
   let round = 1;
-  if (g.practice) {
+  const add = (stage: StageId, condition: Condition, board: BoardKey, rounds: number) => {
     out.push({
-      stage: "practice",
-      condition: "practice",
-      board: "practice",
-      pairing: aligned,
-      firstRound: 1,
-      lastRound: 1,
+      stage,
+      condition,
+      board,
+      pairing: condition === "aligned" ? aligned : separated,
+      firstRound: round,
+      lastRound: round + rounds - 1,
     });
-    round = 2;
-  }
-  out.push({
-    stage: "setup1",
-    condition: c1,
-    board: b1,
-    pairing: c1 === "aligned" ? aligned : separated,
-    firstRound: round,
-    lastRound: round + n - 1,
-  });
-  round += n;
-  out.push({
-    stage: "setup2",
-    condition: c2,
-    board: b2,
-    pairing: c2 === "aligned" ? aligned : separated,
-    firstRound: round,
-    lastRound: round + n - 1,
-  });
+    round += rounds;
+  };
+  if (g.practice) add("practice", c1, "practice", 1);
+  add("setup1", c1, b1, n);
+  if (g.practice) add("practice2", c2, "practice", 1);
+  add("setup2", c2, b2, n);
   return out;
 }
 

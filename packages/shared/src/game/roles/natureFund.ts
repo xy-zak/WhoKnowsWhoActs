@@ -1,136 +1,115 @@
 import { z } from "zod";
 import { SeatSchema } from "../../labels";
-import {
-  areSideBySide,
-  CellIdSchema,
-  cellAt,
-  cellsOf,
-  compareCells,
-  onBoard,
-  parseCell,
-  sideNeighbours,
-} from "../geometry";
+import { BlockIdSchema, blockOf, blocksOf, CellIdSchema, cellsOfBlock, onBoard } from "../geometry";
 import { Rows, readGrid } from "../grid";
 import { defineRole } from "./role";
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * Pc · NATURE FUND — buys land for good                    ↔  Kc · HABITAT VALUE
+ * Pc · NATURE FUND — protects a 2 × 2 block, this round    ↔  Kc · HABITAT VALUE
  *
- * Power: buy a parcel, two side-by-side cells not bought before. It cannot be
- * undone: a bought farm turns into nature, and from then on drain rules and
- * well spill-over no longer lower the cell. Its two parcels in a round cannot
- * share a cell.
+ * Power (rule set 6): protect a 2 × 2 block (the nine blocks A1:B2 … E5:F6).
+ * In the round it is used, and no other: +1 water on its 4 cells, and no
+ * player's use may lower those cells (the water board's Drain, a well pumping
+ * them, the farm advisory's intensive farming). The drying of untended land
+ * and the weather are nobody's use and still act. Farming the same block
+ * intensely blocks the +1 in turn, so the two cancel out there. Nothing is
+ * bought and no land changes use. Its uses in a round must be for different
+ * blocks.
  * Layer: a habitat value of 0–3 for every cell.
- * Points: the habitat value of every bought cell that is nature and alive.
+ * Points: the habitat value of the block's nature cells that are alive and at
+ * a good nature level (3–5) once the uses have acted.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
-export const PARCEL_SHAPES = ["across", "down"] as const;
-export type ParcelShape = (typeof PARCEL_SHAPES)[number];
-
-export const ParcelUseSchema = z.object({
-  power: z.literal("parcel").describe("Nature fund"),
-  cells: z.tuple([CellIdSchema, CellIdSchema]).describe("The two side-by-side cells bought"),
-});
-export type ParcelUse = z.infer<typeof ParcelUseSchema>;
-
-const PurchaseSchema = z.object({
-  seat: SeatSchema,
-  seq: z.number().int(),
-  cells: z.array(CellIdSchema),
-  converted: z.array(CellIdSchema).describe("Bought farms that turned into nature"),
-});
-
-const normalise = (u: { readonly cells: readonly string[] }): ParcelUse => {
-  const [a, b] = [...u.cells].sort(compareCells) as [string, string];
-  return { power: "parcel", cells: [a, b] };
+export const NATURE_FUND_NUMBERS = {
+  /** Change per cell of a protected block, the round it is protected. */
+  protect: 1,
 };
 
-export type Purchase = z.infer<typeof PurchaseSchema>;
+export const ProtectUseSchema = z.object({
+  power: z.literal("protect").describe("Nature fund"),
+  block: BlockIdSchema,
+});
+export type ProtectUse = z.infer<typeof ProtectUseSchema>;
 
-export const natureFund = defineRole<ParcelUse, Purchase, "habitat", { habitat: Record<string, number> }>({
+const ProtectRecordSchema = z.object({
+  seat: SeatSchema,
+  seq: z.number().int(),
+  block: BlockIdSchema,
+  raised: z.array(CellIdSchema).describe("The block's cells the +1 raised (not intensely farmed, not at 5)"),
+  good: z
+    .array(CellIdSchema)
+    .describe("The block's live nature cells at a good level once the uses had acted"),
+  points: z.number().describe("Their habitat value: the fund's points for this use"),
+});
+
+export type ProtectRecord = z.infer<typeof ProtectRecordSchema>;
+
+/** The cells of a block that are on the board. */
+const blockCells = (size: { cols: number; rows: number }, block: string) =>
+  cellsOfBlock(block).filter((c) => onBoard(size, c));
+
+export const natureFund = defineRole<
+  ProtectUse,
+  ProtectRecord,
+  "habitat",
+  { habitat: Record<string, number> }
+>({
   p: "Pc",
   name: "nature fund",
-  power: "parcel",
-  summary: "buys a parcel of two cells for good ↔ habitat value",
-  numbers: {},
+  power: "protect",
+  summary: "protects a 2 × 2 block for the round: +1 water, and no use may lower it ↔ habitat value",
+  numbers: NATURE_FUND_NUMBERS,
 
-  options: [{ key: "parcel", values: PARCEL_SHAPES }],
-  // across: the cell and the one right of it; down: the one below (at the edge, the one before)
-  useAt(size, cell, o) {
-    const c = parseCell(cell);
-    if (!c) return null;
-    const across = o.parcel !== "down";
-    const last = across ? c.col === size.cols - 1 : c.row === size.rows - 1;
-    const a = last ? (across ? cellAt(c.col - 1, c.row) : cellAt(c.col, c.row - 1)) : cell;
-    const ac = parseCell(a)!;
-    const b = across ? cellAt(ac.col + 1, ac.row) : cellAt(ac.col, ac.row + 1);
-    return { power: "parcel", cells: [a, b] };
-  },
-  normalise,
-  target: (u) => {
-    const n = normalise(u);
-    return `${n.cells[0]}+${n.cells[1]}`;
-  },
+  options: [],
+  useAt: (size, cell) => (onBoard(size, cell) ? { power: "protect", block: blockOf(cell) } : null),
+  normalise: (u) => ({ ...u }),
+  target: (u) => u.block,
   option: () => null,
-  reach: (_size, u) => [...u.cells],
-  check(size, map, u, others) {
-    const a = u.cells[0] ?? "";
-    const b = u.cells[1] ?? "";
-    if (!onBoard(size, a) || !onBoard(size, b)) return "Both cells must be on the map";
-    if (!areSideBySide(a, b)) return "A parcel is two cells side by side";
-    const bought = [a, b].find((c) => map?.cells[c]?.bought);
-    if (bought) return `Cell ${bought} is already bought`;
-    const dead = [a, b].find((c) => map?.cells[c]?.lost);
-    if (dead) return `Cell ${dead} is dead`;
-    if (others.some((o) => o?.power === "parcel" && o.cells.some((c) => c === a || c === b)))
-      return "Your two parcels cannot share a cell";
+  reach: (size, u) => blockCells(size, u.block),
+  check(size, _map, u, others) {
+    if (!blocksOf(size).includes(u.block)) return "That block is not on the map";
+    if (others.some((o) => o?.power === "protect" && o.block === u.block))
+      return "Each block can be protected only once per round";
     return null;
   },
-  candidates: (size) =>
-    cellsOf(size).flatMap((a) =>
-      sideNeighbours(size, a)
-        .filter((b) => compareCells(a, b) < 0)
-        .map((b) => ({ power: "parcel" as const, cells: [a, b] as [string, string] })),
-    ),
+  candidates: (size) => blocksOf(size).map((block) => ({ power: "protect" as const, block })),
   describe: (skin, u) =>
-    `${skin.terms.buy.charAt(0).toUpperCase()}${skin.terms.buy.slice(1)} ${u.cells[0]} + ${u.cells[1]}`,
+    `${skin.terms.protect.charAt(0).toUpperCase()}${skin.terms.protect.slice(1)} ${skin.terms.block} ${u.block}`,
 
-  step: "parcels",
-  record: PurchaseSchema,
+  step: "blocks",
+  guards: (size, u) => ({ noLower: blockCells(size, u.block) }),
+  record: ProtectRecordSchema,
   resolve(ctx, uses) {
     return uses.map((u) => {
-      const cells: string[] = [];
-      const converted: string[] = [];
-      for (const cell of u.use.cells) {
-        const c = ctx.map.cells[cell];
-        if (!c || c.bought) continue;
-        c.bought = true;
-        cells.push(cell);
-        ctx.note({ cell, field: "bought", from: false, to: true, seqs: [u.seq] });
-        if (c.land === "farm") {
-          c.land = "nature";
-          converted.push(cell);
-          ctx.note({ cell, field: "land", from: "farm", to: "nature", seqs: [u.seq] });
-        }
-      }
-      return { seat: u.seat, seq: u.seq, cells, converted };
+      const raised = blockCells(ctx.board.size, u.use.block).filter(
+        (cell) =>
+          !!ctx.map.cells[cell] &&
+          ctx.setWater(cell, ctx.map.cells[cell].water + ctx.numbers.protect, [u.seq]),
+      );
+      return { seat: u.seat, seq: u.seq, block: u.use.block, raised, good: [], points: 0 };
     });
   },
-  points: (board, map) =>
-    board.cells.reduce((s, id) => {
-      const c = map.cells[id];
-      return c?.bought && c.land === "nature" && !c.lost ? s + (board.habitat[id] ?? 0) : s;
-    }, 0),
+  settle: (board, map, records, n) =>
+    records.map((r) => {
+      const good = blockCells(board.size, r.block).filter((id) => {
+        const c = map.cells[id];
+        return (
+          c?.land === "nature" && !c.lost && c.water >= n.good.nature.min && c.water <= n.good.nature.max
+        );
+      });
+      return { ...r, good, points: good.reduce((s, id) => s + (board.habitat[id] ?? 0), 0) };
+    }),
+  points: (_board, _map, records) => records.reduce((s, r) => s + r.points, 0),
   effect(records, _changes, seq) {
-    const p = records.find((x) => x.seq === seq);
-    if (!p?.cells.length) return "bought nothing";
-    return `bought ${p.cells.join("+")}${p.converted.length ? `; ${p.converted.join(", ")} farm→nature` : ""}`;
+    const r = records.find((x) => x.seq === seq);
+    if (!r) return "no effect";
+    return `protected ${r.block}; ${r.raised.length ? `raised ${r.raised.join(", ")}` : "raised nothing"}; ${r.good.length} nature doing well${r.good.length ? ` (${r.good.join(", ")})` : ""}`;
   },
 
-  params: () => ({
-    parcel: "two side-by-side cells, not bought before and not dead; a bought farm turns into nature",
+  params: (n) => ({
+    "nature fund: protect a block, this round": `+${n.protect} on the 4 cells of one 2 × 2 block, and no player's use may lower them that round (drain, wells, intensive farming); the drying and the weather still act`,
   }),
-  pointsText: "habitat value of live bought cells",
+  pointsText: "habitat value of the protected block's live nature at a good level",
 
   layer: {
     id: "habitat",
@@ -142,6 +121,7 @@ export const natureFund = defineRole<ParcelUse, Purchase, "habitat", { habitat: 
       ),
     }),
     view: (board) => ({ habitat: { ...board.habitat } }),
+    toBoard: (v) => ({ habitat: { ...v.habitat } }),
     textAt: (_skin, v, cell) => `${v.habitat[cell] ?? 0} of 3`,
   },
 });

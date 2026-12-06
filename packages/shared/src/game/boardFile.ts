@@ -1,16 +1,13 @@
 import { z } from "zod";
 import { type Board, BoardSchema } from "../board";
 import type { DeepReadonly } from "../state";
-import { cellsOf, PROVINCES, type Province } from "./geometry";
+import { cellsOf } from "./geometry";
 import { Rows, readGrid } from "./grid";
 import type { LandUse, Level, MapState } from "./model";
-import { LET_IN } from "./numbers";
 import {
   farmAdvisory,
   type GroundType,
   natureFund,
-  type ProvinceRule,
-  ProvinceRuleSchema,
   ROLE_LIST,
   waterBoard,
   waterCompany,
@@ -33,7 +30,8 @@ import {
  *
  * Each layer's field is its role's (roles/: `layer.file`, `layer.read`). The
  * board also holds the seed of its weather, so every group that plays this
- * board gets the same weather (requirement V7).
+ * board gets the same weather (requirement V7). Provinces have no starting
+ * rule since rule set 6: a `startRules` field in an older file is ignored.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
 const layerField = <R extends { layer: { file: { key: string; schema: z.ZodType } } }>(r: R) =>
@@ -57,10 +55,6 @@ export const BoardFileSchema = z
     habitat: layerField(natureFund) as z.ZodArray<z.ZodString>,
     yields: layerField(farmAdvisory) as z.ZodArray<z.ZodString>,
     weatherSeed: z.string().min(1).describe("Seed of the board's random weather (the same for every group)"),
-    startRules: z
-      .partialRecord(z.enum(PROVINCES), ProvinceRuleSchema)
-      .default({})
-      .describe("Starting rule per province (default: Hold everywhere)"),
   })
   .describe("One board: starting map and all four knowledge layers");
 /** A board file as written (optional fields may be left out). */
@@ -87,7 +81,6 @@ export interface GameBoard {
   /** Kd: crop yield per block id ("A1:B2"). */
   yields: Record<string, YieldLevel>;
   weatherSeed: string;
-  startRules: Record<Province, ProvinceRule>;
 }
 
 const LAND: Record<string, LandUse> = { F: "farm", N: "nature" };
@@ -107,9 +100,6 @@ export function parseBoard(input: unknown): GameBoard {
     ...ROLE_LIST.map((r) => r.layer.read(f[r.layer.file.key as keyof typeof f], size, f.id)),
   ) as Pick<GameBoard, "ground" | "wellSites" | "habitat" | "yields">;
   const cells = cellsOf(size);
-  const startRules = Object.fromEntries(
-    PROVINCES.map((p) => [p, f.startRules[p] ?? LET_IN.startRule]),
-  ) as Record<Province, ProvinceRule>;
   return {
     id: f.id,
     title: f.title,
@@ -121,19 +111,15 @@ export function parseBoard(input: unknown): GameBoard {
     water,
     ...layers,
     weatherSeed: f.weatherSeed,
-    startRules,
   };
 }
 
-/** The map at the start of a condition: the board's land and water, nothing lost or bought, no crops, the starting rules. */
+/** The map at the start of a condition: the board's land and water, nothing lost. */
 export function startMap(board: DeepReadonly<GameBoard>): MapState {
   const cells: MapState["cells"] = {};
   for (const id of board.cells)
-    cells[id] = { land: board.land[id]!, water: board.water[id]!, lost: false, bought: false, crop: null };
-  const rules = Object.fromEntries(
-    PROVINCES.map((p) => [p, { rule: board.startRules[p], seq: null, seat: null }]),
-  ) as MapState["rules"];
-  return { cells, rules };
+    cells[id] = { land: board.land[id]!, water: board.water[id]!, lost: false, bought: false };
+  return { cells };
 }
 
 /** Characters of the board file format (the inverse of the tables at the top). */

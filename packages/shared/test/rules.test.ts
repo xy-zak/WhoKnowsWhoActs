@@ -3,7 +3,9 @@ import {
   afterReplay,
   currentStage,
   DEFAULT_VALIDATORS,
+  hasWeather,
   isOnboardingComplete,
+  type PLabel,
   pairedK,
   playerView,
   reduceEvents,
@@ -12,17 +14,31 @@ import {
   roundRemainingMs,
   roundSpecFor,
   seatList,
+  seatsYetToPropose,
   stagePlan,
+  stageRound,
   type Use,
   type Validator,
   validateIntent,
 } from "../src";
-import { endRound, lock, plan, playRound, propose, readySession, startRound } from "./helpers";
+import {
+  endRound,
+  lock,
+  plan,
+  playRound,
+  proposalOf,
+  propose,
+  proposeAll,
+  readySession,
+  separatedSession,
+  startRound,
+  useOf,
+} from "./helpers";
 
 const drainNW: Use = { power: "rule", province: "NW", rule: "drain" };
 const wellB2: Use = { power: "well", cell: "B2" };
-const parcelC2: Use = { power: "parcel", cells: ["C2", "D2"] };
-const wetA1: Use = { power: "crop", block: "A1:B2", crop: "wet" };
+const protectC1: Use = { power: "protect", block: "C1:D2" };
+const farmA1: Use = { power: "intensive", block: "A1:B2" };
 
 describe("session setup", () => {
   it("binds seats, gives every seat its power and completes onboarding", () => {
@@ -49,50 +65,114 @@ describe("session setup", () => {
   });
 });
 
-describe("stages: practice, then the two conditions", () => {
-  it("numbers the rounds through the session (practice 1, Setup 1 2–4, Setup 2 5–7)", () => {
+describe("stages: a practice before each setup, then the two conditions", () => {
+  it("numbers the rounds through the session (practice 1, Setup 1 2–7, practice 8, Setup 2 9–14), separated first", () => {
     const log = readySession({ game: { order: "separated-first", separatedPairing: 3, boardOrder: "b-a" } });
-    expect(roundCountOf(log.state.config)).toBe(7);
+    expect(roundCountOf(log.state.config)).toBe(14);
+    const separated = { mode: "dissociated", id: 3 };
+    const aligned = { mode: "aligned" };
     expect(stagePlan(log.state.config)).toMatchObject([
-      { stage: "practice", condition: "practice", board: "practice", firstRound: 1, lastRound: 1 },
+      {
+        stage: "practice",
+        condition: "separated",
+        board: "practice",
+        pairing: separated,
+        firstRound: 1,
+        lastRound: 1,
+      },
       {
         stage: "setup1",
         condition: "separated",
         board: "b",
-        pairing: { mode: "dissociated", id: 3 },
+        pairing: separated,
         firstRound: 2,
-        lastRound: 4,
-      },
-      {
-        stage: "setup2",
-        condition: "aligned",
-        board: "a",
-        pairing: { mode: "aligned" },
-        firstRound: 5,
         lastRound: 7,
       },
+      {
+        stage: "practice2",
+        condition: "aligned",
+        board: "practice",
+        pairing: aligned,
+        firstRound: 8,
+        lastRound: 8,
+      },
+      { stage: "setup2", condition: "aligned", board: "a", pairing: aligned, firstRound: 9, lastRound: 14 },
     ]);
     expect(
       roundCountOf(readySession({ game: { practice: false, roundsPerCondition: 2 } }).state.config),
     ).toBe(4);
+    expect(stagePlan(readySession({ game: { practice: false } }).state.config).map((p) => p.stage)).toEqual([
+      "setup1",
+      "setup2",
+    ]);
+  });
+
+  it("aligned first: aligned practice and setup, then separated practice and setup", () => {
+    const log = readySession();
+    expect(
+      stagePlan(log.state.config).map((p) => [p.stage, p.condition, p.board, p.firstRound, p.lastRound]),
+    ).toEqual([
+      ["practice", "aligned", "practice", 1, 1],
+      ["setup1", "aligned", "a", 2, 7],
+      ["practice2", "separated", "practice", 8, 8],
+      ["setup2", "separated", "b", 9, 14],
+    ]);
+    expect(log.state.config.game.roundsPerCondition).toBe(6);
+    expect(roundSpecFor(log.state.config, 1)).toMatchObject({ quota: { decide: 1 }, timeLimitSec: 120 });
+  });
+
+  it("plays each practice with the labels of the setup it precedes, on the practice board", () => {
+    const log = readySession({ game: { roundsPerCondition: 1, separatedPairing: 1 } });
+    const layersOf = () => seatList(log.state).map((s) => s.k);
+    const aligned = ["Ka", "Kb", "Kc", "Kd"];
+    const separated = ["Pa", "Pb", "Pc", "Pd"].map((p) =>
+      pairedK(p as PLabel, { mode: "dissociated", id: 1 }),
+    );
+    const seen: Array<[string | undefined, string | undefined, Array<string | null>]> = [];
+    for (let r = 1; r <= roundCountOf(log.state.config); r++) {
+      playRound(log);
+      seen.push([currentStage(log.state)?.stage, currentStage(log.state)?.board, layersOf()]);
+    }
+    expect(seen).toEqual([
+      ["practice", "practice", aligned],
+      ["setup1", "a", aligned],
+      ["practice2", "practice", separated],
+      ["setup2", "b", separated],
+    ]);
+    expect(log.state.stages.map((s) => [s.stage, s.condition, s.board])).toEqual([
+      ["practice", "aligned", "practice"],
+      ["setup1", "aligned", "a"],
+      ["practice2", "separated", "practice"],
+      ["setup2", "separated", "b"],
+    ]);
   });
 
   it("starts each stage on a fresh board; people keep their power and get the stage's layer", () => {
     const log = readySession({ game: { order: "separated-first", separatedPairing: 1 } });
-    playRound(log, { 1: [drainNW] });
+    playRound(log);
     expect(currentStage(log.state)?.stage).toBe("practice");
-    expect(log.state.map?.cells.A1?.water).toBeLessThan(5);
-    expect(seatList(log.state).map((s) => s.k)).toEqual(["Ka", "Kb", "Kc", "Kd"]);
+    for (let i = 0; i < 6; i++) playRound(log);
     startRound(log);
     const st = currentStage(log.state)!;
-    expect(st).toMatchObject({ stage: "setup1", condition: "separated", board: "a" });
-    // a fresh map from board A, starting rules again
-    expect(log.state.map?.rules.NW.rule).toBe("hold");
+    expect(st).toMatchObject({ stage: "practice2", condition: "aligned", board: "practice" });
     for (const s of seatList(log.state)) {
       expect(s.p).toBe(["Pa", "Pb", "Pc", "Pd"][s.seat - 1]);
-      expect(s.k).toBe(pairedK(s.p!, { mode: "dissociated", id: 1 }));
-      expect(s.k).not.toBe(`K${s.p![1]}`);
+      expect(s.k).toBe(`K${s.p![1]}`);
     }
+  });
+
+  it("checks the collapse line only at the end of a setup, never of a practice", () => {
+    const log = readySession({ game: { roundsPerCondition: 1 } });
+    playRound(log);
+    expect(log.state.stages[0]!.result).toMatchObject({ checked: false, collapsed: false });
+    expect(playerView(log.state, 1, null, 0).stageResult).toMatchObject({
+      stage: "practice",
+      checked: false,
+    });
+    expect(playerView(log.state, 1, null, 0).stage?.next).toBe("setup1");
+    playRound(log);
+    expect(log.state.stages[1]!.result).toMatchObject({ checked: true });
+    expect(playerView(log.state, 1, null, 0).stage?.next).toBe("practice2");
   });
 
   it("checks the collapse line once, at the end of each stage, and reveals every private score", () => {
@@ -100,7 +180,7 @@ describe("stages: practice, then the two conditions", () => {
     playRound(log, { 2: [wellB2] });
     const st = log.state.stages[0]!;
     expect(st.result).not.toBeNull();
-    expect(st.result!.collapsed).toBe(st.result!.health < 50);
+    expect(st.result!.collapsed).toBe(st.result!.health < st.result!.collapseLine);
     expect(st.result!.totals[2]).toBe(log.state.resolutions[0]!.records.well[0]!.delivered);
     const v = playerView(log.state, 1, null, 0);
     expect(v.stageResult?.totals).toEqual(st.result!.totals);
@@ -119,15 +199,20 @@ describe("rounds: plan, lock in, resolve", () => {
   });
 
   it("only allows uses of one's own power, in one of the round's slots", () => {
-    const log = readySession();
+    const log = readySession({ defaultRound: { quota: { decide: 2 } } });
     startRound(log);
     expect(plan(log, 1, 1, wellB2)).toMatchObject({ ok: false, reason: "rule" });
     expect(plan(log, 1, 3, drainNW)).toMatchObject({ ok: false, reason: "quota_exhausted" });
     expect(plan(log, 1, 1, drainNW).ok).toBe(true);
-    expect(plan(log, 1, 2, { power: "rule", province: "NW", rule: "letin" })).toMatchObject({
+    expect(plan(log, 1, 2, { power: "rule", province: "NW", rule: "wet" })).toMatchObject({
       reason: "rule",
     });
-    expect(plan(log, 3, 1, { power: "parcel", cells: ["A1", "B2"] })).toMatchObject({ reason: "rule" });
+    expect(plan(log, 3, 1, { power: "protect", block: "B1:C2" })).toMatchObject({ reason: "rule" });
+    // the practice round has no weather: nothing to shelter from
+    expect(plan(log, 1, 2, { power: "rule", province: "SE", rule: "shelter" })).toMatchObject({
+      reason: "rule",
+      detail: "There is no weather this round to shelter from",
+    });
     expect(plan(log, 2, 1, { power: "well", cell: "G9" })).toMatchObject({ reason: "unknown_region" });
     expect(log.state.plans[1]).toEqual([drainNW]);
     // clearing a slot
@@ -136,12 +221,12 @@ describe("rounds: plan, lock in, resolve", () => {
   });
 
   it("completes the round once every active seat has locked in; locked seats cannot plan again", () => {
-    const log = readySession();
+    const log = readySession({ defaultRound: { quota: { decide: 2 } } });
     startRound(log);
     plan(log, 1, 1, drainNW);
     for (const seat of [1, 2, 3]) expect(lock(log, seat).ok).toBe(true);
     expect(roundIsComplete(log.state)).toBe(false);
-    expect(plan(log, 1, 2, { power: "rule", province: "SE", rule: "hold" })).toMatchObject({
+    expect(plan(log, 1, 2, { power: "rule", province: "SE", rule: "wet" })).toMatchObject({
       reason: "locked",
     });
     expect(lock(log, 1)).toMatchObject({ reason: "locked" });
@@ -161,14 +246,13 @@ describe("rounds: plan, lock in, resolve", () => {
     const v1 = playerView(log.state, 1, null, 0);
     const p = v1.me.proposesFor!;
     expect(p.power).not.toBe("Pa");
-    const use: Use = { Pa: drainNW, Pb: wellB2, Pc: parcelC2, Pd: wetA1 }[p.power];
+    const use = useOf(p.power);
     expect(propose(log, 1, drainNW.power === use.power ? wellB2 : drainNW)).toMatchObject({ reason: "rule" });
     expect(propose(log, 1, use).ok).toBe(true);
     const made = log.events.at(-1)!;
-    expect(made.payload).toMatchObject({ power: p.power, forSeat: p.seat });
-    // proposals go on after locking in (the talk does)
-    lock(log, 1);
-    expect(propose(log, 1, use).ok).toBe(true);
+    expect(made.payload).toMatchObject({ power: p.power, forSeat: p.seat, quotaUsed: 1, quotaLimit: 1 });
+    proposeAll(log);
+    expect(log.state.roundPart).toBe("act");
     // the decision records who had proposed the same use
     const holder = p.seat!;
     plan(log, holder, 1, use);
@@ -201,24 +285,32 @@ describe("rounds: plan, lock in, resolve", () => {
     log.push("SeatUnlocked", { seat: 1, revokedSeqs: seqs, reason: "misclick" }, { actor: "facilitator" });
     expect(log.state.seats[1]!.lockedIn).toBe(false);
     expect(log.state.actions.every((a) => a.revoked)).toBe(true);
-    expect(plan(log, 1, 1, { power: "rule", province: "SW", rule: "letin" }).ok).toBe(true);
+    expect(plan(log, 1, 1, { power: "rule", province: "SW", rule: "wet" }).ok).toBe(true);
   });
 
-  it("revoking a proposal restores the proposal quota", () => {
-    const log = readySession({ defaultRound: { quota: { propose: 1 } } });
+  it("a proposal the facilitator revoked must be made again before the round moves on", () => {
+    const log = separatedSession();
     startRound(log);
-    expect(propose(log, 1, drainNW).ok).toBe(true);
-    expect(propose(log, 1, drainNW)).toMatchObject({ reason: "quota_exhausted" });
-    const ev =
-      log.events.at(-1)!.type === "ProposalMade"
-        ? log.events.at(-1)!
-        : log.events.findLast((e) => e.type === "ProposalMade")!;
+    expect(propose(log, 1, proposalOf(log, 1)).ok).toBe(true);
+    const ev = log.events.findLast((e) => e.type === "ProposalMade")!;
     log.push(
       "ActionRevoked",
-      { targetSeq: ev.seq, targetType: "ProposalMade", targetSeat: 1, regionId: "NW", reason: "misclick" },
+      {
+        targetSeq: ev.seq,
+        targetType: "ProposalMade",
+        targetSeat: 1,
+        regionId: ev.payload.regionId,
+        reason: "misclick",
+        by: "facilitator",
+      },
       { actor: "facilitator" },
     );
-    expect(propose(log, 1, drainNW).ok).toBe(true);
+    expect(playerView(log.state, 1, null, 0).me.proposed).toBe(false);
+    for (const seat of [2, 3, 4]) propose(log, seat, proposalOf(log, seat));
+    expect(log.state.roundPart).toBe("propose");
+    expect(seatsYetToPropose(log.state)).toEqual([1]);
+    expect(propose(log, 1, proposalOf(log, 1)).ok).toBe(true);
+    expect(log.state.roundPart).toBe("act");
   });
 
   it("rejects while paused", () => {
@@ -244,8 +336,8 @@ describe("rounds: plan, lock in, resolve", () => {
       timeLimitSec: 600,
     });
     expect(roundSpecFor(log.state.config, 2)).toMatchObject({
-      quota: { propose: null, decide: 2 },
-      timeLimitSec: 240,
+      quota: { propose: 1, decide: 1 },
+      timeLimitSec: 120,
     });
     expect(() => readySession({ defaultRound: { quota: { decide: null } } })).toThrow(/1–5 uses/);
   });
@@ -291,7 +383,7 @@ describe("rounds: plan, lock in, resolve", () => {
 describe("replay determinism", () => {
   it("reduceEvents reproduces the live state (the resolution is replayed, never recomputed)", () => {
     const log = readySession();
-    playRound(log, { 1: [drainNW], 2: [wellB2], 3: [parcelC2], 4: [wetA1] });
+    playRound(log, { 1: [drainNW], 2: [wellB2], 3: [protectC1], 4: [farmA1] });
     startRound(log);
     propose(log, 1, drainNW);
     expect(reduceEvents(log.events)).toEqual(log.state);
@@ -309,8 +401,8 @@ describe("player projection (information asymmetry)", () => {
       const v = playerView(log.state, seat, null, 0);
       expect(v.map.layer?.layer).toBe(layers[seat - 1]);
       expect(Object.keys(v.map.cells ?? {})).toHaveLength(36);
-      // the practice has one round, its last: no weather forecast (AR-59)
-      expect(v.map.weather?.wetter).toHaveLength(0);
+      // the practice has no weather
+      expect(v.map.weather).toBeNull();
       const json = JSON.stringify(v);
       for (const other of layers.filter((_, i) => i !== seat - 1))
         expect(json).not.toContain(`"layer":"${other}"`);
@@ -320,21 +412,61 @@ describe("player projection (information asymmetry)", () => {
     }
   });
 
-  it("shows the weather as a forecast that acts at the end of the round, and none in a stage's last round", () => {
-    const log = readySession({ game: { practice: false, roundsPerCondition: 2 } });
-    startRound(log);
+  it("has weather only in setup rounds 2 and 4 (it hits at the start of rounds 3 and 5), none in practice", () => {
+    const log = readySession({ game: { roundsPerCondition: 6 } });
+    const drawn: Array<[string, number, boolean]> = [];
+    for (let r = 1; r <= 8; r++) {
+      startRound(log);
+      const w = log.state.weather!;
+      drawn.push([
+        currentStage(log.state)!.stage,
+        stageRound(currentStage(log.state)!, r),
+        w.wetter.length > 0,
+      ]);
+      endRound(log);
+      if (w.wetter.length > 0) {
+        expect(log.state.resolutions.at(-1)!.changes.at(-1)?.step).toBe("weather");
+      } else {
+        expect(log.state.resolutions.at(-1)!.changes.filter((c) => c.step === "weather")).toEqual([]);
+      }
+    }
+    expect(drawn).toEqual([
+      ["practice", 1, false],
+      ["setup1", 1, false],
+      ["setup1", 2, true],
+      ["setup1", 3, false],
+      ["setup1", 4, true],
+      ["setup1", 5, false],
+      ["setup1", 6, false],
+      ["practice2", 1, false],
+    ]);
+    expect(hasWeather("setup2", 2) && hasWeather("setup2", 4)).toBe(true);
+    expect(hasWeather("practice2", 2)).toBe(false);
+  });
+
+  it.each([
+    ["aligned", "aligned-first"],
+    ["separated", "separated-first"],
+  ] as const)("shows the weather forecast only to the seat holding Ka (%s)", (_name, order) => {
+    const log = readySession({ game: { practice: false, order, separatedPairing: 1 } });
+    playRound(log);
+    startRound(log); // setup round 2: the first with weather
     const forecast = log.state.weather!;
     expect(forecast.wetter).toHaveLength(12);
-    expect(playerView(log.state, 1, null, 0).map.weather).toEqual(forecast);
+    const holder = seatList(log.state).find((s) => s.k === "Ka")!.seat;
+    if (order === "aligned-first") expect(holder).toBe(1);
+    else expect(holder).not.toBe(1);
+    for (const seat of [1, 2, 3, 4]) {
+      const v = playerView(log.state, seat, null, 0);
+      if (seat === holder) expect(v.map.weather).toEqual(forecast);
+      else expect(v.map.weather).toBeNull();
+    }
     endRound(log);
-    // the forecast acted last, once the uses had: it opens round 2
-    const r1 = log.state.resolutions.at(-1)!;
-    expect(r1.weather).toEqual(forecast);
-    expect(r1.changes.at(-1)?.step).toBe("weather");
+    // what the weather did is public map history afterwards
+    expect(playerView(log.state, 2, null, 0).summary?.weather).toEqual(forecast);
+    // a round without weather: the holder gets null too
     startRound(log);
-    expect(log.state.weather).toEqual({ wetter: [], drier: [] });
-    endRound(log);
-    expect(log.state.resolutions.at(-1)!.changes.filter((c) => c.step === "weather")).toEqual([]);
+    expect(playerView(log.state, holder, null, 0).map.weather).toBeNull();
   });
 
   it("hides the other seats' plans and shows only that they locked in", () => {
@@ -345,45 +477,113 @@ describe("player projection (information asymmetry)", () => {
     const v1 = playerView(log.state, 1, null, 0);
     expect(v1.others.find((o) => o.seat === 2)).toMatchObject({ lockedIn: true, power: "Pb" });
     expect(JSON.stringify(v1)).not.toContain('"cell":"B2"');
-    expect(playerView(log.state, 2, null, 0).me.plan).toEqual([wellB2, null]);
+    expect(playerView(log.state, 2, null, 0).me.plan).toEqual([wellB2]);
   });
 
   it("shows other seats' uses after resolution, but not what gives a layer or a score away", () => {
     const log = readySession();
-    playRound(log, { 2: [wellB2], 3: [parcelC2] });
+    playRound(log, { 2: [wellB2], 3: [protectC1] });
     const v1 = playerView(log.state, 1, null, 0);
     const s = v1.summary!;
-    expect(s.uses.map((u) => u.regionId)).toEqual(["B2", "C2+D2"]);
-    expect(s.uses.every((u) => u.effect === null)).toBe(true); // "(well site)" and deliveries stay hidden
+    expect(s.uses.map((u) => u.regionId)).toEqual(["B2", "C1:D2"]);
+    expect(s.uses.every((u) => u.effect === null && !u.advised)).toBe(true); // "(well site)" and deliveries stay hidden
     expect(JSON.stringify(v1.summary)).not.toMatch(/delivered|well site|pumped/);
     const v2 = playerView(log.state, 2, null, 0);
     expect(v2.summary!.uses.find((u) => u.mine)?.effect).toMatch(/well site/);
     // private scores: only one's own until the stage ends
-    const delivered = log.state.resolutions[0]!.records.well[0]!.delivered; // C2 is bought first: no spill-over there
+    const delivered = log.state.resolutions[0]!.records.well[0]!.delivered; // C2 is protected: no water from it
     expect(delivered).toBe(12);
-    expect(v2.me.score).toEqual({ total: delivered, lastRound: delivered });
+    // … but the company is paid for what its well would have done alone (AR-77): C2 not protected, 15
+    expect(v2.me.score).toEqual({ total: 15, lastRound: 15 });
     expect(v1.me.score).toEqual({ total: v1.me.score!.total, lastRound: v1.me.score!.total });
     expect(JSON.stringify(v1.others)).not.toContain("score");
   });
 
-  it("hides proposers and other layers according to visibility config", () => {
-    const log = readySession({ visibility: { showActorToPlayers: false, showOtherLabelsToPlayers: false } });
+  it("round summary: the effects of the uses of the power one's layer fits, aligned and separated (AR-73)", () => {
+    const uses = { 2: [wellB2], 3: [protectC1] };
+    // aligned: one's own power is the one the layer fits, so nothing new
+    const aligned = readySession({ game: { practice: false, order: "aligned-first" } });
+    playRound(aligned, uses);
+    for (const seat of [1, 2, 3, 4]) {
+      const s = playerView(aligned.state, seat, null, 0).summary!;
+      expect(s.uses.every((u) => !u.advised)).toBe(true);
+      expect(s.uses.filter((u) => u.effect !== null).every((u) => u.mine)).toBe(true);
+    }
+    // separated: the holder of the layer that fits the water company sees what its wells earned
+    const log = readySession({ game: { practice: false, order: "separated-first", separatedPairing: 1 } });
+    playRound(log, uses);
+    for (const seat of [1, 2, 3, 4]) {
+      const v = playerView(log.state, seat, null, 0);
+      const fits = v.me.proposesFor!.power;
+      for (const u of v.summary!.uses) {
+        expect(u.advised).toBe(!u.mine && u.power === fits);
+        expect(u.effect !== null).toBe(u.mine || u.power === fits);
+      }
+    }
+    const adviser = [1, 2, 3, 4].find(
+      (n) => playerView(log.state, n, null, 0).me.proposesFor?.power === "Pb",
+    )!;
+    const seen = playerView(log.state, adviser, null, 0).summary!;
+    expect(seen.uses.find((u) => u.power === "Pb")).toMatchObject({
+      advised: true,
+      effect: expect.stringMatching(/well site/),
+    });
+    if (adviser !== 3) expect(seen.uses.find((u) => u.power === "Pc")?.effect).toBeNull();
+    // still no other seat's points total
+    expect(JSON.stringify(playerView(log.state, adviser, null, 0).others)).not.toContain("score");
+  });
+
+  it("tells each player which seat holds the layer their power needs (showLayerHolder)", () => {
+    // aligned: everyone holds their own layer
+    const aligned = readySession({ game: { practice: false, order: "aligned-first" } });
+    startRound(aligned);
+    const a1 = playerView(aligned.state, 1, null, 0);
+    expect(a1.me.layerHolder).toEqual({ seat: 1 });
+    // separated: the holder is the seat whose layer fits my power, and is the one that proposes for me
+    const log = readySession({ game: { practice: false, order: "separated-first", separatedPairing: 1 } });
     startRound(log);
-    propose(log, 2, wellB2);
-    const v1 = playerView(log.state, 1, null, 0);
-    expect(v1.proposals[0]).toMatchObject({ regionId: "B2", seat: null, mine: false, forSeat: 2 });
-    expect(v1.others.every((o) => o.layer === null && o.power !== null)).toBe(true);
+    for (const seat of [1, 2, 3, 4]) {
+      const v = playerView(log.state, seat, null, 0);
+      const holder = v.me.layerHolder!.seat!;
+      expect(holder).not.toBe(seat);
+      expect(playerView(log.state, holder, null, 0).me.proposesFor).toEqual({ power: v.me.power, seat });
+    }
+    // off: nothing is said
+    const off = readySession({
+      game: { practice: false, order: "separated-first", separatedPairing: 1 },
+      visibility: { showLayerHolder: false },
+    });
+    startRound(off);
+    expect(playerView(off.state, 1, null, 0).me.layerHolder).toBeNull();
+  });
+
+  it("hides proposers and other layers according to visibility config", () => {
+    const log = separatedSession({
+      visibility: { showActorToPlayers: false, showOtherLabelsToPlayers: false },
+    });
+    startRound(log);
+    const use = proposalOf(log, 2);
+    const forSeat = playerView(log.state, 2, null, 0).me.proposesFor!.seat!;
+    const other = [1, 3, 4].find((x) => x !== forSeat)!;
+    expect(propose(log, 2, use).ok).toBe(true);
+    const v = playerView(log.state, other, null, 0);
+    expect(v.proposals[0]).toMatchObject({ use, seat: null, mine: false, forSeat });
+    expect(v.others.every((o) => o.layer === null && o.power !== null)).toBe(true);
+    // who has proposed stays visible even with actors hidden
+    expect(v.others.find((o) => o.seat === 2)!.proposed).toBe(true);
     expect(playerView(log.state, 2, null, 0).proposals[0]).toMatchObject({
       seat: 2,
       mine: true,
-      forMe: true,
+      forMe: false,
     });
+    expect(playerView(log.state, forSeat, null, 0).proposals[0]).toMatchObject({ seat: null, forMe: true });
   });
 
   it("clears proposals between rounds when configured", () => {
-    const log = readySession();
+    const log = separatedSession();
     startRound(log);
-    propose(log, 1, drainNW);
+    proposeAll(log);
+    expect(playerView(log.state, 1, null, 0).proposals).toHaveLength(4);
     endRound(log);
     startRound(log);
     expect(playerView(log.state, 1, null, 0).proposals).toHaveLength(0);

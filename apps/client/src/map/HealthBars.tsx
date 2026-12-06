@@ -3,24 +3,52 @@ import { pct, skinOr } from "./names";
 
 const CELLS = 10;
 
-/** The filled and empty cells of a bar (drawn as dots). */
-function Glyphs({ list }: { list: string[] }) {
-  const on = list.filter((g) => g === "▰").length;
+/** How a dot of a bar reads: filled now, empty now, or (a forecast) about to be filled / emptied. */
+type Dot = "on" | "off" | "gain" | "loss";
+
+/** The dots of a bar. */
+function Glyphs({ list }: { list: Dot[] }) {
   return (
     <>
-      <span className="on">
-        {Array.from({ length: on }, (_, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: identical cells
-          <i key={i}>▰</i>
-        ))}
-      </span>
-      <span className="off">
-        {Array.from({ length: list.length - on }, (_, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: identical cells
-          <i key={i}>▱</i>
-        ))}
-      </span>
+      {list.map((d, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: identical cells
+        <span key={i} className={d}>
+          <i>{d === "on" || d === "loss" ? "▰" : "▱"}</i>
+        </span>
+      ))}
     </>
+  );
+}
+
+/** The change from `from` to `to` in points of a share, with ▲ / ▼ (nothing when it rounds to none). */
+export function Trend({
+  from,
+  to,
+  warn = false,
+  what,
+}: {
+  from: number;
+  to: number;
+  /** The forecast ends below the collapse line. */
+  warn?: boolean;
+  /** What changes, for the tip. */
+  what: string;
+}) {
+  const d = Math.round((to - from) * 10) / 10;
+  if (d === 0 && !warn) return null;
+  const tip = `${what} after this round: ${pct(to)} % (${d > 0 ? "up" : d < 0 ? "down" : "no change"}${d ? ` ${pct(Math.abs(d))}` : ""}), with only your own plan (every province it does not reach dries out); the others are not known${warn ? ". Below the collapse line" : ""}`;
+  return (
+    <span
+      className={`health-trend ${d > 0 ? "up" : d < 0 ? "down" : "flat"}`}
+      role="img"
+      aria-label={tip}
+      data-tip={tip}
+      data-testid="health-trend"
+    >
+      {d > 0 ? "▲" : d < 0 ? "▼" : ""}
+      {d !== 0 && pct(Math.abs(d))}
+      {warn && "⚠"}
+    </span>
   );
 }
 
@@ -31,16 +59,26 @@ function Bar({
   line,
   lowest,
   tip,
+  after,
 }: {
   label: string;
   value: number;
   line: number;
   lowest: boolean;
   tip: string;
+  /** The value after this round, with the player's own plan (AR-74): drawn as ghost dots and a ▲ / ▼. */
+  after?: number;
 }) {
-  const filled = Math.round((Math.min(100, Math.max(0, value)) / 100) * CELLS);
+  const dots = (v: number) => Math.round((Math.min(100, Math.max(0, v)) / 100) * CELLS);
+  const filled = dots(value);
+  const to = after === undefined ? filled : dots(after);
   const at = Math.round((line / 100) * CELLS);
-  const glyphs = Array.from({ length: CELLS }, (_, i) => (i < filled ? "▰" : "▱"));
+  const glyphs = Array.from({ length: CELLS }, (_, i): Dot => {
+    if (i < Math.min(filled, to)) return "on";
+    if (i < filled) return "loss";
+    if (i < to) return "gain";
+    return "off";
+  });
   const below = value < line;
   return (
     <span className="health-bar" data-tip={tip} data-testid={`bar-${label}`}>
@@ -50,6 +88,7 @@ function Bar({
         <span className="faint">┃</span>
         <Glyphs list={glyphs.slice(at)} />{" "}
         <strong className={below ? "t-danger" : undefined}>{pct(value)} %</strong>
+        {after !== undefined && <Trend from={value} to={after} what={label} />}
       </span>
     </span>
   );
@@ -67,6 +106,7 @@ export function HealthBars({
   line,
   compact = false,
   stacked = false,
+  forecast = null,
 }: {
   skin: Skin | null;
   bars: Bars;
@@ -74,6 +114,8 @@ export function HealthBars({
   line: number;
   compact?: boolean;
   stacked?: boolean;
+  /** The bars after this round with only the player's own plan (the others unknown), the play screen's. */
+  forecast?: { bars: Bars; health: number } | null;
 }) {
   const sk = skinOr(skin);
   const lowest = BAR_IDS.reduce((a, b) => (bars[b] < bars[a] ? b : a), BAR_IDS[0]);
@@ -91,7 +133,12 @@ export function HealthBars({
     >
       {stacked ? (
         <span className="col gap-0" data-tip={tip}>
-          <span className={`health-big${below ? " t-danger" : ""}`}>{pct(health)} %</span>
+          <span className="row nowrap gap-2">
+            <span className={`health-big${below ? " t-danger" : ""}`}>{pct(health)} %</span>
+            {forecast && (
+              <Trend from={health} to={forecast.health} warn={forecast.health < line} what={sk.bars.health} />
+            )}
+          </span>
           <span className={`small${below ? " t-danger" : " muted"}`}>
             {below ? "⚠ below" : "✓ above"} the {sk.terms.collapse} ({line} %)
           </span>
@@ -100,13 +147,24 @@ export function HealthBars({
         <span className="row nowrap gap-1" data-tip={tip}>
           <span className="strong upper">{sk.bars.health}</span>
           <strong className={below ? "t-danger" : undefined}>{pct(health)} %</strong>
+          {forecast && (
+            <Trend from={health} to={forecast.health} warn={forecast.health < line} what={sk.bars.health} />
+          )}
           <span className="faint small">
             ┃ {sk.terms.collapse} {line} %
           </span>
         </span>
       )}
       {BAR_IDS.map((b) => (
-        <Bar key={b} label={sk.bars[b]} value={bars[b]} line={line} lowest={b === lowest} tip={tips[b]} />
+        <Bar
+          key={b}
+          label={sk.bars[b]}
+          value={bars[b]}
+          line={line}
+          lowest={b === lowest}
+          tip={tips[b]}
+          after={forecast?.bars[b]}
+        />
       ))}
     </span>
   );

@@ -28,6 +28,14 @@ export function seatWithPower(state: ReadonlyGameState, p: PLabel): number | nul
   return s ? s.seat : null;
 }
 
+/** The bound, active seat holding the knowledge layer that fits power `p` (null when nobody does). */
+export function seatHoldingLayerFor(state: ReadonlyGameState, p: PLabel): number | null {
+  const s = Object.values(state.seats).find(
+    (x) => x.bound && !x.withdrawn && x.k && powerForLayer(x.k) === p,
+  );
+  return s ? s.seat : null;
+}
+
 /** The power a seat proposes uses of: the one its knowledge layer fits (its own when aligned). */
 export function proposalPowerOf(state: ReadonlyGameState, seat: number): PLabel | null {
   const k = state.seats[seat]?.k;
@@ -36,7 +44,7 @@ export function proposalPowerOf(state: ReadonlyGameState, seat: number): PLabel 
 
 /** Uses per seat this round (the decide quota), at least 1. */
 export function usesPerRound(state: ReadonlyGameState): number {
-  return Math.max(1, state.roundSpec?.quota.decide ?? state.config.defaultRound.quota.decide ?? 2);
+  return Math.max(1, state.roundSpec?.quota.decide ?? state.config.defaultRound.quota.decide ?? 1);
 }
 
 /** A seat's planned uses this round, one entry per slot (null = empty). */

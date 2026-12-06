@@ -6,10 +6,13 @@ import { Bot, FacilitatorClient } from "../src/tools/botClient";
 import { SAMPLE_USE } from "./direct";
 import { cleanup, setupSession, startTestServer, type TestServer } from "./harness";
 
+/** A session whose first round is separated (no practice): rounds open in Part A (propose). */
+const SEPARATED_FIRST = { game: { practice: false, order: "separated-first" } };
+
 /** A valid proposal for a bot (a use of the power its layer fits). */
 const proposal = (v: PlayerView) => SAMPLE_USE[v.me.proposesFor!.power];
 
-describe("full game with 4 bot players (default: practice + 2 setups × 3 rounds, 2 uses per round)", () => {
+describe("full game with 4 bot players (default: a practice before each of 2 setups × 6 rounds, 1 use per round)", () => {
   let srv: TestServer;
   let result: Awaited<ReturnType<typeof setupSession>>;
 
@@ -35,30 +38,63 @@ describe("full game with 4 bot players (default: practice + 2 setups × 3 rounds
     cleanup(srv.dir);
   });
 
-  it("logs 2 uses per seat per round, a resolution per round and the stages in order", () => {
+  it("logs 1 use per seat per round, a resolution per round and the stages in order", () => {
     const events = srv.ctx.store.listEvents(result.sessionId);
     const types = events.map((e) => e.type);
-    expect(types.filter((t) => t === "DecisionMade")).toHaveLength(4 * 2 * 7);
-    expect(types.filter((t) => t === "SeatLockedIn")).toHaveLength(4 * 7);
-    expect(types.filter((t) => t === "RoundResolved")).toHaveLength(7);
-    // at most one proposal per seat per round (the bots' random play)
-    expect(types.filter((t) => t === "ProposalMade").length).toBeLessThanOrEqual(4 * 7);
+    expect(types.filter((t) => t === "DecisionMade")).toHaveLength(4 * 14);
+    expect(types.filter((t) => t === "SeatLockedIn")).toHaveLength(4 * 14);
+    expect(types.filter((t) => t === "RoundResolved")).toHaveLength(14);
+    // two-part rounds: the 7 aligned rounds open in act (no proposals); the 7 separated ones in propose,
+    // where every seat proposes exactly once (the bots never replace) and the last proposal moves on
+    const started = events.filter((e) => e.type === "RoundStarted").map((e) => e.payload.part);
+    expect(started).toEqual([...Array(7).fill("act"), ...Array(7).fill("propose")]);
+    expect(types.filter((t) => t === "ProposalMade")).toHaveLength(4 * 7);
+    expect(types.filter((t) => t === "ActionRevoked")).toHaveLength(0);
+    const changes = events.filter((e) => e.type === "RoundPartChanged");
+    expect(changes.map((e) => [e.payload.round, e.payload.reason])).toEqual(
+      Array.from({ length: 7 }, (_, i) => [i + 8, "all_proposed"]),
+    );
+    // every proposal came before its round's part change, every plan after it
+    for (const c of changes) {
+      const inRound = events.filter((e) => e.round === c.payload.round);
+      expect(inRound.filter((e) => e.type === "ProposalMade").every((e) => e.seq < c.seq)).toBe(true);
+      expect(inRound.filter((e) => e.type === "UsePlanned").every((e) => e.seq > c.seq)).toBe(true);
+    }
     const rounds = events.filter((e) => e.type === "RoundCompleted");
     expect(rounds.map((e) => e.payload)).toMatchObject(
-      [1, 2, 3, 4, 5, 6, 7].map((round) => ({ round, reason: "quota_met" })),
+      Array.from({ length: 14 }, (_, i) => i + 1).map((round) => ({ round, reason: "quota_met" })),
     );
     expect(events.filter((e) => e.type === "StageStarted").map((e) => e.payload)).toMatchObject([
-      { stage: "practice", condition: "practice", firstRound: 1 },
-      { stage: "setup1", condition: "aligned", board: "a", firstRound: 2 },
+      {
+        stage: "practice",
+        condition: "aligned",
+        board: "practice",
+        pairing: { mode: "aligned" },
+        firstRound: 1,
+      },
+      { stage: "setup1", condition: "aligned", board: "a", firstRound: 2, lastRound: 7 },
+      {
+        stage: "practice2",
+        condition: "separated",
+        board: "practice",
+        pairing: { mode: "dissociated", id: 1 },
+        firstRound: 8,
+      },
       {
         stage: "setup2",
         condition: "separated",
         board: "b",
         pairing: { mode: "dissociated", id: 1 },
-        firstRound: 5,
+        firstRound: 9,
+        lastRound: 14,
       },
     ]);
-    expect(types.filter((t) => t === "StageCompleted")).toHaveLength(3);
+    expect(types.filter((t) => t === "StageCompleted")).toHaveLength(4);
+    // weather only in setup rounds 2 and 4 (session rounds 3 and 5, then 10 and 12)
+    const drawn = events
+      .filter((e) => e.type === "RoundStarted" && e.payload.weather.wetter.length > 0)
+      .map((e) => (e.payload as { round: number }).round);
+    expect(drawn).toEqual([3, 5, 10, 12]);
     expect(types.at(-1)).toBe("GameCompleted");
     // seq is gap-free and every player event carries the participant code in the column
     events.forEach((e, i) => {
@@ -78,12 +114,14 @@ describe("full game with 4 bot players (default: practice + 2 setups × 3 rounds
       expect(bot.states.length).toBeGreaterThan(10);
       for (const s of bot.states) {
         if (s.map.layer) expect(s.map.layer.k).toBe(s.me.layer);
+        // the weather forecast is knowledge held with the ground-types layer
+        if (s.map.weather) expect(s.me.layer).toBe("Ka");
         const json = JSON.stringify({ ...s, skin: null }); // the skin names every layer: leave it out
         expect(json).not.toContain("wellSites"); // board files never leave the server
         if (s.map.layer?.layer !== "sites") expect(json).not.toContain('"sites":[');
         if (s.map.layer?.layer !== "yield") expect(json).not.toContain('"yields":{');
         for (const o of s.others) expect(Object.keys(o)).not.toContain("plan");
-        if (s.summary) for (const u of s.summary.uses) if (!u.mine) expect(u.effect).toBeNull();
+        if (s.summary) for (const u of s.summary.uses) if (!u.mine && !u.advised) expect(u.effect).toBeNull();
       }
       // participant code only revealed once the game is over
       for (const s of bot.states) {
@@ -141,7 +179,10 @@ describe("robustness", () => {
   });
 
   it("deduplicates resent intents, auto-pauses on disconnect and keeps the seat on reconnect", async () => {
-    const { fac, bots, sessionId, stop } = await setupSession(srv.url, {}, 4, { autoPlay: false });
+    // a separated round: it opens in Part A, where proposals are made
+    const { fac, bots, sessionId, stop } = await setupSession(srv.url, SEPARATED_FIRST, 4, {
+      autoPlay: false,
+    });
     await fac.cmd("round:start");
     const b = bots[1]!;
     await b.waitFor((v) => v.phase === "round_active");
@@ -162,7 +203,7 @@ describe("robustness", () => {
       throw new Error("SQLITE_BUSY");
     });
     const own = SAMPLE_USE[b.states.at(-1)!.me.power!];
-    const msg2 = { clientSeq: 2, kind: "plan" as const, slot: 1, use: own, clientTs: Date.now() };
+    const msg2 = { clientSeq: 2, kind: "plan" as const, slot: 1, use: own, clientTs: Date.now() }; // (Part A: rejected)
     expect(await b.emit("intent", msg2)).toMatchObject({ ok: false, retry: true });
     busy.mockRestore();
     expect(await b.emit("intent", msg2)).not.toMatchObject({ reason: "duplicate" });
@@ -183,7 +224,7 @@ describe("robustness", () => {
     expect(types.filter((t) => t === "PlayerConnected").length).toBe(5);
     expect(srv.ctx.hub.session!.state.seats[seat!]!.reconnects).toBe(1);
 
-    // the facilitator withdraws the proposal: the quota is back and it leaves the map
+    // the facilitator withdraws the proposal: the seat has to propose again, and it leaves the map
     const seq = (a1 as { seq: number }).seq;
     await fac.cmd("action:revoke", { seq, reason: "test" });
     const v = await b.waitFor((x) => x.me.quota.propose.used === 0);
@@ -196,7 +237,9 @@ describe("robustness", () => {
     const own = await startTestServer();
     let srv2: TestServer | null = null;
     try {
-      const { fac, bots, sessionId, stop } = await setupSession(own.url, {}, 4, { autoPlay: false });
+      const { fac, bots, sessionId, stop } = await setupSession(own.url, SEPARATED_FIRST, 4, {
+        autoPlay: false,
+      });
       await fac.cmd("round:start");
       const b = bots[2]!;
       await b.waitFor((v) => v.phase === "round_active");

@@ -7,8 +7,9 @@ import type { DeepReadonly } from "./state";
 
 /**
  * Quota for one action kind per player per round. `null` = unlimited.
- * The default round of the water game: unlimited proposals, 2 uses of one's power (decisions),
- * 4 minutes.
+ * The default round of the water game: 1 use of one's power (a decision), 2 minutes. Proposals have
+ * no quota any more: in Part A of a separated round every seat makes exactly one (a new one replaces
+ * it), so `quota.propose` is fixed at 1 and kept only so older configs still read.
  */
 const QuotaValue = z.number().int().min(0).nullable();
 
@@ -22,11 +23,11 @@ export const RoundSpecSchema = z
       ),
     quota: z
       .object({
-        propose: QuotaValue.default(null).describe(
-          "Max proposals per player in this round (null = unlimited)",
+        propose: QuotaValue.default(1).describe(
+          "Not a setting any more (ignored): in Part A of a separated round every player holds exactly 1 live proposal, and a new one replaces it; aligned rounds have no proposals. Kept so older configs (null = unlimited) still read",
         ),
-        decide: QuotaValue.default(2).describe(
-          "Uses of their own power each player plans and locks in this round (1–5; the water game uses 2)",
+        decide: QuotaValue.default(1).describe(
+          "Uses of their own power each player plans and locks in this round (1–5; the water game uses 1)",
         ),
       })
       .prefault({})
@@ -36,9 +37,9 @@ export const RoundSpecSchema = z
       .int()
       .positive()
       .nullable()
-      .default(240)
+      .default(120)
       .describe(
-        "Time limit in seconds (null = none). When it runs out, every seat that has not locked in is locked in with what it planned, and the round resolves",
+        "Time limit in seconds (null = none), one clock for the whole round (Part A propose + Part B act). When it runs out, every seat that has not locked in is locked in with what it planned (in Part A: nothing, so every use is a pass), and the round resolves",
       ),
   })
   .describe("What counts as a round");
@@ -122,8 +123,9 @@ export const FakePaceSchema = z
 /* ─────────────────────────── The game: practice and the two conditions ─────────────────────────── */
 
 /**
- * How one group's session is laid out (docs/GAME-RULES.md § 2): an optional practice round, then
- * Setup 1 and Setup 2 with `roundsPerCondition` rounds each. One setup is the ALIGNED condition
+ * How one group's session is laid out (docs/GAME-RULES.md § 2): a practice round before each setup
+ * (optional, in the condition of the setup it precedes), then Setup 1 and Setup 2 with
+ * `roundsPerCondition` rounds each. One setup is the ALIGNED condition
  * (every seat holds the layer of its own power), the other the SEPARATED condition (the fixed 4-cycle
  * D1–D6). Players only ever see "Practice", "Setup 1" and "Setup 2" (requirement C3).
  */
@@ -132,7 +134,9 @@ export const GameSetupSchema = z
     practice: z
       .boolean()
       .default(true)
-      .describe("Play one practice round on the practice board (aligned) before Setup 1"),
+      .describe(
+        "Play one practice round on the practice board before each setup, in the condition of the setup it precedes",
+      ),
     order: z
       .enum(["aligned-first", "separated-first"])
       .default("aligned-first")
@@ -157,8 +161,8 @@ export const GameSetupSchema = z
       .int()
       .min(1)
       .max(10)
-      .default(3)
-      .describe("Rounds in each setup (3 in the design)"),
+      .default(6)
+      .describe("Rounds in each setup (6 in the design)"),
     skin: z
       .string()
       .regex(/^[a-z0-9-]+$/)
@@ -204,7 +208,7 @@ export const SessionConfigSchema = z
       .record(z.string().regex(/^\d+$/), RoundSpecSchema)
       .default({})
       .describe(
-        "Per-round overrides keyed by the session's round number (1 = practice when it is on), e.g. { '1': { ... } }",
+        "Per-round overrides keyed by the session's round number (1 = the first practice when it is on), e.g. { '1': { ... } }",
       ),
     roundAdvance: z
       .enum(["facilitator", "auto"])
@@ -269,6 +273,12 @@ export const SessionConfigSchema = z
           .default(false)
           .describe(
             "Players see which knowledge layer the other seats hold (every seat's power is always shown: it is their role)",
+          ),
+        showLayerHolder: z
+          .boolean()
+          .default(true)
+          .describe(
+            "Players are told which seat holds the knowledge layer their own power needs (in the aligned condition: themselves); off: they have to find out by asking",
           ),
         showOthersProgress: z
           .boolean()
@@ -372,9 +382,9 @@ export function roundSpecFor(config: DeepReadonly<SessionConfig>, round: number)
   return config.roundOverrides[String(round)] ?? config.defaultRound;
 }
 
-/** Number of rounds in a session: the practice round (if on) plus both setups. */
+/** Number of rounds in a session: a practice round before each setup (if on) plus both setups. */
 export function roundCountOf(config: DeepReadonly<Pick<SessionConfig, "game">>): number {
-  return (config.game.practice ? 1 : 0) + 2 * config.game.roundsPerCondition;
+  return (config.game.practice ? 2 : 0) + 2 * config.game.roundsPerCondition;
 }
 
 /* ─────────────────────────── Study / consent / demographics ─────────────────────────── */

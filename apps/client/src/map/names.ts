@@ -1,5 +1,4 @@
 import {
-  type Crop,
   describeUse,
   EXAMPLE_SKIN,
   type KLabel,
@@ -29,9 +28,9 @@ export const levelName = (skin: Skin | null | undefined, level: Level | number):
   skinOr(skin).levels[String(level) as "1"] ?? String(level);
 export const provinceName = (skin: Skin | null | undefined, p: Province): string => skinOr(skin).provinces[p];
 export const ruleName = (skin: Skin | null | undefined, r: ProvinceRule): string => skinOr(skin).rules[r];
-export const cropName = (skin: Skin | null | undefined, c: Crop): string => skinOr(skin).crops[c];
 export const stageName = (skin: Skin | null | undefined, s: StageId | null | undefined): string =>
-  s ? skinOr(skin).stages[s] : "";
+  // both practices carry the skin's "practice" name: players never learn which setup a practice precedes
+  s ? skinOr(skin).stages[s === "practice2" ? "practice" : s] : "";
 export const textOfUse = (skin: Skin | null | undefined, use: Use): string => describeUse(skinOr(skin), use);
 
 /** First letter of a land use's name in the skin (written in every cell: colour is never the only cue). */

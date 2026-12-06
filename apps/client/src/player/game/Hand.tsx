@@ -1,14 +1,44 @@
-import { cellsOfUse, type PlayerView, type Use } from "@wkwa/shared";
+import { cellsOfUse, type PlayerView, WEATHER_SETUP_ROUNDS } from "@wkwa/shared";
 import { useEffect, useState } from "react";
 import { layerName, pct, powerAction, powerName, skinOr, stageName, textOfUse } from "../../map/names";
 import { Button, Icon, LabelTag } from "../../ui";
 import { PullCard } from "./Card";
-import { RoleBadge } from "./parts";
+import { forecastOf, LayerHolderPair, RoleBadge, ScoreSum } from "./parts";
+import { type UseValue, ValueChip } from "./Value";
 
 /** The line in the hand: what a click on the board would do, or why it can't. */
 export interface Hint {
   text: string;
   tone?: "danger" | "muted";
+  /** What the use under the pointer is worth to the player (AR-75). */
+  value?: UseValue | null;
+}
+
+/**
+ * The weather forecast comes with this player's knowledge: the weather icon (the rounds it comes in)
+ * and, when the knowledge fits another seat's power (separated), → that seat's role badge: the
+ * forecast is theirs to pass on, so the other one can shelter a province. The words are the tip.
+ */
+function ForecastPair({ view }: { view: PlayerView }) {
+  const { passTo } = forecastOf(view);
+  const rounds = WEATHER_SETUP_ROUNDS.join(" and ");
+  const tip = `You also see the weather forecast (rounds ${rounds} of a setup)${
+    passTo
+      ? `: tell the ${powerName(view.skin, passTo.power)}${passTo.seat ? ` (seat ${passTo.seat})` : ""}, who can shelter a province from it`
+      : ""
+  }`;
+  return (
+    <span className="gm-holder" role="img" aria-label={tip} data-tip={tip} data-testid="forecast-holder">
+      <Icon name="weather" size={20} />
+      {passTo && (
+        <>
+          <span aria-hidden="true">→</span>
+          <RoleBadge power={passTo.power} skin={view.skin} size="sm" />
+          {passTo.seat && <span className="faint small">seat {passTo.seat}</span>}
+        </>
+      )}
+    </span>
+  );
 }
 
 /** Who the player's knowledge is for, in a few words. */
@@ -21,8 +51,9 @@ function fitsText(view: PlayerView): string | null {
 
 /**
  * The player's own side of the table, along the bottom: their cards (role, knowledge, score; each
- * pulls up over the board), what a click on the board does now (or the proposal waiting to be
- * confirmed), their two uses this round and the lock-in. docs/UI-RULES.md § 20.4.
+ * pulls up over the board), what a click on the board does now (one line, its full text in its tip,
+ * so the hand never changes height and the board never moves), their use(s) this round and the
+ * lock-in. docs/UI-RULES.md § 20.4.
  */
 export function Hand({
   view,
@@ -30,11 +61,9 @@ export function Hand({
   busy,
   hint,
   readout,
-  pending,
+  slotValues = [],
   notice,
   onNoticeDone,
-  onPropose,
-  onCancel,
   onClear,
   onLock,
   onHighlight,
@@ -45,12 +74,11 @@ export function Hand({
   hint: Hint;
   /** What is on the cell under the pointer, in words (in place of a tooltip over the board). */
   readout: string | null;
-  pending: Use | null;
+  /** What each planned use is worth to the player when their layer fits their own power (AR-75). */
+  slotValues?: readonly (UseValue | null)[];
   /** Show the start-of-part note on the knowledge card. */
   notice: boolean;
   onNoticeDone: () => void;
-  onPropose: () => void;
-  onCancel: () => void;
   onClear: (slot: number) => void;
   onLock: () => void;
   onHighlight: (cells: string[] | null) => void;
@@ -63,6 +91,7 @@ export function Hand({
   const planned = me.plan.filter(Boolean).length;
   const waiting = view.others.filter((o) => !o.withdrawn && !o.lockedIn).length;
   const fits = fitsText(view);
+  const forecast = forecastOf(view);
 
   // while the lock-in asks: Enter locks in, Esc goes back
   useEffect(() => {
@@ -101,6 +130,8 @@ export function Hand({
               </span>
             </div>
             <p className="small gm-know">{sk.powers[me.power].description}</p>
+            <ScoreSum power={me.power} skin={skin} />
+            {me.layerHolder?.seat != null && <LayerHolderPair view={view} seat={me.layerHolder.seat} />}
           </PullCard>
         )}
         {me.layer && (
@@ -115,6 +146,7 @@ export function Hand({
               <span className="gm-count">
                 <Icon name="knowledge" size={20} />
                 <LabelTag label={me.layer} />
+                {forecast.holder && <Icon name="weather" size={20} />}
               </span>
             }
           >
@@ -134,6 +166,7 @@ export function Hand({
               {fits && <span className="muted">: {fits}</span>}
             </p>
             <p className="small muted gm-know">{sk.layers[me.layer].description}</p>
+            {forecast.holder && <ForecastPair view={view} />}
           </PullCard>
         )}
         {me.score && (
@@ -159,33 +192,21 @@ export function Hand({
         )}
       </div>
 
-      {pending ? (
-        <div className="gm-say pending" data-testid="pending-proposal">
-          <span className="grow">
-            Propose <strong>{textOfUse(skin, pending)}</strong> to everyone? It changes nothing on the board.
-          </span>
-          <Button variant="quiet" kbd="Esc" disabled={busy} onClick={onCancel} tip="Nothing is sent">
-            Cancel
-          </Button>
-          <Button
-            variant="primary"
-            icon="propose"
-            kbd="Enter"
-            disabled={busy}
-            onClick={onPropose}
-            tip="Show this proposal to everyone"
-          >
-            Propose
-          </Button>
-        </div>
-      ) : (
-        <div className="gm-say gm-hint" aria-live="polite">
-          <span className={hint.tone === "danger" ? "t-danger" : hint.tone === "muted" ? "muted" : undefined}>
+      <div className="gm-say gm-hint" aria-live="polite">
+        <span
+          className={`gm-hint-line${hint.tone === "danger" ? " t-danger" : hint.tone === "muted" ? " muted" : ""}`}
+          data-tip={hint.text}
+          data-testid="hint"
+        >
+          <span className="gm-hint-text">
             {hint.tone === "danger" && <Icon name="warning" />} {hint.text}
           </span>
-          <span className="gm-readout small faint">{readout}</span>
-        </div>
-      )}
+          {hint.value && <ValueChip value={hint.value} preview />}
+        </span>
+        <span className="gm-readout small faint" data-tip={readout ?? undefined}>
+          {readout}
+        </span>
+      </div>
 
       <div className="gm-uses">
         <ol className="gm-slots" aria-label={`Your uses this round: ${planned} of ${me.plan.length}`}>
@@ -205,8 +226,9 @@ export function Hand({
                     {textOfUse(skin, u)}
                   </span>
                 ) : (
-                  <span className="grow faint">{canPlan ? "Empty" : "A pass"}</span>
+                  <span className="grow faint">{me.lockedIn || between ? "A pass" : "Empty"}</span>
                 )}
+                {u && slotValues[i] && <ValueChip value={slotValues[i]} />}
                 {canPlan && u && (
                   <Button
                     variant="quiet"
@@ -238,9 +260,11 @@ export function Hand({
               disabled={!canPlan || busy}
               onClick={() => setConfirm((c) => !c)}
               tip={
-                planned < me.plan.length
-                  ? "Lock in your uses for this round. An empty use is a pass"
-                  : "Lock in your uses for this round (final)"
+                view.roundPart === "propose"
+                  ? "Part B: plan your use, then lock it in"
+                  : planned < me.plan.length
+                    ? "Lock in your uses for this round. An empty use is a pass"
+                    : "Lock in your uses for this round (final)"
               }
             >
               Lock in

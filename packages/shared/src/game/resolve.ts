@@ -1,9 +1,17 @@
 import { z } from "zod";
+import type { Board } from "../board";
 import type { PLabel } from "../labels";
-import { PLabelSchema, SeatSchema } from "../labels";
+import { PLabelSchema } from "../labels";
 import type { DeepReadonly } from "../state";
 import type { GameBoard } from "./boardFile";
-import { CellIdSchema, PROVINCES, ProvinceSchema } from "./geometry";
+import {
+  CellIdSchema,
+  cellsOfProvince,
+  PROVINCES,
+  type Province,
+  ProvinceSchema,
+  provinceOf,
+} from "./geometry";
 import {
   type Bars,
   BarsSchema,
@@ -17,14 +25,10 @@ import {
 } from "./model";
 import { type GameNumbers, LET_IN } from "./numbers";
 import {
-  CropSchema,
-  cropRange,
   type GenericRole,
-  ProvinceRuleSchema,
   RESOLUTION_STEPS,
   type ResolutionRecords,
   ResolutionRecordsSchema,
-  type ResolutionStep,
   ROLE_LIST,
   roleOfUse,
   type StepContext,
@@ -34,28 +38,51 @@ import type { Weather } from "./weather";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * RESOLVING A ROUND — every locked-in use takes effect at once, in a fixed
- * order (AR-11), so it never matters who locked in first:
+ * order (AR-11), so it never matters who locked in first. Every use acts in
+ * the round it is used and no other (rule set 6): only the water levels and
+ * the dead cells it leaves carry over.
  *
- *   1. parcels    the nature fund's purchases (a bought farm turns into nature;
- *                 from now on drain rules and well spill-over skip the cell)
- *   2. rules      new province rules are set, then every province's standing
- *                 rule acts on its cells: Drain −1 (not bought cells), Hold 0, Let in +1
- *   3. crops      last round's crops come off; the advised farms take this
- *                 round's crop (their good levels move up or down one)
- *   4. wells      each well pumps one level from its cell and its side
- *                 neighbours (not dried-out or bought cells); a cell that cannot
- *                 give every well a level shares what it has equally
- *      (the round's private points are counted here, on the map the players' uses made)
+ *   0. guards     before anything acts, the guards of every use of the round
+ *                 are gathered (role.guards): the nature fund's protected
+ *                 cells (no player's use may lower them), the farm advisory's
+ *                 intensely farmed cells (no player's use may raise them) and
+ *                 the water board's sheltered provinces (the weather skips
+ *                 them). So a guard holds whatever the order of the steps,
+ *                 and protection and intensive farming on one block cancel
+ *                 each other out: neither changes those cells.
+ *   1. blocks     the nature fund's protection (+1 on a 2 × 2 block) and the
+ *                 farm advisory's intensive farming (−1 on a 2 × 2 block)
+ *   2. provinces  the water board's Drain (−1) or Wet (+1) on all 9 cells of
+ *                 a province (Shelter changes no water)
+ *   3. wells      each well pumps one level from its cell and its side
+ *                 neighbours (not dried-out or protected cells); a cell that
+ *                 cannot give every well a level shares what it has equally
+ *   4. drying     every province that no use of the round reached (any
+ *                 power, any seat: role.reach) loses 1 on all its cells:
+ *                 land nobody tends dries out
+ *      (the round's private points are counted here: each power's on the map its
+ *      OWN uses made, the others' left out (AR-77), so a player is paid for what
+ *      their uses did; everyone's uses still make the real map, bars and health)
  *   5. loss       every cell (farm or nature) at 0 dies: lost for good (AR-57, AR-58)
- *   6. weather    the weather forecast during this round: a third of the cells
- *                 +1, a third −1. It opens the next round, before anyone acts
- *                 (AR-59); the last round of a setup has none (flow.ts)
+ *   6. weather    the weather forecast of this round: its wetter cells +1, its
+ *                 drier cells −1, except in sheltered provinces. It opens the
+ *                 next round, before anyone acts (AR-59); a round without
+ *                 weather has an empty forecast (flow.ts decides which)
  *
- * Each power's step is its role's (roles/); loss and weather are the map's,
- * here. Levels stay within 0–5 after every step. Inside a step, uses act in
- * seat and slot order. The function is pure: the server runs it once, when
- * the round ends, and records the result (RoundResolved); replay only applies
- * the recorded result.
+ * Why this order: the block uses are the most local and go first; the
+ * province-wide uses follow; wells go last among the uses, so a well pumps
+ * what the round's other uses left (a well in a wetted province pumps the
+ * river water). The drying comes once every use has acted, since only then is
+ * it known which provinces nobody reached. Points and deaths read the map the
+ * uses and the drying made; the weather comes last, as the next round's
+ * opening. Guards make the order between blocks and provinces matter only at
+ * the edges of the scale (0 and 5).
+ *
+ * Each power's step is its role's (roles/); drying, loss and weather are the
+ * map's, here. Levels stay within 0–5 after every step. Inside a step, uses
+ * act in seat and slot order. The function is pure: the server runs it once,
+ * when the round ends, and records the result (RoundResolved); replay only
+ * applies the recorded result.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
 export { RESOLUTION_STEPS, type ResolutionStep } from "./roles";
@@ -73,21 +100,17 @@ export interface DecidedUse {
 
 const Seqs = z
   .array(z.number().int())
-  .describe("seq of the DecisionMade events that caused it (empty for weather)");
+  .describe("seq of the DecisionMade events that caused it (empty for the drying and the weather)");
 
-const change = <F extends string, T extends z.ZodType>(field: F, from: T, to: T) =>
+export const CellChangeSchema = z.discriminatedUnion("field", [
   z.object({
     cell: CellIdSchema,
     step: z.enum(RESOLUTION_STEPS),
-    field: z.literal(field),
-    from,
-    to,
+    field: z.literal("water"),
+    from: LevelSchema,
+    to: LevelSchema,
     seqs: Seqs,
-  });
-
-export const CellChangeSchema = z.discriminatedUnion("field", [
-  change("water", LevelSchema, LevelSchema),
-  change("land", LandUseSchema, LandUseSchema),
+  }),
   z.object({
     cell: CellIdSchema,
     step: z.enum(RESOLUTION_STEPS),
@@ -96,15 +119,6 @@ export const CellChangeSchema = z.discriminatedUnion("field", [
     to: z.literal(true),
     seqs: Seqs,
   }),
-  z.object({
-    cell: CellIdSchema,
-    step: z.enum(RESOLUTION_STEPS),
-    field: z.literal("bought"),
-    from: z.literal(false),
-    to: z.literal(true),
-    seqs: Seqs,
-  }),
-  change("crop", CropSchema.nullable(), CropSchema.nullable()),
 ]);
 export type CellChange = z.infer<typeof CellChangeSchema>;
 
@@ -112,24 +126,21 @@ const CellStateSchema = z.object({
   land: LandUseSchema,
   water: LevelSchema,
   lost: z.boolean().describe("Dead: at 0 after the players' uses of a round; lost for good"),
-  bought: z.boolean().describe("Bought by the nature fund"),
-  crop: CropSchema.nullable().optional().describe("Crop advised for this round (null: the usual crop)"),
-});
-const StandingRuleSchema = z.object({
-  rule: ProvinceRuleSchema,
-  seq: z.number().int().nullable().describe("DecisionMade that set it (null = starting rule)"),
-  seat: SeatSchema.nullable(),
+  bought: z.boolean().describe("Bought by the nature fund (rule sets before 6; always false since)"),
 });
 export const MapStateSchema = z
   .object({
     cells: z.record(CellIdSchema, CellStateSchema).describe("State of every cell"),
-    rules: z.record(ProvinceSchema, StandingRuleSchema).describe("Standing rule of every province"),
   })
   .describe("The public state of the map");
 
 export const ResolutionSchema = z.object({
   changes: z.array(CellChangeSchema).describe("Every change to a cell, in the order of the steps"),
   records: ResolutionRecordsSchema,
+  untended: z
+    .array(ProvinceSchema)
+    .optional()
+    .describe("Provinces no use reached this round, which dried out (absent before rule set 6)"),
   losses: z.array(CellIdSchema).describe("Cells that died this round (at 0 once the uses had acted)"),
   map: MapStateSchema.describe("The map after the round"),
   bars: BarsSchema,
@@ -139,6 +150,8 @@ export const ResolutionSchema = z.object({
 export type Resolution = {
   changes: CellChange[];
   records: ResolutionRecords;
+  /** Provinces no use reached this round, which dried out (absent in rounds recorded before rule set 6). */
+  untended?: Province[];
   losses: string[];
   map: MapState;
   bars: Bars;
@@ -146,14 +159,49 @@ export type Resolution = {
   points: Record<PLabel, number>;
 };
 
-/* ─────────────────────────── Bars, health ─────────────────────────── */
+/* ─────────────────────────── Guards and reach ─────────────────────────── */
 
-/** The good water levels of a cell: its land use's, or a farm's crop's. */
-export function goodRange(c: DeepReadonly<CellState>, numbers: GameNumbers = LET_IN) {
-  return c.land === "farm" ? cropRange(numbers.good.farm, c.crop, numbers.crop) : numbers.good.nature;
+/** What a round's uses shield, gathered before any step acts (role.guards). */
+export interface RoundGuards {
+  /** Cells no player's use may lower this round (protected). */
+  noLower: Set<string>;
+  /** Cells no player's use may raise this round (farmed intensely). */
+  noRaise: Set<string>;
+  /** Cells the weather skips this round (sheltered). */
+  noWeather: Set<string>;
 }
 
-/** The cell is alive and at a good level for its land use (a farm: for its crop). */
+/** The guards of these uses together. */
+export function guardsOf(size: Board, uses: readonly DeepReadonly<Use>[]): RoundGuards {
+  const out: RoundGuards = { noLower: new Set(), noRaise: new Set(), noWeather: new Set() };
+  for (const use of uses) {
+    const g = roleOfUse(use).guards?.(size, use) ?? {};
+    for (const c of g.noLower ?? []) out.noLower.add(c);
+    for (const c of g.noRaise ?? []) out.noRaise.add(c);
+    for (const c of g.noWeather ?? []) out.noWeather.add(c);
+  }
+  return out;
+}
+
+/** The provinces these uses reach (any cell of a province counts): the land they tend this round. */
+export function tendedProvinces(size: Board, uses: readonly DeepReadonly<Use>[]): Set<Province> {
+  return new Set(
+    uses.flatMap((u) =>
+      roleOfUse(u)
+        .reach(size, u)
+        .map((c) => provinceOf(size, c)),
+    ),
+  );
+}
+
+/* ─────────────────────────── Bars, health ─────────────────────────── */
+
+/** The good water levels of a cell: its land use's. */
+export function goodRange(c: DeepReadonly<CellState>, numbers: GameNumbers = LET_IN) {
+  return c.land === "farm" ? numbers.good.farm : numbers.good.nature;
+}
+
+/** The cell is alive and at a good level for its land use. */
 export function isGood(c: DeepReadonly<CellState>, numbers: GameNumbers = LET_IN): boolean {
   if (c.lost) return false;
   const r = goodRange(c, numbers);
@@ -186,14 +234,37 @@ const clamp = (v: number): Level => Math.min(MAX_LEVEL, Math.max(MIN_LEVEL, v)) 
 function cloneMap(map: DeepReadonly<MapState>): MapState {
   const cells: Record<string, CellState> = {};
   for (const [id, c] of Object.entries(map.cells)) cells[id] = { ...c };
-  const rules = Object.fromEntries(PROVINCES.map((p) => [p, { ...map.rules[p] }])) as MapState["rules"];
-  return { cells, rules };
+  return { cells };
 }
 
 const bySeatAndSlot = (a: DecidedUse, b: DecidedUse) => a.seat - b.seat || a.slot - b.slot || a.seq - b.seq;
 
-/** Resolve one round: the map after it, every change and why, the bars, health and this round's private points. */
+/**
+ * Resolve one round: the map after it, every change and why, the bars, health and this round's private
+ * points. Each power's points are those of the same round with only its own uses acting (AR-77): the map
+ * at the start of the round and that power's uses, none of the others' (so, in that pass, every province
+ * its own uses do not reach dries out; the points are counted before the weather).
+ */
 export function resolveRound(
+  input: {
+    board: DeepReadonly<GameBoard>;
+    map: DeepReadonly<MapState>;
+    weather: DeepReadonly<Weather>;
+    uses: readonly DecidedUse[];
+  },
+  numbers: GameNumbers = LET_IN,
+): Resolution {
+  const res = resolveOnce(input, numbers);
+  for (const role of ROLE_LIST) {
+    const own = input.uses.filter((u) => u.use.power === role.power);
+    if (own.length < input.uses.length)
+      res.points[role.p] = resolveOnce({ ...input, uses: own }, numbers).points[role.p];
+  }
+  return res;
+}
+
+/** One pass of the resolution with these uses; its points are counted on the map all of them made. */
+function resolveOnce(
   input: {
     board: DeepReadonly<GameBoard>;
     map: DeepReadonly<MapState>;
@@ -211,23 +282,55 @@ export function resolveRound(
   >;
   const uses = [...input.uses].sort(bySeatAndSlot);
   const points = {} as Record<PLabel, number>;
+  // 0. what the round's uses shield, and the land they tend, before anything acts
+  const guards = guardsOf(
+    board.size,
+    uses.map((u) => u.use),
+  );
+  const tended = tendedProvinces(
+    board.size,
+    uses.map((u) => u.use),
+  );
+  const untended = PROVINCES.filter((p) => !tended.has(p));
+
+  /** Move a cell's water (kept within 0–5) and record it under `step`; no guard applies. */
+  const move = (step: CellChange["step"], cell: string, to: number, seqs: number[]): boolean => {
+    const c = map.cells[cell];
+    if (!c) return false;
+    const level = clamp(to);
+    if (c.water === level) return false;
+    changes.push({ cell, step, field: "water", from: c.water, to: level, seqs });
+    c.water = level;
+    return true;
+  };
 
   for (const step of RESOLUTION_STEPS) {
     const ctx: StepContext = {
       board,
       map,
       numbers,
+      // a player's use: a guard of the round may shield the cell
       setWater(cell, to, seqs) {
-        const c = map.cells[cell]!;
-        const level = clamp(to);
-        if (c.water === level) return;
-        changes.push({ cell, step, field: "water", from: c.water, to: level, seqs });
-        c.water = level;
+        const c = map.cells[cell];
+        if (!c) return false;
+        if (to < c.water && guards.noLower.has(cell)) return false;
+        if (to > c.water && guards.noRaise.has(cell)) return false;
+        return move(step, cell, to, seqs);
       },
+      canLower: (cell) => !guards.noLower.has(cell),
+      canRaise: (cell) => !guards.noRaise.has(cell),
       note: (ch) => changes.push({ ...ch, step } as CellChange),
     };
+    if (step === "drying") {
+      // land nobody tends dries out: not a player's use, so no guard applies
+      for (const p of untended)
+        for (const cell of cellsOfProvince(board.size, p))
+          if (map.cells[cell]) move(step, cell, map.cells[cell].water + numbers.drying, []);
+      continue;
+    }
     if (step === "loss") {
-      // the players' uses have all acted: count the round's points on the map they made
+      // the uses and the drying have acted: count the points on the map they made (resolveRound
+      // keeps each power's from a pass with only its own uses)
       for (const role of ROLE_LIST as readonly unknown[] as GenericRole[]) {
         if (role.settle) records[role.power] = role.settle(board, map, records[role.power]!, numbers);
         points[role.p] = role.points(board, map, records[role.power]!, numbers);
@@ -242,10 +345,13 @@ export function resolveRound(
       continue;
     }
     if (step === "weather") {
+      // the forecast acts last, except on sheltered cells
       for (const cell of weather.wetter)
-        if (map.cells[cell]) ctx.setWater(cell, map.cells[cell].water + numbers.weather.step, []);
+        if (map.cells[cell] && !guards.noWeather.has(cell))
+          move(step, cell, map.cells[cell].water + numbers.weather.step, []);
       for (const cell of weather.drier)
-        if (map.cells[cell]) ctx.setWater(cell, map.cells[cell].water - numbers.weather.step, []);
+        if (map.cells[cell] && !guards.noWeather.has(cell))
+          move(step, cell, map.cells[cell].water - numbers.weather.step, []);
       continue;
     }
     for (const role of ROLE_LIST as readonly unknown[] as GenericRole[]) {
@@ -261,6 +367,7 @@ export function resolveRound(
   return {
     changes,
     records: records as unknown as ResolutionRecords,
+    untended,
     losses: changes.filter((c) => c.field === "lost").map((c) => c.cell),
     map,
     bars,
@@ -271,7 +378,7 @@ export function resolveRound(
 
 /* ─────────────────────────── What one decision did ─────────────────────────── */
 
-/** Short, skin-free summary of what one locked-in use did in a resolution, e.g. "NW hold→drain; 9 cells changed". */
+/** Short, skin-free summary of what one locked-in use did in a resolution, e.g. "drain NW; 9 cells lowered; 3 at their ground's ideal". */
 export function effectOf(
   resolution: DeepReadonly<Resolution>,
   decision: { seq: number; use: DeepReadonly<Use> },

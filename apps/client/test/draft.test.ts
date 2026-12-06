@@ -1,6 +1,6 @@
 import { DEFAULT_GAME_RULES } from "@wkwa/shared";
 import { describe, expect, it } from "vitest";
-import { emptyDraft, finalConfig, reviveDraft } from "../src/facilitator/setup/draft";
+import { emptyDraft, finalConfig, isStaleDraft, reviveDraft } from "../src/facilitator/setup/draft";
 
 describe("setup draft", () => {
   it("keeps the facilitator's onboarding choices for a simulated session", () => {
@@ -29,5 +29,15 @@ describe("setup draft", () => {
     const revived = reviveDraft(old);
     expect(revived.config.rules).toBe(DEFAULT_GAME_RULES);
     expect("config" in finalConfig(revived)).toBe(true);
+  });
+
+  it("drops a draft saved under another rule-set version, so the new defaults load", () => {
+    const d = emptyDraft();
+    expect(d.config.game.roundsPerCondition).toBe(6);
+    expect(isStaleDraft(JSON.parse(JSON.stringify(d)))).toBe(false);
+    // a draft from before the one-round rules: 3 rounds, 2 uses, no version recorded
+    const { rulesVersion: _, ...old } = d;
+    expect(isStaleDraft(old)).toBe(true);
+    expect(isStaleDraft({ ...d, rulesVersion: "5" })).toBe(true);
   });
 });

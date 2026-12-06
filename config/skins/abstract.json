@@ -6,23 +6,23 @@
   "powers": {
     "Pa": {
       "name": "Player A",
-      "action": "Set a zone rule",
-      "description": "Sets a standing rule for a whole zone: Lower takes every cell down one level each round, Hold leaves them, Raise adds one. The rule stays until you change it, and Lower skips claimed cells."
+      "action": "Lower, raise or cover a zone",
+      "description": "Acts on a whole zone for this round only: Lower takes every cell down one level, Raise adds one, Cover keeps the round's up and down changes off its cells."
     },
     "Pb": {
       "name": "Player B",
       "action": "Place a pump",
-      "description": "A pump takes one level from its cell and from the cells beside it, and you collect those units. On a site the same pump collects much more."
+      "description": "A pump takes one level from its cell and from the cells beside it this round, and you collect those units. On a site the same pump collects much more. Locked cells give nothing."
     },
     "Pc": {
       "name": "Player C",
-      "action": "Claim two cells",
-      "description": "Claims two cells side by side, for good. A claimed F cell becomes an N cell, and zone rules and pumps can no longer lower claimed cells."
+      "action": "Lock a block",
+      "description": "Locks a block of 2 × 2 cells for this round: its cells go up one level, and no player can lower them this round."
     },
     "Pd": {
       "name": "Player D",
-      "action": "Set a block mode",
-      "description": "Sets the F cells of one block of 2 × 2 cells to the Up or the Down mode for this round: in Up mode an F cell counts as good one level higher than usual, in Down mode one level lower. The levels do not change."
+      "action": "Push a block down",
+      "description": "Pushes a block of 2 × 2 cells down for this round: its cells go down one level, and no player can raise them this round."
     }
   },
   "layers": {
@@ -47,8 +47,7 @@
     "5": "Level 5"
   },
   "provinces": { "NW": "Zone NW", "NE": "Zone NE", "SW": "Zone SW", "SE": "Zone SE" },
-  "rules": { "drain": "Lower", "hold": "Hold", "letin": "Raise" },
-  "crops": { "wet": "Up mode", "dry": "Down mode" },
+  "rules": { "drain": "Lower", "wet": "Raise", "shelter": "Cover" },
   "ground": { "peat": "Type P", "clay": "Type C", "sand": "Type S" },
   "yield": { "1": "Low", "2": "Medium", "3": "High" },
   "bars": {
@@ -60,13 +59,13 @@
   "terms": {
     "well": "pump",
     "wellSite": "site",
-    "buy": "claim",
-    "parcel": "claim",
+    "protect": "lock",
+    "intensive": "push down",
     "block": "block",
     "water": "units",
     "points": "points",
     "lost": "inactive",
-    "bought": "claimed",
+    "untended": "idle",
     "wetter": "up",
     "drier": "down",
     "collapse": "collapse line"

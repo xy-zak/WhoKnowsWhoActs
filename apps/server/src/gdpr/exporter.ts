@@ -163,6 +163,7 @@ function writeExport(
       view: s.view,
       k_practice: layerIn.get(`${s.seat}:practice`) ?? null,
       k_setup1: layerIn.get(`${s.seat}:setup1`) ?? null,
+      k_practice2: layerIn.get(`${s.seat}:practice2`) ?? null,
       k_setup2: layerIn.get(`${s.seat}:setup2`) ?? null,
       consent_status: s.consent,
       consent_version: lastConsent.get(s.seat)?.formVersion ?? null,
@@ -189,9 +190,18 @@ function writeExport(
   const lastAckBefore = (seat: number, ts: number): number | null =>
     acks.get(seat)?.findLast((t) => t.clientTs <= ts)?.clientTs ?? null;
   const revokedBy = new Map<number, number>();
+  const revokeKind = new Map<number, "replaced" | "facilitator" | "unlock">();
   for (const e of events) {
-    if (e.type === "ActionRevoked") revokedBy.set(e.payload.targetSeq, e.seq);
-    if (e.type === "SeatUnlocked") for (const seq of e.payload.revokedSeqs) revokedBy.set(seq, e.seq);
+    if (e.type === "ActionRevoked") {
+      revokedBy.set(e.payload.targetSeq, e.seq);
+      // older logs have no `by`: only the facilitator revoked proposals then
+      revokeKind.set(e.payload.targetSeq, e.payload.by ?? "facilitator");
+    }
+    if (e.type === "SeatUnlocked")
+      for (const seq of e.payload.revokedSeqs) {
+        revokedBy.set(seq, e.seq);
+        revokeKind.set(seq, "unlock");
+      }
   }
   const skin = final.skin;
   const actions: Array<Record<string, unknown>> = [];
@@ -242,6 +252,7 @@ function writeExport(
         health_after: res ? Math.round(res.health * 10_000) / 10_000 : null,
         revoked: revokedBy.has(e.seq),
         revoked_by_seq: revokedBy.get(e.seq) ?? null,
+        revoke_kind: revokeKind.get(e.seq) ?? null,
       };
       actions.push(actionRow);
       prevOwn.set(key, e.serverTs);
@@ -395,7 +406,7 @@ function writeExport(
     nature_end: st.result?.bars.nature ?? null,
     health_end: st.result?.health ?? null,
     collapse_line: st.result?.collapseLine ?? null,
-    collapsed: st.result ? st.result.collapsed : null,
+    collapsed: st.result?.checked ? st.result.collapsed : null,
   }));
   csv("stages.csv", stageRows);
 
@@ -404,6 +415,20 @@ function writeExport(
   const lineOf = (stage: StageId) =>
     final.stages.find((st) => st.stage === stage)?.result?.collapseLine ?? null;
   const rulesLine = rulesFor(final).numbers.collapseLine;
+  // Part B of each round: when it began and how long Part A took (RoundPartChanged)
+  const partChange = new Map<number, PayloadOf<"RoundPartChanged">>();
+  for (const e of events) if (e.type === "RoundPartChanged") partChange.set(e.payload.round, e.payload);
+  const partsOf = (round: number) => {
+    const rec = final.rounds.find((x) => x.round === round);
+    const change = partChange.get(round);
+    const openedInAct = rec ? rec.openedIn === "act" : true;
+    return {
+      opened_in: rec?.openedIn ?? "act",
+      part_b_ts: rec?.actStartedTs ?? null,
+      propose_ms: openedInAct ? 0 : (change?.msSinceRoundStart ?? null),
+      part_b_by: change?.reason ?? null,
+    };
+  };
   csv(
     "rounds.csv",
     final.resolutions.map((r) => ({
@@ -414,11 +439,13 @@ function writeExport(
       stage_round: r.stageRound,
       wetter: r.weather.wetter.join(" "),
       drier: r.weather.drier.join(" "),
-      rules_after: Object.fromEntries(Object.entries(r.map.rules).map(([p, x]) => [p, x.rule])),
       uses: final.actions.filter((a) => a.kind === "decide" && a.round === r.round && !a.revoked).length,
+      ...partsOf(r.round),
+      // rounds recorded before rule set 6 have no untended, protect or intensive records
+      untended: (r.untended ?? []).join(" "),
       losses: r.losses.join(" "),
-      purchases: r.records.parcel.map((x) => x.cells.join("+")).join(" "),
-      crops: r.records.crop.map((x) => `${x.block} ${x.crop}`).join(" "),
+      protected: (r.records.protect ?? []).map((x) => x.block).join(" "),
+      intensive: (r.records.intensive ?? []).map((x) => x.block).join(" "),
       groundwater: r.bars.groundwater,
       food: r.bars.food,
       nature: r.bars.nature,
@@ -477,8 +504,6 @@ function writeExport(
           water: c.water,
           lost: c.lost,
           bought: c.bought,
-          crop: c.crop ?? null,
-          rule: snap.map.rules[province]?.rule ?? null,
           ground: board.ground[cell] ?? null,
           well_site: board.wellSites.includes(cell),
           habitat: board.habitat[cell] ?? null,
@@ -536,7 +561,7 @@ function writeExport(
       firstRound: st.firstRound,
       lastRound: st.lastRound,
       health: st.result?.health ?? null,
-      collapsed: st.result ? st.result.collapsed : null,
+      collapsed: st.result?.checked ? st.result.collapsed : null,
     })),
     skin: final.skin ? { id: final.skin.id, name: final.skin.name } : null,
     rules: final.rules,

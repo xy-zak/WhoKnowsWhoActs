@@ -102,7 +102,12 @@ describe("GDPR tooling", () => {
     const actions = readCsv(r.dir, "actions.csv");
     const decisions = actions.filter((a) => a.kind === "decide");
     expect(decisions).toHaveLength(16); // 2 rounds × 4 seats × 2 uses
-    expect(actions.length - decisions.length).toBeLessThanOrEqual(8); // the bots propose at most once a round
+    // the aligned round has no proposals; in the separated one every seat proposes once (Part A)
+    const proposals = actions.filter((a) => a.kind === "propose");
+    expect(proposals.map((a) => a.round)).toEqual(["2", "2", "2", "2"]);
+    expect(proposals.every((a) => a.revoked === "0" && a.revoke_kind === "" && a.quota_limit === "1")).toBe(
+      true,
+    );
     expect(actions.every((a) => /^K[a-d]$/.test(a.k_label!) && /^P[a-d]$/.test(a.p_label!))).toBe(true);
     expect(actions.map((a) => a.stage)).toEqual(
       actions.map((a) => (Number(a.round) === 1 ? "setup1" : "setup2")),
@@ -132,11 +137,20 @@ describe("GDPR tooling", () => {
       ["setup1", "aligned", "a", "1"],
       ["setup2", "separated", "b", "1"],
     ]);
-    expect(stages.every((x) => x.collapsed === (Number(x.health_end) < 50 ? "1" : "0"))).toBe(true);
+    expect(
+      stages.every((x) => x.collapsed === (Number(x.health_end) < Number(x.collapse_line) ? "1" : "0")),
+    ).toBe(true);
     const rounds = readCsv(r.dir, "rounds.csv");
     expect(rounds).toHaveLength(2);
     // one round per setup: each is its setup's last round, so no weather acts (AR-59)
     expect(rounds.every((x) => x.wetter === "" && x.uses === "8")).toBe(true);
+    // Part B: the aligned round opened in it; the separated one moved to it once every seat had proposed
+    expect(rounds[0]).toMatchObject({ opened_in: "act", propose_ms: "0", part_b_by: "" });
+    expect(rounds[1]).toMatchObject({ opened_in: "propose", part_b_by: "all_proposed" });
+    expect(Number(rounds[1]!.propose_ms)).toBeGreaterThan(0);
+    const roundStarts = srv.ctx.store.listEvents(sessionId).filter((e) => e.type === "RoundStarted");
+    expect(Number(rounds[0]!.part_b_ts)).toBe(roundStarts[0]!.serverTs);
+    expect(Number(rounds[1]!.part_b_ts)).toBeGreaterThan(roundStarts[1]!.serverTs);
     const scores = readCsv(r.dir, "scores.csv");
     expect(scores).toHaveLength(8); // 4 seats × 2 rounds
     expect(scores.every((x) => x.final === "1" && x.points === x.total)).toBe(true);
@@ -370,5 +384,56 @@ describe("deleting a whole session", () => {
       { sessionId: id, participants: 4 },
     ]);
     r.stop();
+  });
+});
+
+describe("export of a session with a practice before each setup", () => {
+  let srv: TestServer;
+  let dir: string;
+
+  beforeAll(async () => {
+    srv = await startTestServer();
+    const r = await setupSession(
+      srv.url,
+      { game: { practice: true, roundsPerCondition: 1, order: "separated-first", separatedPairing: 1 } },
+      4,
+      { minDelayMs: 5, maxDelayMs: 15 },
+    );
+    await playToEnd(r.fac);
+    for (const b of r.bots) await b.flushTelemetry();
+    dir = exportSession(
+      { store: srv.ctx.store, scenarios: srv.ctx.scenarios, exportsDir: srv.runtime.exportsDir },
+      r.sessionId,
+    ).dir;
+    r.stop();
+  }, 60_000);
+
+  afterAll(async () => {
+    await srv?.close();
+    cleanup(srv.dir);
+  });
+
+  it("records each practice with its own stage id and the condition of the setup it precedes", () => {
+    const stages = readCsv(dir, "stages.csv");
+    expect(stages.map((x) => [x.stage, x.condition, x.board, x.position, x.pairing])).toEqual([
+      ["practice", "separated", "practice", "0", "D1"],
+      ["setup1", "separated", "a", "1", "D1"],
+      ["practice2", "aligned", "practice", "2", "aligned"],
+      ["setup2", "aligned", "b", "3", "aligned"],
+    ]);
+    // the collapse line is only checked at the end of a setup
+    expect(stages.map((x) => x.collapsed === "")).toEqual([true, false, true, false]);
+    const players = readCsv(dir, "players.csv");
+    for (const p of players) {
+      expect(p.k_practice).toBe(p.k_setup1);
+      expect(p.k_practice2).toBe(p.k_setup2);
+      expect(p.k_setup1).not.toBe(p.k_setup2);
+    }
+    expect(readCsv(dir, "rounds.csv").map((x) => x.stage)).toEqual([
+      "practice",
+      "setup1",
+      "practice2",
+      "setup2",
+    ]);
   });
 });

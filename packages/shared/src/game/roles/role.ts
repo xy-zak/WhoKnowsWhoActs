@@ -7,6 +7,7 @@ import type { CellState, MapState } from "../model";
 import type { GameNumbers } from "../numbers";
 import type { CellChange } from "../resolve";
 import type { Skin } from "../skin";
+import type { Weather } from "../weather";
 import type { Use } from "./index";
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -24,14 +25,19 @@ import type { Use } from "./index";
  *                 before a click, the use a click makes, its target, reach,
  *                 checks and every candidate use (for agents)
  *   resolution    its step (the order of the steps is RESOLUTION_STEPS),
- *                 what it records and its private points
+ *                 what it shields this round (its guards), what it
+ *                 records and its private points
  *   the layer     its field in the board file, the view sent to the seat
- *                 that holds it, and how it reads in words
+ *                 that holds it (and the view turned back into board fields, for
+ *                 the value of a use), and how it reads in words
  *   words         the use in the skin's words, the rows of the rules table
  * ═══════════════════════════════════════════════════════════════════════════ */
 
-/** The steps of a round's resolution, in order (AR-11). Each role's use acts in one of them. */
-export const RESOLUTION_STEPS = ["parcels", "rules", "crops", "wells", "loss", "weather"] as const;
+/**
+ * The steps of a round's resolution, in order (AR-11; resolve.ts says why this order). Each role's use
+ * acts in one of the first three; drying, loss and weather are the map's own.
+ */
+export const RESOLUTION_STEPS = ["blocks", "provinces", "wells", "drying", "loss", "weather"] as const;
 export type ResolutionStep = (typeof RESOLUTION_STEPS)[number];
 
 /** A choice a player makes in the action pool before clicking the board (the water board's rule …). */
@@ -57,15 +63,42 @@ export interface Decided<U> {
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
+/**
+ * What a use shields this round, on top of what it does (every list optional). The resolution gathers
+ * the guards of every use of the round BEFORE any step acts, so they hold whatever the order:
+ *   noLower    cells no player's use may lower this round (the drying and the weather still may)
+ *   noRaise    cells no player's use may raise this round (the weather still may)
+ *   noWeather  cells the weather skips at the end of this round
+ */
+export interface Guards {
+  noLower?: readonly string[];
+  noRaise?: readonly string[];
+  noWeather?: readonly string[];
+}
+
+/** What a check may know about the round besides the map (absent: not known, so not checked). */
+export interface RoundInfo {
+  /** The weather forecast of this round (null or empty: no weather this round). */
+  weather: DeepReadonly<Weather> | null;
+}
+
 /** What a resolution step may do to the map. */
 export interface StepContext {
   board: DeepReadonly<GameBoard>;
   /** The map, changed in place. */
   map: MapState;
   numbers: GameNumbers;
-  /** Move a cell's water to `to` (kept within 0–5) and record it under this step. */
-  setWater(cell: string, to: number, seqs: number[]): void;
-  /** Record a change of another field of a cell (land, bought, crop) under this step. */
+  /**
+   * Move a cell's water to `to` (kept within 0–5) by a player's use and record it under this step.
+   * A guard of this round can block it (a lowering of a cell no use may lower, a raising of a cell no
+   * use may raise): then nothing changes. Returns whether the water changed.
+   */
+  setWater(cell: string, to: number, seqs: number[]): boolean;
+  /** May a player's use lower this cell this round? (No: a guard shields it.) */
+  canLower(cell: string): boolean;
+  /** May a player's use raise this cell this round? */
+  canRaise(cell: string): boolean;
+  /** Record a change of another field of a cell under this step. */
   note(change: DistributiveOmit<CellChange, "step">): void;
 }
 
@@ -80,6 +113,8 @@ export interface RoleLayer<L extends string, V extends object> {
   read(value: unknown, size: Board, boardId: string): Record<string, unknown>;
   /** What the seat holding the layer is sent: the layer, whole (never sent to anyone else). */
   view(board: DeepReadonly<GameBoard>, numbers: GameNumbers): V;
+  /** The inverse of `view`: the board field(s) this layer fills, from the view (the points of the power it fits depend on them). */
+  toBoard(view: DeepReadonly<V>): Partial<GameBoard>;
   /** What the layer says about one cell, in the skin's words (null: nothing). */
   textAt(skin: Skin, view: DeepReadonly<V>, cell: string): string | null;
 }
@@ -109,39 +144,45 @@ export interface Role<U extends { power: string }, R, L extends string, V extend
   option(use: DeepReadonly<U>): string | null;
   /** The cells it reaches (`cells`: the public map, when known, narrows it to the cells it acts on). */
   reach(size: Board, use: DeepReadonly<U>, cells?: Readonly<Record<string, CellState>> | null): string[];
-  /** Why it is not allowed (null: it is). `others` are the seat's other uses this round. */
+  /**
+   * Why it is not allowed (null: it is). `others` are the seat's other uses this round; `round` what
+   * is known of the round (its weather), when the caller knows it.
+   */
   check(
     size: Board,
     map: DeepReadonly<MapState> | null,
     use: DeepReadonly<U>,
     others: readonly (DeepReadonly<Use> | null)[],
+    round?: RoundInfo,
   ): string | null;
   /** Every use of the power on a board, before the checks (for agents and searches). */
   candidates(size: Board): U[];
-  /** The use in the skin's words: "Drain North-west", "Well at C3", … */
+  /** The use in the skin's words: "Drain North-west", "Well at C3", "Protect block A1:B2", … */
   describe(skin: Skin, use: DeepReadonly<U>): string;
 
   /* ── resolution ── */
   step: ResolutionStep;
+  /** What the use shields this round (optional; see Guards). */
+  guards?(size: Board, use: DeepReadonly<U>): Guards;
   /** What it records of each use in RoundResolved. */
   record: z.ZodType<R>;
   /** Apply this round's uses (seat and slot order) to the map; returns their records. */
   resolve(ctx: StepContext, uses: readonly Decided<U>[]): R[];
-  /** After the last step: complete the records from the map after the round (optional). */
+  /** Once the uses and the drying have acted (before the deaths and the weather): complete the records from the map (optional). */
   settle?(
     board: DeepReadonly<GameBoard>,
     map: DeepReadonly<MapState>,
     records: readonly R[],
     numbers: GameNumbers,
   ): R[];
-  /** Private points this round, from the map after the round (AR-25). */
+  /** Private points this round, from the map once the uses and the drying have acted (AR-25, AR-77). */
   points(
     board: DeepReadonly<GameBoard>,
     map: DeepReadonly<MapState>,
     records: readonly R[],
     numbers: GameNumbers,
   ): number;
-  /** What one use did, skin-free: "NW hold→drain; 9 cells changed". */
+  /** What one use did, skin-free: "drain NW; 9 cells lowered; 3 at their ground's ideal". */
   effect(
     records: readonly DeepReadonly<R>[],
     changes: readonly DeepReadonly<CellChange>[],

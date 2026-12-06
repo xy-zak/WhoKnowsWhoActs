@@ -1,8 +1,37 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../ui";
 
 /** The edge of the table a card is pulled from: it opens towards the board. */
 export type Edge = "top" | "left" | "bottom";
+
+/**
+ * Keeps an open card inside the window: a card lines up with its tab, so a tab near the right edge
+ * (the round's results, the key) would push it past the edge. It slides sideways by just enough to
+ * keep 1 rem clear of each side (`--fit-x`, applied as a CSS `translate`), again whenever the card
+ * or the window changes size.
+ */
+function useKeepInWindow(ref: RefObject<HTMLElement | null>, open: boolean) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !open) return;
+    const fit = () => {
+      el.style.setProperty("--fit-x", "0px");
+      const r = el.getBoundingClientRect();
+      const margin = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      let dx = Math.min(0, window.innerWidth - margin - r.right);
+      if (r.left + dx < margin) dx = margin - r.left;
+      el.style.setProperty("--fit-x", `${Math.round(dx)}px`);
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(el);
+    window.addEventListener("resize", fit);
+    return () => {
+      watch.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, [ref, open]);
+}
 
 /**
  * A card at the edge of the table: only its tab shows (an icon, sometimes a number). Pointing at
@@ -57,6 +86,8 @@ export function PullCard({
   const isChoice = selected !== undefined;
   const stuck = held || pinned;
   const open = stuck || hover;
+  const card = useRef<HTMLElement>(null);
+  useKeepInWindow(card, open);
 
   // a choice's card waits a moment, so running the pointer along the pool does not flash every card
   const enter = () => {
@@ -133,7 +164,7 @@ export function PullCard({
           {alert && <span className="gm-dot" aria-hidden="true" />}
         </button>
       )}
-      <section className="gm-card" aria-label={title} inert={!open} data-testid={testid}>
+      <section ref={card} className="gm-card" aria-label={title} inert={!open} data-testid={testid}>
         <header className="gm-card-head">
           <span className="label grow">{title}</span>
           {stuck && (
