@@ -313,6 +313,7 @@ describe("resolving a round", () => {
         block: "A1:B2",
         lowered: ["A1", "B1", "A2", "B2"],
         good: ["A1", "B1", "A2", "B2"],
+        low: [],
         points: 12,
       },
     ]);
@@ -446,7 +447,7 @@ describe("resolving a round", () => {
   });
 
   it("pays each power only for what its use reached", () => {
-    // water board: the province it acted on, 2 per live cell at its ground's ideal, 1 per cell moved closer (NW: A–B peat 4, C clay 3)
+    // water board: the province it acted on, 2 per live cell at its ground's ideal (rule set 8; NW: A–B peat 4, C clay 3)
     const board1 = (rule: "drain" | "wet" | "shelter") =>
       resolveRound({
         board,
@@ -492,14 +493,15 @@ describe("resolving a round", () => {
     expect(advisory("A1:B2")).toBe(12);
     expect(advisory("E1:F2")).toBe(4);
     expect(advisory("C1:D2")).toBe(0); // nature only
-    // farms at 1 are not lowered: they stay alive and good (the advisory does not kill its own farms)
-    expect(advisory("A1:B2", ["113333", "133333", "333333", "333333", "333333", "333333"])).toBe(12);
+    // farms at 1 are not lowered: they stay alive and good (the advisory does not kill its own farms);
+    // A1, B1 and A2 at 1 score 1 more each (rule set 8), B2 lowered 3 → 2 does not
+    expect(advisory("A1:B2", ["113333", "133333", "333333", "333333", "333333", "333333"])).toBe(15);
     // a power with no use scores nothing
     const none = resolveRound({ board, map: startMap(board), weather: NO_WEATHER, uses: [] });
     expect(none.points).toEqual({ Pa: 0, Pb: 0, Pc: 0, Pd: 0 });
   });
 
-  it("scores the water board 2 per cell at its ideal and 1 per cell moved closer to it", () => {
+  it("scores the water board 2 per cell at its ideal, and nothing for moved closer (rule set 8)", () => {
     // NW: A–B peat (ideal 4), C clay (ideal 3). Wet raises all nine cells by one.
     const b = withWater(["233333", "333333", "433333", "333333", "333333", "333333"]);
     const r = resolveRound({
@@ -508,13 +510,13 @@ describe("resolving a round", () => {
       weather: NO_WEATHER,
       uses: [decided(1, { power: "rule", province: "NW", rule: "wet" })],
     });
-    // A1 2→3 is closer to 4 (1 point); B1, A2, B2, B3 reach 4 (2 each); A3 4→5 and the clay column move away (0)
+    // B1, A2, B2, B3 reach 4 (2 each); A1 2→3 is closer to 4 but scores nothing; A3 4→5 and the clay column move away
     expect(r.records.rule[0]).toMatchObject({
       ideal: ["B1", "A2", "B2", "B3"],
       toward: ["A1"],
-      points: 9,
+      points: 8,
     });
-    expect(r.points.Pa).toBe(9);
+    expect(r.points.Pa).toBe(8);
     // a cell that dies is not scored, and a cell already at its ideal that the use leaves there still counts
     const b2 = withWater(["433333", "333333", "333333", "333333", "333333", "333333"]);
     const shelter = resolveRound({
@@ -534,7 +536,8 @@ describe("resolving a round", () => {
     expect(r.records.intensive[0]).toMatchObject({
       lowered: ["F5", "E6"],
       good: ["E5", "F6"],
-      points: 2,
+      low: ["E5", "F6"],
+      points: 4, // yield 1 each, and 1 more each at level 1 (rule set 8)
     });
     expect([water(r.map, "E5"), water(r.map, "F6")]).toEqual([1, 1]); // farms at 1 stay
     expect(r.map.cells.E5!.lost).toBe(false);

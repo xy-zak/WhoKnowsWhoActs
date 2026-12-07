@@ -52,7 +52,7 @@ const STEP_TEXT: Record<(typeof RESOLUTION_STEPS)[number], string> = {
 
 export const letInRules: GameRules = {
   id: "let-in",
-  version: "7",
+  version: "8",
   name: "Water game, one-round uses",
   summary:
     "Four seats manage water on a shared 6 × 6 map of farms and nature. Every use acts only in the round it is used; the water levels and dead cells it leaves carry over. The water board drains, wets or shelters one province from the weather, the water company drills wells, the nature fund protects a 2 × 2 block (+1, and no use may lower it) and the farm advisory farms a 2 × 2 block intensely (−1, and no use may raise it); on the same block the two cancel out. A province no use tends dries out. Each round every seat plans and locks in its use, and all uses resolve at once, before the round's weather. System health is the lowest of three bars (groundwater, farms at a good level, nature alive); below the collapse line at the end of a setup, everyone loses.",

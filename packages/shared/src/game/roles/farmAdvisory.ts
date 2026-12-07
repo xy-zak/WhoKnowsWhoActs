@@ -4,6 +4,7 @@ import type { DeepReadonly } from "../../state";
 import type { GameBoard } from "../boardFile";
 import { BlockIdSchema, blockOf, blocksOf, CellIdSchema, cellsOfBlock, onBoard } from "../geometry";
 import { Rows, readBlockGrid } from "../grid";
+import type { GameNumbers } from "../numbers";
 import { defineRole, sumPoints } from "./role";
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -21,7 +22,8 @@ import { defineRole, sumPoints } from "./role";
  * Layer (AR-48): the yield of each block, 1–3: how much a farm there that
  * does well is worth.
  * Points: the block's yield for each of its farms that is alive and at a good
- * farm level once the uses have acted.
+ * farm level once the uses have acted; a farm at the lowest good level (1)
+ * scores 1 more (rule set 8: high risk, high reward).
  * ═══════════════════════════════════════════════════════════════════════════ */
 
 export const YIELD_LEVELS = ["1", "2", "3"] as const;
@@ -30,6 +32,8 @@ export type YieldLevel = (typeof YIELD_LEVELS)[number];
 export const FARM_ADVISORY_NUMBERS = {
   /** Change per cell of an intensely farmed block, the round it is farmed. */
   intensive: -1,
+  /** Extra points for a farm doing well at the lowest good level (rule set 8: high risk, high reward). */
+  lowFarmBonus: 1,
 };
 
 export const IntensiveUseSchema = z.object({
@@ -48,6 +52,12 @@ const IntensiveRecordSchema = z.object({
       "The block's cells the −1 lowered (not protected, not at 0, and not a farm already at the lowest good farm level)",
     ),
   good: z.array(CellIdSchema).describe("The block's live farms at a good level once the uses had acted"),
+  low: z
+    .array(CellIdSchema)
+    .optional()
+    .describe(
+      "Of those, the farms at the lowest good level, which score 1 more (absent in rounds recorded before rule set 8)",
+    ),
   points: z.number().describe("Their yield: the advisory's points for this use"),
 });
 
@@ -57,12 +67,18 @@ export type IntensiveRecord = z.infer<typeof IntensiveRecordSchema>;
 const blockCells = (size: { cols: number; rows: number }, block: string) =>
   cellsOfBlock(block).filter((c) => onBoard(size, c));
 
-/** The advisory's points for one use, by cell: the block's yield for each live farm doing well. */
+/**
+ * The advisory's points for one use, by cell: the block's yield for each live farm doing well,
+ * plus `lowFarmBonus` for a farm at the lowest good level.
+ */
 function cellPoints(
   board: DeepReadonly<GameBoard>,
   r: DeepReadonly<IntensiveRecord>,
+  n: GameNumbers,
 ): Record<string, number> {
-  return Object.fromEntries(r.good.map((id) => [id, Number(board.yields[r.block] ?? "1")]));
+  const y = Number(board.yields[r.block] ?? "1");
+  const low = new Set(r.low ?? []);
+  return Object.fromEntries(r.good.map((id) => [id, low.has(id) ? y + n.lowFarmBonus : y]));
 }
 
 export const farmAdvisory = defineRole<
@@ -105,7 +121,7 @@ export const farmAdvisory = defineRole<
         if (!c || (c.land === "farm" && c.water <= ctx.numbers.good.farm.min)) return false;
         return ctx.setWater(cell, c.water + ctx.numbers.intensive, [u.seq]);
       });
-      return { seat: u.seat, seq: u.seq, block: u.use.block, lowered, good: [], points: 0 };
+      return { seat: u.seat, seq: u.seq, block: u.use.block, lowered, good: [], low: [], points: 0 };
     });
   },
   settle: (board, map, records, n) =>
@@ -114,7 +130,8 @@ export const farmAdvisory = defineRole<
         const c = map.cells[id];
         return c?.land === "farm" && !c.lost && c.water >= n.good.farm.min && c.water <= n.good.farm.max;
       });
-      return { ...r, good, points: sumPoints(cellPoints(board, { ...r, good })) };
+      const low = good.filter((id) => map.cells[id]?.water === n.good.farm.min);
+      return { ...r, good, low, points: sumPoints(cellPoints(board, { ...r, good, low }, n)) };
     }),
   cellPoints,
   points: (_board, _map, records) => records.reduce((s, r) => s + r.points, 0),
@@ -127,7 +144,8 @@ export const farmAdvisory = defineRole<
   params: (n) => ({
     "farm advisory: farm a block intensely, this round": `${n.intensive} on the nature cells and the farm cells above level ${n.good.farm.min} of one 2 × 2 block (a farm at ${n.good.farm.min} is not lowered), and no player's use may raise any of its 4 cells that round (wet, protection); the weather still acts`,
   }),
-  pointsText: () => "the block's yield for each of its live farms at a good level",
+  pointsText: (n) =>
+    `the block's yield for each of its live farms at a good level (+${n.lowFarmBonus} for a farm at level ${n.good.farm.min})`,
 
   layer: {
     id: "yield",

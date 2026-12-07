@@ -74,10 +74,10 @@ Nothing else carries over from one round to the next: no province rule stands, n
 
 | P | Power (water skin) | One use (this round only) | K | Layer it needs | Private points per round |
 | --- | --- | --- | --- | --- | --- |
-| `Pa` | Water board | one province (all 9 cells): **Drain** −1 on every cell, **Wet** +1 on every cell (river water), or **Shelter**: the weather does not act on its cells at the end of this round (only in a round that has weather) | `Ka` | **Ground types**: peat, clay or sand under every cell, in zones that cross province borders; each ground has an ideal level (peat 4, clay 3, sand 2) | per live cell of the province: 2 at its ground's ideal, 1 if its use moved it closer to the ideal (rule set 7) |
+| `Pa` | Water board | one province (all 9 cells): **Drain** −1 on every cell, **Wet** +1 on every cell (river water), or **Shelter**: the weather does not act on its cells at the end of this round (only in a round that has weather) | `Ka` | **Ground types**: peat, clay or sand under every cell, in zones that cross province borders; each ground has an ideal level (peat 4, clay 3, sand 2) | per live cell of the province: 2 at its ground's ideal (rule set 8; rule set 7 also paid 1 if its use moved it closer to the ideal) |
 | `Pb` | Water company | drill a **well** at a cell: it pumps one level from the cell and from each side neighbour (spill-over), not from cells at 0 or protected cells, and delivers that water | `Kb` | **Well sites**: a few cells where a well delivers 2 water per level pumped instead of 1 (3 before rule set 7) | water delivered |
 | `Pc` | Nature fund | **protect** a 2 × 2 block: +1 on its 4 cells, and this round no player's use may lower them | `Kc` | **Habitat value**: 0–3 per nature cell (farm cells 0) | the habitat value of the block's live nature at a good level (3–5) |
-| `Pd` | Farm advisory | **farm** a 2 × 2 block **intensely**: −1 on its nature cells and on its farm cells above 1 (a farm at 1 is spared, rule set 7), and this round no player's use may raise any of its 4 cells | `Kd` | **Crop yield** per 2 × 2 block: 1–3 | the block's yield × its live farms at a good level (1–3) |
+| `Pd` | Farm advisory | **farm** a 2 × 2 block **intensely**: −1 on its nature cells and on its farm cells above 1 (a farm at 1 is spared, rule set 7), and this round no player's use may raise any of its 4 cells | `Kd` | **Crop yield** per 2 × 2 block: 1–3 | the block's yield × its live farms at a good level (1–3), and 1 more for each of those farms at 1 (rule set 8) |
 
 The blocks are the nine 2 × 2 blocks `A1:B2` … `E5:F6`, the same for the fund and the advisory.
 
@@ -136,12 +136,12 @@ All locked-in uses take effect at once, in a fixed order, so it never matters wh
 
 | Power | Points this round |
 | --- | --- |
-| Water board | for each live cell of the province it acted on (Drain, Wet or Shelter): **2** if it is at its ground's ideal (peat 4, clay 3, sand 2), else **1** if it is closer to the ideal than at the start of the round, else 0 (AR-95; `score` in its numbers, `records.rule[].toward` lists the cells moved closer). Rule set 6 paid 1 per cell at the ideal |
+| Water board | for each live cell of the province it acted on (Drain, Wet or Shelter): **2** if it is at its ground's ideal (peat 4, clay 3, sand 2), else 0 (rule set 8; `score` in its numbers, `records.rule[].ideal` lists the cells, `records.rule[].toward` those moved closer, which no longer score). Rule set 6 paid 1 per cell at the ideal; rule set 7 (AR-95) paid 2 at the ideal and 1 for closer, and the board outscored the other powers (greedy bots: 53 points per setup against a mean of 46); 1 for either made it the weakest (31 against 40) and its layer worth little (greedy minus blind 4 points, against 10–18 for the others) |
 | Water company | water delivered |
 | Nature fund | the habitat value of the protected block's nature cells that are alive and at a good nature level (3–5) |
-| Farm advisory | the block's yield for each of its farm cells that is alive and at a good farm level (1–3); its −1 never lowers a farm out of that band, since a farm at 1 is spared |
+| Farm advisory | the block's yield for each of its farm cells that is alive and at a good farm level (1–3), and **1 more** for each of those farms at 1 (rule set 8, `lowFarmBonus`, `records.intensive[].low` lists them): high risk, high reward, since a farm at 1 dies with one level less. Its −1 never lowers a farm out of that band, since a farm at 1 is spared. With the bonus, greedy bots score 48 points per setup (36 without), next to 47 for the water board, 51 for the water company and 42 for the nature fund |
 
-A power with no use in a round scores nothing that round. Since the points are counted before the weather, a Shelter pays the board 2 for each of the province's cells at its ideal now (it moves no water, so nothing is moved closer); it keeps them there for the next round. A Drain on a province with peat at 5, clay at 5 and sand at 2 earns 2 (peat 5 → 4, its ideal) + 1 (clay 5 → 4, closer to 3) + 0 (sand 2 → 1, further away) on those three cells.
+A power with no use in a round scores nothing that round. Since the points are counted before the weather, a Shelter pays the board 2 for each of the province's cells at its ideal now (it moves no water, so nothing is moved closer); it keeps them there for the next round. A Drain on a province with peat at 5, clay at 5 and sand at 2 earns 2 (peat 5 → 4, its ideal) + 0 (clay 5 → 4, closer to 3 but not there) + 0 (sand 2 → 1, further away) on those three cells.
 
 **Example** (the test board in `packages/shared/test/game.test.ts`): A1 and B1 are farms at 5, A2 a farm at 3. The water board drains NW while the forecast makes A1 wetter and A2 drier. A1: 5 → drain 4 → wetter 5. A2: 3 → drain 2 → drier 1. B1: 5 → drain 4. Next round the drain does not act again: if no use tends NW, it dries (B1 4 → 3, recorded under `drying`, with no decision). Nor may the board drain, wet or shelter NW in that round: the repeat rule closes NW to it.
 
@@ -199,7 +199,7 @@ The server builds each player's view (`playerView`, `packages/shared/src/project
 
 | Rules (`rules`) | Version | Name | What it does |
 | --- | --- | --- | --- |
-| `let-in` (default) | 7 | Water game, one-round uses | Four seats manage water on a shared 6 × 6 map of farms and nature. Every use acts only in the round it is used; the water levels and dead cells it leaves carry over. The water board drains, wets or shelters one province from the weather, the water company drills wells, the nature fund protects a 2 × 2 block (+1, and no use may lower it) and the farm advisory farms a 2 × 2 block intensely (−1, and no use may raise it); on the same block the two cancel out. A province no use tends dries out. Each round every seat plans and locks in its use, and all uses resolve at once, before the round's weather. System health is the lowest of three bars (groundwater, farms at a good level, nature alive); below the collapse line at the end of a setup, everyone loses. |
+| `let-in` (default) | 8 | Water game, one-round uses | Four seats manage water on a shared 6 × 6 map of farms and nature. Every use acts only in the round it is used; the water levels and dead cells it leaves carry over. The water board drains, wets or shelters one province from the weather, the water company drills wells, the nature fund protects a 2 × 2 block (+1, and no use may lower it) and the farm advisory farms a 2 × 2 block intensely (−1, and no use may raise it); on the same block the two cancel out. A province no use tends dries out. Each round every seat plans and locks in its use, and all uses resolve at once, before the round's weather. System health is the lowest of three bars (groundwater, farms at a good level, nature alive); below the collapse line at the end of a setup, everyone loses. |
 
 **`let-in` numbers** (`packages/shared/src/game/model.ts`, `LET_IN`):
 
@@ -211,7 +211,7 @@ The server builds each player's view (`playerView`, `packages/shared/src/project
 | good level: farm | 1–3 |
 | good level: nature | 3–5 |
 | ground ideal: peat / clay / sand | 4 / 3 / 2 |
-| water board: points per cell | 2 for a live cell of the province at its ground's ideal, 1 for one not there but closer to it than at the start of the round |
+| water board: points per cell | 2 for a live cell of the province at its ground's ideal |
 | water board: one province, this round | drain -1 / wet +1 on its 9 cells (not protected cells for drain, not intensely farmed cells for wet), or shelter: the weather skips its cells (only in a round with weather) |
 | well: pumped per cell | 1 level from the well cell and each side neighbour, the round it is drilled (not dried-out (0) cells, nor cells protected this round) |
 | well: water delivered per level | 2 at a well site, 1 elsewhere |
@@ -224,7 +224,7 @@ The server builds each player's view (`playerView`, `packages/shared/src/project
 | bars | groundwater = total water ÷ (cells × 5); farms = farms at a good level ÷ farms; nature = live nature ÷ nature |
 | system health | the lowest bar |
 | collapse line | 30 %, checked once at the end of each setup |
-| private points per round | each power scores only on what its own uses reached, on the map as only its own uses would leave it (the other powers' uses left out, so every province its uses do not tend dries), counted before the deaths and the weather; water board: per live cell of the province it acted on: 2 at its ground's ideal, 1 if the use moved it closer to its ideal this round; water company: water delivered; nature fund: habitat value of the protected block's live nature at a good level; farm advisory: the block's yield for each of its live farms at a good level |
+| private points per round | each power scores only on what its own uses reached, on the map as only its own uses would leave it (the other powers' uses left out, so every province its uses do not tend dries), counted before the deaths and the weather; water board: per live cell of the province it acted on: 2 at its ground's ideal; water company: water delivered; nature fund: habitat value of the protected block's live nature at a good level; farm advisory: the block's yield for each of its live farms at a good level (+1 for a farm at level 1) |
 
 <!-- END GENERATED: game-rules -->
 

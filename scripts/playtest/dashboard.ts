@@ -17,7 +17,7 @@ import { describeUse } from "./prompts";
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const DATA = path.join(ROOT, "data/playtest");
 
-/** Each batch: its folder, and the rule set and boards it was played on (design log AR-72..104). */
+/** Each batch: its folder, and the rule set and boards it was played on (design log AR-72..110). */
 const VERSIONS = [
   {
     id: "v6-b2",
@@ -69,6 +69,86 @@ const VERSIONS = [
       "v7 rules, boards v3 as kept: 1000 bot runs per policy, and 60 Haiku games (12 per archetype; the special seat meets 3 layouts, each layout played 3 times per archetype), judged by Sonnet.",
     bots: "bots/runs1000-v7-boards3",
     llm: ["llm/main-v7"],
+  },
+  {
+    id: "v8-try-1",
+    label: "v8 try · board 1 per cell",
+    date: "2026-12-07",
+    notes:
+      "Discarded (AR-105): water board 1 per cell at the ideal or moved closer; boards v3. The board falls to the weakest power and its layer to 1.16× a guess.",
+    bots: "bots/runs100-v8",
+    llm: [],
+  },
+  {
+    id: "v8-try-farm2",
+    label: "v8 try · farm at 1 ×2",
+    date: "2026-12-07",
+    notes:
+      "Discarded (AR-107): AR-105 plus a farm at level 1 scoring twice its yield. The advisory jumps to the strongest power.",
+    bots: "bots/runs100-v8-farm2",
+    llm: [],
+  },
+  {
+    id: "v8-try-ideal-farm2",
+    label: "v8 try · board ideal only, farm ×2",
+    date: "2026-12-07",
+    notes: "Discarded (AR-107): water board 2 per cell at the ideal only (AR-106), farm at 1 ×2.",
+    bots: "bots/runs100-v8-wbA-farm2",
+    llm: [],
+  },
+  {
+    id: "v8-try-reached-farm2",
+    label: "v8 try · board reached 2, farm ×2",
+    date: "2026-12-07",
+    notes:
+      "Not kept (AR-106): water board 2 per cell its use brought to the ideal, 1 per cell moved closer or kept there; farm at 1 ×2. As strong as v7, with three cases to explain.",
+    bots: "bots/runs100-v8-wbB-farm2",
+    llm: [],
+  },
+  {
+    id: "v8-b3",
+    label: "v8 · boards v3",
+    date: "2026-12-07",
+    notes:
+      "Rule set let-in v8 as kept: water board 2 per cell at its ground's ideal, nothing for moved closer (AR-106); a farm at 1 scores its yield + 1 (AR-108); boards v3. Every power within −10 % to +8 % of the mean.",
+    bots: "bots/runs100-v8-wbA-farm1",
+    llm: [],
+  },
+  {
+    id: "v8-try-habitat-1",
+    label: "v8 try · habitat spread",
+    date: "2026-12-07",
+    notes:
+      "Discarded (AR-109): v8, the best habitat block's value moved elsewhere (A: F6 → F4; B: C4 → A4). Top block 32–34 % of rounds, but the fund −23 % and habitat 1.34× a guess.",
+    bots: "bots/runs100-v8-hab",
+    llm: [],
+  },
+  {
+    id: "v8-try-habitat-2",
+    label: "v8 try · habitat 2 clusters",
+    date: "2026-12-07",
+    notes:
+      "Discarded (AR-109): v8, a second habitat cluster as rich as the best (A: C5:D6 9; B: E3:F4 8). Points level, but the new cluster takes 50 % of rounds.",
+    bots: "bots/runs100-v8-hab2",
+    llm: [],
+  },
+  {
+    id: "v8-try-yield-swap",
+    label: "v8 try · yields swapped",
+    date: "2026-12-07",
+    notes:
+      "Discarded (AR-110): v8, C1:D2 and E3:F4 swap yields on both boards. Crop yield 1.31× a guess, greedy collapse 63 %.",
+    bots: "bots/runs100-v8-yield",
+    llm: [],
+  },
+  {
+    id: "v8-try-yield-wide",
+    label: "v8 try · yields 1 or 3",
+    date: "2026-12-07",
+    notes:
+      "Discarded (AR-110): v8, every yield of 2 made 1 or 3 (A 333/131/131, B 131/311/331). Crop yield 1.37× a guess, within noise of 1.36×.",
+    bots: "bots/runs100-v8-yield2",
+    llm: [],
   },
 ] as const;
 

@@ -21,8 +21,10 @@ import { defineRole, forecastHasWeather, sumPoints } from "./role";
  * Layer: the ground under every cell (peat, clay or sand), in zones that cross
  * province borders; each ground has an ideal level.
  * Points: per live cell of the province it acted on, once the uses (and the
- * drying) have acted: 2 if the cell is at its ground's ideal, else 1 if the use
- * moved it closer to its ideal than it was at the start of the round, else 0.
+ * drying) have acted: 2 if the cell is at its ground's ideal, else 0 (rule
+ * set 8). Rule set 7 also paid 1 for a cell moved closer to its ideal, and the
+ * board outscored the other powers; 1 for either (tried for rule set 8) made it
+ * the weakest, and holding its layer worth little.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
 export const PROVINCE_RULES = ["drain", "wet", "shelter"] as const;
@@ -40,8 +42,11 @@ export const GROUND_CHAR: Record<GroundType, string> = { peat: "P", clay: "C", s
 export const WATER_BOARD_NUMBERS = {
   /** Ideal water level per ground type (the water board's private score). */
   groundIdeal: { peat: 4, clay: 3, sand: 2 } satisfies Record<GroundType, Level>,
-  /** Points per live cell of the province: at its ground's ideal, or (not there) moved closer to it this round. */
-  score: { atIdeal: 2, toward: 1 },
+  /**
+   * Points per live cell of the province: at its ground's ideal, or (not there) moved closer to it
+   * this round. Rule set 8: 2 at the ideal, nothing for closer (rule set 7: 2 and 1).
+   */
+  score: { atIdeal: 2, toward: 0 },
   /** Change per cell of a province, the round the rule is used (Shelter changes no water). */
   rule: { drain: -1, wet: 1 },
 };
@@ -69,7 +74,9 @@ const RuleRecordSchema = z.object({
     ),
   points: z
     .number()
-    .describe("The board's points for this use: 2 per cell at the ideal, 1 per cell moved closer to it"),
+    .describe(
+      "The board's points for this use: score.atIdeal per cell at the ideal (2), score.toward per cell moved closer to it (1 in rule set 7, 0 from rule set 8)",
+    ),
 });
 
 export type RuleRecord = z.infer<typeof RuleRecordSchema>;
@@ -172,11 +179,11 @@ export const waterBoard = defineRole<RuleUse, RuleRecord, "ground", GroundView>(
 
   params: (n) => ({
     "ground ideal: peat / clay / sand": `${n.groundIdeal.peat} / ${n.groundIdeal.clay} / ${n.groundIdeal.sand}`,
-    "water board: points per cell": `${n.score.atIdeal} for a live cell of the province at its ground's ideal, ${n.score.toward} for one not there but closer to it than at the start of the round`,
+    "water board: points per cell": `${n.score.atIdeal} for a live cell of the province at its ground's ideal${n.score.toward ? `, ${n.score.toward} for one not there but closer to it than at the start of the round` : ""}`,
     "water board: one province, this round": `drain ${n.rule.drain} / wet +${n.rule.wet} on its 9 cells (not protected cells for drain, not intensely farmed cells for wet), or shelter: the weather skips its cells (only in a round with weather)`,
   }),
   pointsText: (n) =>
-    `per live cell of the province it acted on: ${n.score.atIdeal} at its ground's ideal, ${n.score.toward} if the use moved it closer to its ideal this round`,
+    `per live cell of the province it acted on: ${n.score.atIdeal} at its ground's ideal${n.score.toward ? `, ${n.score.toward} if the use moved it closer to its ideal this round` : ""}`,
 
   layer: {
     id: "ground",

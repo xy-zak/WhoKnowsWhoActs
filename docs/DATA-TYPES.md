@@ -2338,7 +2338,7 @@ Every locked-in use of the round took effect at once, in the fixed order (block 
 | `records.rule[].rule` | `"drain" \| "wet" \| "shelter"` | Water board rule for one province, this round: 'drain', 'wet' or 'shelter' |
 | `records.rule[].ideal` | `array<string (pattern)>` | The province's live cells at their ground's ideal once the uses had acted |
 | `records.rule[].toward` | `array<string (pattern)>` | The province's live cells not at their ground's ideal but closer to it than at the start of the round (absent in rounds recorded before this was scored) |
-| `records.rule[].points` | `number` | The board's points for this use: 2 per cell at the ideal, 1 per cell moved closer to it |
+| `records.rule[].points` | `number` | The board's points for this use: score.atIdeal per cell at the ideal (2), score.toward per cell moved closer to it (1 in rule set 7, 0 from rule set 8) |
 | `records.well` | `array<object>` | — |
 | `records.well[].seat` | `integer 1–4` | Seat number (1–4) within the session |
 | `records.well[].seq` | `integer` | — |
@@ -2360,6 +2360,7 @@ Every locked-in use of the round took effect at once, in the fixed order (block 
 | `records.intensive[].block` | `string (pattern)` | 2 × 2 block, named by its corners, e.g. 'A1:B2' |
 | `records.intensive[].lowered` | `array<string (pattern)>` | The block's cells the −1 lowered (not protected, not at 0, and not a farm already at the lowest good farm level) |
 | `records.intensive[].good` | `array<string (pattern)>` | The block's live farms at a good level once the uses had acted |
+| `records.intensive[].low` | `array<string (pattern)>` | Of those, the farms at the lowest good level, which score 1 more (absent in rounds recorded before rule set 8) |
 | `records.intensive[].points` | `number` | Their yield: the advisory's points for this use |
 | `untended` | `array<"NW" \| "NE" \| "SW" \| "SE">` | Provinces no use tended this round, which dried out (absent before rule set 6) |
 | `losses` | `array<string (pattern)>` | Cells that died this round (at 0 once the uses had acted) |

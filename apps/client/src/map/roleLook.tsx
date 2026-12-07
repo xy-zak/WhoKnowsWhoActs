@@ -652,6 +652,9 @@ function noEffect(reason: string | null): string {
  * It never shows a layer's values: only the kind of thing that counts. `tip` says it all in words, in
  * the skin's names, with the numbers of the rules.
  */
+/** "1 point", "2 points". */
+const pts = (k: number) => `${k} point${k === 1 ? "" : "s"}`;
+
 export interface ScoreExample {
   earns: (skin: Skin | null) => ReactNode;
   /** The points it brings, e.g. "+2". */
@@ -663,43 +666,45 @@ export const SCORE_LOOK: Record<
   PLabel,
   { examples: ScoreExample[]; tip: (skin: Skin | null, n: GameNumbers) => string }
 > = {
-  // each live cell of the province it acted on: at its ground's ideal level 2, moved closer to it 1
+  // each live cell of the province it acted on at its ground's ideal level (rule set 7 also paid for moved closer)
   Pa: {
-    examples: [
-      {
-        earns: (skin) => (
-          <>
-            <PowerChip p="Pa" skin={skin} />
-            <TileSample
-              level={4}
-              target={{ min: 4, max: 4 }}
-              squares={LET_IN.score.atIdeal}
-              colour={kColour("Ka")}
-            />
-          </>
-        ),
-        pts: `+${LET_IN.score.atIdeal}`,
-        says: () => "each live cell of the province left at its ground type's ideal level (in the bracket)",
-      },
-      {
-        earns: (skin) => (
-          <>
-            <PowerChip p="Pa" skin={skin} />
-            <TileSample
-              level={2}
-              end={3}
-              target={{ min: 4, max: 4 }}
-              squares={LET_IN.score.toward}
-              colour={kColour("Ka")}
-            />
-          </>
-        ),
-        pts: `+${LET_IN.score.toward}`,
-        says: () => "each live cell your use moved closer to its ideal level, but not into the bracket",
-      },
-    ],
+    examples: (
+      [
+        {
+          earns: (skin) => (
+            <>
+              <PowerChip p="Pa" skin={skin} />
+              <TileSample
+                level={4}
+                target={{ min: 4, max: 4 }}
+                squares={LET_IN.score.atIdeal}
+                colour={kColour("Ka")}
+              />
+            </>
+          ),
+          pts: `+${LET_IN.score.atIdeal}`,
+          says: () => "each live cell of the province left at its ground type's ideal level (in the bracket)",
+        },
+        {
+          earns: (skin) => (
+            <>
+              <PowerChip p="Pa" skin={skin} />
+              <TileSample
+                level={2}
+                end={3}
+                target={{ min: 4, max: 4 }}
+                squares={LET_IN.score.toward}
+                colour={kColour("Ka")}
+              />
+            </>
+          ),
+          pts: `+${LET_IN.score.toward}`,
+          says: () => "each live cell your use moved closer to its ideal level, but not into the bracket",
+        },
+      ] satisfies ScoreExample[]
+    ).filter((_, i) => i === 0 || LET_IN.score.toward > 0),
     tip: (skin, n) =>
-      `For every live cell of the province you acted on, after all the uses of the round: ${n.score.atIdeal} points if it is at the ideal ${skinOr(skin).terms.water} level of its ground type, ${n.score.toward} point if your use moved it closer to that ideal but it is not there yet, else 0`,
+      `For every live cell of the province you acted on, after all the uses of the round: ${pts(n.score.atIdeal)} if it is at the ideal ${skinOr(skin).terms.water} level of its ground type, ${n.score.toward ? `${pts(n.score.toward)} if your use moved it closer to that ideal but it is not there yet, ` : ""}else 0`,
   },
   // water delivered: every level the well pumps; at a well site each counts twice
   Pb: {
@@ -772,10 +777,27 @@ export const SCORE_LOOK: Record<
         says: (skin, n) =>
           `each live ${skinOr(skin).land.farm.toLowerCase()} in the ${skinOr(skin).terms.block} at a good level (${n.good.farm.min}–${n.good.farm.max}, the bracket): one point per square, the ${skinOr(skin).terms.block}'s yield (1 to 3)`,
       },
+      {
+        earns: (skin) => (
+          <>
+            <PowerChip p="Pd" skin={skin} />
+            <TileSample
+              level={LET_IN.good.farm.min}
+              land="farm"
+              target={LET_IN.good.farm}
+              squares={2 + LET_IN.lowFarmBonus}
+              colour={kColour("Kd")}
+            />
+          </>
+        ),
+        pts: `+${2 + LET_IN.lowFarmBonus}`,
+        says: (skin, n) =>
+          `a ${skinOr(skin).land.farm.toLowerCase()} at ${n.good.farm.min}, the lowest good level, scores ${pts(n.lowFarmBonus)} more: high risk, since one level less and it dies`,
+      },
     ],
     tip: (skin, n) => {
       const sk = skinOr(skin);
-      return `For every live ${sk.land.farm.toLowerCase()} at a good level, in the ${sk.terms.block} you ${sk.terms.intensive} this round: the ${sk.terms.block}'s yield. Your ${sk.terms.intensive} does not lower a ${sk.land.farm.toLowerCase()} already at ${n.good.farm.min}, but it does lower ${sk.land.nature.toLowerCase()}`;
+      return `For every live ${sk.land.farm.toLowerCase()} at a good level, in the ${sk.terms.block} you ${sk.terms.intensive} this round: the ${sk.terms.block}'s yield, and ${pts(n.lowFarmBonus)} more if it is at ${n.good.farm.min}. Your ${sk.terms.intensive} does not lower a ${sk.land.farm.toLowerCase()} already at ${n.good.farm.min}, but it does lower ${sk.land.nature.toLowerCase()}`;
     },
   },
 };

@@ -104,16 +104,16 @@ describe("value of a use to the layer's holder", () => {
     expect(valueOfUse(input, view("Kd"), { power: "intensive", block: "A1:B2" })).toBe(12);
     expect(valueOfUse(input, view("Kd"), { power: "intensive", block: "C3:D4" })).toBe(4);
     expect(valueOfUse(input, view("Kd"), { power: "intensive", block: "C1:D2" })).toBe(0);
-    // farms at 1 are spared the −1 (rule set 7): they stay at 1, a good level
+    // farms at 1 are spared the −1 (rule set 7): they stay at 1, a good level, and score 1 more (rule set 8)
     const parched = Object.fromEntries(
       Object.entries(cells).map(([id, c]) => [id, { ...c, water: 1 as const }]),
     );
     expect(valueOfUse({ ...input, cells: parched }, view("Kd"), { power: "intensive", block: "A1:B2" })).toBe(
-      12,
+      16,
     );
   });
 
-  it("water board: 2 for each cell of its province at its ground's ideal, 1 for each moved closer", () => {
+  it("water board: 2 for each cell of its province at its ground's ideal", () => {
     const ground = view("Ka");
     const set = (province: "NW" | "NE", rule: "drain" | "wet" | "shelter"): Use => ({
       power: "rule",
