@@ -1,6 +1,6 @@
 import { getPolicy, type SimulationConfig, seatPolicyId } from "@wkwa/shared";
 
-/** Pace presets for the pause before each agent turn (setup step 03). */
+/** Pace presets for the pause before each agent turn (setup step 02). */
 export const PACES = [
   { id: "watch", label: "Watchable · 0.8–2.5 s", min: 800, max: 2500 },
   { id: "quick", label: "Quick · 0.2–0.5 s", min: 200, max: 500 },

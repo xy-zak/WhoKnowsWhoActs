@@ -48,7 +48,7 @@ export const ICON_TABLE = {
   },
   labels: {
     iconoir: "Label",
-    meaning: "K/P labels; which seat holds which power (setup step 09, Edit powers)",
+    meaning: "K/P labels; which seat holds which power (setup step 07, Edit powers)",
   },
   randomise: { iconoir: "DiceFive", meaning: "Random draw (a pairing drawn with a logged seed)" },
   connected: { iconoir: "Wifi", meaning: "Connected" },

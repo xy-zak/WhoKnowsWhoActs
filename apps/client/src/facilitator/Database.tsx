@@ -251,7 +251,7 @@ export function Database({
               (inDb.length
                 ? "No session matches the filter."
                 : simulated
-                  ? "No simulations yet — choose 'Simulated players' in Setup, step 03."
+                  ? "No simulations yet — choose 'Simulated players' in Setup, step 02."
                   : "No sessions yet — create one in Setup.")
             }
             scroll

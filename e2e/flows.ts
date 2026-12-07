@@ -10,7 +10,9 @@ export type { Bot };
  *
  * The setup walk (`setupSession`) is driven by the expanded step's `data-step` key: each key
  * has a handler below, and a step without one is passed with its primary button. Adding a
- * setup step with defaults needs no change here; a step with inputs needs one handler.
+ * setup step with defaults needs no change here; a step with inputs needs one handler. Game length
+ * and round structure have no setup controls (they follow config/session.default.json): the walk
+ * writes the test's values into the stored setup draft before the first step (`setTiming`).
  */
 
 export const BASE = `http://127.0.0.1:${process.env.E2E_PORT ?? "3999"}`;
@@ -56,19 +58,20 @@ export interface Rounds {
 }
 
 export interface Game {
-  /** A practice round first (default: off, to keep tests short). */
+  /** A practice round first (default: off, to keep tests short). Set in the stored draft. */
   practice?: boolean;
-  /** Rounds per setup (default 1: two rounds in all). */
+  /** Rounds per setup (default 1: two rounds in all). Set in the stored draft. */
   roundsPerCondition?: number;
+  /** Step "scenario" (default: the session default, aligned first). */
   order?: "aligned-first" | "separated-first";
 }
 
 export interface SessionPlan {
-  /** Start of the scenario's name (default "Let-in boards"). */
-  scenario?: string;
+  /** Map number in step "scenario" (default 1: the first scenario). */
+  map?: number;
   /** Default: no practice, one round per setup. */
   game?: Game;
-  /** Default: 1 use per player, unlimited proposals, the default time limit. */
+  /** Set in the stored draft. Default: 1 use per player, the default proposals and time limit. */
   rounds?: Rounds;
   /** Simulated players (agents): pace and seed; no clients, onboarding or key sheet. */
   simulated?: { pace?: "watchable" | "quick"; seed?: string };
@@ -92,30 +95,20 @@ type StepHandler = (fac: Page, plan: SessionPlan, step: Locator) => Promise<void
 /** What to fill in per setup step (`data-step`); a step without a handler keeps its defaults. */
 const STEP_HANDLERS: Record<string, StepHandler> = {
   scenario: async (_fac, plan, step) => {
-    await step.getByRole("radio", { name: new RegExp(`^${plan.scenario ?? "Let-in boards"}`) }).check();
-    const g = { practice: false, roundsPerCondition: 1, ...plan.game };
-    const practice = step.getByRole("checkbox", { name: /Practice round/ });
-    if ((await practice.isChecked()) !== g.practice) await practice.click();
-    await step.getByRole("spinbutton", { name: "Rounds per setup" }).fill(String(g.roundsPerCondition));
-    if (g.order) await step.getByRole("combobox", { name: "Order of the conditions" }).selectOption(g.order);
-  },
-  rounds: async (_fac, plan, step) => {
-    const r = plan.rounds ?? {};
-    await step.getByRole("spinbutton", { name: "Uses per player per round" }).fill(String(r.uses ?? 1));
-    if (r.propose !== undefined && r.propose !== null) {
-      // proposals are unlimited by default: untick that first
-      const unlimited = step.getByRole("checkbox", { name: "unlimited" });
-      if (await unlimited.isChecked()) await unlimited.click();
-      await step.getByRole("spinbutton", { name: "Proposals per player" }).fill(String(r.propose));
-    }
-    if (r.timeLimitSec)
-      await step.getByRole("spinbutton", { name: "Time limit (seconds)" }).fill(String(r.timeLimitSec));
+    await step.getByRole("radio", { name: `Map ${plan.map ?? 1}`, exact: true }).check();
+    const order = plan.game?.order;
+    if (order)
+      await step
+        .getByRole("radio", { name: order === "aligned-first" ? "Aligned first" : "Separated first" })
+        .check();
   },
   who: async (_fac, plan, step) => {
     if (!plan.simulated) return;
     await step.getByRole("radio", { name: "Simulated players" }).check();
     if (plan.simulated.pace)
-      await step.getByRole("combobox").filter({ hasText: "Watchable" }).selectOption(plan.simulated.pace);
+      await step
+        .getByRole("radio", { name: plan.simulated.pace === "quick" ? "Quick" : "Watchable", exact: true })
+        .check();
     if (plan.simulated.seed) await step.getByPlaceholder("random", { exact: true }).fill(plan.simulated.seed);
   },
   onboarding: async (_fac, plan, step) => {
@@ -147,6 +140,43 @@ const stepOrLive = (fac: Page) =>
       : (document.querySelector(".acc-step.current")?.getAttribute("data-step") ?? null),
   );
 
+const DRAFT_KEY = "wkwa.setup.draft";
+/** The setup steps before the session exists (the stored draft still applies). */
+const CONFIG_STEPS = new Set(["scenario", "who", "onboarding", "tags", "create"]);
+
+/**
+ * Game length and round structure have no setup controls: write the test's values (short by
+ * default: no practice, one round per setup) into the stored setup draft, then reload so the
+ * setup picks them up. Each test has its own browser context, so the draft starts from the defaults.
+ */
+async function setTiming(fac: Page, plan: SessionPlan) {
+  const g = { practice: false, roundsPerCondition: 1, ...plan.game };
+  const r = plan.rounds ?? {};
+  // the draft is stored once the first map is chosen by default
+  await expect
+    .poll(() => fac.evaluate((k) => localStorage.getItem(k) !== null, DRAFT_KEY), { timeout: 15_000 })
+    .toBe(true);
+  await fac.evaluate(
+    ({ k, g, r }) => {
+      const d = JSON.parse(localStorage.getItem(k)!);
+      const round = d.config.defaultRound;
+      d.config.game = { ...d.config.game, practice: g.practice, roundsPerCondition: g.roundsPerCondition };
+      d.config.defaultRound = {
+        ...round,
+        quota: {
+          ...round.quota,
+          decide: r.uses ?? 1,
+          ...(r.propose !== undefined ? { propose: r.propose } : {}),
+        },
+        ...(r.timeLimitSec ? { timeLimitSec: r.timeLimitSec } : {}),
+      };
+      localStorage.setItem(k, JSON.stringify(d));
+    },
+    { k: DRAFT_KEY, g, r },
+  );
+  await fac.reload();
+}
+
 /**
  * The facilitator's whole setup, from /facilitator to LIVE (or to the step where `onStep`
  * returns "stop"), step by step as the UI presents them.
@@ -156,6 +186,10 @@ export async function setupSession(fac: Page, plan: SessionPlan = {}) {
   let key: string | null = null;
   await expect.poll(async () => (key = await stepOrLive(fac)), { timeout: 15_000 }).not.toBeNull();
   if (key === "live") throw new Error("setupSession: a session is still live (did an earlier test fail?)");
+  if (CONFIG_STEPS.has(key!)) {
+    await setTiming(fac, plan);
+    await expect.poll(async () => (key = await stepOrLive(fac)), { timeout: 15_000 }).not.toBeNull();
+  }
   for (let guard = 0; key !== "live"; guard++) {
     if (guard > 20) throw new Error("setupSession: the setup did not reach LIVE");
     const from: string = key!;

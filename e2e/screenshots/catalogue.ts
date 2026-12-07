@@ -51,14 +51,14 @@ export const GROUPS = [
     id: "setup",
     title: "Setting up a session",
     intro:
-      "Facilitator, SETUP tab: an eleven-step wizard. Steps 01–07 configure and create the session, 08–11 prepare the room (step 08 is in § 2).",
+      "Facilitator, SETUP tab: a nine-step wizard. Steps 01–05 configure and create the session, 06–09 prepare the room (step 06 is in § 2).",
     sources: [`${C}/facilitator/setup/**`, "packages/shared/src/config.ts"],
   },
   {
     id: "connect",
     title: "Connecting the player PCs",
     intro:
-      "Each player PC opens the game page and shows a client number; the facilitator binds every client to a seat in step 08.",
+      "Each player PC opens the game page and shows a client number; the facilitator binds every client to a seat in step 06.",
     sources: [`${C}/facilitator/seats.tsx`, `${C}/facilitator/setup/**`, `${C}/player/App.tsx`],
   },
   {
@@ -148,7 +148,7 @@ export const GROUPS = [
     id: "audio",
     title: "Recording audio",
     intro:
-      "Optional microphone recording (setup step 05, \"Record audio\"): each player's own mic check, the facilitator-led calibration, the recording indicator, and the facilitator's controls and audio tools.",
+      "Optional microphone recording (setup step 03, \"Record audio\"): each player's own mic check, the facilitator-led calibration, the recording indicator, and the facilitator's controls and audio tools.",
     sources: [
       `${C}/audio/**`,
       `${C}/player/MicCheckScreen.tsx`,
@@ -172,9 +172,8 @@ export type GroupId = (typeof GROUPS)[number]["id"];
 
 export const SHOTS = [
   // 1. setup
-  { id: "server/setup-scenario", group: "setup", title: "Setup · Scenario", size: "half" },
-  { id: "server/setup-rounds", group: "setup", title: "Setup · Rounds", size: "half" },
-  { id: "server/setup-who", group: "setup", title: "Setup · Who plays", size: "half" },
+  { id: "server/setup-scenario", group: "setup", title: "Setup · Game", size: "half" },
+  { id: "server/setup-who", group: "setup", title: "Setup · Players", size: "half" },
   { id: "server/setup-onboarding", group: "setup", title: "Setup · Onboarding", size: "half" },
   { id: "server/setup-tags", group: "setup", title: "Setup · Tags", size: "half" },
   { id: "server/setup-create", group: "setup", title: "Setup · Create session", size: "half" },

@@ -72,7 +72,7 @@ export function OccupantTags({ seat: s }: { seat: ReadonlySeatState }) {
   );
 }
 
-/* ─────────────────────────── Bind clients → seats (setup step 08) ─────────────────────────── */
+/* ─────────────────────────── Bind clients → seats (setup step 06) ─────────────────────────── */
 
 export function BindEditor({ conn, dash }: { conn: FacilitatorConnection; dash: DashboardMsg }) {
   const st = dash.state!;
@@ -186,7 +186,7 @@ export function BindEditor({ conn, dash }: { conn: FacilitatorConnection; dash: 
   );
 }
 
-/* ─────────────────────────── Agents (setup step 08 of a simulated session) ─────────────────────────── */
+/* ─────────────────────────── Agents (setup step 06 of a simulated session) ─────────────────────────── */
 
 export function AgentsTable({ st }: { st: ReadonlyGameState }) {
   return (
@@ -215,7 +215,7 @@ export function AgentsTable({ st }: { st: ReadonlyGameState }) {
   );
 }
 
-/* ─────────────────────────── Powers (setup step 09, and in LIVE before round 1) ─────────────────────────── */
+/* ─────────────────────────── Powers (setup step 07, and in LIVE before round 1) ─────────────────────────── */
 
 export function labelsComplete(st: ReadonlyGameState): boolean {
   return seatList(st).every((s) => s.k && s.p && s.view) && st.labelPairing !== null;
@@ -291,7 +291,7 @@ export function StagesMatrix({ st, powers }: { st: ReadonlyGameState; powers: Re
 }
 
 /**
- * Which seat holds which power (setup step 09 and, before round 1, LIVE): seat order or shuffled
+ * Which seat holds which power (setup step 07 and, before round 1, LIVE): seat order or shuffled
  * (seed logged), or set per seat. Every choice is saved at once (LabelsAssigned): there is no save
  * button.
  */
@@ -374,8 +374,7 @@ export function LabelsEditor({
       <span className="label">The layer each seat sees, per part of the game</span>
       <StagesMatrix st={st} powers={powers} />
       <span className="hint">
-        Players see only the parts' names, never the conditions. The order of the conditions, the separated
-        pairing and the boards are set in step 01.
+        Players see only the parts' names, never the conditions. Board and condition order: step 01.
       </span>
     </div>
   );

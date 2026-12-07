@@ -5,7 +5,6 @@ import {
   isSimulated,
   normaliseTags,
   pairingName,
-  roundCountOf,
   type ScenarioInfo,
   type ServerInfo,
   type SessionConfig,
@@ -43,13 +42,12 @@ import { AgentsTable, BindEditor, LabelsEditor, labelsComplete } from "../seats"
 import { paceText, policySummary } from "../simulation";
 import {
   CreateStep,
+  GameStep,
+  mapName,
   OnboardingStep,
   onboardingStepsText,
   PlayersStep,
-  RoundsStep,
-  ScenarioStep,
   TagsStep,
-  WhoPlaysStep,
 } from "./ConfigSteps";
 import {
   clearDraft,
@@ -104,14 +102,13 @@ function UrlList({ urls }: { urls: ServerInfo["playerUrls"] }) {
 type SetupStepDef = StepDef & { icon: IconName; title: string };
 
 /**
- * The eleven setup steps. 01–07 configure (no session yet; 07 creates it); 08–11 prepare the
- * created session (lobby).
+ * The nine setup steps. 01–05 configure (no session yet; 05 creates it); 06–09 prepare the
+ * created session (lobby). Game length and round structure have no step: they follow
+ * config/session.default.json.
  */
 export const SETUP_STEPS: SetupStepDef[] = [
-  { key: "scenario", label: "Scenario", title: "Scenario", icon: "scenario" },
-  { key: "rounds", label: "Rounds", title: "Rounds", icon: "rounds" },
-  { key: "who", label: "Who plays", title: "Who plays", icon: "seats" },
-  { key: "players", label: "Seats", title: "Seats & visibility", icon: "visibility" },
+  { key: "scenario", label: "Game", title: "Game", icon: "scenario" },
+  { key: "who", label: "Players", title: "Players", icon: "seats" },
   { key: "onboarding", label: "Onboarding", title: "Onboarding", icon: "onboarding" },
   { key: "tags", label: "Tags", title: "Tags & notes", icon: "tag" },
   { key: "create", label: "Create", title: "Create session", icon: "create" },
@@ -122,7 +119,6 @@ export const SETUP_STEPS: SetupStepDef[] = [
 ];
 const stepIndex = (key: string) => SETUP_STEPS.findIndex((s) => s.key === key);
 const WHO = stepIndex("who");
-const PLAYERS = stepIndex("players");
 const ONBOARDING = stepIndex("onboarding");
 const TAGS = stepIndex("tags");
 /** Creates the session: the last configuration step. */
@@ -167,16 +163,16 @@ function setupSteps(simulated: boolean) {
 const ACCENT_STEPS = new Set([CREATE, START]);
 
 /**
- * SETUP: the eleven steps as a vertical accordion. Exactly one step (the current
+ * SETUP: the nine steps as a vertical accordion. Exactly one step (the current
  * one) is expanded; finished steps collapse into a one-line summary and can
- * be reopened; steps 01–07 lock (■) once the session has been created.
+ * be reopened; steps 01–05 lock (■) once the session has been created.
  */
 export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
   const fs = useStore(conn.store);
   const confirm = useConfirm();
   const dash = fs.dashboard;
   const st = dash?.state ?? null;
-  /** the attached session while it is in its lobby (steps 08–11), else null */
+  /** the attached session while it is in its lobby (steps 06–09), else null */
   const ls = st?.phase === "lobby" ? st : null;
   const lobby = ls !== null;
   const sessionId = ls?.sessionId ?? null;
@@ -392,7 +388,6 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
   const sc = scenarios.find((s) => s.id === (lobby ? ls.scenario?.id : draft?.scenarioId));
   const summary = (i: number): string => {
     if (!cfg) return "";
-    const r = cfg.defaultRound;
     if (simulated) {
       const s = simulatedSummary(i);
       if (s !== null) return s;
@@ -400,14 +395,10 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
     switch (i) {
       case 0:
         return sc
-          ? `${sc.title} · ${cfg.game.practice ? "practices + " : ""}${cfg.game.order === "aligned-first" ? "aligned → separated" : "separated → aligned"} (D${cfg.game.separatedPairing}) · boards ${cfg.game.boardOrder === "a-b" ? "A, B" : "B, A"} · skin ${cfg.game.skin}`
-          : "not chosen";
-      case 1:
-        return `${roundCountOf(cfg)} rounds · ${r.quota.decide ?? 1} uses · 1 proposal${r.timeLimitSec ? ` · ${r.timeLimitSec}s` : ""}`;
+          ? `${mapName(scenarios, sc.id)} · boards ${cfg.game.boardOrder === "a-b" ? "A, B" : "B, A"} · ${cfg.game.order === "aligned-first" ? "aligned first" : "separated first"} · skin ${cfg.game.skin}`
+          : "no map chosen";
       case WHO:
-        return "real participants · participant database";
-      case PLAYERS:
-        return `${cfg.seatCount} seats`;
+        return `real participants · ${cfg.seatCount} seats`;
       case ONBOARDING:
         return onboardingStepsText(cfg, { mic_check: "mic check & calibration (audio)" }) || "no onboarding";
       case TAGS: {
@@ -438,9 +429,7 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
     if (!cfg) return null;
     switch (i) {
       case WHO:
-        return `simulated · ${policySummary(cfg.simulation, cfg.seatCount)} · pause ${paceText(cfg.simulation)}`;
-      case PLAYERS:
-        return `${cfg.seatCount} simulated seats`;
+        return `simulated · ${cfg.seatCount} seats · ${policySummary(cfg.simulation, cfg.seatCount)} · pause ${paceText(cfg.simulation)}`;
       case ONBOARDING:
         return "skipped: agents have no onboarding";
       case CONNECT:
@@ -463,12 +452,8 @@ export function SetupStage({ conn }: { conn: FacilitatorConnection }) {
     const d = draft!;
     switch (i) {
       case 0:
-        return <ScenarioStep conn={conn} d={d} upd={upd} scenarios={scenarios} />;
-      case 1:
-        return <RoundsStep d={d} upd={upd} />;
+        return <GameStep conn={conn} d={d} upd={upd} scenarios={scenarios} />;
       case WHO:
-        return <WhoPlaysStep d={d} upd={upd} />;
-      case PLAYERS:
         return <PlayersStep d={d} upd={upd} />;
       case ONBOARDING:
         return <OnboardingStep d={d} upd={upd} httpsEnabled={info ? info.tls.enabled : null} />;

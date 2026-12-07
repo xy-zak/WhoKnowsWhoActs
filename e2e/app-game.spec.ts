@@ -109,7 +109,7 @@ test("simulated players: agents play LIVE → export → simulation database", a
     rounds: { uses: 1, propose: 2 },
     simulated: { pace: "quick", seed: "E2ESEED" },
     // agents need no onboarding and no key sheet: the wayfinder shows them skipped (–); once the
-    // session exists, steps 01–07 are locked (■) instead
+    // session exists, steps 01–05 are locked (■) instead
     onStep: async (key) => {
       const skipped = fac.locator(".wayfinder-strip button.skipped");
       if (key === "tags") await expect(skipped).toHaveText(/– .*Onboarding/);

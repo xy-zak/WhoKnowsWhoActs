@@ -8,13 +8,26 @@ import {
 } from "@wkwa/shared";
 import { safeStorage } from "../../net/storage";
 
-/** The session being configured (setup steps 1–6), kept in localStorage so nothing is lost on reload. */
+/**
+ * Version of the setup form. Form 2 dropped the controls for game length and round structure
+ * (rounds, practice, time limit, quotas, overrides, round advance), the rule set, the separated
+ * pairing, visibility and the agents' per-seat policies and parameters: those follow the session
+ * defaults (config/session.default.json). A draft saved by another form is dropped on load, so a
+ * value it once set there cannot linger out of sight.
+ */
+export const SETUP_FORM = 2;
+
+/**
+ * The session being configured (setup steps 01–04), kept in localStorage so nothing is lost on
+ * reload. `config` starts from the session defaults; setup edits only the per-group choices in it.
+ */
 export interface Draft {
   scenarioId: string;
   config: SessionConfig;
   tagsText: string;
+  /** Per-round overrides as JSON text: no longer edited in setup, kept from the defaults (`{}`). */
   overridesText: string;
-  /** Agent policy parameters as JSON text (`simulation.params`), edited in step 03 when players are simulated. */
+  /** Agent policy parameters as JSON text (`simulation.params`): no longer edited, kept from the defaults. */
   simParamsText: string;
   notes: string;
   /** Furthest step reached (0-based), for the stepper's ✓ marks. */
@@ -24,6 +37,8 @@ export interface Draft {
    * load, so a change of rules (e.g. fewer uses, more rounds) brings in its new defaults.
    */
   rulesVersion?: string;
+  /** The setup form the draft was saved by (SETUP_FORM); missing in drafts of the first form. */
+  form?: number;
 }
 
 const KEY = "wkwa.setup.draft";
@@ -40,14 +55,18 @@ export function emptyDraft(defaults?: SessionConfig): Draft {
     notes: "",
     reached: 0,
     rulesVersion: getGameRules(config.rules)?.version,
+    form: SETUP_FORM,
   };
 }
 
-/** The saved draft was made under another version of its rule set (or before drafts recorded one). */
+/**
+ * The saved draft was made under another version of its rule set (or before drafts recorded one),
+ * or by another setup form (SETUP_FORM).
+ */
 export function isStaleDraft(saved: unknown): boolean {
   const d = saved as Partial<Draft> | null;
   const rules = getGameRules(d?.config?.rules ?? DEFAULT_GAME_RULES);
-  return !rules || d?.rulesVersion !== rules.version;
+  return !rules || d?.rulesVersion !== rules.version || d?.form !== SETUP_FORM;
 }
 
 export function loadDraft(): Draft | null {
@@ -55,7 +74,7 @@ export function loadDraft(): Draft | null {
     const raw = store.getItem(KEY);
     if (!raw) return null;
     const saved: unknown = JSON.parse(raw);
-    // the rules changed since: start again from the server's defaults for them
+    // the rules or the form changed since: start again from the server's defaults
     if (isStaleDraft(saved)) {
       clearDraft();
       return null;
@@ -69,7 +88,7 @@ export function loadDraft(): Draft | null {
 /**
  * A saved draft brought up to date with this version of the app. Game rules that no longer exist
  * (a draft saved before the water game, with the old "standard" rules) become the default rules,
- * so setup never offers a rule set the server would refuse at step 07.
+ * so setup never sends a rule set the server would refuse at step 05.
  */
 export function reviveDraft(saved: unknown): Draft {
   const d = saved as Draft;
@@ -97,14 +116,14 @@ export function finalConfig(d: Draft): { config: SessionConfig } | { error: stri
   try {
     roundOverrides = JSON.parse(d.overridesText.trim() || "{}");
   } catch {
-    return { error: "Per-round overrides are not valid JSON (step 02 · Rounds)" };
+    return { error: "Per-round overrides in the saved draft are not valid JSON" };
   }
   let params: unknown = d.config.simulation.params;
   if (d.config.players === "simulated") {
     try {
       params = JSON.parse(d.simParamsText.trim() || "{}");
     } catch {
-      return { error: "Policy parameters are not valid JSON (step 03 · Who plays)" };
+      return { error: "Policy parameters in the saved draft are not valid JSON" };
     }
   }
   try {
@@ -126,7 +145,7 @@ export function finalConfig(d: Draft): { config: SessionConfig } | { error: stri
     });
     if (config.players === "simulated") {
       const problem = checkSimulationConfig(config.simulation, config.seatCount);
-      if (problem) return { error: `${problem} (step 03 · Who plays)` };
+      if (problem) return { error: `${problem} (step 02 · Players)` };
     }
     return { config };
   } catch (e) {
@@ -135,7 +154,7 @@ export function finalConfig(d: Draft): { config: SessionConfig } | { error: stri
   }
 }
 
-/** Per-key keysheet confirmation (setup step 9), per session. */
+/** Per-key keysheet confirmation (setup step 08), per session. */
 export function keySheetConfirmed(sessionId: string): boolean {
   return store.getItem(`wkwa.keysheet.${sessionId}`) === "1";
 }
