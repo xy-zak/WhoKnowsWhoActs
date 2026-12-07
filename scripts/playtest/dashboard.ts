@@ -7,7 +7,8 @@
  *
  * The page is self-contained (data, the Allo font and the charts inline; no network), in the look of
  * the app (apps/client/src/ui/theme.css). Its template is scripts/playtest/dashboard.html. A folder
- * missing from VERSIONS is left out, so a new batch needs a line there.
+ * missing from VERSIONS is left out, so a new batch needs a line there. The page opens on the last
+ * entry, so the version in force goes last, after any discarded tries.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -106,15 +107,6 @@ const VERSIONS = [
     llm: [],
   },
   {
-    id: "v8-b3",
-    label: "v8 · boards v3",
-    date: "2026-12-07",
-    notes:
-      "Rule set let-in v8 as kept: water board 2 per cell at its ground's ideal, nothing for moved closer (AR-106); a farm at 1 scores its yield + 1 (AR-108); boards v3. Every power within −10 % to +8 % of the mean.",
-    bots: "bots/runs100-v8-wbA-farm1",
-    llm: [],
-  },
-  {
     id: "v8-try-habitat-1",
     label: "v8 try · habitat spread",
     date: "2026-12-07",
@@ -148,6 +140,15 @@ const VERSIONS = [
     notes:
       "Discarded (AR-110): v8, every yield of 2 made 1 or 3 (A 333/131/131, B 131/311/331). Crop yield 1.37× a guess, within noise of 1.36×.",
     bots: "bots/runs100-v8-yield2",
+    llm: [],
+  },
+  {
+    id: "v8-b3",
+    label: "v8 · boards v3",
+    date: "2026-12-07",
+    notes:
+      "Rule set let-in v8 as kept: water board 2 per cell at its ground's ideal, nothing for moved closer (AR-106); a farm at 1 scores its yield + 1 (AR-108); boards v3. Every power within −10 % to +8 % of the mean.",
+    bots: "bots/runs100-v8-wbA-farm1",
     llm: [],
   },
 ] as const;
