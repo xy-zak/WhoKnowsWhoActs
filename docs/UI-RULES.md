@@ -247,12 +247,12 @@ Every pair that carries text or meaning is checked by a unit test (`apps/client/
 | `--text` | `--weather-dry` | 4.5:1 | 11.30:1 |
 | `--k-a` | `--panel` | 3:1 | 5.33:1 |
 | `--k-a-on` | `--k-a` | 4.5:1 | 5.33:1 |
-| `--k-b` | `--panel` | 3:1 | 3.54:1 |
-| `--k-b-on` | `--k-b` | 4.5:1 | 5.07:1 |
-| `--k-c` | `--panel` | 3:1 | 5.17:1 |
-| `--k-c-on` | `--k-c` | 4.5:1 | 5.17:1 |
-| `--k-d` | `--panel` | 3:1 | 3.97:1 |
-| `--k-d-on` | `--k-d` | 4.5:1 | 4.52:1 |
+| `--k-b` | `--panel` | 3:1 | 6.28:1 |
+| `--k-b-on` | `--k-b` | 4.5:1 | 6.28:1 |
+| `--k-c` | `--panel` | 3:1 | 6.36:1 |
+| `--k-c-on` | `--k-c` | 4.5:1 | 6.36:1 |
+| `--k-d` | `--panel` | 3:1 | 3.24:1 |
+| `--k-d-on` | `--k-d` | 4.5:1 | 5.54:1 |
 
 <!-- END GENERATED: ui-contrast -->
 

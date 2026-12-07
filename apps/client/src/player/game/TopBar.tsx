@@ -6,20 +6,39 @@ import { Icon, StatusTag, type StepDef, Stepper, useNow } from "../../ui";
 import type { PlayerConnection } from "../connection";
 import { RecordingTag } from "../RecordingIndicator";
 import { forecastOf, RoleBadge } from "./parts";
-import { hasProposePart, partOf } from "./tool";
+import { hasProposePart, partOf, type RoleMode, rolesOf } from "./tool";
 
-/** The steps of a round, as the top bar shows them: Part A (separated rounds only), Part B, the results. */
+/**
+ * The steps of a round, as the top bar shows them: Part A (separated rounds only), Part B, the results.
+ * Each part carries the badge of the role it is played as (rolesOf): hollow, the power the player
+ * proposes for; filled, their own. The current part also names it ("Propose for … Farm advisory"), so
+ * the player always knows whose use a click makes.
+ */
 function stepsOf(view: PlayerView): StepDef[] {
+  const part = partOf(view);
+  const roles = rolesOf(view);
+  const roleStep = (mode: RoleMode, num: string, label: string, as: string): StepDef => {
+    const r = roles.find((x) => x.mode === mode);
+    const on = part === mode;
+    return {
+      key: mode,
+      num,
+      label: on && r ? `${label} ${as}` : label,
+      extra: r ? (
+        <span className="gm-step-role" data-testid={on ? "role-now" : undefined}>
+          <RoleBadge power={r.power} skin={view.skin} size="sm" outline={mode === "propose"} />
+          {on && <strong>{powerName(view.skin, r.power)}</strong>}
+        </span>
+      ) : undefined,
+    };
+  };
   return hasProposePart(view)
     ? [
-        { key: "propose", num: "A", label: "Propose" },
-        { key: "act", num: "B", label: "Act" },
+        roleStep("propose", "A", "Propose", "for"),
+        roleStep("act", "B", "Act", "as"),
         { key: "results", num: "", label: "Results" },
       ]
-    : [
-        { key: "act", num: "", label: "Act" },
-        { key: "results", num: "", label: "Results" },
-      ];
+    : [roleStep("act", "", "Act", "as"), { key: "results", num: "", label: "Results" }];
 }
 
 /** Where the player is in the round: the index of the current step of stepsOf. */

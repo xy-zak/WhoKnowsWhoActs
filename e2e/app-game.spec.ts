@@ -41,6 +41,7 @@ test("full session: setup → one player browser + three bots → both setups �
   try {
     await setupSession(fac, {
       tags: "e2e, pilot",
+      rounds: { uses: 2 },
       labels: "order",
       connect: async () => {
         // the session exists: the welcome page offers it (plain HTTP here: no certificate warning)

@@ -1,8 +1,15 @@
-import { FORECAST_LAYER, type PLabel, type PlayerView, type ProposalMark, type Skin } from "@wkwa/shared";
+import {
+  FORECAST_LAYER,
+  LET_IN,
+  type PLabel,
+  type PlayerView,
+  type ProposalMark,
+  type Skin,
+} from "@wkwa/shared";
 import type { CSSProperties } from "react";
 import { ROLE_ICON } from "../../map/MapView";
 import { powerName, skinOr } from "../../map/names";
-import { SCORE_LOOK } from "../../map/roleLook";
+import { PointSquare, SCORE_LOOK } from "../../map/roleLook";
 import { Icon, kColour, kOnColour } from "../../ui";
 
 /** A role's badge: a square in the power's colour with its icon (themed skins) or its letter (plain). */
@@ -53,19 +60,17 @@ export function proposerPower(view: PlayerView, p: ProposalMark): PLabel | null 
  */
 export function ScoreSum({ power, skin }: { power: PLabel; skin: Skin | null }) {
   const look = SCORE_LOOK[power];
-  const tip = look.tip(skin);
+  const tip = look.tip(skin, LET_IN);
   return (
     <span className="gm-sum" role="img" aria-label={tip} data-tip={tip} data-testid={`score-sum-${power}`}>
-      <Icon name="score" size={16} />
-      {[look, look.also].map((ex) =>
-        ex ? (
-          <span key={ex.pts} className="gm-sum-eq">
-            {ex.earns(skin)}
-            <span aria-hidden="true">→</span>
-            <span className="gm-sum-pts">{ex.pts}</span>
-          </span>
-        ) : null,
-      )}
+      <PointSquare colour={kColour(power)} />
+      {look.examples.map((ex) => (
+        <span key={ex.pts} className="gm-sum-eq">
+          {ex.earns(skin)}
+          <span aria-hidden="true">→</span>
+          <span className="gm-sum-pts">{ex.pts}</span>
+        </span>
+      ))}
     </span>
   );
 }

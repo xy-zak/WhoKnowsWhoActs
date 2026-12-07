@@ -338,6 +338,8 @@ export interface StepDef {
   label: string;
   /** What stands for the step's number (the play screen's parts: `A`, `B`; empty for none). Default `01`, `02` … */
   num?: string;
+  /** Drawn after the label (the play screen: the role a part is played as). */
+  extra?: ReactNode;
 }
 
 /** "07": the shown number of the step at 0-based index `i`. */
@@ -378,6 +380,7 @@ export function Stepper({
             >
               <span className="glyph">{stepGlyph({ current: isCurrent, done: isDone })}</span>
               {s.num ?? stepNum(i)} {s.label}
+              {s.extra}
             </button>
           </li>
         );

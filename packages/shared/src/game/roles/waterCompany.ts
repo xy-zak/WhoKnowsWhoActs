@@ -38,6 +38,10 @@ const DeliverySchema = z.object({
   cell: CellIdSchema,
   site: z.boolean().describe("The well is on a well site"),
   pumped: z.number().describe("Levels pumped out of the cells (shared levels count in part)"),
+  from: z
+    .record(CellIdSchema, z.number())
+    .optional()
+    .describe("Levels pumped, by cell (absent in rounds recorded before this was kept)"),
   delivered: z.number().describe("Water delivered: levels pumped × the yield (well site or not)"),
 });
 
@@ -73,6 +77,7 @@ export const waterCompany = defineRole<WellUse, Delivery, "sites", { sites: stri
         (c) => map.cells[c] && ctx.canLower(c),
       ),
       pumped: 0,
+      from: {} as Record<string, number>,
     }));
     // every cell gives each well that reaches it a level, or shares what it has
     const demand = new Map<string, typeof wells>();
@@ -83,7 +88,10 @@ export const waterCompany = defineRole<WellUse, Delivery, "sites", { sites: stri
       const c = map.cells[cell]!;
       const give = Math.min(takers.length * n.well.pump, c.water - MIN_LEVEL);
       if (give <= 0) continue;
-      for (const w of takers) w.pumped += give / takers.length;
+      for (const w of takers) {
+        w.pumped += give / takers.length;
+        w.from[cell] = give / takers.length;
+      }
       ctx.setWater(
         cell,
         c.water - give,
@@ -98,9 +106,14 @@ export const waterCompany = defineRole<WellUse, Delivery, "sites", { sites: stri
         cell: w.use.cell,
         site,
         pumped: w.pumped,
+        from: w.from,
         delivered: w.pumped * (site ? n.well.yieldAtSite : n.well.yieldElsewhere),
       };
     });
+  },
+  cellPoints: (_board, d, n) => {
+    const per = d.site ? n.well.yieldAtSite : n.well.yieldElsewhere;
+    return Object.fromEntries(Object.entries(d.from ?? {}).map(([id, v]) => [id, v * per]));
   },
   points: (_board, _map, records) => records.reduce((s, d) => s + d.delivered, 0),
   effect(records, _changes, seq) {

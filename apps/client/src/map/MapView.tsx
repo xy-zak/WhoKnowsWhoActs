@@ -48,9 +48,13 @@ import {
   LAYER_LOOK,
   layerKey,
   layerMark,
+  layerTarget,
+  layerWorth,
   type Mark,
   MarkIn,
+  PointSquares,
   ROLE_ICON,
+  TileSample,
 } from "./roleLook";
 import "./map.css";
 
@@ -124,18 +128,7 @@ export interface MapUse {
   standing?: "mine" | "forViewer";
 }
 
-/** What the viewer's own uses do to a cell this round (its term in the strip). */
-export interface CellEffect {
-  power: PLabel;
-  /** Change of the water level once the uses have acted (after clamping to 0–5). */
-  delta: number;
-  /** The mark of the use that reaches the cell (its option's, or null for the power's icon). */
-  mark?: Mark | null;
-  /** The use under the pointer, not placed yet. */
-  preview?: boolean;
-}
-
-/** What the strip of a play tile shows for a cell: the terms the viewer can know and where they lead. */
+/** What a play tile knows of where a cell is heading: from the viewer's own uses, the drying and the weather. */
 export type CellProjection = Pick<
   CellForecast,
   | "weather"
@@ -149,19 +142,6 @@ export type CellProjection = Pick<
   | "intensive"
   | "sheltered"
 >;
-
-/**
- * One term in a play tile's strip, shown in the order it acts: the viewer's use, then what is not
- * known (the others ?, or the drying −1? of a province none of the viewer's uses reaches).
- */
-interface Term {
-  key: string;
-  kind: "plan" | "locked" | "preview" | "others" | "dry";
-  power: PLabel | null;
-  /** Its mark, or null for the power's icon. */
-  mark: Mark | null;
-  text?: string;
-}
 
 /** A reached cell the use does nothing to: a short tag on its tile (`maybe`: not sure, from a proposal). */
 export interface ReachNote {
@@ -202,8 +182,6 @@ export interface MapViewProps {
   untended?: readonly Province[] | null;
   /** The reach of the use under the pointer (the play screen). */
   reach?: MapReach | null;
-  /** What the viewer's own uses do, by cell (the play screen). */
-  effects?: Readonly<Record<string, CellEffect>> | null;
   /** Cells to point out (e.g. the cells of a proposal the pointer is on): they lift, on an ink edge. */
   highlight?: readonly string[] | null;
   selectedCell?: string | null;
@@ -223,6 +201,11 @@ export interface MapViewProps {
   projection?: Readonly<Record<string, CellProjection>> | null;
   /** Play: the viewer's power (the colour of what their own uses shield). */
   viewer?: PLabel | null;
+  /**
+   * Play: what the use under the pointer earns, cell by cell, from the viewer's knowledge (null: they
+   * cannot count it); its cells show these point squares instead of their worth at rest.
+   */
+  points?: Readonly<Record<string, number>> | null;
   /** Small maps (mirrors): no province names, no labels, no badges. */
   compact?: boolean;
   interactive?: boolean;
@@ -257,9 +240,11 @@ const CHIP_GAP = 3;
 const PAD = 8; // inside a tile's edge
 const TILE_R = 10; // a tile's rounded corners
 const BADGE_R = 11;
-const STRIP_H = 32; // a play tile's strip: the next round
+const STEP_W = 22; // a play tile's gauge: five steps, one per level, filled from the bottom
+const STEP_H = 14.5;
+const STEP_GAP = 2;
+const NOTE_H = 20; // a play tile's bottom row, kept free for a message (no effect, dies unless raised, a change)
 const PROPOSER_W = 15; // the proposer's badge on a proposal's bubble (its box, with a little room)
-const TERM_H = 20; // a round badge (what the map says: state, weather, knowledge); chips are rounded squares
 
 export { ROLE_ICON } from "./roleLook";
 
@@ -331,7 +316,6 @@ export function signed(n: number): string {
 }
 
 /** The text of an effect badge: the change of the water level, "−1". */
-const effectText = (e: CellEffect): string => signed(e.delta);
 
 /** A droplet in a 20 × 20 box. */
 const DROP = "M10 1.5 C10 1.5 3.2 9.6 3.2 13.4 a6.8 6.8 0 0 0 13.6 0 C16.8 9.6 10 1.5 10 1.5 Z";
@@ -346,7 +330,6 @@ export function MapView(props: MapViewProps) {
     uses = [],
     untended = null,
     reach = null,
-    effects = null,
     highlight = null,
     selectedCell = null,
     changes = null,
@@ -360,6 +343,7 @@ export function MapView(props: MapViewProps) {
     play = false,
     projection = null,
     viewer = null,
+    points = null,
   } = props;
   const { cols, rows } = board;
   const geo = useMemo(() => layout({ cols, rows }, showAxes), [cols, rows, showAxes]);
@@ -499,7 +483,7 @@ export function MapView(props: MapViewProps) {
         power: u.power,
         style: u.style,
         mark: chipMark(u.use, cell),
-        // play: the viewer's own use is a filled chip with the power's icon alone (what it does is in the strip)
+        // play: the viewer's own use is a filled chip with its mark alone (the slot is in the hand)
         label: play && u.style !== "proposal" ? undefined : u.label,
         seat: u.seat,
         from: u.from,
@@ -537,8 +521,7 @@ export function MapView(props: MapViewProps) {
     const dry = ch.style === "dry";
     const proposal = ch.style === "proposal";
     const ink = solid ? kOnColour(ch.power) : dry ? "var(--muted)" : k;
-    // play: a use's chip shows its power's icon; its option's mark is in the strip
-    const mark = play && solid ? null : ch.mark;
+    const mark = ch.mark;
     const w = chipWidth(ch);
     const badge = hasBadge(ch);
     const by = y + (CHIP_H - PROPOSER_W + 2) / 2;
@@ -621,10 +604,9 @@ export function MapView(props: MapViewProps) {
     );
   };
   /** Chips side by side from the left of a tile, at row y; overlapping when there are more than fit. */
-  const chipLine = (list: readonly Chip[], x: number, y: number): ReactNode[] => {
+  const chipLine = (list: readonly Chip[], x: number, y: number, room = S - 2 * PAD): ReactNode[] => {
     if (!list.length) return [];
     const widths = list.map(chipWidth);
-    const room = S - 2 * PAD;
     const total = widths.reduce((sum, w) => sum + w, 0) + CHIP_GAP * (list.length - 1);
     const last = widths[widths.length - 1]!;
     const squeeze = total > room && list.length > 1 ? (room - last) / (total - last) : 1;
@@ -638,145 +620,6 @@ export function MapView(props: MapViewProps) {
   /** A tile's row of chips (the facilitator's maps): every use that acts on it. */
   const chipRow = (id: string, x: number, y: number): ReactNode[] =>
     chipLine(chipsAt.get(id) ?? [], x, y + CHIP_TOP);
-
-  /* ── the strip of a play tile: the terms of the next round, in the order they act, and the result ── */
-  const termWidth = (t: Term) =>
-    8 +
-    (t.mark === null || (t.mark.icon && themed) ? 13 : [...t.mark.glyph].length * 8) +
-    (t.text ? t.text.length * 6.5 + 1 : 0);
-  const term = (t: Term, x: number, y: number) => {
-    const k = t.power ? kColour(t.power) : "var(--faint)";
-    const solid = t.kind === "plan" || t.kind === "locked";
-    const grey = t.kind === "others" || t.kind === "dry";
-    const ink = grey ? "var(--muted)" : solid ? kOnColour(t.power) : k;
-    const w = termWidth(t);
-    const fill = grey ? "var(--term-others)" : solid ? k : "var(--panel)";
-    const stroke = t.kind === "locked" ? "var(--text)" : k;
-    const markW = t.mark === null || (t.mark.icon && themed) ? 13 : [...t.mark.glyph].length * 8;
-    return (
-      <g key={t.key} className={`map-term ${t.kind}`} data-term={t.kind} data-power={t.power ?? undefined}>
-        <rect x={x} y={y} width={w} height={TERM_H} rx={5} style={{ fill, stroke }} />
-        {t.mark === null && t.power ? (
-          themed ? (
-            <SvgIcon
-              name={ROLE_ICON[t.power]}
-              x={x + 3.5}
-              y={y + 3.5}
-              size={13}
-              color={ink}
-              strokeWidth={2}
-            />
-          ) : (
-            <text x={x + 10} y={y + 14} textAnchor="middle" className="map-term-text" style={{ fill: ink }}>
-              {t.power.charAt(1)}
-            </text>
-          )
-        ) : t.mark ? (
-          <MarkIn
-            mark={t.mark}
-            cx={x + 4 + markW / 2}
-            cy={y + TERM_H / 2}
-            size={13}
-            colour={ink}
-            themed={themed}
-            className="map-term-text"
-          />
-        ) : null}
-        {t.text && (
-          <text x={x + w - 4} y={y + 14} textAnchor="end" className="map-term-text" style={{ fill: ink }}>
-            {t.text}
-          </text>
-        )}
-      </g>
-    );
-  };
-  /** A small round weather badge in a strip (the forecast, or the weather that acted); struck through where it is kept off. */
-  const weatherTerm = (kind: "wetter" | "drier", cx: number, cy: number, kept = false) => (
-    <g
-      key="weather"
-      className={`map-weather ${kind}${kept ? " kept" : ""}`}
-      data-weather={kind}
-      data-sheltered={kept || undefined}
-    >
-      <circle className="map-round" cx={cx} cy={cy} r={TERM_H / 2} />
-      {themed ? (
-        <SvgIcon name={kind} x={cx - 6.5} y={cy - 6.5} size={13} color="var(--weather-ink)" strokeWidth={2} />
-      ) : (
-        <text className="map-round-glyph" x={cx} y={cy + 4} textAnchor="middle">
-          {kind === "wetter" ? "▲" : "▼"}
-        </text>
-      )}
-      {kept && <line className="map-strike" x1={cx - 7} y1={cy - 7} x2={cx + 7} y2={cy + 7} />}
-    </g>
-  );
-  /** The strip: its terms left to right (overlapping when they do not fit), then → and the result. */
-  const strip = (
-    id: string,
-    x: number,
-    y: number,
-    o: {
-      label: string;
-      last: boolean;
-      terms: Term[];
-      weather: "wetter" | "drier" | null;
-      /** The weather is kept off (a Shelter): struck through. */
-      kept?: boolean;
-      from?: number;
-      result: number;
-      tone: "ok" | "warn" | "dead";
-    },
-  ) => {
-    const top = y + S - STRIP_H;
-    const r = TILE_R - 1;
-    const resW = 22;
-    const resX = x + S - PAD + 2 - resW;
-    const arrowW = o.from !== undefined ? 20 : 11;
-    const room = resX - arrowW - (x + 5);
-    const widths = [...o.terms.map(termWidth), ...(o.weather ? [TERM_H] : [])];
-    const total = widths.reduce((a, b) => a + b, 0) + 3 * Math.max(0, widths.length - 1);
-    const lastW = widths[widths.length - 1] ?? 0;
-    const squeeze = total > room && widths.length > 1 ? (room - lastW) / (total - lastW) : 1;
-    const ty = top + (STRIP_H - TERM_H) / 2 + 1;
-    let at = 0;
-    const nodes = o.terms.map((t, i) => {
-      const node = term(t, x + 5 + at * squeeze, ty);
-      at += widths[i]! + 3;
-      return node;
-    });
-    if (o.weather)
-      nodes.push(weatherTerm(o.weather, x + 5 + at * squeeze + TERM_H / 2, ty + TERM_H / 2, o.kept));
-    return (
-      <g
-        className={`map-strip${o.last ? " last" : ""}`}
-        data-strip={o.last ? "last" : "next"}
-        data-result={o.result}
-      >
-        <path
-          className="map-strip-paper"
-          d={`M ${x + 1} ${top} H ${x + S - 1} V ${y + S - 1 - r} A ${r} ${r} 0 0 1 ${x + S - 1 - r} ${y + S - 1} H ${x + 1 + r} A ${r} ${r} 0 0 1 ${x + 1} ${y + S - 1 - r} Z`}
-        />
-        <line className="map-strip-rule" x1={x + 1} y1={top} x2={x + S - 1} y2={top} />
-        {!compact && (
-          <g className="map-strip-label">
-            <rect x={x + 7} y={top - 5} width={o.label.length * 5.6 + 6} height={10} rx={2} />
-            <text x={x + 10} y={top + 3}>
-              {o.label}
-            </text>
-          </g>
-        )}
-        {nodes}
-        <text className="map-strip-arrow" x={resX - 3} y={ty + 14.5} textAnchor="end">
-          {o.from !== undefined ? `${o.from}→` : "→"}
-        </text>
-        <g className={`map-result ${o.tone}`} data-tone={o.tone}>
-          <rect x={resX} y={ty - 1} width={resW} height={TERM_H + 2} rx={6} />
-          <text x={resX + resW / 2} y={ty + 15} textAnchor="middle">
-            {o.result}
-          </text>
-        </g>
-      </g>
-    );
-  };
 
   /* ── the tiles that lift: the reach of the use under the pointer (on an edge in its power's colour,
      or washed red and left down where it cannot go), else the cells pointed out (on an ink edge) ── */
@@ -793,12 +636,177 @@ export function MapView(props: MapViewProps) {
   const maskId = `map-dim-${uid}`;
   const hatchId = `map-dead-${uid}`;
 
+  /** A round weather badge at (cx, cy): the forecast (a cloud: wetter, a sun: drier), struck through where it is kept off. */
+  const weatherBadge = (kind: "wetter" | "drier", cx: number, cy: number, kept: boolean) => (
+    <g
+      key="weather"
+      className={`map-weather ${kind}${kept ? " kept" : ""}`}
+      data-weather={kind}
+      data-sheltered={kept || undefined}
+    >
+      <circle className="map-round" cx={cx} cy={cy} r={BADGE_R} />
+      {themed ? (
+        <SvgIcon name={kind} x={cx - 7.5} y={cy - 7.5} size={15} color="var(--weather-ink)" strokeWidth={2} />
+      ) : (
+        <text className="map-round-glyph" x={cx} y={cy + 4.5} textAnchor="middle">
+          {kind === "wetter" ? "▲" : "▼"}
+        </text>
+      )}
+      {kept && <line className="map-strike" x1={cx - 7} y1={cy - 7} x2={cx + 7} y2={cy + 7} />}
+    </g>
+  );
+
+  /**
+   * The play screen's tile: a gauge. At the left the water level, a column of five steps filled from
+   * the bottom; the viewer's target (their knowledge's: a ground's ideal, a land's good levels) is
+   * bracketed on it in that knowledge's colour with a ◀, and ▶ marks where the viewer's own uses leave
+   * the cell (red where it dies). At the right: the weather forecast at the top centre (its holder
+   * only), the point squares level with the bracket (what the cell is worth to the viewer's knowledge,
+   * or what the use under the pointer earns there), what the viewer's plan shields it from at the top
+   * right, and the pieces (the viewer's uses, proposals) along the bottom.
+   */
+  const playTile = (
+    id: string,
+    x: number,
+    y: number,
+    c: CellState,
+    o: {
+      ch: { from: CellState; to: CellState } | undefined;
+      f: CellProjection | undefined;
+      up: { blocked: boolean; suggest: boolean; edge: string } | undefined;
+      here: readonly Chip[];
+      proposals: readonly Chip[];
+      weatherHere: "wetter" | "drier" | null;
+      guards: ReadonlyArray<{ guard: GuardKind; power: PLabel }>;
+    },
+  ): ReactNode => {
+    const gx = x + PAD + 6;
+    const gy = y + PAD + 1;
+    const stepY = (l: number) => gy + (5 - l) * (STEP_H + STEP_GAP);
+    const rx = x + 50; // the right side: from here to the tile's inner edge
+    const rc = (rx + x + S - PAD) / 2;
+    const layer = layers[0] ?? null;
+    const at = { id, land: c.land };
+    const live = !c.lost;
+    const target = layer && live ? layerTarget(layer, at, LET_IN) : null;
+    const colour = layer ? kColour(layer.k) : "var(--text)";
+    const dying = live && c.water <= 0;
+    // the viewer's own uses here, or their use under the pointer: ▶ where the cell is left
+    const mineHere =
+      o.here.some((k) => k.power === viewer && (k.style === "plan" || k.style === "locked")) ||
+      (o.up !== undefined && !o.up.blocked && !o.up.suggest && reach?.power === viewer);
+    const end = live && o.f && mineHere ? (o.f.lost ? 0 : o.f.acted) : null;
+    const endY = end === null ? 0 : end > 0 ? stepY(end) + STEP_H / 2 : stepY(1) + STEP_H + 4;
+    // the squares: what the use under the pointer earns here (on the cells it reaches), else the cell's worth
+    const pointing = points && reach?.cells.includes(id) && !reach.blocked;
+    const n = !live ? 0 : pointing ? (points?.[id] ?? 0) : layer ? layerWorth(layer, at, LET_IN) : 0;
+    const sqY = target
+      ? (stepY(target.max) + stepY(target.min) + STEP_H) / 2
+      : gy + (5 * STEP_H + 4 * STEP_GAP) / 2;
+    const pieces = o.here.filter((k) => k.style !== "proposal" || k.standing !== undefined || o.up);
+    const rings = o.up ? [] : o.proposals.filter((k) => k.standing === undefined);
+    const topRight = (i: number) => x + S - PAD - BADGE_R - i * (2 * BADGE_R + 4);
+    return (
+      <>
+        <g className={`map-gauge${dying ? " dying" : ""}`} data-level={c.water}>
+          {[1, 2, 3, 4, 5].map((l) => (
+            <rect
+              key={`s${l}`}
+              className={`map-step${l <= c.water ? " full" : ""}${o.ch && l > o.ch.from.water && l <= c.water ? " new" : ""}`}
+              x={gx}
+              y={stepY(l)}
+              width={STEP_W}
+              height={STEP_H}
+              rx={3}
+            />
+          ))}
+        </g>
+        {target && (
+          <g className="map-target" data-target={`${target.min}-${target.max}`} style={{ stroke: colour }}>
+            <rect
+              x={gx - 3}
+              y={stepY(target.max) - 3}
+              width={STEP_W + 6}
+              height={stepY(target.min) + STEP_H - stepY(target.max) + 6}
+              rx={5}
+            />
+            <path d={`M ${gx + STEP_W + 5} ${sqY} l 7 -5 v 10 z`} style={{ fill: colour }} />
+          </g>
+        )}
+        {end !== null && (
+          <path
+            className={`map-end${end === 0 ? " dies" : ""}`}
+            data-end={end}
+            d={`M ${gx - 10} ${endY - 6} l 8 6 l -8 6 z`}
+          />
+        )}
+        {o.weatherHere &&
+          weatherBadge(o.weatherHere, x + S / 2, y + PAD + BADGE_R, shelteredAt.has(id) || !!o.f?.sheltered)}
+        {o.guards.map((g, i) => (
+          <GuardBadge
+            key={`${g.guard}-${g.power}`}
+            guard={g.guard}
+            p={g.power}
+            cx={topRight(i)}
+            cy={y + PAD + BADGE_R}
+            r={BADGE_R}
+          />
+        ))}
+        {n > 0 && layer && !dying && <PointSquares n={n} cx={rc} cy={sqY} colour={colour} />}
+        {dying && (
+          <g className="map-dying" data-dying="true">
+            <rect x={x + 6} y={y + S - PAD - NOTE_H} width={S - 12} height={NOTE_H} rx={7} />
+            <text x={x + S / 2} y={y + S - PAD - 6} textAnchor="middle">
+              ✕ dies unless raised
+            </text>
+          </g>
+        )}
+        {/* the pieces: in the right half, below the squares (above them when the squares sit low) */}
+        {chipLine(
+          pieces,
+          rx - PAD,
+          sqY > y + 56 ? y + 32 : y + S - PAD - NOTE_H - CHIP_H - 3,
+          x + S - PAD - rx,
+        )}
+        {rings.slice(0, 4).map((k, i) => (
+          <circle
+            key={`p-${k.key}`}
+            className="map-proposal-dot"
+            data-proposal={k.power}
+            cx={topRight(o.guards.length) + BADGE_R - 4 - i * 11}
+            cy={y + PAD + 4}
+            r={4}
+            style={{ stroke: kColour(k.power) }}
+          />
+        ))}
+        {o.up?.suggest && (
+          <path
+            key="suggest"
+            className="map-suggest"
+            d={bubblePath(x + S - PAD - 20, y + PAD + 2, 18, 14, 4, 4)}
+            style={{ stroke: o.up.edge }}
+          />
+        )}
+      </>
+    );
+  };
+
+  /**
+   * Whether a province dries out (play): between rounds, it did (`untended`); in a round, none of the
+   * viewer's uses tends it, so it will unless someone's use does (the projection's drying).
+   */
+  const dryingOf = (p: Province): "dried" | "dries" | null => {
+    if (changes) return untended?.includes(p) ? "dried" : null;
+    const id = cellsOfProvince(board, p).find((c) => projection?.[c]);
+    const f = id ? projection?.[id] : undefined;
+    return f?.untended && f.dry < 0 ? "dries" : null;
+  };
+
   /* ── one cell ── */
   const drawCell = (id: string) => {
     const [x, y] = xy(id)!;
     const c = cells?.[id];
     const ch = changes?.[id];
-    const fx = effects?.[id];
     const dropY = y + DROP_TOP + (compact ? 2 : 0);
     const x0 = x + (S - 5 * DROP_STEP) / 2 + (DROP_STEP - DROP_SIZE) / 2;
     // its water: one droplet per level it has in five fixed slots (a faint dot where it has none), on a
@@ -829,7 +837,7 @@ export function MapView(props: MapViewProps) {
       : null;
     // a live cell at 0 dies when the round ends unless a use raises it: said in words where its droplets would be
     const dying = !compact && c && !c.lost && c.water <= 0;
-    const band = c && !c.lost && !dying ? goodRange(c) : null;
+    const band = !play && c && !c.lost && !dying ? goodRange(c) : null;
     const zone = band ? (
       <rect
         className="map-zone"
@@ -856,10 +864,11 @@ export function MapView(props: MapViewProps) {
       </g>
     ) : null;
     const changed = ch && ch.to.water !== ch.from.water ? signed(ch.to.water - ch.from.water) : null;
-    const badge = !compact && c ? (fx ? effectText(fx) : changed) : null;
+    const badge = !compact && c ? changed : null;
+    const noteY = play ? y + S - PAD - NOTE_H : y + CHIP_TOP;
     // the viewer's knowledge: one round badge per layer, side by side from the bottom left (roleLook.tsx)
     const knowledge: ReactNode[] = [];
-    if (c)
+    if (c && !play)
       for (const l of layers) {
         // play: at the top right, leftwards (the top row is what the cell is); else at the bottom left
         const cx = play
@@ -891,95 +900,11 @@ export function MapView(props: MapViewProps) {
           : (guardsAt.get(id) ?? []);
     const weatherHere = wetter.has(id) ? "wetter" : drier.has(id) ? "drier" : null;
     const up = lit.get(id);
-    const province = provinceOf(board, id);
 
-    /* play: the next round in the strip (or, between rounds, what the last one did) */
     const here = chipsAt.get(id) ?? [];
     const proposals = here.filter((k) => k.style === "proposal");
-    let next: ReactNode = null;
-    if (play && c && !c.lost && ch) {
-      const dried = untended?.includes(province);
-      if (ch.to.water !== ch.from.water || weatherHere)
-        next = strip(id, x, y, {
-          label: "last round",
-          last: true,
-          // the drying of a province no use tended (reached 2 of its cells), then the weather that
-          // acted (not on a sheltered one)
-          terms: dried ? [{ key: "dry", kind: "dry", power: null, mark: DRY_MARK, text: "−1" }] : [],
-          weather: weatherHere,
-          kept: shelteredAt.has(id),
-          from: ch.from.water,
-          result: ch.to.water,
-          tone: ch.to.water === 0 ? "warn" : "ok",
-        });
-    } else if (play && c && !c.lost && f) {
-      const terms: Term[] = [];
-      // 1. the viewer's own uses here (and the use under the pointer), with what they do
-      const fxHere = effects?.[id] ?? null;
-      const mine = here.filter((k) => k.power === viewer && (k.style === "plan" || k.style === "locked"));
-      if (mine.length || fxHere) {
-        const delta = fxHere?.delta ?? 0;
-        terms.push({
-          key: "mine",
-          kind: mine.some((k) => k.style === "locked") ? "locked" : mine.length ? "plan" : "preview",
-          power: fxHere?.power ?? viewer,
-          mark: fxHere?.mark ?? mine[0]?.mark ?? null,
-          // a use that changes no water here (a Shelter) has no number
-          text: delta === 0 && f.sheltered ? undefined : signed(delta),
-        });
-      }
-      // 2. what is not known until the round resolves: the other players' uses, and so whether a
-      // province none of the viewer's uses reaches dries out (−1?: unless someone acts there)
-      terms.push(
-        f.untended && f.dry < 0
-          ? { key: "dry", kind: "dry", power: null, mark: DRY_MARK, text: `${signed(f.dry)}?` }
-          : { key: "others", kind: "others", power: null, mark: { glyph: "?" } },
-      );
-      next = strip(id, x, y, {
-        label: "next",
-        last: false,
-        terms,
-        // 3. the weather forecast acts last, after the deaths: not shown where the cell dies anyway;
-        // struck through where the viewer's Shelter keeps it off
-        weather: f.lost ? null : weatherHere,
-        kept: f.sheltered,
-        result: f.lost ? f.acted : f.next,
-        tone: f.lost ? "dead" : f.next === 0 ? "warn" : "ok",
-      });
-    }
-    // play: above the strip, the viewer's own pieces (their uses filled, their proposal and one for them
-    // as bubbles); the others' proposals are rings at the top until the tile lifts, then bubbles too
-    const pieces = here.filter((k) => k.style !== "proposal" || k.standing !== undefined || up);
-    const rings = up ? [] : proposals.filter((k) => k.standing === undefined);
-    const playNodes: ReactNode[] = play
-      ? [
-          ...chipLine(pieces, x, y + CHIP_TOP - 4),
-          ...rings
-            .slice(0, 4)
-            .map((k, i, all) => (
-              <circle
-                key={`p-${k.key}`}
-                className="map-proposal-dot"
-                data-proposal={k.power}
-                cx={x + S / 2 + (i - (all.length - 1) / 2) * 11}
-                cy={y + PAD + BADGE_R}
-                r={4}
-                style={{ stroke: kColour(k.power) }}
-              />
-            )),
-          // a proposal under the pointer: a speech bubble at the top of each tile it would reach
-          ...(up?.suggest
-            ? [
-                <path
-                  key="suggest"
-                  className="map-suggest"
-                  d={bubblePath(x + S / 2 - 9, y + PAD + 2, 18, 14, 4, 4)}
-                  style={{ stroke: up.edge }}
-                />,
-              ]
-            : []),
-        ]
-      : [];
+    const playNodes =
+      play && c ? playTile(id, x, y, c, { ch, f, up, here, proposals, weatherHere, guards }) : null;
     return (
       <g
         key={id}
@@ -1044,16 +969,17 @@ export function MapView(props: MapViewProps) {
           {c && (
             <g pointerEvents="none" className={c.lost ? "map-faded" : undefined}>
               {/* top left: what this round's uses shield it from; top right: the weather forecast */}
-              {guards.map((g, i) => (
-                <GuardBadge
-                  key={`${g.guard}-${g.power}`}
-                  guard={g.guard}
-                  p={g.power}
-                  cx={x + PAD + BADGE_R + i * (2 * BADGE_R + 4)}
-                  cy={y + PAD + BADGE_R}
-                  r={BADGE_R}
-                />
-              ))}
+              {!play &&
+                guards.map((g, i) => (
+                  <GuardBadge
+                    key={`${g.guard}-${g.power}`}
+                    guard={g.guard}
+                    p={g.power}
+                    cx={x + PAD + BADGE_R + i * (2 * BADGE_R + 4)}
+                    cy={y + PAD + BADGE_R}
+                    r={BADGE_R}
+                  />
+                ))}
               {weatherHere && !play && (
                 <g
                   className={`map-weather ${weatherHere}${shelteredAt.has(id) ? " kept" : ""}`}
@@ -1096,21 +1022,26 @@ export function MapView(props: MapViewProps) {
                   )}
                 </g>
               )}
-              {/* middle: its water, on its good levels */}
-              {zone}
-              {dyingMark ?? drops}
-              {/* the uses that act on it: every one as a chip; play: proposals only (the rest is in the strip) */}
-              {play ? playNodes : chipRow(id, x, y)}
-              {/* bottom left: the viewer's knowledge */}
-              {knowledge}
-              {/* bottom right: what the viewer's uses do here, or what changed this round */}
-              {next}
+              {play ? (
+                playNodes
+              ) : (
+                <>
+                  {/* middle: its water, on its good levels */}
+                  {zone}
+                  {dyingMark ?? drops}
+                  {/* the uses that act on it, every one as a chip */}
+                  {chipRow(id, x, y)}
+                  {/* bottom left: the viewer's knowledge */}
+                  {knowledge}
+                </>
+              )}
+              {/* a reached cell the use leaves as it was: a tag (play: in the bottom row, kept free for it) */}
               {up?.note && (
                 <g className={`map-skip${up.note.maybe ? " maybe" : ""}`} data-skip={up.note.tag}>
-                  <rect x={x + 6} y={y + CHIP_TOP} width={S - 12} height={20} rx={6} />
+                  <rect x={x + 6} y={noteY} width={S - 12} height={NOTE_H} rx={6} />
                   <text
                     x={x + S / 2}
-                    y={y + CHIP_TOP + 14}
+                    y={noteY + 14}
                     textAnchor="middle"
                     textLength={Math.min(up.note.tag.length * 5.6, S - 24)}
                     lengthAdjust="spacingAndGlyphs"
@@ -1119,16 +1050,8 @@ export function MapView(props: MapViewProps) {
                   </text>
                 </g>
               )}
-              {badge !== null && !play && (
-                <g
-                  key={`${badge}-${fx?.preview ? "p" : "f"}`}
-                  className={`map-badge${fx ? (fx.preview ? " preview" : " mine") : " change"}`}
-                  style={
-                    fx
-                      ? { ["--k" as string]: kColour(fx.power), ["--k-on" as string]: kOnColour(fx.power) }
-                      : undefined
-                  }
-                >
+              {badge !== null && (
+                <g key={badge} className="map-badge change">
                   <rect x={x + S - PAD - 36} y={y + S - PAD - CHIP_H} width={36} height={CHIP_H} rx={5} />
                   <text x={x + S - PAD - 18} y={y + S - PAD - 6} textAnchor="middle">
                     {badge}
@@ -1203,18 +1126,28 @@ export function MapView(props: MapViewProps) {
 
         {all.map(drawCell)}
 
-        {/* provinces: their names (northern ones above the map, southern ones below); their rules are on their tiles */}
+        {/* provinces: their names (northern ones above the map, southern ones below), and whether they dry
+            out: the play screen says it once beside the name instead of on all nine tiles */}
         <g pointerEvents="none">
           {PROVINCES.map((p) => {
             const b = provinceBox(p);
+            const dries = !compact && play ? dryingOf(p) : null;
             return (
               <text
                 key={p}
                 x={b.x0 - 4}
                 y={p.startsWith("N") ? b.y0 - 14 : b.y1 + 27}
                 className="map-province-name"
+                data-dries={dries ?? undefined}
               >
                 {compact ? p : provinceName(skin, p)}
+                {dries && (
+                  <tspan className="map-province-dry" dx={10}>
+                    {dries === "dried"
+                      ? `dried −1: no use reached ${LET_IN.tendCells} of its cells`
+                      : `dries −1 unless a use reaches ${LET_IN.tendCells} of its cells`}
+                  </tspan>
+                )}
               </text>
             );
           })}
@@ -1346,6 +1279,21 @@ export function MapLegend({
     ) : (
       <span className="strong">{letter}</span>
     );
+  // the play key: the viewer's knowledge, its colour and a target to show (the first cell that has one)
+  const layer = effects ? (layers[0] ?? null) : null;
+  const target = layer
+    ? {
+        colour: kColour(layer.k),
+        range:
+          layer.layer === "ground"
+            ? { min: 4, max: 4 }
+            : layer.layer === "sites"
+              ? null
+              : layer.layer === "habitat"
+                ? LET_IN.good.nature
+                : LET_IN.good.farm,
+      }
+    : null;
   const weatherTip = `The weather forecast, in setup rounds ${WEATHER_ROUNDS_TEXT.forecast}: it acts at the end of the round, after everyone's uses, so it hits the start of rounds ${WEATHER_ROUNDS_TEXT.hits}. Only the player who knows the ground types sees it`;
   return (
     <div className="legend">
@@ -1357,20 +1305,47 @@ export function MapLegend({
         <span className="map-sw" style={{ background: "var(--land-nature)" }} />
         {sk.land.nature}
       </span>
-      <span data-tip="One droplet per level, 0 to 5">
-        <svg width="1em" height="1em" viewBox="0 0 20 20" aria-hidden className="legend-icon">
-          {themed ? (
-            <path className="map-drop full" d={DROP} />
-          ) : (
-            <circle className="map-drop full" cx={10} cy={11} r={8} />
+      {effects ? (
+        <>
+          <span data-tip="The gauge at the left of a tile: one step per level, 0 to 5, filled from the bottom">
+            <TileSample level={3} />
+            {sk.terms.water.toLowerCase()} level
+          </span>
+          {target?.range && (
+            <span data-tip="Your knowledge's target on the gauge: the levels at which the cell earns its points (a ground type's ideal, or a land's good levels)">
+              <TileSample level={3} target={target.range} colour={target.colour} />
+              target
+            </span>
           )}
-        </svg>
-        1 {sk.terms.water.toLowerCase()} level
-      </span>
-      <span data-tip="The good water levels of the cell's land">
-        <span className="legend-zone" />
-        good levels
-      </span>
+          {target && (
+            <span data-tip="Point squares: what a cell is worth to your knowledge's role, one square per point. Pointing at a use shows what it would earn on each cell it reaches">
+              <TileSample level={3} squares={2} colour={target.colour} />
+              points
+            </span>
+          )}
+          <span data-tip="Where your planned use, or the one under the pointer, leaves the cell, after the drying (red: it dies). The other players' uses can still change it">
+            <TileSample level={2} end={3} />
+            after your use
+          </span>
+        </>
+      ) : (
+        <>
+          <span data-tip="One droplet per level, 0 to 5">
+            <svg width="1em" height="1em" viewBox="0 0 20 20" aria-hidden className="legend-icon">
+              {themed ? (
+                <path className="map-drop full" d={DROP} />
+              ) : (
+                <circle className="map-drop full" cx={10} cy={11} r={8} />
+              )}
+            </svg>
+            1 {sk.terms.water.toLowerCase()} level
+          </span>
+          <span data-tip="The good water levels of the cell's land">
+            <span className="legend-zone" />
+            good levels
+          </span>
+        </>
+      )}
       <span data-tip={weatherTip}>
         <span className="legend-round wetter">{icon("wetter", "▲")}</span>
         {sk.terms.wetter} +1
@@ -1379,7 +1354,9 @@ export function MapLegend({
         <span className="legend-round drier">{icon("drier", "▼")}</span>
         {sk.terms.drier} −1
       </span>
-      <span data-tip="A live cell at 0 dies for good when the round ends, farm or nature, unless a use raises it. It says “dies unless raised” on its tile">
+      <span
+        data-tip={`A live cell at 0 dies for good when the round ends, farm or nature, unless a use raises it. It says “${effects ? "✕ dies" : "dies unless raised"}” on its tile`}
+      >
         <span className="map-sw dead" />
         {sk.terms.lost}
       </span>
@@ -1411,41 +1388,20 @@ export function MapLegend({
       <span
         data-tip={
           effects
-            ? `None of your uses reaches ${LET_IN.tendCells} of this province's cells: it dries out (−1 on every cell) unless someone's use does. A block in the centre reaches 1 cell of each of four provinces: it tends none`
+            ? `None of your uses reaches ${LET_IN.tendCells} of the province's cells: it dries out (−1 on every cell) unless someone's use does. It says so beside the province's name. A block in the centre reaches 1 cell of each of four provinces: it tends none`
             : `No use reached ${LET_IN.tendCells} of this province's cells this round: it dries out, −1 on every cell`
         }
       >
-        <span className="legend-chip others">
-          {icon(DRY_MARK.icon ?? "drying", DRY_MARK.glyph)}−1{effects ? "?" : ""}
-        </span>
+        <span className="legend-chip others">{icon(DRY_MARK.icon ?? "drying", DRY_MARK.glyph)}−1</span>
         {sk.terms.untended}
       </span>
       {effects && (
-        <>
-          <span data-tip="The strip at the foot of a tile: what acts on it next, in order (your use, the others, the weather), and where it ends up">
-            <span className="legend-strip">
-              <span
-                className="legend-badge"
-                style={{ background: kColour(effects), color: kOnColour(effects) }}
-              >
-                −1
-              </span>
-              → <span className="legend-result">2</span>
-            </span>
-            next round
-          </span>
-          <span data-tip="What the other players do is not known until the round resolves: count on it">
-            <span className="legend-chip others">?</span>
-            the others
-          </span>
-          <span data-tip="Orange: at 0 next round (it dies unless it is saved then). Red: at 0 once the uses have acted, so it dies">
-            <span className="legend-result warn">0</span>
-            <span className="legend-result dead">0</span>
-            at risk, dies
-          </span>
-        </>
+        <span data-tip="What the other players do is not known until the round resolves: the gauge, ▶ and the squares count only your own uses">
+          <span className="legend-chip others">?</span>
+          the others
+        </span>
       )}
-      {layers.map((l) => (
+      {(effects ? [] : layers).map((l) => (
         <span key={l.k} data-tip={sk.layers[l.k].description}>
           <span className="strong" style={{ color: kColour(l.k) }}>
             {layerKey(l, skin, kColour(l.k))}

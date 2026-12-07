@@ -5,6 +5,7 @@ import {
   type LayerId,
   type LayerView,
   LET_IN,
+  MAX_LEVEL,
   type PLabel,
   PROVINCES,
   type Province,
@@ -184,6 +185,22 @@ export const LAYER_LOOK: {
     key: (view: ViewOf<L>, skin: Skin | null, colour: string) => ReactNode;
     /** A note after the layer's name in the key. */
     note?: string;
+    /** Where a player who knows it sees it on the board, in words (a role's rules, Rules.tsx). */
+    says: (skin: Skin | null, n: GameNumbers) => string;
+    /**
+     * The play tile's gauge: the levels at which the cell earns the power this layer fits its points
+     * (bracketed in the layer's colour), or null: none to aim for (a well pumps any level).
+     */
+    target: (
+      view: ViewOf<L>,
+      at: Pick<MarkAt, "id" | "land">,
+      n: GameNumbers,
+    ) => { min: number; max: number } | null;
+    /**
+     * The play tile's point squares at rest: what the cell is worth to that power, one square per
+     * point (0: none). A use under the pointer shows what it earns on each cell instead (cellPointsWith).
+     */
+    worth: (view: ViewOf<L>, at: Pick<MarkAt, "id" | "land">, n: GameNumbers) => number;
   };
 } = {
   // ground type: its letter and its ideal level (P4: peat, ideal 4)
@@ -207,6 +224,16 @@ export const LAYER_LOOK: {
     key: (v, skin) =>
       (["peat", "clay", "sand"] as const).map((g) => `${groundLetter(skin, g)}${v.ideals[g]}`).join(" "),
     note: " (the letter and its ideal level)",
+    target: (v, at) => {
+      const g = v.ground[at.id];
+      return g ? { min: v.ideals[g], max: v.ideals[g] } : null;
+    },
+    // what a province earns depends on the rule: shown only while one is under the pointer
+    worth: () => 0,
+    says: (skin, n) => {
+      const g = skinOr(skin).ground.peat;
+      return `the bracket on each tile's level gauge marks its ground type's ideal level (${g}: ${n.groundIdeal.peat}, ${skinOr(skin).ground.clay}: ${n.groundIdeal.clay}, ${skinOr(skin).ground.sand}: ${n.groundIdeal.sand}). Point at a province: each of its cells shows the squares it would earn`;
+    },
   },
   // a well site: a dot in the ring
   sites: {
@@ -217,6 +244,11 @@ export const LAYER_LOOK: {
         <SiteMark x={10} y={10} colour={colour} />
       </Swatch>
     ),
+    says: (skin) =>
+      `each ${skinOr(skin).terms.wellSite} shows 2 squares. Point at a cell: each cell the ${skinOr(skin).terms.well} would pump shows the squares it would earn`,
+    target: () => null,
+    // a well site: a well there delivers this much per level pumped (elsewhere the usual 1: no squares)
+    worth: (v, at, n) => (v.sites.includes(at.id) ? n.well.yieldAtSite : 0),
   },
   // habitat value: one dot per point
   habitat: {
@@ -235,6 +267,10 @@ export const LAYER_LOOK: {
       ));
     },
     key: () => "●●●",
+    says: (skin, n) =>
+      `the squares on each ${skinOr(skin).land.nature.toLowerCase()} tile are its habitat value (none to 3); the bracket marks its good levels (${n.good.nature.min}–${n.good.nature.max})`,
+    target: (_v, at, n) => (at.land === "nature" ? n.good.nature : null),
+    worth: (v, at) => (at.land === "nature" ? (v.habitat[at.id] ?? 0) : 0),
   },
   // crop yield: one small square per point a farm that does well earns (on farms only)
   yield: {
@@ -256,6 +292,10 @@ export const LAYER_LOOK: {
       ));
     },
     key: () => "■■■",
+    says: (skin, n) =>
+      `the squares on each ${skinOr(skin).land.farm.toLowerCase()} tile are its ${skinOr(skin).terms.block}'s yield (1 to 3); the bracket marks its good levels (${n.good.farm.min}–${n.good.farm.max})`,
+    target: (_v, at, n) => (at.land === "farm" ? n.good.farm : null),
+    worth: (v, at) => (at.land === "farm" ? Number(v.yields[blockOf(at.id)] ?? 0) : 0),
   },
 };
 
@@ -272,6 +312,168 @@ function Swatch({ children }: { children: ReactNode }) {
 export function layerMark(view: LayerView, at: MarkAt): ReactNode | null {
   const look = LAYER_LOOK[view.layer] as { mark: (v: LayerView, a: MarkAt) => ReactNode | null };
   return look.mark(view, at);
+}
+
+type TileLook = {
+  target: (
+    v: LayerView,
+    at: Pick<MarkAt, "id" | "land">,
+    n: GameNumbers,
+  ) => { min: number; max: number } | null;
+  worth: (v: LayerView, at: Pick<MarkAt, "id" | "land">, n: GameNumbers) => number;
+};
+/** The levels a layer's holder aims for on a cell (the gauge's bracket), through its look. */
+export const layerTarget = (view: LayerView, at: Pick<MarkAt, "id" | "land">, n: GameNumbers) =>
+  (LAYER_LOOK[view.layer] as unknown as TileLook).target(view, at, n);
+/** What a cell is worth to a layer's holder at rest (its point squares), through its look. */
+export const layerWorth = (view: LayerView, at: Pick<MarkAt, "id" | "land">, n: GameNumbers) =>
+  (LAYER_LOOK[view.layer] as unknown as TileLook).worth(view, at, n);
+
+/**
+ * Point squares on a tile: one square per point, in the layer's colour with a black outline (so every
+ * colour stands out on both land tints), in a row centred on (cx, cy). A fraction of a point (a
+ * shared level) is a square filled that far.
+ */
+export function PointSquares({
+  n,
+  cx,
+  cy,
+  colour,
+  size = 10,
+}: {
+  n: number;
+  cx: number;
+  cy: number;
+  colour: string;
+  size?: number;
+}) {
+  const whole = Math.floor(n + 1e-9);
+  const part = n - whole > 0.05 ? n - whole : 0;
+  const count = whole + (part ? 1 : 0);
+  const gap = 3;
+  const x0 = cx - (count * size + (count - 1) * gap) / 2;
+  return (
+    <g className="map-points" data-points={Math.round(n * 100) / 100}>
+      {Array.from({ length: count }, (_, i) => {
+        const x = x0 + i * (size + gap);
+        const fill = i < whole ? 1 : part;
+        return (
+          <g key={`sq${x}`}>
+            <rect className="map-point-bg" x={x} y={cy - size / 2} width={size} height={size} rx={1.5} />
+            <rect
+              x={x}
+              y={cy - size / 2}
+              width={size * fill}
+              height={size}
+              rx={1.5}
+              style={{ fill: colour }}
+            />
+            <rect className="map-point-edge" x={x} y={cy - size / 2} width={size} height={size} rx={1.5} />
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/**
+ * A small play tile, drawn like the board's (MapView's gauge): the level as five steps, a target
+ * bracketed in `colour` with its ◀, ▶ where a use leaves the cell, and point squares beside it. For the
+ * key and a role's rules. `land` tints it.
+ */
+export function TileSample({
+  level,
+  target = null,
+  squares = 0,
+  colour = "var(--text)",
+  end = null,
+  land = null,
+  label,
+}: {
+  level: number;
+  target?: { min: number; max: number } | null;
+  squares?: number;
+  colour?: string;
+  end?: number | null;
+  land?: "farm" | "nature" | null;
+  label?: string;
+}) {
+  const h = 5;
+  const gap = 1.5;
+  const top = 3;
+  const stepY = (l: number) => top + (5 - l) * (h + gap);
+  const sqY = target ? (stepY(target.max) + stepY(target.min) + h) / 2 : 17;
+  return (
+    <svg
+      width="3.6em"
+      height="2.4em"
+      viewBox="0 0 54 36"
+      className="legend-icon tile-sample"
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={!label}
+    >
+      <rect
+        x={0.75}
+        y={0.75}
+        width={52.5}
+        height={34.5}
+        rx={5}
+        style={{ fill: land ? `var(--land-${land})` : "var(--panel)" }}
+        className="tile-sample-edge"
+      />
+      {[1, 2, 3, 4, 5].map((l) => (
+        <rect
+          key={l}
+          className={`map-step${l <= level ? " full" : ""}`}
+          x={9}
+          y={stepY(l)}
+          width={9}
+          height={h}
+          rx={1.2}
+        />
+      ))}
+      {target && (
+        <g className="map-target" style={{ stroke: colour }}>
+          <rect
+            x={7}
+            y={stepY(target.max) - 1.5}
+            width={13}
+            height={stepY(target.min) + h - stepY(target.max) + 3}
+            rx={2}
+            style={{ strokeWidth: 1.5 }}
+          />
+          <path d={`M 22 ${sqY} l 4 -3 v 6 z`} style={{ fill: colour, stroke: "none" }} />
+        </g>
+      )}
+      {end !== null && (
+        <path
+          className={`map-end${end === 0 ? " dies" : ""}`}
+          d={`M 2 ${(end > 0 ? stepY(end) + h / 2 : stepY(1) + h + 2) - 3} l 4 3 l -4 3 z`}
+        />
+      )}
+      {squares > 0 &&
+        [0, 1, 2]
+          .slice(0, squares)
+          .map((i) => (
+            <rect
+              key={`q${i}`}
+              className="map-point-edge"
+              x={39 - (squares * 6 + (squares - 1) * 2) / 2 + i * 8}
+              y={sqY - 3}
+              width={6}
+              height={6}
+              rx={1}
+              style={{ fill: colour, strokeWidth: 1 }}
+            />
+          ))}
+    </svg>
+  );
+}
+
+/** One point square set in text (the score, a use's value, the rules): in a colour, with its black outline. */
+export function PointSquare({ colour = "var(--text)" }: { colour?: string }) {
+  return <span className="point-square" style={{ background: colour }} aria-hidden="true" />;
 }
 
 /** A layer's swatch in the key. */
@@ -412,11 +614,6 @@ export function GuardSwatch({ guard, p }: { guard: GuardKind; p: PLabel }) {
   );
 }
 
-/** A mark in a layer's colour, typed like the layer's key (● habitat, ■ yield). */
-function LayerDots({ p, glyph }: { p: PLabel; glyph: string }) {
-  return <span style={{ color: kColour(p) }}>{glyph}</span>;
-}
-
 /**
  * How each power says that its use leaves a reached cell as it was (reachNotes, tool.ts): the tile's tag
  * from the reason's short form ("at 0"; null: no reason but the cell staying at its level), and the end
@@ -448,98 +645,201 @@ function noEffect(reason: string | null): string {
 }
 
 /**
- * How each power scores, as a tiny worked example in the board's own look (AR-72): what has to
- * stand on the board (`earns`, pieces of a tile) and the points it brings are drawn by ScoreSum
- * (parts.tsx) as `earns → +1` (`pts` when it is not 1, `also`: a second example). Each power scores
- * only on what its own use reached this round, so the example starts with the use's chip. It never
- * shows a layer's values: only the kind of thing that counts. `tip` says it in words, in the skin's
- * names, with the numbers of the rules (LET_IN).
+ * How each power scores, as tiny worked examples in the board's own look (AR-72): what has to stand
+ * on the board (`earns`, pieces of a tile) and the points it brings (`pts`), drawn by ScoreSum
+ * (parts.tsx) as `earns → +1` and, with `says` beside each, in the role's rules (Rules.tsx). Each
+ * power scores only on what its own use reached this round, so an example starts with the use's chip.
+ * It never shows a layer's values: only the kind of thing that counts. `tip` says it all in words, in
+ * the skin's names, with the numbers of the rules.
  */
 export interface ScoreExample {
   earns: (skin: Skin | null) => ReactNode;
   /** The points it brings, e.g. "+2". */
   pts: string;
+  /** What earns them, in words ("each live cell …"). */
+  says: (skin: Skin | null, n: GameNumbers) => string;
 }
 export const SCORE_LOOK: Record<
   PLabel,
-  ScoreExample & { also?: ScoreExample; tip: (skin: Skin | null) => string }
+  { examples: ScoreExample[]; tip: (skin: Skin | null, n: GameNumbers) => string }
 > = {
   // each live cell of the province it acted on: at its ground's ideal level 2, moved closer to it 1
   Pa: {
-    earns: (skin) => (
-      <>
-        <PowerChip p="Pa" skin={skin} />
-        <span className="map-sw">✓</span>
-      </>
-    ),
-    pts: `+${LET_IN.score.atIdeal}`,
-    also: {
-      earns: (skin) => (
-        <>
-          <PowerChip p="Pa" skin={skin} />
-          <span className="map-sw">→✓</span>
-        </>
-      ),
-      pts: `+${LET_IN.score.toward}`,
-    },
-    tip: (skin) =>
-      `For every live cell of the province you acted on, after all the uses of the round: ${LET_IN.score.atIdeal} points if it is at the ideal ${skinOr(skin).terms.water} level of its ground type (✓), ${LET_IN.score.toward} point if your use moved it closer to that ideal but it is not there yet (→✓), else 0`,
+    examples: [
+      {
+        earns: (skin) => (
+          <>
+            <PowerChip p="Pa" skin={skin} />
+            <TileSample
+              level={4}
+              target={{ min: 4, max: 4 }}
+              squares={LET_IN.score.atIdeal}
+              colour={kColour("Ka")}
+            />
+          </>
+        ),
+        pts: `+${LET_IN.score.atIdeal}`,
+        says: () => "each live cell of the province left at its ground type's ideal level (in the bracket)",
+      },
+      {
+        earns: (skin) => (
+          <>
+            <PowerChip p="Pa" skin={skin} />
+            <TileSample
+              level={2}
+              end={3}
+              target={{ min: 4, max: 4 }}
+              squares={LET_IN.score.toward}
+              colour={kColour("Ka")}
+            />
+          </>
+        ),
+        pts: `+${LET_IN.score.toward}`,
+        says: () => "each live cell your use moved closer to its ideal level, but not into the bracket",
+      },
+    ],
+    tip: (skin, n) =>
+      `For every live cell of the province you acted on, after all the uses of the round: ${n.score.atIdeal} points if it is at the ideal ${skinOr(skin).terms.water} level of its ground type, ${n.score.toward} point if your use moved it closer to that ideal but it is not there yet, else 0`,
   },
-  // water delivered: the well's chip, a droplet; at a well site every level counts for more
+  // water delivered: every level the well pumps; at a well site each counts twice
   Pb: {
-    earns: (skin) => (
-      <>
-        <PowerChip p="Pb" skin={skin} />
-        <Icon name="water" size={16} />
-        <Swatch>
-          <SiteMark x={10} y={10} colour={kColour("Kb")} />
-        </Swatch>
-      </>
-    ),
-    pts: `+${LET_IN.well.yieldAtSite}`,
-    also: {
-      earns: (skin) => (
-        <>
-          <PowerChip p="Pb" skin={skin} />
-          <Icon name="water" size={16} />
-        </>
-      ),
-      pts: `+${LET_IN.well.yieldElsewhere}`,
-    },
-    tip: (skin) => {
+    examples: [
+      {
+        earns: (skin) => (
+          <>
+            <PowerChip p="Pb" skin={skin} />
+            <TileSample level={3} squares={LET_IN.well.yieldAtSite} colour={kColour("Kb")} />
+          </>
+        ),
+        pts: `+${LET_IN.well.yieldAtSite}`,
+        says: (skin) =>
+          `each level pumped from each cell, when the ${skinOr(skin).terms.well} stands on a ${skinOr(skin).terms.wellSite}`,
+      },
+      {
+        earns: (skin) => (
+          <>
+            <PowerChip p="Pb" skin={skin} />
+            <TileSample level={3} squares={LET_IN.well.yieldElsewhere} colour={kColour("Kb")} />
+          </>
+        ),
+        pts: `+${LET_IN.well.yieldElsewhere}`,
+        says: (skin) =>
+          `each level pumped from each cell, when the ${skinOr(skin).terms.well} stands anywhere else`,
+      },
+    ],
+    tip: (skin, n) => {
       const sk = skinOr(skin);
-      return `Your ${sk.terms.well} pumps ${LET_IN.well.pump} level from its own cell and from each side neighbour that is alive, above 0 and not protected this round. Points: the ${sk.terms.water} it delivers, ${LET_IN.well.yieldAtSite} for every level pumped at a ${sk.terms.wellSite}, ${LET_IN.well.yieldElsewhere} elsewhere`;
+      return `Your ${sk.terms.well} pumps ${n.well.pump} level from its own cell and from each side neighbour that is alive, above 0 and not protected this round. Points: the ${sk.terms.water} it delivers, ${n.well.yieldAtSite} for every level pumped when it stands on a ${sk.terms.wellSite}, ${n.well.yieldElsewhere} elsewhere`;
     },
   },
-  // habitat value of the block's live nature at a good level: the use's chip, one dot per point
+  // habitat value of the block's live nature at a good level
   Pc: {
-    earns: (skin) => (
-      <>
-        <PowerChip p="Pc" skin={skin} />
-        <span className="strong">✓</span>
-        <LayerDots p="Pc" glyph="●" />
-      </>
-    ),
-    pts: "+1",
+    examples: [
+      {
+        earns: (skin) => (
+          <>
+            <PowerChip p="Pc" skin={skin} />
+            <TileSample
+              level={4}
+              land="nature"
+              target={LET_IN.good.nature}
+              squares={3}
+              colour={kColour("Kc")}
+            />
+          </>
+        ),
+        pts: "+3",
+        says: (skin, n) =>
+          `each live ${skinOr(skin).land.nature.toLowerCase()} cell in the ${skinOr(skin).terms.block} at a good level (${n.good.nature.min}–${n.good.nature.max}, the bracket): one point per square, its habitat value (none to 3)`,
+      },
+    ],
     tip: (skin) => {
       const sk = skinOr(skin);
       return `One point for every point of habitat value of a live ${sk.land.nature.toLowerCase()} cell at a good level, in the ${sk.terms.block} you ${sk.terms.protect} this round`;
     },
   },
-  // yield of the block's live farms at a good level: the use's chip, a tick, one square per point
+  // yield of the block's live farms at a good level
   Pd: {
-    earns: (skin) => (
-      <>
-        <PowerChip p="Pd" skin={skin} />
-        <span className="strong">✓</span>
-        <LayerDots p="Pd" glyph="■" />
-      </>
-    ),
-    pts: "+1",
-    tip: (skin) => {
+    examples: [
+      {
+        earns: (skin) => (
+          <>
+            <PowerChip p="Pd" skin={skin} />
+            <TileSample level={2} land="farm" target={LET_IN.good.farm} squares={2} colour={kColour("Kd")} />
+          </>
+        ),
+        pts: "+2",
+        says: (skin, n) =>
+          `each live ${skinOr(skin).land.farm.toLowerCase()} in the ${skinOr(skin).terms.block} at a good level (${n.good.farm.min}–${n.good.farm.max}, the bracket): one point per square, the ${skinOr(skin).terms.block}'s yield (1 to 3)`,
+      },
+    ],
+    tip: (skin, n) => {
       const sk = skinOr(skin);
-      return `For every live ${sk.land.farm.toLowerCase()} at a good level, in the ${sk.terms.block} you ${sk.terms.intensive} this round: the ${sk.terms.block}'s yield. Your ${sk.terms.intensive} does not lower a ${sk.land.farm.toLowerCase()} already at ${LET_IN.good.farm.min}, but it does lower ${sk.land.nature.toLowerCase()}`;
+      return `For every live ${sk.land.farm.toLowerCase()} at a good level, in the ${sk.terms.block} you ${sk.terms.intensive} this round: the ${sk.terms.block}'s yield. Your ${sk.terms.intensive} does not lower a ${sk.land.farm.toLowerCase()} already at ${n.good.farm.min}, but it does lower ${sk.land.nature.toLowerCase()}`;
     },
+  },
+};
+
+/**
+ * Each power's rules, for its card in the role's rules (Rules.tsx): what one use does (`move`; null
+ * when its options' tiles say it, OPTION_LOOK) and what limits it, in the skin's words. `aim`: the level
+ * its points ask for, as the board shows it (a ground's ideal, or a land's good levels: the pale band).
+ */
+export const RULES_LOOK: Record<
+  PLabel,
+  (
+    skin: Skin | null,
+    n: GameNumbers,
+  ) => { move: string | null; limits: string[]; aim?: "ideal" | "farm" | "nature" }
+> = {
+  Pa: (skin) => {
+    const sk = skinOr(skin);
+    return {
+      move: null,
+      limits: [
+        "One rule per province per round.",
+        "Not the province your use acted on last round.",
+        `${sk.rules.drain} cannot lower a cell protected this round (▼ struck through); ${sk.rules.wet} cannot raise a cell farmed intensely this round (▲ struck through).`,
+      ],
+      aim: "ideal",
+    };
+  },
+  Pb: (skin, n) => {
+    const sk = skinOr(skin);
+    return {
+      move: `Click any cell to drill a ${sk.terms.well} there for this round: it pumps ${n.well.pump} level from that cell and from each cell beside it (up to 5 cells). Next round it is gone.`,
+      limits: [
+        `The ${sk.terms.wellSite}s are fixed cells of the map, the same all game; only the player who knows ${sk.terms.wellSite}s sees them. A ${sk.terms.well} is drilled anew each round, on a site or not: on a site, every level it pumps counts double.`,
+        "It does not pump a dead cell, a cell at 0 or a cell protected this round.",
+        `A cell pumped by two ${sk.terms.well}s shares its water between them.`,
+        `Not the cell your ${sk.terms.well} stood on last round.`,
+      ],
+    };
+  },
+  Pc: (skin, n) => {
+    const sk = skinOr(skin);
+    return {
+      move: `Click a ${sk.terms.block} of 2 × 2 cells: ${sign(n.protect)} on each (not above ${MAX_LEVEL}), and no use may lower them this round (▼ struck through).`,
+      limits: [
+        `Each ${sk.terms.block} can be protected once per round.`,
+        "It does not stop the weather or the drying of untended land.",
+        `Farming the same ${sk.terms.block} intensely cancels the ${sign(n.protect)}.`,
+        `Not the ${sk.terms.block} you protected last round.`,
+      ],
+      aim: "nature",
+    };
+  },
+  Pd: (skin, n) => {
+    const sk = skinOr(skin);
+    return {
+      move: `Click a ${sk.terms.block} of 2 × 2 cells: ${sign(n.intensive)} on its ${sk.land.nature.toLowerCase()} cells and on its ${sk.land.farm.toLowerCase()}s above level ${n.good.farm.min}, and no use may raise them this round (▲ struck through).`,
+      limits: [
+        `Each ${sk.terms.block} can be farmed intensely once per round.`,
+        `Protecting the same ${sk.terms.block} cancels the ${sign(n.intensive)}.`,
+        `Not the ${sk.terms.block} you farmed last round.`,
+      ],
+      aim: "farm",
+    };
   },
 };
 

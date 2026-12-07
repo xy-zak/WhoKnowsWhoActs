@@ -200,79 +200,67 @@
   fill: color-mix(in srgb, var(--text) 28%, transparent);
 }
 
-/* ── the strip of a play tile: the next round on paper (what acts, in order, → where the cell ends up);
-   between rounds, white and labelled "last round". Proposals wait as dots at the top until the tile lifts ── */
+/* ── the play tile's gauge: the level as a column of five steps, filled from the bottom (gained steps
+   fill in between rounds); the viewer's target bracketed in their knowledge's colour with a ◀, and ▶
+   where their own uses leave the cell (red: it dies there) ── */
 .map-wrap {
   --term-others: color-mix(in srgb, var(--faint) 22%, var(--panel));
 }
-.map-strip-paper {
-  fill: var(--sunken);
+.map-step {
+  fill: color-mix(in srgb, var(--panel) 35%, transparent);
+  stroke: color-mix(in srgb, var(--map-stroke) 75%, transparent);
+  stroke-width: 1;
 }
-.map-strip.last .map-strip-paper {
-  fill: var(--panel);
+.map-step.full {
+  fill: var(--water-drop);
+  stroke: var(--water-drop);
 }
-.map-strip-rule {
-  stroke: var(--map-stroke);
-  stroke-width: 1.25;
+.map-step.full.new {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: map-drop-in 0.5s var(--ease) both;
 }
-.map-strip-label rect {
-  fill: var(--sunken);
-}
-.map-strip.last .map-strip-label rect {
-  fill: var(--panel);
-}
-.map-strip-label text {
-  fill: var(--muted);
-  font-size: 8px;
-  font-weight: var(--fw-strong);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.map-term rect {
-  stroke-width: 1.5;
-}
-.map-term.locked rect {
-  stroke-width: 2.25;
-}
-.map-term.others rect,
-.map-term.dry rect {
-  stroke: var(--faint);
-}
-.map-term.preview {
-  opacity: 0.75;
-}
-.map-term-text {
-  font-size: 12px;
-  font-weight: var(--fw-strong);
-}
-.map-strip-arrow {
-  fill: var(--muted);
-  font-size: 11px;
-  font-weight: var(--fw-strong);
-}
-.map-result rect {
-  fill: var(--panel);
-  stroke: var(--text);
+.map-gauge.dying .map-step {
+  stroke: var(--danger);
   stroke-width: 1.75;
 }
-.map-result text {
+.map-target rect {
+  fill: none;
+  stroke-width: 2.5;
+}
+.map-end {
   fill: var(--text);
-  font-size: 14px;
-  font-weight: var(--fw-strong);
 }
-.map-result.warn rect {
-  stroke: var(--warn);
-  stroke-width: 2.25;
-}
-.map-result.warn text {
-  fill: var(--warn);
-}
-.map-result.dead rect {
+.map-end.dies {
   fill: var(--danger);
-  stroke: var(--danger);
 }
-.map-result.dead text {
-  fill: var(--on-accent);
+/* point squares: one per point, in the knowledge's colour, outlined in black so every colour stands
+   out on both land tints; a fraction of a point fills a square that far */
+.map-point-bg {
+  fill: var(--panel);
+}
+.map-point-edge {
+  fill: none;
+  stroke: #000;
+  stroke-width: 1.5;
+}
+/* a small play tile in the key and a role's rules (TileSample) */
+.tile-sample {
+  width: 3.4rem;
+  height: 2.25rem;
+}
+.tile-sample-edge {
+  stroke: var(--map-stroke);
+  stroke-width: 1;
+}
+.point-square {
+  display: inline-block;
+  flex: none;
+  width: 0.7em;
+  height: 0.7em;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1.5px #000;
+  vertical-align: middle;
 }
 .map-proposal-dot {
   fill: var(--panel);
@@ -301,6 +289,12 @@
 .map-province-name {
   fill: var(--muted);
   font-size: 17px;
+}
+/* beside the name: the province dries out (−1 on every cell) unless a use tends it */
+.map-province-dry {
+  fill: var(--muted);
+  font-size: 12px;
+  font-weight: var(--fw-strong);
 }
 
 /* ── badges (bottom right of a cell): what the viewer's uses do (filled in the power's colour;

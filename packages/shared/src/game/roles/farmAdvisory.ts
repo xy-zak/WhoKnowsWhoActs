@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { SeatSchema } from "../../labels";
+import type { DeepReadonly } from "../../state";
+import type { GameBoard } from "../boardFile";
 import { BlockIdSchema, blockOf, blocksOf, CellIdSchema, cellsOfBlock, onBoard } from "../geometry";
 import { Rows, readBlockGrid } from "../grid";
-import { defineRole } from "./role";
+import { defineRole, sumPoints } from "./role";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * Pd · FARM ADVISORY — farms a 2 × 2 block intensely, this round  ↔  Kd · CROP YIELD
@@ -55,6 +57,14 @@ export type IntensiveRecord = z.infer<typeof IntensiveRecordSchema>;
 const blockCells = (size: { cols: number; rows: number }, block: string) =>
   cellsOfBlock(block).filter((c) => onBoard(size, c));
 
+/** The advisory's points for one use, by cell: the block's yield for each live farm doing well. */
+function cellPoints(
+  board: DeepReadonly<GameBoard>,
+  r: DeepReadonly<IntensiveRecord>,
+): Record<string, number> {
+  return Object.fromEntries(r.good.map((id) => [id, Number(board.yields[r.block] ?? "1")]));
+}
+
 export const farmAdvisory = defineRole<
   IntensiveUse,
   IntensiveRecord,
@@ -104,8 +114,9 @@ export const farmAdvisory = defineRole<
         const c = map.cells[id];
         return c?.land === "farm" && !c.lost && c.water >= n.good.farm.min && c.water <= n.good.farm.max;
       });
-      return { ...r, good, points: good.length * Number(board.yields[r.block] ?? "1") };
+      return { ...r, good, points: sumPoints(cellPoints(board, { ...r, good })) };
     }),
+  cellPoints,
   points: (_board, _map, records) => records.reduce((s, r) => s + r.points, 0),
   effect(records, _changes, seq) {
     const r = records.find((x) => x.seq === seq);

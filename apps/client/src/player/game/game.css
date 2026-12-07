@@ -50,6 +50,20 @@
 .gm-steps.moved {
   animation: fade-in var(--t-fade) var(--ease) both;
 }
+/* the role a part is played as: its badge on each part, and on the current part its name, set large,
+   so the player always knows whose use a click makes */
+.gm-steps .stepper li.current {
+  font-size: var(--fs-body);
+}
+.gm-step-role {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  margin-left: var(--s1);
+}
+.gm-steps li:not(.current) .gm-step-role {
+  opacity: 0.6;
+}
 .gm-top-wash {
   position: absolute;
   inset: 0;
@@ -172,16 +186,9 @@
   flex-direction: column;
   gap: var(--s1);
 }
-.gm-choices + .gm-choices,
-.gm-piece + .gm-choices {
+.gm-choices + .gm-choices {
   padding-top: var(--s3);
   border-top: 1px solid var(--frame);
-}
-/* the piece in hand: the badge of the power a click uses (hollow in Part A: a proposal); it comes in
-   anew when the part changes */
-.gm-piece {
-  display: flex;
-  animation: pop-in var(--t-fade) var(--ease) both;
 }
 /* a choice's card only says what it does: the pointer passes through it to the board */
 .gm-choices .gm-card {
@@ -550,6 +557,124 @@
   color: var(--k);
 }
 
+/* ── the hand's roles: the one you act as and (separated) the one you propose for; each opens its
+   rules. The role of the current part is ruled in ink ── */
+.gm-roles {
+  display: flex;
+  gap: var(--s2);
+}
+.gm-role {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 2.75rem;
+  padding: var(--s1) var(--s2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  background: var(--panel);
+  border: 1px solid var(--frame);
+  cursor: pointer;
+  transition:
+    border-color var(--t-color),
+    transform var(--t-press) var(--ease);
+}
+.gm-role:hover {
+  border-color: var(--text);
+}
+.gm-role:active {
+  transform: scale(0.97);
+}
+.gm-role.on {
+  border: var(--stroke) solid var(--text);
+  box-shadow: 0 0.25rem 0 -0.0625rem var(--frame);
+}
+.gm-role > .icon,
+.gm-role > svg {
+  color: var(--muted);
+}
+.gm-role-words {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.gm-role-cap {
+  font-size: var(--fs-meta);
+  color: var(--muted);
+}
+.gm-role-name {
+  font-size: var(--fs-small);
+  font-weight: var(--fw-strong);
+  white-space: nowrap;
+}
+
+/* ── a role's rules and points (Rules.tsx): a picture in the board's look, then the words ── */
+.gm-rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+.gm-mode {
+  margin-left: auto;
+  padding: var(--s1) var(--s2);
+  font-size: var(--fs-meta);
+  border: 1px solid var(--text);
+  white-space: nowrap;
+}
+.gm-mode.act {
+  background: var(--text);
+  color: var(--on-accent);
+}
+.gm-rules-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--frame);
+}
+.gm-rules-part h3 {
+  margin: 0;
+}
+.gm-rule-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gm-rule {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  align-items: center;
+  gap: var(--s3);
+  font-size: var(--fs-small);
+}
+.gm-rule-pic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s1);
+  color: var(--muted);
+}
+.gm-rule-tab {
+  padding: var(--s1) var(--s2);
+  color: var(--text);
+  border: 1px solid var(--frame);
+}
+.gm-rule-key {
+  font-weight: var(--fw-strong);
+  white-space: nowrap;
+}
+.gm-rule-next {
+  padding: 0 var(--s1);
+  font-weight: var(--fw-strong);
+  color: var(--text);
+  border: 1px solid var(--text);
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ── the hand's cards: who you are, what you know ── */
 .gm-you {
   display: flex;
@@ -581,9 +706,12 @@
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
-.gm-sum .map-sw {
-  width: 1.25em;
+.gm-sum .map-sw,
+.gm-rule-pic .map-sw {
+  width: auto;
+  min-width: 1.25em;
   height: 1.25em;
+  padding: 0 0.125em;
 }
 /* the seat that holds the layer you need: a knowledge icon on its tab badge */
 .gm-seat {

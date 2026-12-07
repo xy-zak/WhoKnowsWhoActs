@@ -192,6 +192,15 @@ export interface Role<U extends { power: string }, R, L extends string, V extend
     numbers: GameNumbers,
     start: DeepReadonly<MapState>,
   ): R[];
+  /**
+   * The points one use's record brings, cell by cell (its points spread over the cells that earned
+   * them; they add up to the record's points). The play screen draws them as squares on the tiles.
+   */
+  cellPoints(
+    board: DeepReadonly<GameBoard>,
+    record: DeepReadonly<R>,
+    numbers: GameNumbers,
+  ): Record<string, number>;
   /** Private points this round, from the map once the uses and the drying have acted (AR-25, AR-77). */
   points(
     board: DeepReadonly<GameBoard>,
@@ -227,3 +236,7 @@ export function defineRole<U extends { power: string }, R, L extends string, V e
 export function defaultOptions(role: { options: readonly RoleOption[] }): Record<string, string> {
   return Object.fromEntries(role.options.map((o) => [o.key, o.values[0]!]));
 }
+
+/** The total of a use's points, cell by cell (Role.cellPoints). */
+export const sumPoints = (cells: Readonly<Record<string, number>>): number =>
+  Object.values(cells).reduce((s, v) => s + v, 0);

@@ -366,17 +366,17 @@ export async function dismissStageIntro(page: Page) {
 }
 
 /**
- * The action pool left of the board: the part of the round decides what a click does (Part A
- * proposes a use of the power the player's knowledge fits, Part B plans their own), shown by the
- * piece in hand at the top of the pool. Wait for that piece, choose the power's options (tiles), then
- * click a cell.
+ * The part of the round decides what a click on the board does (Part A proposes a use of the power the
+ * player's knowledge fits, Part B plans their own); the top bar names the role beside the current part
+ * ("Propose for", "Act as"). Wait for it, choose the power's options (tiles in the pool left of the
+ * board), then click a cell.
  */
-async function place(page: Page, piece: RegExp, at: string, o: UseOpts) {
+async function place(page: Page, part: "Propose for" | "Act as", at: string, o: UseOpts) {
   await dismissStageIntro(page);
-  const pool = page.locator(".gm-pool");
-  await expect(pool.getByRole("button", { name: piece })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".gm-steps li.current")).toContainText(part, { timeout: 30_000 });
   if (o.rule)
-    await pool
+    await page
+      .locator(".gm-pool")
       .getByRole("radio", { name: new RegExp(`^${o.rule}$`) })
       .first()
       .click();
@@ -387,7 +387,7 @@ async function place(page: Page, piece: RegExp, at: string, o: UseOpts) {
 export async function planUse(page: Page, at: string, o: UseOpts = {}) {
   const planned = () => page.locator(".gm-slot.filled").count();
   const before = await planned();
-  await place(page, /^Plan/, at, o);
+  await place(page, "Act as", at, o);
   await expect.poll(planned).toBe(before + 1);
 }
 
@@ -399,7 +399,7 @@ export async function proposeUse(page: Page, at: string, o: UseOpts = {}) {
   const mine = page.locator('[data-testid="proposal"].mine .gm-entry-says');
   const said = async () => ((await mine.count()) ? await mine.first().getAttribute("aria-label") : null);
   const before = await said();
-  await place(page, /^Propose/, at, o);
+  await place(page, "Propose for", at, o);
   await expect.poll(said).not.toBe(before);
 }
 

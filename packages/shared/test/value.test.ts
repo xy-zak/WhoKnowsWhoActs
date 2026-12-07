@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type BoardFile,
+  cellPointsWith,
   LET_IN,
   layerFits,
   layerView,
@@ -31,6 +32,44 @@ const cells = startMap(board).cells;
 // 4 × 4: each province is one 2 × 2 block (NW farms, NE nature, SW nature, SE farms)
 const input = { size: board.size, cells, weather: null };
 const view = (k: "Ka" | "Kb" | "Kc" | "Kd") => layerView(board, k, LET_IN);
+
+describe("a use's points, cell by cell", () => {
+  const sum = (r: Record<string, number> | null) => Object.values(r ?? {}).reduce((s, v) => s + v, 0);
+  const USES: Use[] = [
+    { power: "rule", province: "NW", rule: "wet" },
+    { power: "rule", province: "NE", rule: "drain" },
+    { power: "well", cell: "B1" },
+    { power: "well", cell: "B3" },
+    { power: "protect", block: "C1:D2" },
+    { power: "intensive", block: "C3:D4" },
+  ];
+  it("add up to the use's value, for every power", () => {
+    for (const use of USES) {
+      const k = ROLE_LIST.find((r) => r.power === use.power)!.layer.k;
+      expect(sum(cellPointsWith(input, view(k), use)), JSON.stringify(use)).toBeCloseTo(
+        valueOfUse(input, view(k), use)!,
+      );
+    }
+  });
+  it("a well on a site earns two on every cell it pumps, elsewhere one", () => {
+    expect(cellPointsWith(input, view("Kb"), { power: "well", cell: "B1" })).toEqual({
+      A1: 2,
+      B1: 2,
+      C1: 2,
+      B2: 2,
+    });
+    expect(cellPointsWith(input, view("Kb"), { power: "well", cell: "B3" })).toEqual({
+      A3: 1,
+      B3: 1,
+      C3: 1,
+      B2: 1,
+      B4: 1,
+    });
+  });
+  it("null when the layer does not fit the use's power", () => {
+    expect(cellPointsWith(input, view("Ka"), { power: "well", cell: "B1" })).toBeNull();
+  });
+});
 
 describe("value of a use to the layer's holder", () => {
   it("a layer view round-trips into the board fields it came from", () => {

@@ -9,9 +9,9 @@ import {
   type Use,
 } from "@wkwa/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type CellEffect, describeCell, type MapReach, type MapUse, MapView, signed } from "../map/MapView";
+import { describeCell, type MapReach, type MapUse, MapView, signed } from "../map/MapView";
 import { powerName, skinOr, textOfUse } from "../map/names";
-import { LineIcons, useBusy } from "../ui";
+import { kColour, LineIcons, useBusy } from "../ui";
 import type { PlayerConnection } from "./connection";
 import { Feed } from "./game/Feed";
 import { Hand, type Hint } from "./game/Hand";
@@ -22,7 +22,7 @@ import { SharedCards } from "./game/Shared";
 import { TopBar } from "./game/TopBar";
 import {
   barsWith,
-  effectsOf,
+  cellPointsOf,
   forecastWith,
   fullText,
   kindOf,
@@ -134,28 +134,13 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
           ? { cells: highlight, power: me.power, proposal: false, blocked: false }
           : null;
 
-  // what the strip of each tile shows: the plan, with the player's own use under the pointer added
-  const [effects, projection] = useMemo((): [Record<string, CellEffect> | null, typeof base] => {
-    if (!base || !planned || !me.power) return [null, planned ?? base];
-    let projected = planned;
-    const out: Record<string, CellEffect> = effectsOf(
-      board,
-      me.power,
-      myUses,
-      view.map.cells,
-      base,
-      planned,
-      false,
-    );
-    if (shown) {
-      Object.assign(
-        out,
-        effectsOf(board, shown.power, [shown.use], view.map.cells, shown.without, shown.withIt, true),
-      );
-      if (shown.mine) projected = shown.withIt;
-    }
-    return [out, projected];
-  }, [base, planned, me.power, myUses, shown, view.map.cells, board]);
+  // where each tile is heading: the plan, with the player's own use under the pointer added
+  const projection = shown?.mine ? shown.withIt : (planned ?? base);
+  // the squares of the use under the pointer: what it earns on each cell it reaches, from the player's knowledge
+  const hoverPoints = useMemo(
+    () => (between || !shownUse ? null : cellPointsOf(view, shownUse, kind === "decide" ? myUses : [])),
+    [between, shownUse, view, kind, myUses],
+  );
 
   /* ── the health after the round with the plan, and the use under the pointer (AR-74) ── */
   const previewUse = hoverUse && !problem && kind === "decide" ? hoverUse : null;
@@ -175,6 +160,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
       const who = powerName(skin, roleOfUse(use).p);
       return {
         points,
+        colour: kColour(roleOfUse(use).p),
         tip: `With what you know, this ${who} use is worth ${signed(points)} points to the ${who}, if only it acts. Only you see this`,
       };
     },
@@ -425,7 +411,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
           }
         />
         <div className="gm-main">
-          <Pool view={view} kind={kind} tool={tool} power={between ? null : power} onTool={setTool} />
+          <Pool view={view} tool={tool} power={between ? null : power} onTool={setTool} />
           <main className="gm-board">
             <RecordingProblem conn={conn} view={view} />
             <div className="gm-map">
@@ -438,7 +424,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
                 layers={view.map.layer ? [view.map.layer] : []}
                 uses={uses}
                 reach={reach}
-                effects={effects}
+                points={hoverPoints}
                 play
                 projection={projection}
                 viewer={me.power}

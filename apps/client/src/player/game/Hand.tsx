@@ -1,9 +1,12 @@
-import { cellsOfUse, type PlayerView, WEATHER_SETUP_ROUNDS } from "@wkwa/shared";
+import { cellsOfUse, type PLabel, type PlayerView, WEATHER_SETUP_ROUNDS } from "@wkwa/shared";
 import { useEffect, useState } from "react";
-import { layerName, pct, powerAction, powerName, skinOr, stageName, textOfUse } from "../../map/names";
-import { Button, Icon, LabelTag } from "../../ui";
+import { layerName, pct, powerName, skinOr, stageName, textOfUse } from "../../map/names";
+import { PointSquare } from "../../map/roleLook";
+import { Button, Icon, kColour, LabelTag } from "../../ui";
 import { PullCard } from "./Card";
-import { forecastOf, LayerHolderPair, RoleBadge, ScoreSum } from "./parts";
+import { forecastOf, RoleBadge } from "./parts";
+import { RulesPopup } from "./Rules";
+import { type RoleMode, rolesOf } from "./tool";
 import { type UseValue, ValueChip } from "./Value";
 
 /** The line in the hand: what a click on the board would do, or why it can't. */
@@ -92,6 +95,10 @@ export function Hand({
   const waiting = view.others.filter((o) => !o.withdrawn && !o.lockedIn).length;
   const fits = fitsText(view);
   const forecast = forecastOf(view);
+  const roles = rolesOf(view);
+  // the role of this part: the one a click on the board uses
+  const now: RoleMode = view.roundPart === "propose" && view.phase === "round_active" ? "propose" : "act";
+  const [rules, setRules] = useState<{ mode: RoleMode; power: PLabel } | null>(null);
 
   // while the lock-in asks: Enter locks in, Esc goes back
   useEffect(() => {
@@ -114,25 +121,35 @@ export function Hand({
 
   return (
     <section className="gm-hand" aria-label="Your hand">
+      {rules && (
+        <RulesPopup view={view} power={rules.power} mode={rules.mode} onClose={() => setRules(null)} />
+      )}
       <div className="gm-mine">
-        {me.power && (
-          <PullCard
-            edge="bottom"
-            title="You"
-            tabLabel={`You: ${powerName(skin, me.power)}`}
-            tab={<RoleBadge power={me.power} skin={skin} size="lg" />}
-          >
-            <div className="gm-you" data-testid="role-card">
-              <RoleBadge power={me.power} skin={skin} size="lg" />
-              <span className="col gap-0">
-                <span className="gm-you-name">{powerName(skin, me.power)}</span>
-                <span className="muted small">{powerAction(skin, me.power)}</span>
-              </span>
-            </div>
-            <p className="small gm-know">{sk.powers[me.power].description}</p>
-            <ScoreSum power={me.power} skin={skin} />
-            {me.layerHolder?.seat != null && <LayerHolderPair view={view} seat={me.layerHolder.seat} />}
-          </PullCard>
+        {roles.length > 0 && (
+          <nav className="gm-roles" aria-label="Your roles: their rules and points">
+            {roles.map((r) => {
+              const name = powerName(skin, r.power);
+              const cap = r.mode === "propose" ? "You propose for" : "You act as";
+              return (
+                <button
+                  key={r.mode}
+                  type="button"
+                  className={`gm-role${r.mode === now ? " on" : ""}`}
+                  aria-label={`${cap} the ${name}: its rules and points`}
+                  data-tip={`${cap} the ${name}. Click for its rules and what scores points`}
+                  data-testid={`role-${r.mode}`}
+                  onClick={() => setRules(r)}
+                >
+                  <RoleBadge power={r.power} skin={skin} outline={r.mode === "propose"} />
+                  <span className="gm-role-words">
+                    <span className="gm-role-cap">{cap}</span>
+                    <span className="gm-role-name">{name}</span>
+                  </span>
+                  <Icon name="info" size={16} />
+                </button>
+              );
+            })}
+          </nav>
         )}
         {me.layer && (
           <PullCard
@@ -176,7 +193,7 @@ export function Hand({
             tabLabel={`Your score: ${pct(me.score.total)}`}
             tab={
               <span className="gm-count" data-testid="my-score">
-                <Icon name="score" size={20} />
+                <PointSquare colour={me.power ? kColour(me.power) : undefined} />
                 <span>{pct(me.score.total)}</span>
               </span>
             }

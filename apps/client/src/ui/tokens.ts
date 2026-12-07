@@ -51,13 +51,15 @@ const PAGE = {
  * KNOWLEDGE-TYPE COLOURS (Ka–Kd; power types Pa–Pd share the colour of the same letter). A
  * categorical palette validated on the panel with the dataviz checks: all four pairs (they can
  * meet on one cell) stay apart under protanopia and deuteranopia (ΔE ≥ 7 OKLab ×100; position and
- * labels are the secondary encoding) and under normal vision (ΔE ≥ 15), and each reaches ≥ 3:1.
+ * labels are the secondary encoding) and under normal vision (ΔE ≥ 15), and each reaches ≥ 3:1 on
+ * the panel. On the land tints the orange falls to about 2:1, so a mark in these colours on a tile
+ * (a point square) is drawn with a black outline (≥ 3.3:1 for each).
  */
 export const KNOWLEDGE_COLOURS = {
   a: { hue: "blue", value: "#1d61e9" },
-  b: { hue: "amber", value: "#be7919" },
-  c: { hue: "red", value: "#c43b47" },
-  d: { hue: "teal", value: "#008f8a" },
+  b: { hue: "red", value: "#c20a0a" },
+  c: { hue: "green", value: "#246b53" },
+  d: { hue: "orange", value: "#e07000" },
 } as const;
 const KNOWLEDGE_LETTERS = ["a", "b", "c", "d"] as const;
 

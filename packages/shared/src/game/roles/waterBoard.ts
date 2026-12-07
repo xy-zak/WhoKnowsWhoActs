@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { SeatSchema } from "../../labels";
+import type { DeepReadonly } from "../../state";
 import { CellIdSchema, cellsOfProvince, PROVINCES, ProvinceSchema, provinceOf } from "../geometry";
 import { Rows, readGrid } from "../grid";
 import type { Level } from "../model";
-import { defineRole, forecastHasWeather } from "./role";
+import type { GameNumbers } from "../numbers";
+import { defineRole, forecastHasWeather, sumPoints } from "./role";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * Pa · WATER BOARD — one province, this round               ↔  Ka · GROUND TYPES
@@ -76,6 +78,14 @@ export interface GroundView {
   ideals: Record<GroundType, number>;
 }
 
+/** The board's points for one use, by cell: at the ideal, or moved closer to it. */
+function cellPoints(_board: unknown, r: DeepReadonly<RuleRecord>, n: GameNumbers): Record<string, number> {
+  return {
+    ...Object.fromEntries((r.toward ?? []).map((id) => [id, n.score.toward])),
+    ...Object.fromEntries(r.ideal.map((id) => [id, n.score.atIdeal])),
+  };
+}
+
 export const waterBoard = defineRole<RuleUse, RuleRecord, "ground", GroundView>({
   p: "Pa",
   name: "water board",
@@ -143,8 +153,10 @@ export const waterBoard = defineRole<RuleUse, RuleRecord, "ground", GroundView>(
           if (before !== undefined && Math.abs(c.water - target) < Math.abs(before - target)) toward.push(id);
         }
       }
-      return { ...r, ideal, toward, points: n.score.atIdeal * ideal.length + n.score.toward * toward.length };
+      const done = { ...r, ideal, toward };
+      return { ...done, points: sumPoints(cellPoints(board, done, n)) };
     }),
+  cellPoints,
   points: (_board, _map, records) => records.reduce((s, r) => s + r.points, 0),
   effect(records, changes, seq, use) {
     const r = records.find((x) => x.seq === seq);

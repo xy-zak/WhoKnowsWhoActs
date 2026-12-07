@@ -1,11 +1,13 @@
 import { signed } from "../../map/MapView";
-import { Icon } from "../../ui";
+import { PointSquare } from "../../map/roleLook";
 
 /** What a use is worth to the player, worked out on their own screen (AR-75). */
 export interface UseValue {
   points: number;
   /** In words, for the tip and the accessible name. */
   tip: string;
+  /** The colour of the power it scores for (its point square). */
+  colour?: string;
 }
 
 /**
@@ -22,7 +24,7 @@ export function ValueChip({ value, preview = false }: { value: UseValue; preview
       data-tip={value.tip}
       data-testid="use-value"
     >
-      <Icon name="score" size={16} />
+      <PointSquare colour={value.colour} />
       <span>{signed(value.points)}</span>
     </span>
   );

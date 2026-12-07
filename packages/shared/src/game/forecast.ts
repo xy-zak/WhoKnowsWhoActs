@@ -109,7 +109,7 @@ export function runForecast(input: ForecastInput, layer: Partial<GameBoard> = {}
     { board, map, weather: input.weather ?? { wetter: [], drier: [] }, uses },
     numbers,
   );
-  return { ids, numbers, uses, res };
+  return { ids, numbers, uses, res, board };
 }
 
 /**

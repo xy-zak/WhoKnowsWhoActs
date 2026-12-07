@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { SeatSchema } from "../../labels";
+import type { DeepReadonly } from "../../state";
+import type { GameBoard } from "../boardFile";
 import { BlockIdSchema, blockOf, blocksOf, CellIdSchema, cellsOfBlock, onBoard } from "../geometry";
 import { Rows, readGrid } from "../grid";
-import { defineRole } from "./role";
+import { defineRole, sumPoints } from "./role";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * Pc · NATURE FUND — protects a 2 × 2 block, this round    ↔  Kc · HABITAT VALUE
@@ -47,6 +49,11 @@ export type ProtectRecord = z.infer<typeof ProtectRecordSchema>;
 /** The cells of a block that are on the board. */
 const blockCells = (size: { cols: number; rows: number }, block: string) =>
   cellsOfBlock(block).filter((c) => onBoard(size, c));
+
+/** The fund's points for one use, by cell: the habitat value of each live nature cell doing well. */
+function cellPoints(board: DeepReadonly<GameBoard>, r: DeepReadonly<ProtectRecord>): Record<string, number> {
+  return Object.fromEntries(r.good.map((id) => [id, board.habitat[id] ?? 0]));
+}
 
 export const natureFund = defineRole<
   ProtectUse,
@@ -97,8 +104,9 @@ export const natureFund = defineRole<
           c?.land === "nature" && !c.lost && c.water >= n.good.nature.min && c.water <= n.good.nature.max
         );
       });
-      return { ...r, good, points: good.reduce((s, id) => s + (board.habitat[id] ?? 0), 0) };
+      return { ...r, good, points: sumPoints(cellPoints(board, { ...r, good })) };
     }),
+  cellPoints,
   points: (_board, _map, records) => records.reduce((s, r) => s + r.points, 0),
   effect(records, _changes, seq) {
     const r = records.find((x) => x.seq === seq);

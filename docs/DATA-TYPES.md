@@ -2344,6 +2344,7 @@ Every locked-in use of the round took effect at once, in the fixed order (block 
 | `records.well[].cell` | `string (pattern)` | Cell id: column letter and row number, e.g. 'C3' |
 | `records.well[].site` | `boolean` | The well is on a well site |
 | `records.well[].pumped` | `number` | Levels pumped out of the cells (shared levels count in part) |
+| `records.well[].from` | `map<string, number>` | Levels pumped, by cell (absent in rounds recorded before this was kept) |
 | `records.well[].delivered` | `number` | Water delivered: levels pumped × the yield (well site or not) |
 | `records.protect` | `array<object>` | — |
 | `records.protect[].seat` | `integer 1–4` | Seat number (1–4) within the session |

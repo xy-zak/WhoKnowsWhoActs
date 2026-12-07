@@ -4,6 +4,7 @@ import {
   type Board,
   type CellForecast,
   type CellState,
+  cellPointsWith,
   cellsOf,
   cellsOfUse,
   checkUse,
@@ -29,7 +30,7 @@ import {
   type Use,
   valueOfUse,
 } from "@wkwa/shared";
-import type { CellEffect, ReachNote } from "../../map/MapView";
+import type { ReachNote } from "../../map/MapView";
 import { skinOr } from "../../map/names";
 import { chipMark, SKIP_LOOK } from "../../map/roleLook";
 
@@ -68,6 +69,23 @@ export function kindOf(view: PlayerView): ActionKind {
 export function hasProposePart(view: PlayerView): boolean {
   const fits = view.me.proposesFor;
   return view.roundPart === "propose" || (fits !== null && fits.power !== view.me.power);
+}
+
+/** How the player meets a role: they act as it (their own power) or propose for it (the power their knowledge fits). */
+export type RoleMode = "act" | "propose";
+
+/**
+ * The roles the player meets, in the order of the round: the power they propose for in Part A (only
+ * when their knowledge fits another seat's power), then their own.
+ */
+export function rolesOf(view: PlayerView): { mode: RoleMode; power: PLabel }[] {
+  const fits = view.me.proposesFor;
+  return [
+    ...(fits && hasProposePart(view) && fits.power !== view.me.power
+      ? [{ mode: "propose" as const, power: fits.power }]
+      : []),
+    ...(view.me.power ? [{ mode: "act" as const, power: view.me.power }] : []),
+  ];
 }
 
 /** The power a tool uses: the player's own (plan), or the one their layer fits (propose). */
@@ -188,33 +206,18 @@ export function valueWith(view: PlayerView, use: Use, alongside: readonly Use[])
 }
 
 /**
- * What some uses do to the cells they reach this round: the forecast with them against the forecast
- * without them, once the uses have acted (before the weather). A use that changes no water still
- * shows where it shields a cell (a Shelter, a block whose change is cancelled). Each cell carries the
- * mark of the use that reaches it (its chip's: a rule's ▼ ▲, a Shelter's umbrella).
+ * What `use` earns cell by cell, in points of its power, from the player's own layer (cellPointsWith):
+ * null unless the layer fits its power. The tiles it reaches show them as squares.
  */
-export function effectsOf(
-  board: Board,
-  power: PLabel,
-  uses: readonly Use[],
-  cells: Readonly<Record<string, CellState>> | null,
-  without: Readonly<Record<string, CellForecast>>,
-  withUses: Readonly<Record<string, CellForecast>>,
-  preview: boolean,
-): Record<string, CellEffect> {
-  const out: Record<string, CellEffect> = {};
-  for (const use of uses)
-    for (const id of cellsOfUse(board, use, cells)) {
-      const f = withUses[id];
-      const b = without[id];
-      if (!f || !b || out[id]) continue;
-      const delta = f.acted - b.acted;
-      const shields =
-        f.protected !== b.protected || f.intensive !== b.intensive || f.sheltered !== b.sheltered;
-      if (delta === 0 && !shields) continue;
-      out[id] = { power, delta, mark: chipMark(use, id), preview };
-    }
-  return out;
+export function cellPointsOf(
+  view: PlayerView,
+  use: Use,
+  alongside: readonly Use[],
+): Record<string, number> | null {
+  const layer = view.map.layer;
+  const input = forecastInputOf(view, null, []);
+  if (!layer || !input) return null;
+  return cellPointsWith(input, layer, use, alongside);
 }
 
 /** A reached cell the use does nothing to: its tile's tag (ReachNote), and why in a sentence (its readout). */

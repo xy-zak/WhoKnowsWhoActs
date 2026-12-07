@@ -1,6 +1,8 @@
 import type { PLabel } from "../labels";
 import type { DeepReadonly } from "../state";
+import type { GameBoard } from "./boardFile";
 import { type ForecastInput, runForecast } from "./forecast";
+import type { GameNumbers } from "./numbers";
 import { type LayerView, roleOfLayer, type Use } from "./roles";
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -49,3 +51,27 @@ export function valueOfUse(
   const v = pointsWith(input, layer, [...others, use as Use]) - pointsWith(input, layer, others);
   return Math.round(v * 1000) / 1000;
 }
+
+/**
+ * What `use` earns, cell by cell, in points of the power the layer fits (Role.cellPoints): with it and
+ * `alongside` acting (and no one else's uses), the cells its own record earns on. Null when the layer
+ * does not fit its power. The play screen draws them as squares on the tiles the use reaches.
+ */
+export function cellPointsWith(
+  input: ForecastInput,
+  layer: DeepReadonly<LayerView>,
+  use: DeepReadonly<Use>,
+  alongside: readonly Use[] = [],
+): Record<string, number> | null {
+  const role = roleOfLayer(layer.k);
+  if (role.power !== use.power) return null;
+  const uses = [...alongside.filter((u) => u.power === use.power), use as Use];
+  const run = runForecast({ ...input, mine: { power: role.p, uses } }, role.layer.toBoard(layer as never));
+  // the viewer's uses carry seqs −1, −2, … in order (runForecast): the use is the last
+  const records =
+    (run.res.records as unknown as Record<string, readonly { seq: number }[]>)[role.power] ?? [];
+  const record = records.find((r) => r.seq === -uses.length);
+  return record ? (role.cellPoints as CellPoints)(run.board, record, run.numbers) : {};
+}
+
+type CellPoints = (board: GameBoard, record: unknown, numbers: GameNumbers) => Record<string, number>;
