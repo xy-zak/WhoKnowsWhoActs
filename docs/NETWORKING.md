@@ -446,7 +446,7 @@ sequenceDiagram
 - **Rule `manual`** (`defaultRound.rule`): the round does not resolve when everyone has locked in; it waits for the facilitator's `round:end` or the time limit.
 - **Time limit or `round:end`:** every seat that has not locked in is locked in with what it planned (`DecisionMade.lockedBy` `time_limit` or `facilitator`, no `client_ts`).
 - **Before the round resolves** the facilitator can withdraw a proposal (`action:revoke`, logged as `ActionRevoked`) or unlock a seat (`seat:unlock`, logged as `SeatUnlocked`); an unlocked seat plans and locks in again.
-- **The round summary** shows every seat's uses and how each cell changed, but the effect of a use (for example *delivered 12 (well site)*) only to the seat that made it: it would give that seat's layer and score away ([GAME-RULES.md § 8](GAME-RULES.md#8-what-players-see)).
+- **The round summary** shows every seat's uses and how each cell changed, but the effect of a use (for example *delivered 8 (well site)*) only to the seat that made it: it would give that seat's layer and score away ([GAME-RULES.md § 8](GAME-RULES.md#8-what-players-see)).
 
 ## 10. REST API
 

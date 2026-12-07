@@ -105,6 +105,7 @@ Field-level detail of every logged record is in [DATA-TYPES.md](DATA-TYPES.md).
 | **Real name** | Researcher, by hand | Find the code if a participant loses their card | **Personal** | **Paper key sheet only** | Until the key destruction date |
 | Fake players: which seats were played by a test client the server created, and their pace; their actions | Server (setup step 08) | Try a real session without a group of people | Non-personal (no human involved; **no code, no consent, no answers, no audio**) | Participant database, flagged: `SeatBound.fake`, `players.csv` `fake_player`, `session.json` `fakeSeats` | With the session it belongs to (§ 18) |
 | Simulated sessions: agent policy, version, parameters and seed per seat; the agents' actions and timings | Server (simulation runner) | Test game rules and analyses on synthetic play | Non-personal (no human involved, no audio) | **Simulation database** `data/wkwa-sim.db` (`events`, `sessions`); exports in `exports/simulations/` | As the research needs (§ 17) |
+| Playtests: bot and LLM games of the water game, their moves, the LLM players' answers and the judge's reviews, reports | `scripts/playtest/` (bots, and LLM players through `claude -p`, which sends only the rules and the game's state to the model) | Balance and design probes before the pilot | Non-personal (no human involved, no code, no audio; never in a database) | Files in `data/playtest/` (git-ignored) | As the design work needs |
 
 ## 4. Data flow and trust boundaries
 
