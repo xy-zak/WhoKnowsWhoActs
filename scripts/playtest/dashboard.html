@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Playtest results</title>
+<style>
+/* the app's look (apps/client/src/ui/theme.css): white page, near-black ink, warm paper, Allo,
+   small uppercase labels, quiet [ bracketed ] buttons, the chosen option underlined */
+@font-face {
+  font-family: "Allo";
+  src: url("data:font/woff2;base64,__FONT__") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+}
+:root {
+  color-scheme: light;
+  --font: "Allo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bg: #ffffff;
+  --panel: #ffffff;
+  --sunken: #f8f7f4;
+  --hover: #f1efea;
+  --frame: #e9e9e9;
+  --text: #171717;
+  --muted: #4d4d4d;
+  --faint: #858585;
+  --live: #2fb800;
+  --danger: #e0242b;
+  --fs-micro: 0.75rem;
+  --fs-meta: 0.8125rem;
+  --fs-small: 0.875rem;
+  --fs-title: 1.1875rem;
+  --fs-heading: 1.625rem;
+  --s1: 0.25rem;
+  --s2: 0.5rem;
+  --s3: 0.75rem;
+  --s4: 1rem;
+  --s5: 1.5rem;
+  --gutter: 1.0625rem;
+  --shadow: 0 1.375rem 3.75rem -28px rgb(0 0 0 / 0.3), 0 0.5rem 1.5rem -1rem rgb(0 0 0 / 0.18);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 16px; line-height: 1.45; }
+button { font: inherit; color: inherit; }
+.label, th { font-size: var(--fs-meta); font-weight: 450; letter-spacing: 0.02em; text-transform: uppercase; color: var(--faint); }
+.muted { color: var(--muted); }
+.faint { color: var(--faint); }
+.small { font-size: var(--fs-small); }
+.micro { font-size: var(--fs-micro); }
+.num { font-variant-numeric: tabular-nums; }
+
+/* the bar along the top: the title and the tabs */
+.top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: var(--s5); min-height: 3.5rem; padding: 0 var(--gutter); background: var(--sunken); border-bottom: 1px solid var(--frame); }
+.top h1 { margin: 0; font-size: var(--fs-title); font-weight: 400; letter-spacing: -0.01em; white-space: nowrap; }
+.tabs { display: flex; gap: var(--s4); }
+.tab { border: 0; background: none; padding: var(--s1) 0; cursor: pointer; color: var(--faint); border-bottom: 1.5px solid transparent; }
+.tab:hover { color: var(--text); }
+.tab.on { color: var(--text); border-bottom-color: var(--text); }
+.spacer { flex: 1; }
+
+/* filters: one row above the charts */
+.filters { position: sticky; top: 3.5rem; z-index: 4; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2) var(--s5); padding: var(--s3) var(--gutter); background: var(--bg); border-bottom: 1px solid var(--frame); }
+.fgroup { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); }
+.chip { border: 0; background: none; padding: 2px 0; cursor: pointer; color: var(--faint); border-bottom: 1.5px solid transparent; font-size: var(--fs-small); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.chip:hover { color: var(--text); }
+.chip.on { color: var(--text); border-bottom-color: var(--text); }
+.chip .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.chip:not(.on) .sw { opacity: 0.35; }
+.quiet { border: 0; background: none; padding: 2px 0; cursor: pointer; color: var(--muted); font-size: var(--fs-small); white-space: nowrap; }
+.quiet::before { content: "[ "; color: var(--faint); }
+.quiet::after { content: " ]"; color: var(--faint); }
+.quiet:hover { color: var(--text); }
+/* dropdown as in the app: VALUE ⌄ on a ruled line, no box */
+select { appearance: none; font: inherit; font-size: var(--fs-small); color: var(--text); background: transparent no-repeat right 0.1em center / 0.7em url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23858585' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); border: 0; border-bottom: 1px solid #858585; border-radius: 0; padding: 2px 1.4em 2px 0; cursor: pointer; transition: border-color 0.2s, box-shadow 0.2s; }
+select:hover { border-color: var(--text); }
+select:focus { outline: none; border-bottom-color: var(--text); box-shadow: 0 1px 0 var(--text); }
+
+main { padding: var(--s4) var(--gutter) var(--s5); max-width: 1500px; margin: 0 auto; }
+.view { display: none; }
+.view.on { display: block; }
+.cards { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); }
+.cards.wide { grid-template-columns: 1fr; }
+.panel { background: var(--panel); border: 1px solid var(--frame); padding: var(--s3) var(--s4) var(--s4); min-width: 0; }
+.panel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2) var(--s4); margin-bottom: var(--s2); }
+.panel-head h2 { margin: 0; font-size: var(--fs-meta); font-weight: 450; letter-spacing: 0.02em; text-transform: uppercase; color: var(--faint); }
+.panel-note { margin: 0 0 var(--s2); font-size: var(--fs-small); color: var(--muted); max-width: 70ch; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); margin: var(--s1) 0 var(--s2); }
+.facets { display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.facet-title { font-size: var(--fs-small); margin: 0 0 2px; }
+
+/* bars as in the app (HealthBars): a row of dots, the value at the end, ┃ a line to watch */
+.dbars { display: flex; flex-direction: column; gap: var(--s3); }
+.dgroup { display: flex; flex-direction: column; gap: 2px; }
+.dhead { display: flex; align-items: baseline; gap: var(--s2); margin-bottom: 2px; }
+.drow { display: grid; grid-template-columns: 11rem 17rem minmax(0, 1fr); align-items: center; gap: var(--s3); padding: 1px 0; font-size: var(--fs-small); }
+.drow:hover { background: var(--hover); }
+.dname { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dname .sw { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.dtrack { white-space: nowrap; line-height: 1; }
+.dtrack i { display: inline-block; width: 0.45rem; height: 0.45rem; margin-right: 0.18rem; border-radius: 50%; box-shadow: inset 0 0 0 1.25px var(--faint); vertical-align: middle; }
+.dtrack i.on { background: var(--c); box-shadow: none; }
+.dtrack i.neg { box-shadow: inset 0 0 0 1.5px var(--c); }
+.dtrack .dline { color: var(--danger); font-weight: 400; margin: 0 0.18rem 0 0; vertical-align: middle; }
+.dval { font-variant-numeric: tabular-nums; min-width: 0; }
+.panel-head .fgroup { margin-left: var(--s2); }
+
+/* the headline numbers */
+.tiles { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); margin-bottom: var(--s4); }
+.tile { border: 1px solid var(--frame); padding: var(--s3) var(--s4); }
+.tile .v { font-size: var(--fs-heading); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tline { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px; font-size: var(--fs-small); }
+.tline .sw { width: 10px; height: 10px; border-radius: 2px; }
+.tline strong { font-variant-numeric: tabular-nums; font-weight: 600; }
+.tile .s { font-size: var(--fs-small); color: var(--muted); }
+
+/* charts */
+svg.chart { display: block; width: 100%; overflow: visible; }
+svg.chart text { font-family: var(--font); fill: var(--muted); font-size: 11px; }
+svg.chart .axis line, svg.chart .grid line { stroke: var(--frame); }
+svg.chart .axis path { display: none; }
+svg.chart .ref line { stroke: var(--danger); stroke-dasharray: 4 3; }
+svg.chart .ref text { fill: var(--danger); }
+svg.chart .hit { fill: transparent; cursor: pointer; }
+svg.chart .dim { opacity: 0.12; }
+.tip { position: fixed; z-index: 20; pointer-events: none; background: var(--panel); border: 1px solid var(--text); box-shadow: var(--shadow); padding: var(--s2) var(--s3); font-size: var(--fs-small); max-width: 22rem; display: none; }
+.tip b { font-weight: 600; }
+.tip .row { display: flex; gap: var(--s2); align-items: center; }
+.tip .sw { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.empty { color: var(--faint); font-size: var(--fs-small); padding: var(--s4) 0; }
+
+/* tables */
+.tablewrap { overflow: auto; max-height: 70vh; border-top: 1px solid var(--frame); }
+table.grid { border-collapse: collapse; width: 100%; font-size: var(--fs-small); }
+table.grid th, table.grid td { border-bottom: 1px solid var(--frame); padding: 0.4375rem var(--s3) 0.4375rem 0; text-align: left; vertical-align: middle; white-space: nowrap; }
+table.grid th { position: sticky; top: 0; background: var(--panel); font-size: var(--fs-micro); cursor: pointer; user-select: none; }
+table.grid th.sorted { color: var(--text); }
+table.grid td.n, table.grid th.n { text-align: right; font-variant-numeric: tabular-nums; }
+table.grid tbody tr { cursor: pointer; }
+table.grid tbody tr:hover { background: var(--hover); }
+.pass { color: #1e7a00; }
+table.heat td.n, table.heat th.n { min-width: 5rem; padding-left: var(--s3); }
+.fail { color: var(--danger); }
+.tag { display: inline-block; font-size: var(--fs-micro); border: 1px solid currentColor; border-radius: 3px; padding: 0 4px; line-height: 1.4; }
+.pager { display: flex; gap: var(--s3); align-items: baseline; margin-top: var(--s2); font-size: var(--fs-small); }
+
+/* the drawer: one setup round by round */
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 30; width: min(46rem, 100vw); background: var(--panel); border-left: 1px solid var(--text); box-shadow: var(--shadow); padding: var(--s4); overflow: auto; transform: translateX(105%); transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.drawer.open { transform: none; }
+.drawer h3 { margin: 0; font-size: var(--fs-title); font-weight: 400; }
+.drawer section { margin-top: var(--s4); }
+.drawer p { margin: var(--s1) 0; font-size: var(--fs-small); }
+.bar-in { display: inline-block; height: 8px; border-radius: 0 4px 4px 0; vertical-align: middle; }
+@media (prefers-reduced-motion: reduce) { .drawer { transition: none; } }
+@media (max-width: 40rem) { .top { flex-wrap: wrap; padding-bottom: var(--s2); } .filters { top: 0; position: static; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Playtest results</h1>
+  <nav class="tabs" id="tabs"></nav>
+  <span class="spacer"></span>
+  <span class="micro faint" id="built"></span>
+</header>
+<div class="filters" id="filters"></div>
+<main>
+  <section class="view" id="view-bots"></section>
+  <section class="view" id="view-llm"></section>
+  <section class="view" id="view-table"></section>
+  <section class="view" id="view-versions"></section>
+</main>
+<aside class="drawer" id="drawer" aria-label="One setup, round by round"></aside>
+<div class="tip" id="tip" role="tooltip"></div>
+<script>
+const D = __DATA__;
+const COLLAPSE = 30;
+
+/* ── colours: each follows its entity everywhere on the page (validated with the dataviz checks) ── */
+const POWERS = [
+  { key: "Pa", label: "Water board", color: "#1d61e9" },
+  { key: "Pb", label: "Water company", color: "#c20a0a" },
+  { key: "Pc", label: "Nature fund", color: "#246b53" },
+  { key: "Pd", label: "Farm advisory", color: "#e07000" },
+];
+const POLICIES = [
+  { key: "oracle", label: "Oracle", color: "#6250d6", note: "one planner picks all four uses for system health" },
+  { key: "greedy", label: "Greedy", color: "#128a60", note: "each seat plays its own best-scoring use, knowing its layer" },
+  { key: "blind", label: "Blind", color: "#a86f00", note: "greedy without the knowledge layer (expected points over guessed boards)" },
+  { key: "idle", label: "Idle", color: "#d55181", note: "nobody acts" },
+];
+const CONDS = [
+  { key: "aligned", label: "Aligned", color: "#2a78d6" },
+  { key: "separated", label: "Separated", color: "#eb6834" },
+];
+const ARCHS = [
+  { key: "competitive", label: "Competitive", color: "#6250d6" },
+  { key: "cooperative", label: "Cooperative", color: "#1baf7a" },
+  { key: "newcomer", label: "Newcomer", color: "#eda100" },
+  { key: "quarterback", label: "Quarterback", color: "#e34948" },
+  { key: "withholding", label: "Withholding", color: "#a3489e" },
+];
+const INK = "#171717";
+const byKey = (list) => Object.fromEntries(list.map((x) => [x.key, x]));
+const POW = byKey(POWERS), POL = byKey(POLICIES), COND = byKey(CONDS), ARCH = byKey(ARCHS);
+const VERS = D.versions.map((v, i) => ({ key: i, label: v.label, color: INK, ...v }));
+const BOARDS = [{ key: "A", label: "Board A" }, { key: "B", label: "Board B" }, { key: "P", label: "Practice" }];
+const SETUPS = [{ key: 1, label: "Setup 1" }, { key: 2, label: "Setup 2" }, { key: 0, label: "Practice" }];
+
+/* ── statistics ── */
+const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+const mean = (xs) => (xs.length ? sum(xs) / xs.length : NaN);
+const sd = (xs) => { if (xs.length < 2) return 0; const m = mean(xs); return Math.sqrt(sum(xs.map((x) => (x - m) ** 2)) / (xs.length - 1)); };
+const quant = (xs, q) => { if (!xs.length) return NaN; const s = [...xs].sort((a, b) => a - b); const i = (s.length - 1) * q; const lo = Math.floor(i); return s[lo] + (s[Math.ceil(i)] - s[lo]) * (i - lo); };
+/** mean with a 95 % interval: normal for a measure, Wilson for a rate (0/1 values, shown in %) */
+function summarise(xs, rate) {
+  const n = xs.length;
+  if (!n) return null;
+  if (rate) {
+    const p = mean(xs), z = 1.96, d = 1 + (z * z) / n;
+    const c = (p + (z * z) / (2 * n)) / d, h = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d;
+    return { m: 100 * p, lo: 100 * Math.max(0, c - h), hi: 100 * Math.min(1, c + h), n, sd: 100 * Math.sqrt(p * (1 - p)) };
+  }
+  const m = mean(xs), s = sd(xs), e = n > 1 ? (1.96 * s) / Math.sqrt(n) : 0;
+  return { m, lo: m - e, hi: m + e, n, sd: s };
+}
+const f1 = (v) => (Number.isFinite(v) ? (Math.round(v * 10) / 10).toString() : "–");
+const f0 = (v) => (Number.isFinite(v) ? Math.round(v).toString() : "–");
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+/* ── the rows: one per setup (bots) or per part of a game (LLM) ── */
+for (const r of D.bots) { r.src = "bot"; r.total = sum(r.pts); }
+for (const r of D.llm) {
+  r.src = "llm"; r.total = sum(r.pts);
+  const g = D.games[r.g]; r.arch = g.arch; r.game = g.id; r.batch = g.batch; r.special = g.special ?? "none"; r.layout = g.layout;
+  r.qb = g.judge?.qb ?? null;
+}
+const versionsOf = (rows) => [...new Set(rows.map((r) => r.v))].sort((a, b) => a - b);
+
+/* ── measures and dimensions for the explorer and the table ── */
+const M = {
+  h: { label: "Final health (%)", get: (r) => r.h },
+  dh: { label: "Health change over the setup (pts)", get: (r) => r.h - r.h0 },
+  col: { label: "Collapsed (%)", get: (r) => r.col, rate: true },
+  dead: { label: "Dead cells", get: (r) => r.dead },
+  gw: { label: "Groundwater (%)", get: (r) => r.bars[0] },
+  food: { label: "Farms (%)", get: (r) => r.bars[1] },
+  nat: { label: "Nature (%)", get: (r) => r.bars[2] },
+  total: { label: "Points, all four roles", get: (r) => r.total },
+  Pa: { label: "Points: Water board", get: (r) => r.pts[0] },
+  Pb: { label: "Points: Water company", get: (r) => r.pts[1] },
+  Pc: { label: "Points: Nature fund", get: (r) => r.pts[2] },
+  Pd: { label: "Points: Farm advisory", get: (r) => r.pts[3] },
+  spread: { label: "Points spread (max − min, % of mean)", get: (r) => { const m = mean(r.pts); return m ? (100 * (Math.max(...r.pts) - Math.min(...r.pts))) / m : 0; } },
+  dry: { label: "Provinces left untended (sum of rounds)", get: (r) => sum(r.dry) },
+  lost: { label: "Cells lost (sum of rounds)", get: (r) => sum(r.lost) },
+  minh: { label: "Lowest health in the setup (%)", get: (r) => Math.min(r.h0, ...r.hr) },
+  adopt: { label: "Proposals adopted (%)", get: (r) => (r.proposed ? r.adopted / r.proposed : null), rate: true, llm: true },
+  passes: { label: "Passes", get: (r) => r.passes, llm: true },
+  words: { label: "Words said, all seats", get: (r) => sum(r.words), llm: true },
+  qb: { label: "Quarterbacking severity (judge, 0–3)", get: (r) => r.qb, llm: true },
+};
+const DIMS = {
+  v: { label: "Version", values: () => VERS.map((v) => ({ key: v.key, label: v.label })), get: (r) => r.v },
+  pol: { label: "Policy", values: () => POLICIES, get: (r) => r.pol, bot: true },
+  b: { label: "Board", values: () => BOARDS, get: (r) => r.b },
+  st: { label: "Setup", values: () => SETUPS, get: (r) => r.st },
+  cond: { label: "Condition", values: () => CONDS, get: (r) => r.cond, llm: true },
+  arch: { label: "Player type", values: () => ARCHS, get: (r) => r.arch, llm: true },
+  special: { label: "Odd seat out", values: () => [{ key: "none", label: "none" }, ...POWERS.map((p) => ({ key: p.key, label: p.label }))], get: (r) => r.special, llm: true },
+  none: { label: "(nothing)", values: () => [{ key: "all", label: "All" }], get: () => "all" },
+};
+/** Versions are ordered: one blue, light (oldest) to dark (newest). */
+const VCOL = ["#86b6ef", "#5598e7", "#2a78d6", "#1c5cab", "#104281"];
+const colorOf = (dim, key) => (dim === "v" ? VCOL[Number(key) % VCOL.length] : dim === "pol" ? POL[key]?.color : dim === "cond" ? COND[key]?.color : dim === "arch" ? ARCH[key]?.color : dim === "special" ? POW[key]?.color ?? "#858585" : INK);
+
+/* ── state: the filters, kept in this browser ── */
+const S = (() => {
+  const base = {
+    tab: "bots",
+    v: VERS.map((v) => v.key).filter((k) => D.bots.some((r) => r.v === k) || D.llm.some((r) => r.v === k)),
+    b: ["A", "B"], st: [1, 2], pol: POLICIES.map((p) => p.key), cond: CONDS.map((c) => c.key), arch: ARCHS.map((a) => a.key),
+    p: { bot: {}, llm: {} }, table: { src: "bot", sort: null, desc: false, page: 0 },
+    hidden: {},
+  };
+  try { const s = JSON.parse(localStorage.getItem("wkwa.playtest.dashboard.v2") || "null"); if (s) return { ...base, ...s, hidden: s.hidden || {}, p: { bot: {}, llm: {}, ...(s.p || {}) } }; } catch {}
+  return base;
+})();
+const save = () => { try { localStorage.setItem("wkwa.playtest.dashboard.v2", JSON.stringify(S)); } catch {} };
+const pass = (r) =>
+  S.v.includes(r.v) && S.b.includes(r.b) && S.st.includes(r.st) &&
+  (r.src === "bot" ? S.pol.includes(r.pol) : S.cond.includes(r.cond) && S.arch.includes(r.arch));
+const botRows = () => D.bots.filter(pass);
+const llmRows = () => D.llm.filter(pass);
+
+/* ── the tooltip ── */
+const tip = document.getElementById("tip");
+function showTip(e, html) {
+  tip.innerHTML = html; tip.style.display = "block";
+  const r = tip.getBoundingClientRect();
+  let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 14;
+  tip.style.left = `${Math.max(8, x)}px`; tip.style.top = `${Math.max(8, y)}px`;
+}
+const hideTip = () => (tip.style.display = "none");
+const swatch = (c) => `<span class="sw" style="background:${c}"></span>`;
+
+/* ── svg helpers ── */
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs = {}, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const scale = (d0, d1, r0, r1) => (v) => r0 + ((v - d0) / (d1 - d0 || 1)) * (r1 - r0);
+function niceMax(v) { if (!(v > 0)) return 1; const p = 10 ** Math.floor(Math.log10(v)); const n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; }
+function ticks(min, max, count = 5) { const step = niceMax((max - min) / count); const out = []; for (let t = Math.ceil(min / step) * step; t <= max + 1e-9; t += step) out.push(Math.round(t * 1000) / 1000); return out; }
+function yAxis(svg, y, min, max, x0, x1, fmt = f0) {
+  const g = el("g", { class: "grid" }, svg);
+  for (const t of ticks(min, max)) {
+    el("line", { x1: x0, x2: x1, y1: y(t), y2: y(t) }, g);
+    const tx = el("text", { x: x0 - 6, y: y(t) + 4, "text-anchor": "end" }, g); tx.textContent = fmt(t);
+  }
+}
+function refLine(svg, y, v, x0, x1, label) {
+  if (v === undefined || v === null) return;
+  const g = el("g", { class: "ref" }, svg);
+  el("line", { x1: x0, x2: x1, y1: y(v), y2: y(v) }, g);
+  const t = el("text", { x: x1, y: y(v) - 4, "text-anchor": "end" }, g); t.textContent = label;
+}
+
+/* ── legend: click isolates an item (click it again to show all); shift-click hides or shows one ── */
+function legend(host, id, items, redraw) {
+  const hidden = new Set(S.hidden[id] || []);
+  const div = document.createElement("div"); div.className = "legend";
+  for (const it of items) {
+    const b = document.createElement("button");
+    b.className = `chip${hidden.has(String(it.key)) ? "" : " on"}`;
+    b.innerHTML = `${it.dash ? `<svg width="18" height="10"><line x1="0" x2="18" y1="5" y2="5" stroke="${it.color}" stroke-width="2" stroke-dasharray="${it.dash}"/></svg>` : swatch(it.color)}${esc(it.label)}`;
+    b.title = "Click: show only this · click again: show all · shift-click: hide or show this one";
+    b.onclick = (e) => {
+      const k = String(it.key), shown = items.filter((x) => !hidden.has(String(x.key)));
+      if (e.shiftKey) hidden.has(k) ? hidden.delete(k) : hidden.add(k);
+      else if (shown.length === 1 && String(shown[0].key) === String(it.key)) hidden.clear();
+      else { hidden.clear(); for (const x of items) if (String(x.key) !== String(it.key)) hidden.add(String(x.key)); }
+      S.hidden[id] = [...hidden]; save(); redraw();
+    };
+    div.appendChild(b);
+  }
+  host.appendChild(div);
+  return (key) => !hidden.has(String(key));
+}
+
+/* ── bars in the app's look (HealthBars): a row of dots, the value written at the end, ┃ a line to
+   watch (the collapse line, a limit); a group label in small capitals above its rows ── */
+function dotBars(host, { groups, max, ref, refLabel, unit = "", fmt = f1, what }) {
+  const N = 25;
+  const wrap = div(host, "dbars");
+  if (!groups.some((g) => g.rows.some((r) => r.v))) { wrap.innerHTML = `<p class="empty">No setups match the filters.</p>`; return; }
+  const at = ref === undefined ? -1 : Math.round((ref / max) * N);
+  for (const g of groups) {
+    const gd = div(wrap, "dgroup");
+    if (g.label) gd.innerHTML = `<div class="dhead"><span class="label">${esc(g.label)}</span>${g.note ? ` <span class="micro muted">${g.note}</span>` : ""}</div>`;
+    for (const r of g.rows) {
+      const row = div(gd, "drow");
+      if (!r.v) { row.innerHTML = `<span class="dname">${swatch(r.color)}${esc(r.label)}</span><span class="dtrack faint small">no setups</span><span></span>`; continue; }
+      const neg = r.v.m < 0, k = Math.round(Math.max(0, Math.min(1, Math.abs(r.v.m) / max)) * N);
+      let dots = "";
+      for (let i = 0; i < N; i++) {
+        if (i === at) dots += `<b class="dline" title="${esc(refLabel)}">┃</b>`;
+        dots += i < k ? `<i class="${neg ? "neg" : "on"}" style="--c:${r.color}"></i>` : `<i></i>`;
+      }
+      if (at === N) dots += `<b class="dline">┃</b>`;
+      row.innerHTML = `<span class="dname">${swatch(r.color)}${esc(r.label)}</span><span class="dtrack">${dots}</span><span class="dval"><strong>${neg ? "−" : ""}${fmt(Math.abs(r.v.m))}${unit}</strong>${r.v.n > 1 ? ` <span class="faint">${fmt(r.v.lo)}–${fmt(r.v.hi)}</span>` : ""}${r.extra ? ` <span class="faint">${esc(r.extra)}</span>` : ""}</span>`;
+      row.onmousemove = (e) => showTip(e, `<div class="row">${swatch(r.color)}<b>${esc(r.label)}</b></div>${g.label ? `${esc(g.label)}<br>` : ""}${esc(what)}: <b>${fmt(r.v.m)}${unit}</b>${r.v.n > 1 ? `<br>95 % interval ${fmt(r.v.lo)}–${fmt(r.v.hi)}${unit}` : ""}${r.extra ? `<br>${esc(r.extra)}` : ""}<br><span class="faint">n = ${r.v.n}${r.v.sd !== undefined && r.v.n > 1 ? ` · sd ${fmt(r.v.sd)}` : ""}</span>`);
+      row.onmouseleave = hideTip;
+    }
+  }
+  if (ref !== undefined) wrap.insertAdjacentHTML("beforeend", `<p class="micro faint">┃ ${esc(refLabel)} · each dot ${fmt(max / N)}${unit}</p>`);
+  else wrap.insertAdjacentHTML("beforeend", `<p class="micro faint">each dot ${fmt(max / N)}${unit}</p>`);
+}
+
+/* ── lines over the rounds: the mean, a band from the 25th to the 75th percentile, a crosshair ── */
+function lines(host, { xs, xLabel, series, yLabel, ref, refLabel, height = 220, yMax = 100 }) {
+  const W = Math.max(260, host.clientWidth || 500), H = height, L = 40, R = 70, T = 10, B = 30;
+  const svg = el("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": yLabel }, host);
+  const x = scale(xs[0], xs[xs.length - 1], L, W - R), y = scale(0, yMax, H - B, T);
+  yAxis(svg, y, 0, yMax, L, W - R);
+  for (const v of xs) { const t = el("text", { x: x(v), y: H - B + 14, "text-anchor": "middle" }, svg); t.textContent = v === 0 ? "start" : v; }
+  const xl = el("text", { x: (L + W - R) / 2, y: H - 2, "text-anchor": "middle", class: "faint" }, svg); xl.textContent = xLabel;
+  refLine(svg, y, ref, L, W - R, refLabel);
+  const labels = [];
+  for (const s of series) {
+    const pts = s.pts.filter((p) => Number.isFinite(p.y));
+    if (!pts.length) continue;
+    if (pts[0].lo !== undefined) el("path", { d: `M${pts.map((p) => `${x(p.x)},${y(p.hi)}`).join("L")}L${[...pts].reverse().map((p) => `${x(p.x)},${y(p.lo)}`).join("L")}Z`, fill: s.color, opacity: 0.1 }, svg);
+    el("path", { d: `M${pts.map((p) => `${x(p.x)},${y(p.y)}`).join("L")}`, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-dasharray": s.dash || null, "stroke-linejoin": "round" }, svg);
+    const last = pts[pts.length - 1]; const text = s.short ?? s.label; if (text) labels.push({ y: y(last.y), text, color: s.color });
+  }
+  // direct labels at the line ends, nudged apart
+  labels.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 12) labels[i].y = labels[i - 1].y + 12;
+  for (const l of labels) { const t = el("text", { x: W - R + 6, y: l.y + 4 }, svg); t.textContent = l.text; t.style.fill = INK; }
+  const cross = el("line", { y1: T, y2: H - B, stroke: INK, "stroke-width": 1, opacity: 0 }, svg);
+  const hit = el("rect", { class: "hit", x: L, y: T, width: W - R - L, height: H - B - T }, svg);
+  hit.onmousemove = (e) => {
+    const bb = svg.getBoundingClientRect(), px = ((e.clientX - bb.left) / bb.width) * W;
+    let xv = xs[0]; for (const v of xs) if (Math.abs(x(v) - px) < Math.abs(x(xv) - px)) xv = v;
+    cross.setAttribute("x1", x(xv)); cross.setAttribute("x2", x(xv)); cross.setAttribute("opacity", 0.4);
+    const rows = series.map((s) => { const p = s.pts.find((q) => q.x === xv); return p && Number.isFinite(p.y) ? `<div class="row">${swatch(s.color)}${esc(s.label)}: <b>${f1(p.y)}</b>${p.lo !== undefined ? ` <span class="faint">(${f1(p.lo)}–${f1(p.hi)})</span>` : ""}${p.n ? ` <span class="faint">n ${p.n}</span>` : ""}</div>` : ""; }).join("");
+    showTip(e, `<b>${xv === 0 ? "Start" : `${xLabel} ${xv}`}</b> · ${esc(yLabel)}${rows}`);
+  };
+  hit.onmouseleave = () => { hideTip(); cross.setAttribute("opacity", 0); };
+}
+
+/* ── dots: one per setup along a value axis, a row per group, the mean as a tick; click opens the setup ── */
+function strip(host, { rows, dots, xLabel, ref, refLabel, xMax = 100 }) {
+  const rowH = 26, W = Math.max(280, host.clientWidth || 600), L = 150, R = 12, T = 6, B = 26, H = T + B + rowH * rows.length;
+  if (!rows.length) { host.insertAdjacentHTML("beforeend", `<p class="empty">No setups match the filters.</p>`); return; }
+  const svg = el("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": xLabel }, host);
+  const x = scale(0, xMax, L, W - R);
+  for (const t of ticks(0, xMax)) { el("line", { x1: x(t), x2: x(t), y1: T, y2: H - B, stroke: "var(--frame)" }, svg); const tx = el("text", { x: x(t), y: H - B + 14, "text-anchor": "middle" }, svg); tx.textContent = t; }
+  const xl = el("text", { x: (L + W - R) / 2, y: H - 1, "text-anchor": "middle", class: "faint" }, svg); xl.textContent = xLabel;
+  if (ref !== undefined) { const g = el("g", { class: "ref" }, svg); el("line", { x1: x(ref), x2: x(ref), y1: T, y2: H - B }, g); const t = el("text", { x: x(ref) + 3, y: T + 9 }, g); t.textContent = refLabel; }
+  rows.forEach((row, i) => {
+    const cy = T + rowH * i + rowH / 2;
+    const t = el("text", { x: L - 8, y: cy + 4, "text-anchor": "end" }, svg); t.textContent = row.label; t.style.fill = INK;
+    const mine = dots.filter((d) => d.row === row.key);
+    // a stable jitter from the run number
+    for (const d of mine) {
+      const jy = cy + (((d.seed * 9301 + 49297) % 233280) / 233280 - 0.5) * (rowH - 10);
+      const c = el("circle", { cx: x(d.v), cy: jy, r: 3.5, fill: d.color, opacity: 0.55, stroke: "#fff", "stroke-width": 0.75 }, svg);
+      c.style.cursor = "pointer";
+      c.onmousemove = (e) => showTip(e, d.tip);
+      c.onmouseleave = hideTip;
+      c.onclick = () => openSetup(d.r);
+    }
+    if (mine.length) {
+      const m = mean(mine.map((d) => d.v));
+      el("line", { x1: x(m), x2: x(m), y1: cy - rowH / 2 + 3, y2: cy + rowH / 2 - 3, stroke: INK, "stroke-width": 2.5 }, svg);
+      const mt = el("text", { x: W - R, y: cy + 4, "text-anchor": "end" }, svg); mt.textContent = ""; void mt;
+    }
+  });
+}
+
+/* ── layer value: greedy (knows its layer, filled) against blind (guesses it, hollow), per power ── */
+function dumbbell(host, rows, xMax, aLabel = "Knows its layer", bLabel = "Guesses it") {
+  const rowH = 22, W = Math.max(280, host.clientWidth || 600), L = 190, R = 70, T = 6, B = 26, H = T + B + rowH * rows.length;
+  if (!rows.length) { host.insertAdjacentHTML("beforeend", `<p class="empty">Needs greedy and blind runs in the chosen versions.</p>`); return; }
+  const svg = el("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": "Value of each layer" }, host);
+  const x = scale(0, xMax, L, W - R);
+  for (const t of ticks(0, xMax)) { el("line", { x1: x(t), x2: x(t), y1: T, y2: H - B, stroke: "var(--frame)" }, svg); const tx = el("text", { x: x(t), y: H - B + 14, "text-anchor": "middle" }, svg); tx.textContent = t; }
+  const xl = el("text", { x: (L + W - R) / 2, y: H - 1, "text-anchor": "middle", class: "faint" }, svg); xl.textContent = "Mean points per setup";
+  rows.forEach((r, i) => {
+    const cy = T + rowH * i + rowH / 2;
+    const t = el("text", { x: L - 8, y: cy + 4, "text-anchor": "end" }, svg); t.textContent = r.label; t.style.fill = INK;
+    el("line", { x1: x(r.blind), x2: x(r.greedy), y1: cy, y2: cy, stroke: r.color, "stroke-width": 2 }, svg);
+    el("circle", { cx: x(r.blind), cy, r: 5, fill: "#fff", stroke: r.color, "stroke-width": 2 }, svg);
+    el("circle", { cx: x(r.greedy), cy, r: 5, fill: r.color, stroke: "#fff", "stroke-width": 1.5 }, svg);
+    const v = el("text", { x: W - R + 6, y: cy + 4 }, svg); v.textContent = `×${(r.greedy / (r.blind || 1)).toFixed(2)}`;
+    const hit = el("rect", { class: "hit", x: 0, y: cy - rowH / 2, width: W, height: rowH }, svg);
+    hit.onmousemove = (e) => showTip(e, `<div class="row">${swatch(r.color)}<b>${esc(r.label)}</b></div>${esc(aLabel)}: <b>${f1(r.greedy)}</b><br>${esc(bLabel)}: <b>${f1(r.blind)}</b><br>Worth of the layer: <b>+${f1(r.greedy - r.blind)}</b> (×${(r.greedy / (r.blind || 1)).toFixed(2)})`);
+    hit.onmouseleave = hideTip;
+  });
+}
+
+/* ── heat grid: a value per cell in one hue, light to dark, the number written in ── */
+function heat(host, { rows, cols, get, max, fmt = f1, title }) {
+  const t = document.createElement("table"); t.className = "grid heat";
+  t.innerHTML = `<thead><tr><th>${esc(title)}</th>${cols.map((c) => `<th class="n">${esc(c.label)}</th>`).join("")}</tr></thead>`;
+  const tb = document.createElement("tbody");
+  for (const r of rows) {
+    const tr = document.createElement("tr"); tr.style.cursor = "default";
+    tr.innerHTML = `<td>${r.color ? swatch(r.color) : ""} ${esc(r.label)}</td>` + cols.map((c) => {
+      const v = get(r, c); if (v === null || !Number.isFinite(v)) return `<td class="n faint">–</td>`;
+      const a = Math.max(0, Math.min(1, v / max));
+      return `<td class="n" style="background:rgb(42 120 214 / ${0.08 + a * 0.62});color:${a > 0.6 ? "#fff" : INK}">${fmt(v)}</td>`;
+    }).join("");
+    tb.appendChild(tr);
+  }
+  t.appendChild(tb); host.appendChild(t);
+}
+
+/* ── panels: a title, its switches (underlined choices) or dropdowns, a note and a body. A switch
+   redraws only its own panel, so the page stays where it is ── */
+const div = (host, cls) => { const d = document.createElement("div"); if (cls) d.className = cls; host.appendChild(d); return d; };
+function panel(host, { id, src, title, note, wide, controls, draw }) {
+  const p = document.createElement("section"); p.className = "panel";
+  if (wide) p.style.gridColumn = "1 / -1";
+  host.appendChild(p);
+  if (!S.p[src][id]) S.p[src][id] = {};
+  const st = S.p[src][id];
+  const refresh = () => {
+    // hold the panel's height while it is rebuilt, so the page does not jump
+    if (p.offsetHeight) p.style.minHeight = `${p.offsetHeight}px`;
+    p.innerHTML = `<div class="panel-head"><h2>${esc(title)}</h2></div>${note ? `<p class="panel-note">${note}</p>` : ""}`;
+    const head = p.querySelector(".panel-head");
+    const ctl = controls ? controls(st) : [];
+    for (const c of ctl) {
+      if (!c || c.options.length < 2) continue;
+      if (st[c.name] === undefined || !c.options.some((o) => String(o.key) === String(st[c.name]))) st[c.name] = c.def ?? c.options[0].key;
+      const g = document.createElement("span"); g.className = "fgroup";
+      g.innerHTML = `<span class="label">${esc(c.label)}</span>`;
+      if (c.kind === "select") {
+        const s = document.createElement("select");
+        for (const o of c.options) { const op = document.createElement("option"); op.value = o.key; op.textContent = o.label; if (String(o.key) === String(st[c.name])) op.selected = true; s.appendChild(op); }
+        s.onchange = () => { st[c.name] = s.value; save(); refresh(); };
+        g.appendChild(s);
+      } else
+        for (const o of c.options) {
+          const b = document.createElement("button");
+          b.className = `chip${String(o.key) === String(st[c.name]) ? " on" : ""}`;
+          b.innerHTML = `${o.color ? swatch(o.color) : ""}${esc(o.label)}`;
+          b.onclick = () => { st[c.name] = typeof c.options[0].key === "number" ? Number(o.key) : o.key; save(); refresh(); };
+          g.appendChild(b);
+        }
+      head.appendChild(g);
+    }
+    const body = div(p, "panel-body");
+    draw(body, st, refresh);
+    p.style.minHeight = "";
+  };
+  refresh();
+}
+/** A panel without switches: a title, a note, then whatever the caller adds. */
+function plainPanel(host, title, note, wide) {
+  const p = document.createElement("section"); p.className = "panel";
+  if (wide) p.style.gridColumn = "1 / -1";
+  p.innerHTML = `<div class="panel-head"><h2>${esc(title)}</h2></div>${note ? `<p class="panel-note">${note}</p>` : ""}`;
+  host.appendChild(p);
+  return p;
+}
+/** Render a whole view, keeping the page where it is. */
+function rerender() { const y = scrollY; render(); scrollTo(0, y); }
+
+/* ── filters ── */
+function chipGroup(host, label, items, key, colored) {
+  const g = document.createElement("div"); g.className = "fgroup";
+  g.innerHTML = `<span class="label">${esc(label)}</span>`;
+  for (const it of items) {
+    const b = document.createElement("button");
+    const on = S[key].includes(it.key);
+    b.className = `chip${on ? " on" : ""}`;
+    b.innerHTML = `${colored ? swatch(it.color) : ""}${esc(it.label)}${it.count !== undefined ? ` <span class="faint micro">${it.count}</span>` : ""}`;
+    b.title = "Click: on or off · double-click: only this";
+    b.onclick = () => { S[key] = on ? S[key].filter((k) => k !== it.key) : [...S[key], it.key]; S.table.page = 0; save(); rerender(); };
+    b.ondblclick = () => { S[key] = [it.key]; save(); rerender(); };
+    g.appendChild(b);
+  }
+  host.appendChild(g);
+}
+function renderFilters() {
+  const f = document.getElementById("filters"); f.innerHTML = "";
+  const src = S.tab === "llm" ? "llm" : S.tab === "table" ? S.table.src : S.tab === "versions" ? null : "bot";
+  const rows = src === "llm" ? D.llm : src === "bot" ? D.bots : [...D.bots, ...D.llm];
+  const counts = (dim) => (k) => rows.filter((r) => DIMS[dim].get(r) === k).length;
+  const vc = counts("v");
+  chipGroup(f, "Version", VERS.filter((v) => vc(v.key)).map((v) => ({ key: v.key, label: v.label, count: src === "llm" ? new Set(D.llm.filter((r) => r.v === v.key).map((r) => r.g)).size + " games" : vc(v.key) })), "v");
+  if (src === null) return;
+  chipGroup(f, "Board", BOARDS.filter((b) => counts("b")(b.key)), "b");
+  chipGroup(f, "Part", SETUPS.filter((s) => counts("st")(s.key)), "st");
+  if (src === "bot") chipGroup(f, "Policy", POLICIES.filter((p) => counts("pol")(p.key)), "pol", true);
+  if (src === "llm") { chipGroup(f, "Condition", CONDS, "cond", true); chipGroup(f, "Player type", ARCHS, "arch", true); }
+  const reset = document.createElement("button"); reset.className = "quiet"; reset.textContent = "Reset filters";
+  reset.onclick = () => { try { localStorage.removeItem("wkwa.playtest.dashboard.v2"); } catch {} location.reload(); };
+  f.appendChild(reset);
+}
+
+/* ── mean health round by round, per series ── */
+function healthSeries(rows, key, list, maxRounds = 6) {
+  return list.map((s) => {
+    const mine = rows.filter((r) => key(r) === s.key);
+    const pts = [];
+    for (let i = 0; i <= maxRounds; i++) {
+      const vs = mine.map((r) => (i === 0 ? r.h0 : r.hr[i - 1])).filter((v) => v !== undefined);
+      pts.push({ x: i, y: mean(vs), lo: quant(vs, 0.25), hi: quant(vs, 0.75), n: vs.length });
+    }
+    return { ...s, pts };
+  }).filter((s) => s.pts[0].n);
+}
+
+/* ═════════════════════════ BOTS AND LLM GAMES: the same panels for both ═════════════════════════ */
+const MEASURES = ["h", "col", "minh", "dh", "dead", "gw", "food", "nat", "total", "Pa", "Pb", "Pc", "Pd", "spread", "dry", "lost"];
+const SPEC = {
+  bot: {
+    rows: () => D.bots.filter(pass),
+    main: "pol", alt: "v", groups: ["v", "b", "st"], mainDefault: "greedy", noPoints: ["idle"],
+    knowA: { key: "greedy", label: "Greedy: knows its layer", pick: (r) => r.pol === "greedy" },
+    knowB: { key: "blind", label: "Blind: guesses it", pick: (r) => r.pol === "blind" },
+    explore: { dims: ["v", "pol", "b", "st"], measures: MEASURES, def: { m: "h", g: "v", c: "pol" } },
+  },
+  llm: {
+    rows: () => D.llm.filter(pass).filter((r) => r.st > 0),
+    main: "cond", alt: "arch", groups: ["cond", "b", "arch"], mainDefault: "all", noPoints: [],
+    knowA: { key: "aligned", label: "Aligned: holds its own layer", pick: (r) => r.cond === "aligned" },
+    knowB: { key: "separated", label: "Separated: another seat holds it", pick: (r) => r.cond === "separated" },
+    explore: { dims: ["cond", "arch", "b", "st", "special", "v"], measures: [...MEASURES, "adopt", "passes", "words", "qb"], def: { m: "h", g: "cond", c: "arch" } },
+  },
+};
+/** The values of a dimension that occur in these rows, each with its colour. */
+const present = (rows, dim) => DIMS[dim].values().filter((v) => rows.some((r) => DIMS[dim].get(r) === v.key)).map((v) => ({ ...v, color: colorOf(dim, v.key) || INK }));
+const ALL = { key: "all", label: "All" };
+const pick = (rows, dim, key) => (key === "all" || key === undefined ? rows : rows.filter((r) => String(DIMS[dim].get(r)) === String(key)));
+const widestGap = (rows) => { const ms = POWERS.map((_, i) => mean(rows.map((r) => r.pts[i]))); const m = mean(ms); return m > 0 ? Math.max(...ms.map((x) => Math.abs(x - m) / m)) : NaN; };
+
+function renderPlay(src) {
+  const view = document.getElementById(src === "bot" ? "view-bots" : "view-llm"); view.innerHTML = "";
+  const sp = SPEC[src], rows = sp.rows(), MAIN = DIMS[sp.main], ALT = DIMS[sp.alt];
+  const mains = present(rows, sp.main), vers = present(rows, "v").map(({ key, label }) => ({ key, label }));
+  const latest = vers.length ? vers[vers.length - 1].key : undefined;
+
+  /* the headline numbers: the same four for both, one line per policy (bots) or condition (LLM) */
+  const tiles = div(view, "tiles");
+  const tile = (label, lines, sub) => tiles.insertAdjacentHTML("beforeend", `<div class="tile"><div class="label">${esc(label)}</div>${lines}<div class="s faint">${sub}</div></div>`);
+  const per = (fn, unit = "") => mains.map((m) => { const v = fn(rows.filter((r) => DIMS[sp.main].get(r) === m.key)); return `<div class="tline">${swatch(m.color)}<span>${esc(m.label)}</span><strong>${Number.isFinite(v) ? f1(v) + unit : "–"}</strong></div>`; }).join("");
+  tile("Final health", per((rs) => mean(rs.map((r) => r.h)), " %"), "mean at the end of a setup");
+  tile("Collapse rate", per((rs) => 100 * mean(rs.map((r) => r.col)), " %"), "setups ending below 30 %");
+  tile("Role balance", per((rs) => 100 * widestGap(rs), " %"), "widest gap of a role from the mean of the four (target ≤ 25 %)");
+  {
+    const a = rows.filter(sp.knowA.pick), b = rows.filter(sp.knowB.pick);
+    const ratios = POWERS.map((_, i) => mean(a.map((r) => r.pts[i])) / mean(b.map((r) => r.pts[i])));
+    const lines = POWERS.map((pw, i) => `<div class="tline">${swatch(pw.color)}<span>${esc(pw.label)}</span><strong>${Number.isFinite(ratios[i]) ? `×${ratios[i].toFixed(2)}` : "–"}</strong></div>`).join("");
+    tile("Knowing your layer", lines, `${esc(sp.knowA.label.split(":")[0])} against ${esc(sp.knowB.label.split(":")[0].toLowerCase())}: points ratio`);
+  }
+  const grid = div(view, "cards");
+
+  /* 1 · system health: over the rounds, or every setup's end */
+  panel(grid, {
+    id: "health", src, wide: true, title: "System health",
+    note: "Over the rounds: the mean after each round, with a band from the 25th to the 75th percentile. Every setup: one dot per setup at its final health, the tick is the mean; click a dot to open it round by round.",
+    controls: (st) => {
+      const by = st.by ?? sp.main;
+      const pickDim = by === sp.main ? "v" : sp.main;
+      const pickOpts = pickDim === "v" ? [...vers, ...(vers.length > 1 ? [{ ...ALL, label: "All versions" }] : [])] : [ALL, ...mains];
+      return [
+        { name: "view", label: "Show", options: [{ key: "rounds", label: "Over the rounds" }, { key: "final", label: "Every setup" }] },
+        { name: "by", label: "Compare", options: [{ key: sp.main, label: MAIN.label }, { key: sp.alt, label: ALT.label }] },
+        { name: "pick", label: pickDim === "v" ? "Version" : MAIN.label, options: pickOpts, def: pickDim === "v" ? latest : sp.mainDefault },
+      ];
+    },
+    draw: (body, st, refresh) => {
+      const by = st.by ?? sp.main, pickDim = by === sp.main ? "v" : sp.main;
+      const sub = pick(rows, pickDim, st.pick);
+      const series = present(sub, by);
+      const shown = legend(body, `${src}-health-${by}`, series, refresh);
+      const vis = series.filter((s) => shown(s.key));
+      if ((st.view ?? "rounds") === "rounds")
+        lines(body, { xs: [0, 1, 2, 3, 4, 5, 6], xLabel: "Round", series: healthSeries(sub, (r) => DIMS[by].get(r), vis), yLabel: "System health (%)", ref: COLLAPSE, refLabel: "collapse 30 %", height: 260 });
+      else
+        strip(body, { rows: vis.map((s) => ({ key: s.key, label: s.label })), xLabel: "Final system health (%)", ref: COLLAPSE, refLabel: "collapse 30 %", dots: sub.filter((r) => vis.some((s) => s.key === DIMS[by].get(r))).map((r, i) => ({ row: DIMS[by].get(r), v: r.h, color: colorOf(by, DIMS[by].get(r)) || INK, seed: (r.run ?? r.g) * 7 + r.st + i, r, tip: setupTip(r) })) });
+    },
+  });
+
+  /* 3 · what knowing your own layer is worth */
+  panel(grid, {
+    id: "knowing", src, wide: true, title: "What knowing your layer is worth",
+    note: `Mean points per setup of each role: filled when ${esc(sp.knowA.label.toLowerCase())}, hollow when ${esc(sp.knowB.label.toLowerCase())}. The gap is what the knowledge is worth; ×n is the ratio.`,
+    controls: () => [{ name: "pick", label: "Version", options: [...vers, ...(vers.length > 1 ? [{ ...ALL, label: "All versions" }] : [])], def: latest }],
+    draw: (body, st) => {
+      const sub = pick(rows, "v", st.pick);
+      const a = sub.filter(sp.knowA.pick), b = sub.filter(sp.knowB.pick);
+      const rws = a.length && b.length ? POWERS.map((pw, i) => ({ label: pw.label, color: pw.color, greedy: mean(a.map((r) => r.pts[i])), blind: mean(b.map((r) => r.pts[i])) })) : [];
+      body.insertAdjacentHTML("beforeend", `<div class="legend small"><span>● ${esc(sp.knowA.label)}</span><span>○ ${esc(sp.knowB.label)}</span></div>`);
+      dumbbell(body, rws, niceMax(Math.max(10, ...rws.map((r) => Math.max(r.greedy, r.blind))) * 1.05), sp.knowA.label, sp.knowB.label);
+    },
+  });
+
+  /* 2 · points per role */
+  panel(grid, {
+    id: "points", src, title: "Points per role",
+    note: "Mean points per setup of each role. Target: every role within 25 % of the mean of the four (written beside each group).",
+    controls: (st) => [
+      { name: "group", label: "Group by", options: sp.groups.map((g) => ({ key: g, label: DIMS[g].label })) },
+      (st.group ?? sp.groups[0]) !== sp.main ? { name: "pick", label: MAIN.label, options: [...(src === "llm" ? [ALL] : []), ...mains.filter((m) => !sp.noPoints.includes(m.key))], def: sp.mainDefault } : null,
+    ],
+    draw: (body, st) => {
+      const gdim = st.group ?? sp.groups[0];
+      const sub = gdim === sp.main ? rows.filter((r) => !sp.noPoints.includes(r[sp.main])) : pick(rows, sp.main, st.pick);
+      const groups = present(sub, gdim).map((g) => {
+        const gr = sub.filter((r) => DIMS[gdim].get(r) === g.key), gap = widestGap(gr);
+        return { label: g.label, note: Number.isFinite(gap) ? `widest gap <b class="${gap <= 0.25 ? "pass" : "fail"}">${f0(gap * 100)} %</b>` : "", rows: POWERS.map((pw, i) => ({ label: pw.label, color: pw.color, v: summarise(gr.map((r) => r.pts[i])) })) };
+      });
+      const max = niceMax(Math.max(10, ...groups.flatMap((g) => g.rows.map((r) => r.v?.hi ?? 0))));
+      dotBars(body, { groups, max, what: "Points per setup" });
+    },
+  });
+
+  /* 4 · the most-used move: one move played too often means a dominant move */
+  panel(grid, {
+    id: "top", src, title: "Each role's most-used move",
+    note: "Share of rounds in which a role played its single most common use. Target: under 50 %.",
+    controls: (st) => [
+      { name: "group", label: "Group by", options: sp.groups.map((g) => ({ key: g, label: DIMS[g].label })) },
+      (st.group ?? sp.groups[0]) !== sp.main ? { name: "pick", label: MAIN.label, options: [...(src === "llm" ? [ALL] : []), ...mains.filter((m) => !sp.noPoints.includes(m.key))], def: sp.mainDefault } : null,
+    ],
+    draw: (body, st) => {
+      const gdim = st.group ?? sp.groups[0];
+      const sub = gdim === sp.main ? rows.filter((r) => !sp.noPoints.includes(r[sp.main])) : pick(rows, sp.main, st.pick);
+      const groups = present(sub, gdim).map((g) => {
+        const gr = sub.filter((r) => DIMS[gdim].get(r) === g.key);
+        return { label: g.label, rows: POWERS.map((pw, i) => {
+          const counts = new Map(); let n = 0;
+          for (const r of gr) for (const u of r.uses) if (u[i] >= 0) { counts.set(u[i], (counts.get(u[i]) || 0) + 1); n++; }
+          const best = [...counts.entries()].sort((x, y) => y[1] - x[1])[0];
+          return { label: pw.label, color: pw.color, v: best ? { m: (100 * best[1]) / n, lo: 0, hi: 0, n: 1 } : null, extra: best ? `${D.uses[best[0]]} · ${counts.size} different` : "" };
+        }) };
+      });
+      dotBars(body, { groups, max: 100, ref: 50, refLabel: "limit 50 %", unit: " %", fmt: f0, what: "Rounds with its top move" });
+    },
+  });
+
+  /* 5 · explore: any measure, grouped by one thing and split by another */
+  panel(grid, {
+    id: "explore", src, wide: true, title: "Explore and cross-reference",
+    note: "Any measure, grouped by one thing and split by another: means with their 95 % interval (Wilson for rates). Point at a row for n and the spread.",
+    controls: () => [
+      { name: "m", label: "Measure", kind: "select", options: sp.explore.measures.map((k) => ({ key: k, label: M[k].label })), def: sp.explore.def.m },
+      { name: "g", label: "Group by", kind: "select", options: sp.explore.dims.map((k) => ({ key: k, label: DIMS[k].label })), def: sp.explore.def.g },
+      { name: "c", label: "Split by", kind: "select", options: sp.explore.dims.map((k) => ({ key: k, label: DIMS[k].label })), def: sp.explore.def.c },
+    ],
+    draw: (body, st) => {
+      const m = M[st.m], gd = st.g, cd = st.c;
+      const groups = present(rows, gd).map((g) => ({ label: g.label, rows: (cd === gd ? [g] : present(rows, cd)).map((c) => ({ label: c.label, color: c.color, v: summarise(rows.filter((r) => DIMS[gd].get(r) === g.key && DIMS[cd].get(r) === c.key).map(m.get).filter((x) => x !== null && Number.isFinite(x)), m.rate) })) }));
+      const max = m.rate ? 100 : niceMax(Math.max(1, ...groups.flatMap((g) => g.rows.flatMap((r) => [Math.abs(r.v?.hi ?? 0), Math.abs(r.v?.lo ?? 0)]))));
+      dotBars(body, { groups, max, ref: st.m === "h" || st.m === "minh" ? COLLAPSE : undefined, refLabel: "collapse line 30 %", unit: m.rate || ["h", "minh", "gw", "food", "nat"].includes(st.m) ? " %" : "", what: m.label });
+    },
+  });
+
+  /* LLM only: the games themselves, with the judge's words */
+  if (src === "llm") {
+    panel(grid, {
+      id: "games", src, wide: true, title: "The games", note: "Each game with its judge's summary. Open a game for its setups.",
+      draw: (body) => {
+        for (const gi of [...new Set(rows.map((r) => r.g))]) {
+          const g = D.games[gi]; const parts = rows.filter((r) => r.g === gi);
+          const d = document.createElement("details"); d.className = "small";
+          d.innerHTML = `<summary style="cursor:pointer;padding:4px 0">${swatch(ARCH[g.arch]?.color)} <b>${esc(g.id)}</b> <span class="faint">${esc(VERS[g.v].label)} · ${esc(g.batch)}</span> · ${parts.map((r) => `${COND[r.cond]?.label} ${f0(r.h)} %${r.col ? " ✕" : ""}`).join(" · ")}${g.judge ? ` · quarterbacking ${g.judge.qb}` : ""}</summary>
+            <div style="padding:4px 0 8px 18px">${g.judge ? `<p>${esc(g.judge.summary)}</p><p class="muted"><b>Forecast:</b> ${esc(g.judge.forecast)}</p><p class="muted"><b>Proposals:</b> ${esc(g.judge.proposals)}</p>${g.judge.confusions.length ? `<p class="muted"><b>Confusions:</b> ${g.judge.confusions.map((c) => `${esc(c.role)} (${esc(c.round)}): ${esc(c.what)}`).join("; ")}</p>` : ""}` : `<p class="faint">No judge for this game.</p>`}
+            <p>${parts.map((r) => `<button class="quiet" data-r="${D.llm.indexOf(r)}">Open ${esc(COND[r.cond]?.label)} setup</button>`).join(" ")}</p></div>`;
+          for (const b of d.querySelectorAll("button[data-r]")) b.onclick = () => openSetup(D.llm[+b.dataset.r]);
+          body.appendChild(d);
+        }
+      },
+    });
+  }
+}
+function setupTip(r) {
+  const who = r.src === "bot" ? `${POL[r.pol].label} · run ${r.run}` : r.game;
+  const c = r.src === "bot" ? POL[r.pol].color : ARCH[r.arch]?.color;
+  return `<div class="row">${swatch(c)}<b>${esc(who)}</b></div>${esc(VERS[r.v].label)} · setup ${r.st} · board ${r.b}${r.cond ? ` · ${esc(COND[r.cond].label)}` : ""}<br>Final health <b>${f1(r.h)} %</b>${r.col ? ' <span class="fail">collapsed</span>' : ""}<br>Points ${r.pts.join(" / ")} · dead cells ${r.dead}<br><span class="faint">click for round by round</span>`;
+}
+
+/* ═════════════════════════ RAW TABLE ═════════════════════════ */
+const COLS = {
+  bot: [
+    ["Version", (r) => VERS[r.v].label], ["Policy", (r) => POL[r.pol].label], ["Run", (r) => r.run, 1], ["Setup", (r) => r.st, 1], ["Board", (r) => r.b],
+    ["Start %", (r) => r.h0, 1], ["Final %", (r) => r.h, 1], ["Collapsed", (r) => (r.col ? "yes" : ""), 0], ["Lowest %", (r) => Math.min(r.h0, ...r.hr), 1],
+    ["Ground­water", (r) => r.bars[0], 1], ["Farms", (r) => r.bars[1], 1], ["Nature", (r) => r.bars[2], 1], ["Dead", (r) => r.dead, 1],
+    ["Water board", (r) => r.pts[0], 1], ["Water co.", (r) => r.pts[1], 1], ["Nature fund", (r) => r.pts[2], 1], ["Farm adv.", (r) => r.pts[3], 1], ["Total", (r) => r.total, 1],
+    ["Untended", (r) => sum(r.dry), 1], ["Lost", (r) => sum(r.lost), 1],
+  ],
+  llm: [
+    ["Version", (r) => VERS[r.v].label], ["Game", (r) => r.game], ["Player type", (r) => ARCH[r.arch]?.label ?? r.arch], ["Odd seat", (r) => (r.special === "none" ? "" : r.special)], ["Part", (r) => (r.st === 0 ? "practice" : `setup ${r.st}`)], ["Condition", (r) => COND[r.cond]?.label], ["Board", (r) => r.b],
+    ["Start %", (r) => r.h0, 1], ["Final %", (r) => r.h, 1], ["Collapsed", (r) => (r.col ? "yes" : ""), 0], ["Dead", (r) => r.dead, 1],
+    ["Water board", (r) => r.pts[0], 1], ["Water co.", (r) => r.pts[1], 1], ["Nature fund", (r) => r.pts[2], 1], ["Farm adv.", (r) => r.pts[3], 1], ["Total", (r) => r.total, 1],
+    ["Adopted", (r) => (r.proposed ? `${r.adopted}/${r.proposed}` : ""), 0], ["Passes", (r) => r.passes, 1], ["Words", (r) => sum(r.words), 1], ["Unclear", (r) => r.unclear, 1], ["QB", (r) => r.qb ?? "", 1],
+  ],
+};
+function renderTable() {
+  const v = document.getElementById("view-table"); v.innerHTML = "";
+  const p = plainPanel(v, "Raw results", "One row per setup (bots) or per part of a game (LLM), after the filters. Click a header to sort, a row to open it round by round.", true);
+  const head = p.querySelector(".panel-head");
+  for (const src of ["bot", "llm"]) { const b = document.createElement("button"); b.className = `chip${S.table.src === src ? " on" : ""}`; b.textContent = src === "bot" ? "Bots" : "LLM games"; b.onclick = () => { S.table = { src, sort: null, desc: false, page: 0 }; save(); rerender(); }; head.appendChild(b); }
+  const csv = document.createElement("button"); csv.className = "quiet"; csv.textContent = "Download CSV"; head.appendChild(csv);
+  const cols = COLS[S.table.src];
+  let rows = S.table.src === "bot" ? botRows() : llmRows();
+  if (S.table.sort !== null) { const get = cols[S.table.sort][1]; rows = [...rows].sort((a, b) => { const x = get(a), y = get(b); const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y)); return S.table.desc ? -c : c; }); }
+  csv.onclick = () => {
+    const lines = [cols.map((c) => c[0].replace("­", "")).join(","), ...rows.map((r) => cols.map((c) => { const x = c[1](r); return typeof x === "number" ? x : `"${String(x).replace(/"/g, '""')}"`; }).join(","))];
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" })); a.download = `playtest-${S.table.src}.csv`; a.click();
+  };
+  const PAGE = 100, pages = Math.max(1, Math.ceil(rows.length / PAGE)); S.table.page = Math.min(S.table.page, pages - 1);
+  const wrap = div(p, "tablewrap");
+  const t = document.createElement("table"); t.className = "grid";
+  t.innerHTML = `<thead><tr>${cols.map((c, i) => `<th class="${c[2] ? "n" : ""}${S.table.sort === i ? " sorted" : ""}" data-i="${i}">${c[0]}${S.table.sort === i ? (S.table.desc ? " ↓" : " ↑") : ""}</th>`).join("")}</tr></thead>`;
+  for (const th of t.querySelectorAll("th")) th.onclick = () => { const i = +th.dataset.i; S.table.desc = S.table.sort === i ? !S.table.desc : false; S.table.sort = i; save(); rerender(); };
+  const tb = document.createElement("tbody");
+  for (const r of rows.slice(S.table.page * PAGE, (S.table.page + 1) * PAGE)) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = cols.map((c) => { const x = c[1](r); return `<td class="${c[2] ? "n" : ""}${x === "yes" ? " fail" : ""}">${typeof x === "number" ? f1(x) : esc(x)}</td>`; }).join("");
+    tr.onclick = () => openSetup(r);
+    tb.appendChild(tr);
+  }
+  t.appendChild(tb); wrap.appendChild(t);
+  const pg = div(p, "pager");
+  pg.innerHTML = `<span class="muted">${rows.length} rows · page ${S.table.page + 1} of ${pages}</span>`;
+  for (const [txt, d] of [["Previous", -1], ["Next", 1]]) { const b = document.createElement("button"); b.className = "quiet"; b.textContent = txt; b.disabled = (d < 0 && S.table.page === 0) || (d > 0 && S.table.page >= pages - 1); b.onclick = () => { S.table.page += d; save(); rerender(); }; pg.appendChild(b); }
+}
+
+/* ═════════════════════════ VERSIONS ═════════════════════════ */
+function renderVersions() {
+  const v = document.getElementById("view-versions"); v.innerHTML = "";
+  const grid = div(v, "cards wide");
+  for (const vi of S.v) {
+    const ver = VERS[vi];
+    const nb = D.bots.filter((r) => r.v === vi), ng = new Set(D.llm.filter((r) => r.v === vi).map((r) => r.g)).size;
+    const p = plainPanel(grid, `${ver.label} · ${ver.date}`, esc(ver.notes), true);
+    const pols = POLICIES.filter((x) => nb.some((r) => r.pol === x.key));
+    p.insertAdjacentHTML("beforeend", `<p class="small muted">${nb.length ? `Bots: ${pols.map((x) => `${x.label} ${nb.filter((r) => r.pol === x.key).length / 2} runs`).join(", ")} (two setups each, boards A and B).` : "No bot runs."} ${ng ? `LLM: ${ng} games.` : ""}</p>`);
+    const bt = D.balance[ver.id];
+    if (bt) {
+      const t = document.createElement("table"); t.className = "grid";
+      t.innerHTML = `<thead><tr><th>Balance target</th>${Object.keys(bt).map((k) => `<th>${esc(k)}</th>`).join("")}</tr></thead><tbody>${bt[Object.keys(bt)[0]].map((row, i) => `<tr style="cursor:default"><td style="white-space:normal">${esc(row.target)}</td>${Object.keys(bt).map((k) => { const c = bt[k][i]; return `<td style="white-space:normal"><span class="tag ${c.pass ? "pass" : "fail"}">${c.pass ? "pass" : "fail"}</span> <span class="micro muted">${esc(c.value)}</span></td>`; }).join("")}</tr>`).join("")}</tbody>`;
+      div(p, "tablewrap").appendChild(t);
+    }
+    const lv = D.layerValue[ver.id];
+    if (lv?.all) {
+      heat(div(p), { title: "Layer value (all boards)", rows: POWERS.map((pw) => ({ ...pw })), cols: [{ key: "greedy", label: "Greedy" }, { key: "blind", label: "Blind" }, { key: "diff", label: "Gain" }, { key: "ratio", label: "Ratio" }], get: (r, c) => lv.all[r.key]?.[c.key] ?? null, max: 60, fmt: (x) => (x < 5 ? x.toFixed(2) : f1(x)) });
+    }
+  }
+}
+
+/* ═════════════════════════ THE DRAWER ═════════════════════════ */
+const drawer = document.getElementById("drawer");
+function openSetup(r) {
+  const isBot = r.src === "bot", g = isBot ? null : D.games[r.g];
+  const title = isBot ? `${POL[r.pol].label} · run ${r.run}` : g.id;
+  const sub = `${VERS[r.v].label} · ${r.st === 0 ? "practice" : `setup ${r.st}`} · board ${r.b}${isBot ? "" : ` · ${COND[r.cond]?.label}`}`;
+  drawer.innerHTML = `<div style="display:flex;align-items:baseline;gap:1rem"><h3>${esc(title)}</h3><span class="spacer"></span><button class="quiet" id="dclose">Close</button></div>
+    <p class="muted">${esc(sub)}</p>
+    <p>Health ${f1(r.h0)} % → <b>${f1(r.h)} %</b>${r.col ? ' <span class="fail">collapsed</span>' : ""} · dead cells ${r.dead} · points ${POWERS.map((p, i) => `${swatch(p.color)} ${r.pts[i]}`).join(" ")}</p>
+    <section id="dline"></section>
+    <section><div class="label">Round by round</div><div class="tablewrap" style="max-height:none"><table class="grid"><thead><tr><th class="n">Round</th><th></th><th class="n">Health</th>${POWERS.map((p) => `<th>${p.label}</th>`).join("")}<th class="n">Untended</th><th class="n">Lost</th></tr></thead><tbody>
+    ${r.hr.map((h, i) => `<tr style="cursor:default"><td class="n">${i + 1}</td><td>${r.wx[i] ? "☁" : ""}</td><td class="n">${f1(h)}</td>${POWERS.map((p, k) => `<td>${esc(D.uses[r.uses[i][k]] ?? "pass")} <span class="faint">+${r.pr[i][k]}</span></td>`).join("")}<td class="n">${r.dry[i]}</td><td class="n">${r.lost[i]}</td></tr>`).join("")}
+    </tbody></table></div></section>
+    ${g?.judge ? `<section><div class="label">The judge</div><p>${esc(g.judge.summary)}</p><p class="muted"><b>Information flow:</b> ${esc(g.judge.flow)}</p>${g.judge.seats.map((s) => `<p class="small">${esc(s.role)}: shared ${s.shared}, directed ${s.directed}, followed ${s.followed}</p>`).join("")}</section>` : ""}`;
+  drawer.classList.add("open");
+  document.getElementById("dclose").onclick = () => drawer.classList.remove("open");
+  lines(document.getElementById("dline"), { xs: [0, ...r.hr.map((_, i) => i + 1)], xLabel: "Round", series: [{ key: "h", label: "Health", short: "health", color: INK, pts: [r.h0, ...r.hr].map((y, x) => ({ x, y })) }], yLabel: "System health (%)", ref: COLLAPSE, refLabel: "30 %", height: 160 });
+}
+addEventListener("keydown", (e) => { if (e.key === "Escape") drawer.classList.remove("open"); });
+
+/* ═════════════════════════ TABS ═════════════════════════ */
+const TABS = [["bots", "Bots"], ["llm", "LLM games"], ["table", "Raw table"], ["versions", "Versions"]];
+function render() {
+  const t = document.getElementById("tabs"); t.innerHTML = "";
+  for (const [k, label] of TABS) { const b = document.createElement("button"); b.className = `tab${S.tab === k ? " on" : ""}`; b.textContent = label; b.onclick = () => { S.tab = k; save(); render(); scrollTo(0, 0); }; t.appendChild(b); }
+  for (const [k] of TABS) document.getElementById(`view-${k}`).classList.toggle("on", S.tab === k);
+  renderFilters();
+  hideTip();
+  ({ bots: () => renderPlay("bot"), llm: () => renderPlay("llm"), table: renderTable, versions: renderVersions })[S.tab]();
+}
+document.getElementById("built").textContent = `built ${D.built} · ${D.bots.length} bot setups · ${D.games.length} LLM games`;
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(rerender, 200); });
+render();
+</script>
+</body>
+</html>

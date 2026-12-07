@@ -122,7 +122,7 @@ export const layoutTag = (l: Pick<SessionLayout, "order" | "boardOrder">) =>
 
 /** The stages of a session with this layout (the server's own stagePlan). */
 export function stagesOf(layout: SessionLayout = DEFAULT_LAYOUT): StagePlan[] {
-  return stagePlan({ game: { ...layout, skin: "water" } });
+  return stagePlan({ game: { ...layout, practiceUntimed: true, skin: "water" } });
 }
 
 /** The layer each seat holds in a stage: pairedK(its power, the stage's pairing). */
