@@ -492,22 +492,22 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 ![After: a wet crop pointed at block E1:F2 lifts only the block's three farms; each badge says whether the farm will do well on it.](images/crop-reach.png)
 
 ### AR-48 · Knowledge form · Farm advisory's layer is crop yield per block instead of trust
-> branch: crop-yield · scale: major · parents: AR-47 · date: 2026-12-02 · evidence: desk analysis · status: open
+> branch: crop-yield · scale: major · parents: AR-47 · date: 2026-12-02 · evidence: agent run · status: kept
 
 - **Plan:** Trust was the only layer that decided whether a use worked at all; the others only set what a use is worth to its owner. Make the Kd layer work like the others, so a separated advisory without it can still forecast its uses exactly, and the holder's advice is about where a crop pays, not about whether it works.
 - **Act:** The layer is the crop yield of each 2 × 2 block, 1–3 (Low, Medium, High): what a farm there that does well is worth. It keeps the block resolution of AR-24's views. The boards draw it where trust was (three blocks of each level), so everything else on the boards stayed the same; the yield over the farms is 36 on board A and 34 on board B (V7). With no layer deciding what a use does, the forecast is the same for every player and the "+1?" of an uncertain campaign is gone (K5).
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether players holding crop yield in the separated condition turn it into advice ("advise a wet crop on E1:F2, it yields 3") as readily as the other layers, and whether yield is worth about as much as the other layers (V1).
+- **Observe:** Agent runs on 2026-12-06 under rule set let-in v6 on boards A and B (100 runs each of greedy, oracle and idle bots with varied weather, and 20 games of four Haiku players in five player types, each reviewed by a Sonnet judge): in the separated setup the LLM holders of crop yield turned it into advice as readily as the other layers ("intensive farming on E1:F2, its yield is 2 and all four cells are farms"), and about 80 % of all proposals were played as proposed; but the advisory's best block pays about 6–10 points a round against about 15 for a well on a well site, so yield is worth less than the well sites (V1).
+- **Reflect:** Kept as the advisory's layer; the gap in value between the layers goes to the power and knowledge balance work (V1).
 
 ![After: the crop-yield squares (one per point) on the farms of each block, seen by the advisory.](images/crop-tokens.png)
 
 ### AR-49 · Private score measures · Farm advisory scores the yield of advised farms that do well
-> branch: crop-yield · scale: minor · parents: AR-48 · date: 2026-12-02 · evidence: desk analysis · status: open
+> branch: crop-yield · scale: minor · parents: AR-48 · date: 2026-12-02 · evidence: desk analysis · status: superseded by AR-84
 
 - **Plan:** Keep the advisory's score in its own terms (AR-25) now that its power is a crop and its layer is yield.
 - **Act:** Each round the advisory earns the block's yield for every farm it advised that ends the round doing well on its crop; the resolution records the farms, the ones that did well and the points of every crop use. For example, a dry crop on a yield-2 block and a wet crop on a yield-3 block, each with two farms doing well, earn 2 × 2 + 2 × 3 = 10 points.
 - **Observe:** Not tested yet.
-- **Reflect:** Pending; test with agent runs whether the advisory's points per round are of the same order as the other roles' and move with the shared health as much as theirs do.
+- **Reflect:** Superseded by AR-84 before it was tested: AR-82 removed the crops, and the advisory now scores the yield of the intensely farmed block's farms at a good level; the agent runs of 2026-12-06 and 2026-12-07 test that score (AR-66, AR-96, AR-104).
 
 ### AR-50 · Crop yield display · One small square per point, on the farms of each block
 > branch: crop-yield · scale: minor · parents: AR-49 · date: 2026-12-02 · evidence: feedback · status: kept
@@ -588,12 +588,12 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 ![After: round 2: the cells that died in round 1 (E2, C4, B5) fade under red hatching; the rain and sun badges are the forecast for the start of round 3.](images/board-dead-cells.png)
 
 ### AR-58 · Farm death · Farms die too
-> branch: crop-advice · scale: minor · parents: AR-57 · date: 2026-12-02 · evidence: playtest · status: open
+> branch: crop-advice · scale: minor · parents: AR-57 · date: 2026-12-02 · evidence: agent run · status: kept
 
 - **Plan:** Playtesting showed that only nature could be lost, so farms carried no risk of their own; let every map area die.
 - **Act:** A farm at 0 once the uses have acted dies like nature (AR-57). The farms bar counts it as not doing well from then on, the farm advisory cannot advise a crop on it and the nature fund cannot buy it.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test with agent runs whether the farms bar now falls much faster than nature, and whether the water company's wells, which can take a farm to 0, become a threat players talk about.
+- **Observe:** Agent runs on 2026-12-06 under rule set let-in v6 on boards A and B (100 runs each of greedy, oracle and idle bots with varied weather, and 20 games of four Haiku players in five player types, each reviewed by a Sonnet judge): greedy runs end with about 17 dead cells and farms or groundwater as the lowest bar, never nature; in the LLM games the water company passed whole rounds because "every well site now kills a farm at 1", and the farm advisory passed rather than farm a block to death.
+- **Reflect:** Kept: farm deaths make wells and intensive farming a threat players weigh and talk about; but they push the farm advisory towards passing for 0 points, which the power balance work has to address.
 
 ### AR-59 · Weather · The forecast acts at the start of the next round, and the last round has none
 > branch: crop-advice · scale: minor · parents: AR-58 · date: 2026-12-02 · evidence: feedback · status: superseded by AR-85
@@ -657,20 +657,20 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 > date: 2026-12-02
 
 ### AR-66 · Good levels · Farms do well at 1–3 and nature at 3–5
-> branch: crop-advice · scale: minor · parents: AR-60 · date: 2026-12-02 · evidence: playtest · status: open
+> branch: crop-advice · scale: minor · parents: AR-60 · date: 2026-12-02 · evidence: agent run · status: kept
 
 - **Plan:** Playtesting showed the good levels were too narrow to keep cells in; widen them: farms good at 1, 2 or 3, nature at 3, 4 or 5.
 - **Act:** Farms now do well at 1–3 instead of 2–3, nature at 3–5 instead of 3–4; only 3 still suits both. A wet crop does well at 2–4 and a dry crop at 1–2 (a crop's band never reaches 0, where a cell dies). Rule set let-in version 4.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test with agent runs how much easier the farms bar and the farm advisory's points become, and whether the land still pulls players in two directions.
+- **Observe:** Agent runs on 2026-12-06 under rule set let-in v6 on boards A and B (100 runs each of greedy, oracle and idle bots with varied weather, and 20 games of four Haiku players in five player types, each reviewed by a Sonnet judge): farms are still the lowest bar at the end of most greedy runs, so the wider band did not make farms easy; the advisory averaged 19–37 points a setup against 49–74 for the water company in the LLM games; the fund and the advisory cancelled each other on shared blocks and the fund used protection to veto farm plans, so the land still pulls two ways.
+- **Reflect:** Kept: the bands leave farms hard to keep; the advisory's low points are a scoring problem, not a band problem.
 
 ### AR-67 · Collapse line level · The collapse line at 30 % instead of 50 %
-> branch: crop-advice · scale: minor · parents: AR-66 · date: 2026-12-02 · evidence: playtest · status: open
+> branch: crop-advice · scale: minor · parents: AR-66 · date: 2026-12-02 · evidence: agent run · status: kept
 
 - **Plan:** Playtesting showed the 50 % line was too hard to stay above; set the failure line at 30 %.
 - **Act:** Everyone loses a setup that ends with health below 30 % instead of 50 % (AR-13). The boards are kept as they were. Worked out on the boards under the new numbers, board A starts at 58.3 % and board B at 57.8 %, and three rounds of nobody acting end at 50.0 % and 44.4 %, all above the line, so AR-29's "doing nothing loses" no longer holds; the briefing no longer says it.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; decide whether the boards should be rebuilt to start just below 30 % (AR-29) or whether starting above the line is now intended, and test with agent runs how often groups lose.
+- **Observe:** Agent runs on 2026-12-06 under rule set let-in v6 on boards A and B (100 runs each of greedy, oracle and idle bots with varied weather, and 20 games of four Haiku players in five player types, each reviewed by a Sonnet judge): from 58.3 % and 57.8 %, nobody acting falls below 30 % after round 2 and ends at 0 % (collapse in every run); greedy players collapse in 69 % (board A) and 49 % (board B) of runs, ending at 25.6 % and 30.7 % on average; the cooperative oracle ends at 72.7 % and 74.0 % and never collapses; LLM tables collapsed in 3 of 4 competitive Setup 1 games, 1 of 4 newcomer Setup 1 games and none of the other 32 setups.
+- **Reflect:** Kept: the 30 % line separates passive and selfish play from cooperative play, and with untended land drying (AR-86) starting above the line is intended, so the boards are not rebuilt to start below it (AR-29 stays dropped).
 
 ### AR-68 · Board look · Now over next: the cell now on top, the next round in a strip at its foot
 > branch: now-next · scale: major · parents: AR-65 · date: 2026-12-02 · evidence: feedback · status: open
@@ -805,7 +805,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept; next, check with agent runs that the four powers earn about the same per use (V1) and whether Shelter is chosen at all when it pays little.
 
 ### AR-85 · Weather · Only at the start of setup rounds 3 and 5
-> branch: one-round · scale: minor · parents: AR-84 · date: 2026-12-06 · evidence: feedback · status: kept
+> branch: one-round · scale: minor · parents: AR-84 · date: 2026-12-06 · evidence: feedback · status: superseded by AR-98
 
 - **Plan:** Weather every round is noise the water board cannot plan for; make it two known events per setup, so the forecast and Shelter have a moment that matters.
 - **Act:** Built: the weather is drawn and forecast in setup rounds 2 and 4 and acts once those rounds' uses have, so it hits at the start of rounds 3 and 5; practice rounds and every other round have none (a third of the cells wetter, a third drier, as before).
@@ -813,7 +813,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept; next, test whether two weather hits are enough to matter for health and whether players anticipate them.
 
 ### AR-86 · Inaction pressure · A province no use reaches dries out by 1
-> branch: one-round · scale: minor · parents: AR-85 · date: 2026-12-06 · evidence: feedback · status: kept
+> branch: one-round · scale: minor · parents: AR-85 · date: 2026-12-06 · evidence: feedback · status: superseded by AR-99
 
 - **Plan:** Without standing drains and starting rules nothing pushes health down, so doing nothing would be safe; add one simple rule that punishes inaction and is beaten by spreading the uses out, which takes agreement.
 - **Act:** Built: after the uses, every province no use reached loses 1 on all its cells, before the deaths and the weather; a use that changes nothing (Shelter, a cancelled block) still tends its province, and a block or well reaching two provinces tends both. The forecast shows a province the player's own use doesn't reach as drying unless someone acts there.
@@ -892,3 +892,91 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 
 ### Merge · who-knows · Players told who holds their knowledge joins the design
 > date: 2026-12-06
+
+### AR-94 · Well yield · A well site delivers 2 per level pumped instead of 3
+> branch: one-round · scale: minor · parents: AR-88 · date: 2026-12-07 · evidence: agent run · status: kept
+
+- **Plan:** In the agent runs of 2026-12-06 the water company's wells on well sites scored 9–15 a round, 36–45 % of every greedy table's points, and topped nearly every LLM Setup 1 (V1); halve the site's bonus so the well-site layer still doubles a well's value but no longer dwarfs the other powers.
+- **Act:** Built (rule set let-in v7): water delivered = levels pumped × 2 on a well site (was × 3), × 1 elsewhere; the briefing, the role card and the well's preview say × 2.
+- **Observe:** Bot runs of 2026-12-07 on v7 (100 runs each of greedy, oracle, idle and blind, both boards, varied weather; AR-94 to AR-99 together, against the v6 runs of 2026-12-06): the company's greedy points per setup fell from 77 to 51 (share 36–45 % → 25–29 %); the well-site layer is still the most valuable one, 1.52× what a company guessing its sites earns.
+- **Reflect:** Kept; the company sits within ±25 % of the mean power (target a, PASS) and its knowledge still pays most; the LLM batch should check that it no longer tops every Setup 1.
+
+### AR-95 · Water board score · 2 for each cell at its ground's ideal, 1 for each moved closer
+> branch: one-round · scale: minor · parents: AR-94 · date: 2026-12-07 · evidence: agent run · status: kept
+
+- **Plan:** The water board earned 1–6 a round and came last in every agent game (V1); pay it also for moving cells the right way, which it can only judge from the ground types, so its knowledge is worth more.
+- **Act:** Built (v7): for each live cell of the province its use acted on, 2 points when it ends at its ground's ideal, 1 point when the use left it closer to the ideal than at the start of the round, else 0 (was 1 per cell at the ideal); still counted with only its own uses acting (AR-77).
+- **Observe:** Bot runs of 2026-12-07 on v7 (100 runs each of greedy, oracle, idle and blind, both boards, varied weather; AR-94 to AR-99 together, against the v6 runs of 2026-12-06): the board's greedy points per setup rose from 25 to 52 (share 13 % → 26–29 %), now level with the company; knowing the ground types is worth 1.25×; greedy boards use Drain and Wet about equally and the oracle board mostly Wets.
+- **Reflect:** Kept; the board is no longer last (target a, PASS); watch that it does not become the top scorer on board B (+18 %).
+
+### AR-96 · Intensive farming · The −1 spares farms already at 1
+> branch: one-round · scale: minor · parents: AR-95 · date: 2026-12-07 · evidence: agent run · status: kept
+
+- **Plan:** The farm advisory passed rather than farm blocks whose farms sat at 1, since the −1 killed them and scored 0 (agent runs, 2026-12-06, the oracle passing Pd in about half the rounds); let the use spare those farms so it is never self-destructive, while still lowering nature, so the clash with the nature fund stays.
+- **Act:** Built (v7): intensive farming lowers each cell of its block by 1 except farms already at the lowest good farm level (1); nature cells are lowered as before, and no use may raise any of the four cells that round.
+- **Observe:** Bot runs of 2026-12-07 on v7 (100 runs each of greedy, oracle, idle and blind, both boards, varied weather; AR-94 to AR-99 together, against the v6 runs of 2026-12-06): the advisory's greedy points per setup rose from 31 to 37 and the oracle advisory passes 16 % of rounds on board A (was about half); it is still the lowest power, −21 % of the mean, inside the ±25 % target.
+- **Reflect:** Kept; the use is no longer self-destructive; the advisory stays the weakest power, the first candidate if balance needs another step.
+
+### AR-97 · Repeat rule · No power may use the same target two rounds running
+> branch: one-round · scale: minor · parents: AR-96 · date: 2026-12-07 · evidence: agent run · status: open
+
+- **Plan:** The nature fund protected E3:F4 in every greedy round (a fixed answer worth 9–10), wells repeated on one site, and LLM rounds 4–6 repeated the same uses once each layer had been told once; forbid a power the target it used last round, so the best use must be worked out, and the knowledge told, every round.
+- **Act:** Built (v7): a use or proposal naming the province, cell or block its power used in the previous round of the same setup is refused ("Your power acted on X last round"); the server's checks, the lock-in, the player's tool (a toast on click) and the agents all apply it, and the briefing states it.
+- **Observe:** Bot runs of 2026-12-07 on v7 (100 runs each of greedy, oracle, idle and blind, both boards, varied weather; AR-94 to AR-99 together, against the v6 runs of 2026-12-06): no greedy use is chosen in more than 50 % of rounds (target b, PASS), but only just: the fund's protect E3:F4 fell from 100 % to 48–50 % and the company's best well site to 45 %, so a greedy power now alternates between two fixed answers instead of repeating one.
+- **Reflect:** Pending; the rule breaks the single fixed answer but leaves a two-round cycle; test with the LLM players whether layers keep being told through rounds 4–6, and consider a longer gap (two rounds) if the cycle shows in play.
+
+### AR-98 · Weather · Forecast in setup rounds 2–5, hitting rounds 3–6
+> branch: one-round · scale: minor · parents: AR-97 · date: 2026-12-07 · evidence: agent run · status: kept
+
+- **Plan:** In the LLM games the forecast was almost never passed on and two ±1 hits barely moved health (AR-85); make weather a regular event, so the forecast is worth telling more often.
+- **Act:** Built (v7): the weather is drawn and forecast in setup rounds 2, 3, 4 and 5 and acts once those rounds' uses have, so it hits at the start of rounds 3–6 (a third of the cells wetter, a third drier, as before); Shelter is possible in those rounds only.
+- **Observe:** Bot runs of 2026-12-07 on v7 (100 runs each of greedy, oracle, idle and blind, both boards, varied weather; AR-94 to AR-99 together, against the v6 runs of 2026-12-06): with four weather hits the gap between good and poor play holds: oracle 69 % final health (was 73 %), greedy 30 % with 51.5 % of setups collapsing (was 28 % and 59 %), idle 0.5 % and always collapsing.
+- **Reflect:** Kept on the bot evidence, since four weather hits keep the gap between good and poor play (targets c and d, PASS); next, test with the LLM players whether the forecast is now shared.
+
+### AR-99 · Inaction pressure · A province counts as tended only when one use reaches 2 of its cells
+> branch: one-round · scale: minor · parents: AR-98 · date: 2026-12-07 · evidence: agent run · status: kept
+
+- **Plan:** One protection of the centre block C3:D4 reached a cell of every province and so tended all four; the oracle leaned on it to beat the drying (AR-86); require a real presence in a province.
+- **Act:** Built (v7): after the uses, every province that no single use reached on at least 2 of its cells loses 1 on all its cells; a water board use tends its province, an edge block tends both its provinces, a well tends the provinces holding 2 or more of its cells, and C3:D4 tends none; the briefing and the drying forecast follow it.
+- **Observe:** Bot runs of 2026-12-07 on v7 (100 runs each of greedy, oracle, idle and blind, both boards, varied weather; AR-94 to AR-99 together, against the v6 runs of 2026-12-06): idle still collapses in every setup and the oracle still ends above 60 % (69 %, target d, PASS); the oracle fund no longer plays C3:D4 among its top uses (E3:F4, C5:D6, A3:B4), and greedy tables leave 0.7–1.0 provinces untended a round.
+- **Reflect:** Kept; the centre shortcut is gone and the drying still punishes passive play.
+
+### AR-100 · Dying warning · A live cell at 0 says it dies this round unless raised
+> branch: one-round · scale: minor · parents: AR-99 · date: 2026-12-07 · evidence: agent run · status: open
+
+- **Plan:** LLM players asked whether a cell at 0 without a † is still alive and when it dies (agent runs, 2026-12-06); say it on the tile.
+- **Act:** Built: a live cell at 0 shows a red pill "dies unless raised" in place of its droplets, and its card ends "dies this round unless raised".
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test in the next pilot whether players still ask when a cell dies.
+
+### AR-101 · Reach notes · The lifted tiles say what the use does there
+> branch: one-round · scale: minor · parents: AR-100 · date: 2026-12-07 · evidence: agent run · status: open
+
+- **Plan:** LLM players misread well points, tried to pump protected or dead cells and wasted +1 on cells at 5 (agent runs, 2026-12-06); put the answer on the tiles a use lifts.
+- **Act:** Built: a well's hint names the cells it pumps and the water it would deliver (levels × 2 on a site, × 1 elsewhere; only the well-site holder sees which), any reached cell the use would leave unchanged is greyed with the reason, read from the forecast (dead, at 0, already at 5, protected or farmed intensely, a farm at 1 spared by intensive farming), and a disabled Shelter says weather comes only in setup rounds 2–5.
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test in the next pilot whether these questions stop.
+
+### AR-102 · Rules briefing · The briefing states tending, repeats, weather and proposals exactly
+> branch: one-round · scale: minor · parents: AR-101 · date: 2026-12-07 · evidence: agent run · status: open
+
+- **Plan:** LLM players were unsure what tends a province, tried Shelter without weather and tried to propose a pass (agent runs, 2026-12-06); state each rule in the briefing and on the role cards.
+- **Act:** Built: the briefing and role cards state the 2-cell tending rule, the repeat rule, the well's × 2, the board's 2 and 1 points, intensive farming sparing farms at 1, weather in rounds 2–5 hitting 3–6, and that a proposal is always a use; each role card gets a second tiny example (+2 / +1); the propose step's hint says a pass cannot be proposed.
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test with the LLM players and the next pilot whether these confusions are gone.
+
+### AR-103 · Habitat layout · Habitat values on nature cells no longer follow how much nature a block has
+> branch: one-round · scale: minor · parents: AR-102 · date: 2026-12-07 · evidence: agent run · status: kept
+
+- **Plan:** In the v7 bot runs knowing the habitat values was worth only 1.16× guessing them: every nature cell was worth 1–3 (mostly 2 or 3), so a block's value followed its count of nature cells, which the map shows anyone; spread the values so the map misleads and the habitat holder has something to tell in the separated condition.
+- **Act:** Boards A and B (scenario let-in version 3): habitat 0–3 on nature cells with about a third at 0 and over half at 3, total 33 on each board; nature-heavy blocks made poor (A: E3:F4 worth 1, A3:B4 2; B: E3:F4, four nature cells, worth 4) and blocks with two nature cells rich (A: A1:B2 and C3:D4 worth 6); farm cells 0; the same profile of block values on both boards (best 9 or 8, three at 6).
+- **Observe:** Bot runs of 2026-12-07 (100 runs each of greedy, oracle, idle and blind on v7, three rounds of tuning): habitat is now worth 1.46× a guess on board A and 1.75× on board B (1.16× before); the first try reached 2.96× on B, where a blind fund kept protecting the 4-cell decoy, so its value was raised; the fund's greedy points stay within ±25 % of the mean power and its most-chosen block is played in at most half of the rounds.
+- **Reflect:** Kept; the habitat layer now pays to be told, in line with the others (V2); check with the LLM players whether the habitat holder now talks about it in the separated condition.
+
+### AR-104 · Crop yield layout · The farmiest blocks are no longer the best-yielding ones
+> branch: one-round · scale: minor · parents: AR-103 · date: 2026-12-07 · evidence: agent run · status: kept
+
+- **Plan:** Knowing the crop yields was worth 1.28× guessing them: on both boards the best block, E1:F2, was also one of the farmiest, so "farm the block with most farms" found it; move the yields so the map is a poor guide, while keeping the advisory's points, already the lowest, within the band.
+- **Act:** Boards A and B (version 3), yield still per block, 1–3: the farmiest block gets yield 1 (A5:B6 on A, E1:F2 on B, 4 farms each), two blocks with two farms get yield 3, and the best blocks stay worth 9 (A: E1:F2 and C1:D2; B: C1:D2).
+- **Observe:** Bot runs of 2026-12-07: crop yield is now worth 1.40× a guess on board A and 1.36× on board B (1.28× before); the advisory's greedy points per setup are 36 (−21 % of the mean, inside the ±25 % band) after a first try at 33 (−26 %) was raised by giving board A a second block worth 9; board B's advisory earns less than board A's (32 against 41).
+- **Reflect:** Kept; next, even out the advisory between boards A and B if the LLM games show the gap, and keep the advisory as the first candidate if balance needs another step.

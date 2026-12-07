@@ -100,8 +100,8 @@ gitGraph TB:
   checkout crop-advice
   commit id: "AR-47 Power set" type: NORMAL tag: "MAJOR"
   branch crop-yield
-  commit id: "AR-48 Knowledge form" type: NORMAL tag: "MAJOR · open"
-  commit id: "AR-49 Private score measures" type: NORMAL tag: "open"
+  commit id: "AR-48 Knowledge form" type: HIGHLIGHT tag: "MAJOR"
+  commit id: "AR-49 Private score measures" type: NORMAL
   commit id: "AR-50 Crop yield display" type: HIGHLIGHT
   checkout crop-advice
   commit id: "AR-51 Pieces" type: NORMAL
@@ -113,7 +113,7 @@ gitGraph TB:
   checkout crop-advice
   commit id: "AR-56 Cell state" type: HIGHLIGHT
   commit id: "AR-57 Cell death" type: HIGHLIGHT
-  commit id: "AR-58 Farm death" type: NORMAL tag: "open"
+  commit id: "AR-58 Farm death" type: HIGHLIGHT
   commit id: "AR-59 Weather" type: NORMAL
   commit id: "AR-60 Dead cell display" type: HIGHLIGHT
   checkout player-screen
@@ -130,8 +130,8 @@ gitGraph TB:
   checkout main
   branch block-layers
   checkout crop-advice
-  commit id: "AR-66 Good levels" type: NORMAL tag: "open"
-  commit id: "AR-67 Collapse line level" type: NORMAL tag: "open"
+  commit id: "AR-66 Good levels" type: HIGHLIGHT
+  commit id: "AR-67 Collapse line level" type: HIGHLIGHT
   checkout now-next
   commit id: "AR-68 Board look" type: NORMAL tag: "MAJOR · open"
   commit id: "AR-69 Others' badges" type: NORMAL tag: "open"
@@ -161,14 +161,12 @@ gitGraph TB:
   checkout one-round
   commit id: "AR-82 Power set" type: HIGHLIGHT tag: "MAJOR"
   commit id: "AR-84 Private score measures" type: HIGHLIGHT
-  commit id: "AR-85 Weather" type: HIGHLIGHT
-  commit id: "AR-86 Inaction pressure" type: HIGHLIGHT
+  commit id: "AR-85 Weather" type: NORMAL
+  commit id: "AR-86 Inaction pressure" type: NORMAL
   commit id: "AR-87 Session layout" type: HIGHLIGHT
   commit id: "AR-88 Round time limit" type: HIGHLIGHT
-  checkout crop-advice
-  merge one-round id: "merge-one-round"
   branch forecast-holder
-  checkout crop-advice
+  checkout one-round
   branch propose-first
   checkout forecast-holder
   commit id: "AR-83 Weather forecast holder" type: HIGHLIGHT tag: "MAJOR"
@@ -181,11 +179,23 @@ gitGraph TB:
   commit id: "AR-92 Proposal display" type: HIGHLIGHT
   checkout now-next
   commit id: "AR-93 Play screen layout" type: HIGHLIGHT
-  checkout crop-advice
+  checkout one-round
   merge forecast-holder id: "merge-forecast-holder"
   merge propose-first id: "merge-propose-first"
   checkout main
   merge who-knows id: "merge-who-knows"
+  checkout one-round
+  commit id: "AR-94 Well yield" type: HIGHLIGHT
+  commit id: "AR-95 Water board score" type: HIGHLIGHT
+  commit id: "AR-96 Intensive farming" type: HIGHLIGHT
+  commit id: "AR-97 Repeat rule" type: NORMAL tag: "open"
+  commit id: "AR-98 Weather" type: HIGHLIGHT
+  commit id: "AR-99 Inaction pressure" type: HIGHLIGHT
+  commit id: "AR-100 Dying warning" type: NORMAL tag: "open"
+  commit id: "AR-101 Reach notes" type: NORMAL tag: "open"
+  commit id: "AR-102 Rules briefing" type: NORMAL tag: "open"
+  commit id: "AR-103 Habitat layout" type: HIGHLIGHT
+  commit id: "AR-104 Crop yield layout" type: HIGHLIGHT
 ```
 
 ## Current design
@@ -195,7 +205,7 @@ gitGraph TB:
 | Base game | Design from scratch | [[Game Design Changelog#AR-02 · Base game · Design from scratch\|AR-02]] | — |
 | Requirements | Minimum requirements before any rule | [[Game Design Changelog#AR-01 · Requirements · Minimum requirements before any rule\|AR-01]] | — |
 | Theme | Water management in a fictional place | [[Game Design Changelog#AR-03 · Theme · Water management in a fictional place\|AR-03]] | — |
-| Knowledge form | Each layer is a different view of the map | [[Game Design Changelog#AR-24 · Knowledge form · Each layer is a different view of the map\|AR-24]] | [[Game Design Changelog#AR-48 · Knowledge form · Farm advisory's layer is crop yield per block instead of trust\|AR-48]] Farm advisory's layer is crop yield per block instead of trust; [[Game Design Changelog#AR-78 · Knowledge form · Ground types and habitat value per 2 × 2 block\|AR-78]] Ground types and habitat value per 2 × 2 block |
+| Knowledge form | Farm advisory's layer is crop yield per block instead of trust | [[Game Design Changelog#AR-48 · Knowledge form · Farm advisory's layer is crop yield per block instead of trust\|AR-48]] | [[Game Design Changelog#AR-78 · Knowledge form · Ground types and habitat value per 2 × 2 block\|AR-78]] Ground types and habitat value per 2 × 2 block |
 | Map size | 6 × 6 cells | [[Game Design Changelog#AR-05 · Map size · 6 × 6 cells\|AR-05]] | — |
 | Cell state | Six water levels, 0 to 5 | [[Game Design Changelog#AR-56 · Cell state · Six water levels, 0 to 5\|AR-56]] | — |
 | Shared score | System health is the weakest of three bars | [[Game Design Changelog#AR-22 · Shared score · System health is the weakest of three bars\|AR-22]] | — |
@@ -208,8 +218,8 @@ gitGraph TB:
 | Action modes | One action per power, effect set by context | [[Game Design Changelog#AR-18 · Action modes · One action per power, effect set by context\|AR-18]] | — |
 | Treasure budget | *(dropped)* | — | — |
 | Map grouping | Four provinces of 3 × 3 | [[Game Design Changelog#AR-19 · Map grouping · Four provinces of 3 × 3\|AR-19]] | — |
-| Weather | Only at the start of setup rounds 3 and 5 | [[Game Design Changelog#AR-85 · Weather · Only at the start of setup rounds 3 and 5\|AR-85]] | — |
-| Private score measures | Each power scores only on what its use reached this round | [[Game Design Changelog#AR-84 · Private score measures · Each power scores only on what its use reached this round\|AR-84]] | [[Game Design Changelog#AR-49 · Private score measures · Farm advisory scores the yield of advised farms that do well\|AR-49]] Farm advisory scores the yield of advised farms that do well |
+| Weather | Forecast in setup rounds 2–5, hitting rounds 3–6 | [[Game Design Changelog#AR-98 · Weather · Forecast in setup rounds 2–5, hitting rounds 3–6\|AR-98]] | — |
+| Private score measures | Each power scores only on what its use reached this round | [[Game Design Changelog#AR-84 · Private score measures · Each power scores only on what its use reached this round\|AR-84]] | — |
 | Starting board | Wet and dry provinces at the start | [[Game Design Changelog#AR-28 · Starting board · Wet and dry provinces at the start\|AR-28]] | — |
 | Starting health | *(dropped)* | — | — |
 | Action input | Choose the move under the board, then click a cell | [[Game Design Changelog#AR-38 · Action input · Choose the move under the board, then click a cell\|AR-38]] | — |
@@ -227,14 +237,14 @@ gitGraph TB:
 | Crop yield display | One small square per point, on the farms of each block | [[Game Design Changelog#AR-50 · Crop yield display · One small square per point, on the farms of each block\|AR-50]] | — |
 | Standing rule display | A chip on each tile of the province instead of a banner | [[Game Design Changelog#AR-55 · Standing rule display · A chip on each tile of the province instead of a banner\|AR-55]] | — |
 | Cell death | A cell dies when it is at 0 once the round's uses have acted | [[Game Design Changelog#AR-57 · Cell death · A cell dies when it is at 0 once the round's uses have acted\|AR-57]] | — |
-| Farm death | *(new, under test)* | — | [[Game Design Changelog#AR-58 · Farm death · Farms die too\|AR-58]] Farms die too |
+| Farm death | Farms die too | [[Game Design Changelog#AR-58 · Farm death · Farms die too\|AR-58]] | — |
 | Dead cell display | Faded under red hatching instead of a ✕ | [[Game Design Changelog#AR-60 · Dead cell display · Faded under red hatching instead of a ✕\|AR-60]] | — |
 | Tile icons | Round badges for what the map says, rounded-square chips for what players do | [[Game Design Changelog#AR-61 · Tile icons · Round badges for what the map says, rounded-square chips for what players do\|AR-61]] | — |
 | Land display | Land told by a stronger tint, no icon | [[Game Design Changelog#AR-62 · Land display · Land told by a stronger tint, no icon\|AR-62]] | — |
 | Province spacing | Provinces only a little further apart than cells | [[Game Design Changelog#AR-64 · Province spacing · Provinces only a little further apart than cells\|AR-64]] | — |
 | Water display | *(dropped)* | — | — |
-| Good levels | *(new, under test)* | — | [[Game Design Changelog#AR-66 · Good levels · Farms do well at 1–3 and nature at 3–5\|AR-66]] Farms do well at 1–3 and nature at 3–5 |
-| Collapse line level | *(new, under test)* | — | [[Game Design Changelog#AR-67 · Collapse line level · The collapse line at 30 % instead of 50 %\|AR-67]] The collapse line at 30 % instead of 50 % |
+| Good levels | Farms do well at 1–3 and nature at 3–5 | [[Game Design Changelog#AR-66 · Good levels · Farms do well at 1–3 and nature at 3–5\|AR-66]] | — |
+| Collapse line level | The collapse line at 30 % instead of 50 % | [[Game Design Changelog#AR-67 · Collapse line level · The collapse line at 30 % instead of 50 %\|AR-67]] | — |
 | Good level display | *(new, under test)* | — | [[Game Design Changelog#AR-70 · Good level display · A pale band behind the droplets at the land's good levels\|AR-70]] A pale band behind the droplets at the land's good levels |
 | Score explanation | Every player is told how each power scores | [[Game Design Changelog#AR-72 · Score explanation · Every player is told how each power scores\|AR-72]] | — |
 | Round summary | Advisers see what the uses of the power they serve earned | [[Game Design Changelog#AR-73 · Round summary · Advisers see what the uses of the power they serve earned\|AR-73]] | — |
@@ -242,9 +252,18 @@ gitGraph TB:
 | Proposal forecast | A proposal shows what it does and what it is worth to the proposer's layer | [[Game Design Changelog#AR-75 · Proposal forecast · A proposal shows what it does and what it is worth to the proposer's layer\|AR-75]] | — |
 | Layer holders | Players are told who holds the layer their power needs | [[Game Design Changelog#AR-76 · Layer holders · Players are told who holds the layer their power needs\|AR-76]] | — |
 | Well sharing | *(new, under test)* | — | [[Game Design Changelog#AR-80 · Well sharing · A company's two wells may not reach the same cell\|AR-80]] A company's two wells may not reach the same cell |
-| Inaction pressure | A province no use reaches dries out by 1 | [[Game Design Changelog#AR-86 · Inaction pressure · A province no use reaches dries out by 1\|AR-86]] | — |
+| Inaction pressure | A province counts as tended only when one use reaches 2 of its cells | [[Game Design Changelog#AR-99 · Inaction pressure · A province counts as tended only when one use reaches 2 of its cells\|AR-99]] | — |
 | Session layout | A practice before each setup, and six rounds per setup | [[Game Design Changelog#AR-87 · Session layout · A practice before each setup, and six rounds per setup\|AR-87]] | — |
 | Round time limit | 120 seconds instead of 240 | [[Game Design Changelog#AR-88 · Round time limit · 120 seconds instead of 240\|AR-88]] | — |
 | Weather forecast holder | Only the holder of ground types sees the weather forecast | [[Game Design Changelog#AR-83 · Weather forecast holder · Only the holder of ground types sees the weather forecast\|AR-83]] | — |
 | Proposal quota | One proposal per seat per round, replaceable, no pass | [[Game Design Changelog#AR-90 · Proposal quota · One proposal per seat per round, replaceable, no pass\|AR-90]] | — |
 | Proposal display | A feed beside the board, the one for you pinned and highlighted | [[Game Design Changelog#AR-92 · Proposal display · A feed beside the board, the one for you pinned and highlighted\|AR-92]] | — |
+| Well yield | A well site delivers 2 per level pumped instead of 3 | [[Game Design Changelog#AR-94 · Well yield · A well site delivers 2 per level pumped instead of 3\|AR-94]] | — |
+| Water board score | 2 for each cell at its ground's ideal, 1 for each moved closer | [[Game Design Changelog#AR-95 · Water board score · 2 for each cell at its ground's ideal, 1 for each moved closer\|AR-95]] | — |
+| Intensive farming | The −1 spares farms already at 1 | [[Game Design Changelog#AR-96 · Intensive farming · The −1 spares farms already at 1\|AR-96]] | — |
+| Repeat rule | *(new, under test)* | — | [[Game Design Changelog#AR-97 · Repeat rule · No power may use the same target two rounds running\|AR-97]] No power may use the same target two rounds running |
+| Dying warning | *(new, under test)* | — | [[Game Design Changelog#AR-100 · Dying warning · A live cell at 0 says it dies this round unless raised\|AR-100]] A live cell at 0 says it dies this round unless raised |
+| Reach notes | *(new, under test)* | — | [[Game Design Changelog#AR-101 · Reach notes · The lifted tiles say what the use does there\|AR-101]] The lifted tiles say what the use does there |
+| Rules briefing | *(new, under test)* | — | [[Game Design Changelog#AR-102 · Rules briefing · The briefing states tending, repeats, weather and proposals exactly\|AR-102]] The briefing states tending, repeats, weather and proposals exactly |
+| Habitat layout | Habitat values on nature cells no longer follow how much nature a block has | [[Game Design Changelog#AR-103 · Habitat layout · Habitat values on nature cells no longer follow how much nature a block has\|AR-103]] | — |
+| Crop yield layout | The farmiest blocks are no longer the best-yielding ones | [[Game Design Changelog#AR-104 · Crop yield layout · The farmiest blocks are no longer the best-yielding ones\|AR-104]] | — |

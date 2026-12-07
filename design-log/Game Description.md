@@ -1,7 +1,7 @@
 ---
 title: Game Description
-as-of: AR-93
-updated: 2026-12-06
+as-of: AR-104
+updated: 2026-12-07
 ---
 
 # Who Knows, Who Acts? as it stands
@@ -17,26 +17,27 @@ Four players manage water on a shared map. Each has one power and one piece of k
 - **Each cell** is a farm or nature, with water from 0 (dried out) to 5 (flooded) (AR-20, AR-56). Farms stay farms (AR-82).
 - **Good levels:** farms 1–3, nature 3–5. Only 3 suits both (AR-66).
 - **Dying:** a cell at 0 once the uses and the drying have acted dies for good, farm or nature (AR-57, AR-58).
-- **Drying:** a province no use reaches in a round loses 1 on all its cells (AR-86).
-- **Weather:** only at the start of setup rounds 3 and 5: a third of the cells get wetter and a third drier (AR-31, AR-85).
+- **Drying:** a province that no single use reaches on at least 2 of its cells loses 1 on all its cells: an edge block tends both its provinces, the centre block none (AR-86, AR-99).
+- **Weather:** at the start of setup rounds 3 to 6, forecast the round before: a third of the cells get wetter and a third drier (AR-31, AR-98).
 - **Start:** some provinces start wet and others dry (AR-28). No province starts with a rule (AR-82).
 
 ## The players
 
-Every use acts in its own round only; the levels it leaves are the only thing that carries over (AR-82).
+Every use acts in its own round only; the levels it leaves are the only thing that carries over (AR-82). No power may use the province, cell or block it used the round before (AR-97).
 
 | Role | Power, one use a round | Knowledge | Private score, from that use only (AR-84) |
 | --- | --- | --- | --- |
-| **Water board** | Drain −1 or Wet +1 a whole province, or Shelter one from the weather in a weather round | Ground types, each with an ideal level, and the weather forecast (AR-83) | Cells of its province at their ground's ideal |
-| **Water company** | Drills a well that pumps its cell and the cells beside it | Well sites | Water delivered |
+| **Water board** | Drain −1 or Wet +1 a whole province, or Shelter one from the weather in a weather round | Ground types, each with an ideal level, and the weather forecast (AR-83) | 2 for each cell of its province at its ground's ideal, 1 for each its use moved closer (AR-95) |
+| **Water company** | Drills a well that pumps its cell and the cells beside it | Well sites | Water delivered: 2 per level pumped on a well site, 1 elsewhere (AR-94) |
 | **Nature fund** | Protects a 2 × 2 block: +1, and no player may lower it this round | Habitat value | Habitat of the block's live nature at a good level |
-| **Farm advisory** | Farms a 2 × 2 block intensely: −1, and no player may raise it this round | Crop yield per block (AR-48) | Yield of the block's farms at a good level |
+| **Farm advisory** | Farms a 2 × 2 block intensely: −1, except farms already at 1 (AR-96), and no player may raise it this round | Crop yield per block (AR-48) | Yield of the block's farms at a good level |
 
+- **Layer values:** on boards A and B the habitat values and crop yields do not follow how much nature or farmland a block has, so the map alone is a poor guide to them (AR-103, AR-104).
 - **No use is simply good or bad.** Draining saves flooded farms but dries out nature (AR-18).
 - **Clashes:** the fund and the advisory on the same block cancel each other out; a protected cell gives a well no water (AR-82).
 - **Aligned:** each player holds the knowledge their own power needs.
 - **Separated:** each player holds the knowledge someone else's power needs, and has to tell them. The weather forecast goes with the ground types, so its holder has to warn the water board (AR-83). That conversation is what the study measures.
-- **Who knows:** every player is told who holds the knowledge their power needs (AR-76), and how each power scores, as a tiny example on the role card and for every seat (AR-72).
+- **Who knows:** every player is told who holds the knowledge their power needs (AR-76), and how each power scores, as tiny examples on the role card and for every seat (AR-72). The briefing states the tending, repeat, weather and proposal rules exactly (AR-102).
 
 ## A round
 
@@ -52,7 +53,7 @@ A session has **14 rounds**: a one-round practice in each condition before its s
 - **Private score:** points from your own use only, counted as if the others' uses had not acted, and hidden until the setup ends (AR-12, AR-84).
 - **After a round:** advisers also see what the uses of the power they serve did (AR-73).
 - **System health:** the lowest of three bars, groundwater, farms doing well and nature alive (AR-22).
-- **Collapse:** if health ends a setup below **30 %**, everyone loses (AR-13, AR-14, AR-67). Practices are not checked.
+- **Collapse:** if health ends a setup below **30 %**, everyone loses (AR-13, AR-14, AR-67). Practices are not checked. The boards start well above the line on purpose: untended land drying takes a passive group below it within a few rounds (AR-67, AR-86).
 
 ## The screen
 
@@ -61,6 +62,7 @@ A session has **14 rounds**: a one-round practice in each condition before its s
 - **Acting vs proposing:** what will act is solid (a lifted tile on a solid edge, a filled chip); a suggestion is hollow (a hollow edge, a speech bubble) (AR-91).
 - **Proposals:** a feed on the right of the board, the one for you pinned and highlighted, with Plan this (AR-92).
 - **Forecasts:** the health bars show what your own plan does to them (AR-74), and a use shows what it is worth to whoever holds the knowledge for its power, on their screen only (AR-75).
+- **Warnings:** a live cell at 0 says it dies this round unless raised (AR-100); the tiles a use lifts say what it does there: the water a well delivers and the cells it cannot pump, or a +1 wasted at 5 (AR-101).
 - **Tiles:** the cell now on top. The strip below shows the next round: your use, a **?** for the others, a **−1?** where the province dries unless someone acts there, and the weather for its holder (AR-68, AR-69, AR-86).
 
 ## Under test
@@ -69,9 +71,9 @@ These are in the game now, but their steps are still open:
 
 - **AR-36** (`plan-this`): one click plans a proposal made for you.
 - **AR-37** (`share-prompt`): separated players are told to share what they know. Decide before the next pilot.
-- **AR-58, AR-66, AR-67** (`crop-advice`): farms die too, the wider good levels, the 30 % line.
-- **AR-48, AR-49** (`crop-yield`): crop yield as the advisory's knowledge, and its score.
 - **AR-68 to AR-71** (`now-next`): the now-over-next tiles, the **?**, the good-level band and proposals as rings.
+- **AR-97** (`one-round`): the repeat rule; bots no longer repeat one use, but a greedy power alternates between two.
+- **AR-100 to AR-102** (`one-round`): the dying warning, the reach notes and the exact briefing, from the LLM players' questions; not piloted yet.
 
 ## Proposed, not built yet
 
@@ -81,9 +83,8 @@ These are in the game now, but their steps are still open:
 
 ## Still open
 
-- **Balance:** the boards were tuned for the old rules; with drying, three idle rounds end far below the line. Whether the four powers and the four kinds of knowledge are worth about the same (V1, V2) needs agent runs.
-- **Tending:** a block or well that reaches two or four provinces tends them all, so a centre block may make the drying too easy to beat (AR-86).
-- **Shelter:** it pays only for cells already at their ideal, so it may be chosen only for health (AR-84).
+- **Balance:** the v6 agent runs showed the company far ahead and the board last (V1, V2). On rule set v7 (AR-94 to AR-99) the four powers' greedy scores are within ±25 % of their mean (board 53, company 51, fund 42, advisory 36 per setup on the version 3 boards) and the gap between good and poor play holds (oracle 69 %, greedy 29 %, idle 0.5 % final health). The advisory is still the weakest power. With the boards' new habitat values and crop yields (AR-103, AR-104), every kind of knowledge is worth 1.28× to 1.75× a guess (ground types 1.28×, crop yield 1.38×, well sites 1.52×, habitat 1.59×), so in the separated condition each holder has something to tell. Board B's advisory still earns less than board A's.
+- **Shelter:** it pays only for cells already at their ideal (AR-84). Agent players did choose it in weather rounds, and also tried it in rounds without weather, where it is refused.
 - **Starting health:** starting just below the line is dropped for now (AR-29).
-- **Steps about crops:** AR-49 (open) and AR-52 (kept) describe crops, which AR-82 removed; they still need closing or superseding.
-- **Evidence:** the steps kept on 2026-12-06 rest on the designer's review; none has been piloted or checked with agent runs yet.
+- **Steps about crops:** AR-52 (kept) describes crops, which AR-82 removed; it still needs closing or superseding (AR-49 is superseded by AR-84).
+- **Evidence:** AR-48, AR-58, AR-66 and AR-67 are backed by agent runs (bots and LLM players, 2026-12-06), AR-94 to AR-96, AR-98, AR-99, AR-103 and AR-104 by bot runs only (2026-12-07); no LLM games have been played on v7 or the version 3 boards yet. In the v6 LLM games the condition went with the board and the order (aligned always first, on board A); later LLM batches rotate both, so that the condition effect can be told apart. Whether the forecast is now shared (AR-98) needs those LLM players. The other steps kept on 2026-12-06 rest on the designer's review and have not been piloted.
