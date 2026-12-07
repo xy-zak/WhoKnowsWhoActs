@@ -7,8 +7,7 @@
  *
  * The page is self-contained (data, the Allo font and the charts inline; no network), in the look of
  * the app (apps/client/src/ui/theme.css). Its template is scripts/playtest/dashboard.html. A folder
- * missing from VERSIONS is left out, so a new batch needs a line there. The page opens on the last
- * entry, so the version in force goes last, after any discarded tries.
+ * missing from VERSIONS is left out, so a new batch needs a line there.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -18,10 +17,16 @@ import { describeUse } from "./prompts";
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const DATA = path.join(ROOT, "data/playtest");
 
-/** Each batch: its folder, and the rule set and boards it was played on (design log AR-72..110). */
+/**
+ * Each batch: its folder, and the rule set and boards it was played on (design log AR-72..110).
+ * `family` is the rule set it belongs to (the page groups versions by it), `isTry` marks a draft or
+ * a discarded try (folded away under its rule set), `current` the version in force (exactly one;
+ * the page highlights it and opens on it).
+ */
 const VERSIONS = [
   {
     id: "v6-b2",
+    family: "v6",
     label: "v6 · boards v2",
     date: "2026-12-06",
     notes:
@@ -31,6 +36,8 @@ const VERSIONS = [
   },
   {
     id: "v7-b2",
+    family: "v7",
+    isTry: true,
     label: "v7 · boards v2",
     date: "2026-12-07",
     notes:
@@ -40,6 +47,8 @@ const VERSIONS = [
   },
   {
     id: "v7-b3a",
+    family: "v7",
+    isTry: true,
     label: "v7 · boards v3 draft 1",
     date: "2026-12-07",
     notes: "v7 rules; habitat values and crop yields set by hand, first draft.",
@@ -48,6 +57,8 @@ const VERSIONS = [
   },
   {
     id: "v7-b3b",
+    family: "v7",
+    isTry: true,
     label: "v7 · boards v3 draft 2",
     date: "2026-12-07",
     notes: "v7 rules; boards v3, second draft.",
@@ -56,6 +67,7 @@ const VERSIONS = [
   },
   {
     id: "v7-b3",
+    family: "v7",
     label: "v7 · boards v3",
     date: "2026-12-07",
     notes: "v7 rules; boards v3 as kept (scripts/boards.ts TUNED). The refactor check reproduces it exactly.",
@@ -64,6 +76,7 @@ const VERSIONS = [
   },
   {
     id: "v7-b3-long",
+    family: "v7",
     label: "v7 · boards v3 · long run",
     date: "2026-12-07",
     notes:
@@ -73,6 +86,8 @@ const VERSIONS = [
   },
   {
     id: "v8-try-1",
+    family: "v8",
+    isTry: true,
     label: "v8 try · board 1 per cell",
     date: "2026-12-07",
     notes:
@@ -82,6 +97,8 @@ const VERSIONS = [
   },
   {
     id: "v8-try-farm2",
+    family: "v8",
+    isTry: true,
     label: "v8 try · farm at 1 ×2",
     date: "2026-12-07",
     notes:
@@ -91,6 +108,8 @@ const VERSIONS = [
   },
   {
     id: "v8-try-ideal-farm2",
+    family: "v8",
+    isTry: true,
     label: "v8 try · board ideal only, farm ×2",
     date: "2026-12-07",
     notes: "Discarded (AR-107): water board 2 per cell at the ideal only (AR-106), farm at 1 ×2.",
@@ -99,6 +118,8 @@ const VERSIONS = [
   },
   {
     id: "v8-try-reached-farm2",
+    family: "v8",
+    isTry: true,
     label: "v8 try · board reached 2, farm ×2",
     date: "2026-12-07",
     notes:
@@ -108,6 +129,8 @@ const VERSIONS = [
   },
   {
     id: "v8-try-habitat-1",
+    family: "v8",
+    isTry: true,
     label: "v8 try · habitat spread",
     date: "2026-12-07",
     notes:
@@ -117,6 +140,8 @@ const VERSIONS = [
   },
   {
     id: "v8-try-habitat-2",
+    family: "v8",
+    isTry: true,
     label: "v8 try · habitat 2 clusters",
     date: "2026-12-07",
     notes:
@@ -126,6 +151,8 @@ const VERSIONS = [
   },
   {
     id: "v8-try-yield-swap",
+    family: "v8",
+    isTry: true,
     label: "v8 try · yields swapped",
     date: "2026-12-07",
     notes:
@@ -135,6 +162,8 @@ const VERSIONS = [
   },
   {
     id: "v8-try-yield-wide",
+    family: "v8",
+    isTry: true,
     label: "v8 try · yields 1 or 3",
     date: "2026-12-07",
     notes:
@@ -144,6 +173,8 @@ const VERSIONS = [
   },
   {
     id: "v8-b3",
+    family: "v8",
+    current: true,
     label: "v8 · boards v3",
     date: "2026-12-07",
     notes:
@@ -319,9 +350,20 @@ for (const [vi, v] of VERSIONS.entries())
     }
   }
 
+if (VERSIONS.filter((v) => "current" in v && v.current).length !== 1)
+  throw new Error("VERSIONS needs exactly one entry with current: true");
+
 const data = {
   built: new Date().toISOString().slice(0, 16).replace("T", " "),
-  versions: VERSIONS.map(({ id, label, date, notes }) => ({ id, label, date, notes })),
+  versions: VERSIONS.map((v) => ({
+    id: v.id,
+    label: v.label,
+    date: v.date,
+    notes: v.notes,
+    family: v.family,
+    isTry: "isTry" in v && v.isTry === true,
+    current: "current" in v && v.current === true,
+  })),
   uses: [...useIds.keys()],
   bots,
   llm,

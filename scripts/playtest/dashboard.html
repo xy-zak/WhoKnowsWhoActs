@@ -14,6 +14,7 @@
   font-style: normal;
 }
 :root {
+  --cur: #1e7a00;
   color-scheme: light;
   --font: "Allo", system-ui, -apple-system, "Segoe UI", sans-serif;
   --bg: #ffffff;
@@ -151,6 +152,25 @@ table.heat td.n, table.heat th.n { min-width: 5rem; padding-left: var(--s3); }
 .drawer p { margin: var(--s1) 0; font-size: var(--fs-small); }
 .bar-in { display: inline-block; height: 8px; border-radius: 0 4px 4px 0; vertical-align: middle; }
 @media (prefers-reduced-motion: reduce) { .drawer { transition: none; } }
+
+/* versions: grouped by rule set, tries folded away, the version in force marked */
+.tag.cur { color: var(--cur); border-color: var(--cur); margin-left: 4px; text-transform: lowercase; }
+.chip.current { color: var(--cur); font-weight: 600; }
+.chip.current.on { border-bottom-color: var(--cur); }
+.vbox { flex-basis: 100%; display: grid; gap: var(--s2); padding: var(--s2) 0 var(--s1); border-top: 1px solid var(--frame); }
+.vfam { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); }
+.vfam > .label { min-width: 6.5rem; }
+details.tries > summary { cursor: pointer; color: var(--muted); font-size: var(--fs-small); list-style: none; }
+details.tries > summary::-webkit-details-marker { display: none; }
+details.tries > summary::before { content: "▸ "; color: var(--faint); }
+details.tries[open] > summary::before { content: "▾ "; }
+.vfam details.tries[open] { flex-basis: 100%; padding-left: 6.5rem; }
+.vfam details.tries .chips { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); padding-top: var(--s1); }
+.famhead { margin: var(--s5) 0 var(--s2); font-size: var(--fs-title); font-weight: 400; }
+.famhead:first-child { margin-top: 0; }
+.panel.current { border-color: var(--cur); box-shadow: inset 4px 0 0 var(--cur); }
+#view-versions details.tries { margin-top: var(--s3); }
+#view-versions details.tries > .cards { margin-top: var(--s3); }
 @media (max-width: 40rem) { .top { flex-wrap: wrap; padding-bottom: var(--s2); } .filters { top: 0; position: static; } }
 </style>
 </head>
@@ -202,6 +222,17 @@ const INK = "#171717";
 const byKey = (list) => Object.fromEntries(list.map((x) => [x.key, x]));
 const POW = byKey(POWERS), POL = byKey(POLICIES), COND = byKey(CONDS), ARCH = byKey(ARCHS);
 const VERS = D.versions.map((v, i) => ({ key: i, label: v.label, color: INK, ...v }));
+/** The version in force (marked `current` in dashboard.ts), and the rule sets, newest first. */
+const CURRENT = (VERS.find((v) => v.current) ?? VERS[VERS.length - 1]).key;
+const FAMILIES = [...new Set(VERS.map((v) => v.family))].reverse();
+/** A version as an option of a dropdown: grouped by rule set, newest first; tries after the kept ones. */
+const verOptions = (keys) =>
+  FAMILIES.flatMap((f) => {
+    const mine = VERS.filter((v) => v.family === f && keys.includes(v.key));
+    return [...mine.filter((v) => !v.isTry), ...mine.filter((v) => v.isTry)].map((v) => ({
+      key: v.key, label: v.current ? `${v.label} (current)` : v.label, group: `Rule set ${f}${v.isTry ? " · tries" : ""}`,
+    }));
+  });
 const BOARDS = [{ key: "A", label: "Board A" }, { key: "B", label: "Board B" }, { key: "P", label: "Practice" }];
 const SETUPS = [{ key: 1, label: "Setup 1" }, { key: 2, label: "Setup 2" }, { key: 0, label: "Practice" }];
 
@@ -503,7 +534,13 @@ function panel(host, { id, src, title, note, wide, controls, draw }) {
       g.innerHTML = `<span class="label">${esc(c.label)}</span>`;
       if (c.kind === "select") {
         const s = document.createElement("select");
-        for (const o of c.options) { const op = document.createElement("option"); op.value = o.key; op.textContent = o.label; if (String(o.key) === String(st[c.name])) op.selected = true; s.appendChild(op); }
+        const groups = {};
+        for (const o of c.options) {
+          const op = document.createElement("option"); op.value = o.key; op.textContent = o.label; if (String(o.key) === String(st[c.name])) op.selected = true;
+          if (!o.group) { s.appendChild(op); continue; }
+          if (!groups[o.group]) { groups[o.group] = document.createElement("optgroup"); groups[o.group].label = o.group; s.appendChild(groups[o.group]); }
+          groups[o.group].appendChild(op);
+        }
         s.onchange = () => { st[c.name] = s.value; save(); refresh(); };
         g.appendChild(s);
       } else
@@ -534,20 +571,68 @@ function plainPanel(host, title, note, wide) {
 function rerender() { const y = scrollY; render(); scrollTo(0, y); }
 
 /* ── filters ── */
+function chip(it, key, colored) {
+  const b = document.createElement("button");
+  const on = S[key].includes(it.key);
+  b.className = `chip${on ? " on" : ""}${it.current ? " current" : ""}`;
+  b.innerHTML = `${colored ? swatch(it.color) : ""}${esc(it.label)}${it.current ? '<span class="tag cur">current</span>' : ""}${it.count !== undefined ? ` <span class="faint micro">${it.count}</span>` : ""}`;
+  b.title = "Click: on or off · double-click: only this";
+  b.onclick = () => { S[key] = on ? S[key].filter((k) => k !== it.key) : [...S[key], it.key]; S.table.page = 0; save(); rerender(); };
+  b.ondblclick = () => { S[key] = [it.key]; save(); rerender(); };
+  return b;
+}
 function chipGroup(host, label, items, key, colored) {
   const g = document.createElement("div"); g.className = "fgroup";
   g.innerHTML = `<span class="label">${esc(label)}</span>`;
-  for (const it of items) {
-    const b = document.createElement("button");
-    const on = S[key].includes(it.key);
-    b.className = `chip${on ? " on" : ""}`;
-    b.innerHTML = `${colored ? swatch(it.color) : ""}${esc(it.label)}${it.count !== undefined ? ` <span class="faint micro">${it.count}</span>` : ""}`;
-    b.title = "Click: on or off · double-click: only this";
-    b.onclick = () => { S[key] = on ? S[key].filter((k) => k !== it.key) : [...S[key], it.key]; S.table.page = 0; save(); rerender(); };
-    b.ondblclick = () => { S[key] = [it.key]; save(); rerender(); };
-    g.appendChild(b);
-  }
+  for (const it of items) g.appendChild(chip(it, key, colored));
   host.appendChild(g);
+}
+/**
+ * The versions, under one umbrella: a summary line (how many are on, the current one, quick picks)
+ * that opens a box with a line per rule set, its kept versions as chips and its tries in a dropdown.
+ */
+function versionFilter(host, items) {
+  const g = document.createElement("div"); g.className = "fgroup";
+  const on = items.filter((it) => S.v.includes(it.key));
+  const cur = items.find((it) => it.key === CURRENT);
+  g.innerHTML = `<span class="label">Versions</span>`;
+  const toggle = document.createElement("button"); toggle.className = "chip on";
+  toggle.innerHTML = `${on.length === 1 ? esc(on[0].label) : `${on.length} of ${items.length}`} ${S.vOpen ? "▴" : "▾"}`;
+  toggle.title = "Show or hide every version";
+  toggle.onclick = () => { S.vOpen = !S.vOpen; save(); renderFilters(); };
+  g.appendChild(toggle);
+  if (cur) {
+    const only = document.createElement("button"); only.className = "quiet"; only.textContent = "Current only";
+    only.onclick = () => { S.v = [CURRENT]; S.table.page = 0; save(); rerender(); };
+    g.appendChild(only);
+  }
+  const all = document.createElement("button"); all.className = "quiet"; all.textContent = "All";
+  all.onclick = () => { S.v = items.map((it) => it.key); S.table.page = 0; save(); rerender(); };
+  g.appendChild(all);
+  host.appendChild(g);
+  if (!S.vOpen) return;
+  const box = document.createElement("div"); box.className = "vbox";
+  if (!S.tOpen) S.tOpen = {};
+  for (const f of FAMILIES) {
+    const mine = items.filter((it) => VERS[it.key].family === f);
+    if (!mine.length) continue;
+    const row = document.createElement("div"); row.className = "vfam";
+    row.innerHTML = `<span class="label">Rule set ${esc(f)}</span>`;
+    for (const it of mine.filter((it) => !VERS[it.key].isTry)) row.appendChild(chip({ ...it, current: it.key === CURRENT }, "v"));
+    const tries = mine.filter((it) => VERS[it.key].isTry);
+    if (tries.length) {
+      const d = document.createElement("details"); d.className = "tries"; d.open = !!S.tOpen[f];
+      const nOn = tries.filter((it) => S.v.includes(it.key)).length;
+      d.innerHTML = `<summary>${tries.length} ${tries.length === 1 ? "try" : "tries"}${nOn ? ` · ${nOn} shown` : ""}</summary>`;
+      d.ontoggle = () => { S.tOpen[f] = d.open; save(); };
+      const chips = document.createElement("div"); chips.className = "chips";
+      for (const it of tries) chips.appendChild(chip(it, "v"));
+      d.appendChild(chips);
+      row.appendChild(d);
+    }
+    box.appendChild(row);
+  }
+  host.appendChild(box);
 }
 function renderFilters() {
   const f = document.getElementById("filters"); f.innerHTML = "";
@@ -555,7 +640,7 @@ function renderFilters() {
   const rows = src === "llm" ? D.llm : src === "bot" ? D.bots : [...D.bots, ...D.llm];
   const counts = (dim) => (k) => rows.filter((r) => DIMS[dim].get(r) === k).length;
   const vc = counts("v");
-  chipGroup(f, "Version", VERS.filter((v) => vc(v.key)).map((v) => ({ key: v.key, label: v.label, count: src === "llm" ? new Set(D.llm.filter((r) => r.v === v.key).map((r) => r.g)).size + " games" : vc(v.key) })), "v");
+  versionFilter(f, VERS.filter((v) => vc(v.key)).map((v) => ({ key: v.key, label: v.label, count: src === "llm" ? new Set(D.llm.filter((r) => r.v === v.key).map((r) => r.g)).size + " games" : vc(v.key) })));
   if (src === null) return;
   chipGroup(f, "Board", BOARDS.filter((b) => counts("b")(b.key)), "b");
   chipGroup(f, "Part", SETUPS.filter((s) => counts("st")(s.key)), "st");
@@ -606,8 +691,8 @@ const widestGap = (rows) => { const ms = POWERS.map((_, i) => mean(rows.map((r) 
 function renderPlay(src) {
   const view = document.getElementById(src === "bot" ? "view-bots" : "view-llm"); view.innerHTML = "";
   const sp = SPEC[src], rows = sp.rows(), MAIN = DIMS[sp.main], ALT = DIMS[sp.alt];
-  const mains = present(rows, sp.main), vers = present(rows, "v").map(({ key, label }) => ({ key, label }));
-  const latest = vers.length ? vers[vers.length - 1].key : undefined;
+  const mains = present(rows, sp.main), vers = verOptions(present(rows, "v").map((v) => v.key));
+  const latest = vers.some((v) => v.key === CURRENT) ? CURRENT : vers.length ? vers[0].key : undefined;
 
   /* the headline numbers: the same four for both, one line per policy (bots) or condition (LLM) */
   const tiles = div(view, "tiles");
@@ -635,7 +720,7 @@ function renderPlay(src) {
       return [
         { name: "view", label: "Show", options: [{ key: "rounds", label: "Over the rounds" }, { key: "final", label: "Every setup" }] },
         { name: "by", label: "Compare", options: [{ key: sp.main, label: MAIN.label }, { key: sp.alt, label: ALT.label }] },
-        { name: "pick", label: pickDim === "v" ? "Version" : MAIN.label, options: pickOpts, def: pickDim === "v" ? latest : sp.mainDefault },
+        { name: "pick", label: pickDim === "v" ? "Version" : MAIN.label, options: pickOpts, def: pickDim === "v" ? latest : sp.mainDefault, kind: pickDim === "v" ? "select" : undefined },
       ];
     },
     draw: (body, st, refresh) => {
@@ -655,7 +740,7 @@ function renderPlay(src) {
   panel(grid, {
     id: "knowing", src, wide: true, title: "What knowing your layer is worth",
     note: `Mean points per setup of each role: filled when ${esc(sp.knowA.label.toLowerCase())}, hollow when ${esc(sp.knowB.label.toLowerCase())}. The gap is what the knowledge is worth; ×n is the ratio.`,
-    controls: () => [{ name: "pick", label: "Version", options: [...vers, ...(vers.length > 1 ? [{ ...ALL, label: "All versions" }] : [])], def: latest }],
+    controls: () => [{ name: "pick", label: "Version", options: [...vers, ...(vers.length > 1 ? [{ ...ALL, label: "All versions" }] : [])], def: latest, kind: "select" }],
     draw: (body, st) => {
       const sub = pick(rows, "v", st.pick);
       const a = sub.filter(sp.knowA.pick), b = sub.filter(sp.knowB.pick);
@@ -800,11 +885,31 @@ function renderTable() {
 /* ═════════════════════════ VERSIONS ═════════════════════════ */
 function renderVersions() {
   const v = document.getElementById("view-versions"); v.innerHTML = "";
-  const grid = div(v, "cards wide");
-  for (const vi of S.v) {
-    const ver = VERS[vi];
+  // one section per rule set, newest first: its kept versions, then its tries folded in a dropdown
+  for (const f of FAMILIES) {
+    const mine = VERS.filter((x) => x.family === f && S.v.includes(x.key));
+    if (!mine.length) continue;
+    v.insertAdjacentHTML("beforeend", `<h2 class="famhead">Rule set ${esc(f)}${mine.some((x) => x.current) ? '<span class="tag cur">current</span>' : ""}</h2>`);
+    const grid = div(v, "cards wide");
+    for (const ver of mine.filter((x) => !x.isTry)) versionPanel(grid, ver);
+    const tries = mine.filter((x) => x.isTry);
+    if (!tries.length) continue;
+    if (!S.tOpen) S.tOpen = {};
+    const d = document.createElement("details"); d.className = "tries"; d.open = !!S.tOpen[`tab-${f}`];
+    d.innerHTML = `<summary>${tries.length} ${tries.length === 1 ? "try" : "tries"}: ${esc(tries.map((x) => x.label.replace(/^v\d+ try · /, "")).join(", "))}</summary>`;
+    d.ontoggle = () => { S.tOpen[`tab-${f}`] = d.open; save(); };
+    v.appendChild(d);
+    const tg = div(d, "cards wide");
+    for (const ver of tries) versionPanel(tg, ver);
+  }
+}
+/** One version's card: its notes, what was run, the balance targets and the layer values. */
+function versionPanel(grid, ver) {
+  {
+    const vi = ver.key;
     const nb = D.bots.filter((r) => r.v === vi), ng = new Set(D.llm.filter((r) => r.v === vi).map((r) => r.g)).size;
     const p = plainPanel(grid, `${ver.label} · ${ver.date}`, esc(ver.notes), true);
+    if (ver.current) { p.classList.add("current"); p.querySelector(".panel-head").insertAdjacentHTML("beforeend", '<span class="tag cur">current</span>'); }
     const pols = POLICIES.filter((x) => nb.some((r) => r.pol === x.key));
     p.insertAdjacentHTML("beforeend", `<p class="small muted">${nb.length ? `Bots: ${pols.map((x) => `${x.label} ${nb.filter((r) => r.pol === x.key).length / 2} runs`).join(", ")} (two setups each, boards A and B).` : "No bot runs."} ${ng ? `LLM: ${ng} games.` : ""}</p>`);
     const bt = D.balance[ver.id];
