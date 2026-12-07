@@ -4,6 +4,12 @@ History of [SESSION-RUNBOOK.md](../SESSION-RUNBOOK.md). Newest first. How entrie
 
 ## Unreleased
 
+### 2026-12-07 · `e9e8db2` · Onboarding: the consent form after the institution's template, answered Yes or No; the session plan on the waiting screens
+
+- **Type:** Feature
+- **Change:** What players see in onboarding: the consent sections are answered Yes or No (No to a required one offers *I do not want to take part* in place), and the waiting and lobby screens show the 50-minute session plan.
+- **Reason:** Participants should know how long the session takes before it starts, and the consent screen now follows the institution's template.
+
 ### 2026-12-07 · `8c47121` · Docs: rule set v7, boards v3, the repeat rule, the play screen's notes, the playtests
 
 - **Type:** Risk mitigation

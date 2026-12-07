@@ -4,6 +4,12 @@ History of [DATA-MANAGEMENT.md](../DATA-MANAGEMENT.md). Newest first. How entrie
 
 ## Unreleased
 
+### 2026-12-07 · `e9e8db2` · Onboarding: the consent form after the institution's template, answered Yes or No; the session plan on the waiting screens
+
+- **Type:** Risk mitigation
+- **Change:** § 7: each consent statement is answered Yes or No, and No to a required one offers declining at once; the sections of form v3 follow the institution's informed consent template (informed, voluntary, methods, data collection, audio, data access, publication), all required; the signature lines are replaced by the `ConsentRecorded` record, and the optional future-research item is dropped. Declining and the audio item are worded for Yes and No.
+- **Reason:** The consent screen has to match the informed consent form approved for the study; the game stores no names, so it cannot take a signature.
+
 ### 2026-12-07 · `8c47121` · Docs: rule set v7, boards v3, the repeat rule, the play screen's notes, the playtests
 
 - **Type:** Risk mitigation

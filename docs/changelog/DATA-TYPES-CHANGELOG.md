@@ -4,6 +4,12 @@ History of [DATA-TYPES.md](../DATA-TYPES.md). Newest first. How entries are writ
 
 ## Unreleased
 
+### 2026-12-07 · `c8bb045` · Rule set let-in v8: the water board scores 2 only at the ideal; a farm at 1 scores 1 more
+
+- **Type:** Feature
+- **Change:** Generated only: `RoundResolved.records.rule[].points` counts 2 per cell at the ideal and 0 per cell moved closer from rule set 8 (`toward` still lists those cells); `records.intensive[]` gains `low`, the farms at the lowest good level that score 1 more.
+- **Reason:** Rule set let-in v8 (game design steps AR-106, AR-108).
+
 ### 2026-12-07 · `8c47121` · Docs: rule set v7, boards v3, the repeat rule, the play screen's notes, the playtests
 
 - **Type:** Feature

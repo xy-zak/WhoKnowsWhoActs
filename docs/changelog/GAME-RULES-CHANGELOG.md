@@ -4,6 +4,12 @@ History of [GAME-RULES.md](../GAME-RULES.md). Newest first. How entries are writ
 
 ## Unreleased
 
+### 2026-12-07 · `c8bb045` · Rule set let-in v8: the water board scores 2 only at the ideal; a farm at 1 scores 1 more
+
+- **Type:** Feature
+- **Change:** § 1 (the powers table), § 4 (points) and the generated parameters: the water board scores 2 per live cell of its province at its ground's ideal and nothing for a cell moved closer (rule set 8; v7 also paid 1 for closer); a farm advisory farm doing well at level 1 scores its block's yield + 1; the Shelter and Drain examples follow, and the points section gives the bot results.
+- **Reason:** Bot runs of 2026-12-07 on v7: the water board led and the advisory trailed; v8 puts every power within −10 % to +8 % of the mean (game design steps AR-105–108).
+
 ### 2026-12-07 · `8c47121` · Docs: rule set v7, boards v3, the repeat rule, the play screen's notes, the playtests
 
 - **Type:** Feature
