@@ -186,7 +186,7 @@ gitGraph TB:
   merge who-knows id: "merge-who-knows"
   checkout one-round
   commit id: "AR-94 Well yield" type: HIGHLIGHT
-  commit id: "AR-95 Water board score" type: HIGHLIGHT
+  commit id: "AR-95 Water board score" type: NORMAL
   commit id: "AR-96 Intensive farming" type: HIGHLIGHT
   commit id: "AR-97 Repeat rule" type: NORMAL tag: "open"
   commit id: "AR-98 Weather" type: HIGHLIGHT
@@ -196,6 +196,12 @@ gitGraph TB:
   commit id: "AR-102 Rules briefing" type: NORMAL tag: "open"
   commit id: "AR-103 Habitat layout" type: HIGHLIGHT
   commit id: "AR-104 Crop yield layout" type: HIGHLIGHT
+  commit id: "AR-105 Water board score" type: REVERSE
+  commit id: "AR-106 Water board score" type: HIGHLIGHT
+  commit id: "AR-107 Farm advisory score" type: REVERSE
+  commit id: "AR-108 Farm advisory score" type: HIGHLIGHT
+  commit id: "AR-109 Habitat layout" type: REVERSE
+  commit id: "AR-110 Crop yield layout" type: REVERSE
 ```
 
 ## Current design
@@ -259,7 +265,7 @@ gitGraph TB:
 | Proposal quota | One proposal per seat per round, replaceable, no pass | [[Game Design Changelog#AR-90 · Proposal quota · One proposal per seat per round, replaceable, no pass\|AR-90]] | — |
 | Proposal display | A feed beside the board, the one for you pinned and highlighted | [[Game Design Changelog#AR-92 · Proposal display · A feed beside the board, the one for you pinned and highlighted\|AR-92]] | — |
 | Well yield | A well site delivers 2 per level pumped instead of 3 | [[Game Design Changelog#AR-94 · Well yield · A well site delivers 2 per level pumped instead of 3\|AR-94]] | — |
-| Water board score | 2 for each cell at its ground's ideal, 1 for each moved closer | [[Game Design Changelog#AR-95 · Water board score · 2 for each cell at its ground's ideal, 1 for each moved closer\|AR-95]] | — |
+| Water board score | 2 for each cell at its ground's ideal, nothing for moved closer | [[Game Design Changelog#AR-106 · Water board score · 2 for each cell at its ground's ideal, nothing for moved closer\|AR-106]] | — |
 | Intensive farming | The −1 spares farms already at 1 | [[Game Design Changelog#AR-96 · Intensive farming · The −1 spares farms already at 1\|AR-96]] | — |
 | Repeat rule | *(new, under test)* | — | [[Game Design Changelog#AR-97 · Repeat rule · No power may use the same target two rounds running\|AR-97]] No power may use the same target two rounds running |
 | Dying warning | *(new, under test)* | — | [[Game Design Changelog#AR-100 · Dying warning · A live cell at 0 says it dies this round unless raised\|AR-100]] A live cell at 0 says it dies this round unless raised |
@@ -267,3 +273,4 @@ gitGraph TB:
 | Rules briefing | *(new, under test)* | — | [[Game Design Changelog#AR-102 · Rules briefing · The briefing states tending, repeats, weather and proposals exactly\|AR-102]] The briefing states tending, repeats, weather and proposals exactly |
 | Habitat layout | Habitat values on nature cells no longer follow how much nature a block has | [[Game Design Changelog#AR-103 · Habitat layout · Habitat values on nature cells no longer follow how much nature a block has\|AR-103]] | — |
 | Crop yield layout | The farmiest blocks are no longer the best-yielding ones | [[Game Design Changelog#AR-104 · Crop yield layout · The farmiest blocks are no longer the best-yielding ones\|AR-104]] | — |
+| Farm advisory score | A farm at 1 scores 1 more | [[Game Design Changelog#AR-108 · Farm advisory score · A farm at 1 scores 1 more\|AR-108]] | — |

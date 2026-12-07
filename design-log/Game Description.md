@@ -1,6 +1,6 @@
 ---
 title: Game Description
-as-of: AR-104
+as-of: AR-110
 updated: 2026-12-07
 ---
 
@@ -27,10 +27,10 @@ Every use acts in its own round only; the levels it leaves are the only thing th
 
 | Role | Power, one use a round | Knowledge | Private score, from that use only (AR-84) |
 | --- | --- | --- | --- |
-| **Water board** | Drain −1 or Wet +1 a whole province, or Shelter one from the weather in a weather round | Ground types, each with an ideal level, and the weather forecast (AR-83) | 2 for each cell of its province at its ground's ideal, 1 for each its use moved closer (AR-95) |
+| **Water board** | Drain −1 or Wet +1 a whole province, or Shelter one from the weather in a weather round | Ground types, each with an ideal level, and the weather forecast (AR-83) | 2 for each cell of its province at its ground's ideal; a cell moved closer but not there earns nothing (AR-106) |
 | **Water company** | Drills a well that pumps its cell and the cells beside it | Well sites | Water delivered: 2 per level pumped on a well site, 1 elsewhere (AR-94) |
 | **Nature fund** | Protects a 2 × 2 block: +1, and no player may lower it this round | Habitat value | Habitat of the block's live nature at a good level |
-| **Farm advisory** | Farms a 2 × 2 block intensely: −1, except farms already at 1 (AR-96), and no player may raise it this round | Crop yield per block (AR-48) | Yield of the block's farms at a good level |
+| **Farm advisory** | Farms a 2 × 2 block intensely: −1, except farms already at 1 (AR-96), and no player may raise it this round | Crop yield per block (AR-48) | Yield of the block's farms at a good level, and 1 more for each farm at 1, where one level less kills it (AR-108) |
 
 - **Layer values:** on boards A and B the habitat values and crop yields do not follow how much nature or farmland a block has, so the map alone is a poor guide to them (AR-103, AR-104).
 - **No use is simply good or bad.** Draining saves flooded farms but dries out nature (AR-18).
@@ -83,8 +83,8 @@ These are in the game now, but their steps are still open:
 
 ## Still open
 
-- **Balance:** the v6 agent runs showed the company far ahead and the board last (V1, V2). On rule set v7 (AR-94 to AR-99) the four powers' greedy scores are within ±25 % of their mean (board 53, company 51, fund 42, advisory 36 per setup on the version 3 boards) and the gap between good and poor play holds (oracle 69 %, greedy 29 %, idle 0.5 % final health). The advisory is still the weakest power. With the boards' new habitat values and crop yields (AR-103, AR-104), every kind of knowledge is worth 1.28× to 1.75× a guess (ground types 1.28×, crop yield 1.38×, well sites 1.52×, habitat 1.59×), so in the separated condition each holder has something to tell. Board B's advisory still earns less than board A's.
+- **Balance:** the v6 agent runs showed the company far ahead and the board last (V1, V2). On rule set v7 (AR-94 to AR-99) the board led and the advisory trailed (board 53, company 51, fund 42, advisory 36 points per setup). Rule set v8 pays the board only for the ideal (AR-106) and the advisory 1 more for a farm at 1 (AR-108): every power is now within −10 % to +8 % of the mean (board 47, company 51, fund 42, advisory 48), and the gap between good and poor play holds (oracle 69 % final health, greedy 52 % of setups collapsing). Every kind of knowledge is worth 1.36× to 1.54× a guess (crop yield 1.36×, ground types 1.48×, well sites 1.52×, habitat 1.54×), so in the separated condition each holder has something to tell. Crop yield is the least valuable layer; neither moving nor widening the yields helped (AR-110), and spreading the habitat values cost more than it gained (AR-109). Board B pays less than board A (mean 44 against 50 points per setup), which the rotation of boards across groups balances out.
 - **Shelter:** it pays only for cells already at their ideal (AR-84). Agent players did choose it in weather rounds, and also tried it in rounds without weather, where it is refused.
 - **Starting health:** starting just below the line is dropped for now (AR-29).
 - **Steps about crops:** AR-52 (kept) describes crops, which AR-82 removed; it still needs closing or superseding (AR-49 is superseded by AR-84).
-- **Evidence:** AR-48, AR-58, AR-66 and AR-67 are backed by agent runs (bots and LLM players, 2026-12-06), AR-94 to AR-96, AR-98, AR-99, AR-103 and AR-104 by bot runs only (2026-12-07); no LLM games have been played on v7 or the version 3 boards yet. In the v6 LLM games the condition went with the board and the order (aligned always first, on board A); later LLM batches rotate both, so that the condition effect can be told apart. Whether the forecast is now shared (AR-98) needs those LLM players. The other steps kept on 2026-12-06 rest on the designer's review and have not been piloted.
+- **Evidence:** AR-48, AR-58, AR-66 and AR-67 are backed by agent runs (bots and LLM players, 2026-12-06), AR-94 to AR-96, AR-98, AR-99, AR-103, AR-104, AR-106 and AR-108 by bot runs only (2026-12-07; v8 on 100 runs per bot type, not yet the 1000-run batch); no LLM games have been played on v7 or the version 3 boards yet. In the v6 LLM games the condition went with the board and the order (aligned always first, on board A); later LLM batches rotate both, so that the condition effect can be told apart. Whether the forecast is now shared (AR-98) needs those LLM players. The other steps kept on 2026-12-06 rest on the designer's review and have not been piloted.

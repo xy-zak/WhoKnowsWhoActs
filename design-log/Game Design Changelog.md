@@ -902,7 +902,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept; the company sits within ±25 % of the mean power (target a, PASS) and its knowledge still pays most; the LLM batch should check that it no longer tops every Setup 1.
 
 ### AR-95 · Water board score · 2 for each cell at its ground's ideal, 1 for each moved closer
-> branch: one-round · scale: minor · parents: AR-94 · date: 2026-12-07 · evidence: agent run · status: kept
+> branch: one-round · scale: minor · parents: AR-94 · date: 2026-12-07 · evidence: agent run · status: superseded by AR-106
 
 - **Plan:** The water board earned 1–6 a round and came last in every agent game (V1); pay it also for moving cells the right way, which it can only judge from the ground types, so its knowledge is worth more.
 - **Act:** Built (v7): for each live cell of the province its use acted on, 2 points when it ends at its ground's ideal, 1 point when the use left it closer to the ideal than at the start of the round, else 0 (was 1 per cell at the ideal); still counted with only its own uses acting (AR-77).
@@ -980,3 +980,52 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Act:** Boards A and B (version 3), yield still per block, 1–3: the farmiest block gets yield 1 (A5:B6 on A, E1:F2 on B, 4 farms each), two blocks with two farms get yield 3, and the best blocks stay worth 9 (A: E1:F2 and C1:D2; B: C1:D2).
 - **Observe:** Bot runs of 2026-12-07: crop yield is now worth 1.40× a guess on board A and 1.36× on board B (1.28× before); the advisory's greedy points per setup are 36 (−21 % of the mean, inside the ±25 % band) after a first try at 33 (−26 %) was raised by giving board A a second block worth 9; board B's advisory earns less than board A's (32 against 41).
 - **Reflect:** Kept; next, even out the advisory between boards A and B if the LLM games show the gap, and keep the advisory as the first candidate if balance needs another step.
+
+### AR-105 · Water board score · 1 for each cell at its ground's ideal or moved closer
+> branch: one-round · scale: minor · parents: AR-104 · date: 2026-12-07 · evidence: agent run · status: discarded
+
+- **Plan:** On v7 the water board led the greedy table (53 points per setup against a mean of 46, +16 %) and, with the oracle, earned 36 against 20–27 for the others; drop the bonus for landing exactly on the ideal, so every cell its use helps is worth the same.
+- **Act:** Built as rule set let-in v8 (first try): 1 point for each live cell of the acted-on province at its ground's ideal or moved closer to it, else 0.
+- **Observe:** Bot runs of 2026-12-07 (100 runs each of greedy, oracle, idle and blind, both boards, varied weather): the board fell to 31 points per setup (−22 % of the mean) and became the weakest power, the company rose to +27 % only because the mean fell (target a, FAIL), and knowing the ground types was worth just 1.16× a guess (4 points, against 10–18 for the other layers).
+- **Reflect:** Discarded; it overshot and made the board's knowledge nearly worthless; try paying only for the ideal (AR-106).
+
+### AR-106 · Water board score · 2 for each cell at its ground's ideal, nothing for moved closer
+> branch: one-round · scale: minor · parents: AR-105 · date: 2026-12-07 · evidence: agent run · status: kept
+
+- **Plan:** Find a middle between v7 (2 and 1, too strong) and AR-105 (1 and 1, too weak) without adding a rule for the player; paying only for the ideal is one condition instead of two.
+- **Act:** Built (rule set let-in v8): 2 points for each live cell of the acted-on province that ends at its ground's ideal, 0 otherwise (`score: { atIdeal: 2, toward: 0 }`); the role card drops its "moved closer" example, and the briefing, the agents' rules and GAME-RULES say 2 at the ideal.
+- **Observe:** Bot runs of 2026-12-07 (100 runs each of greedy, oracle, idle and blind, both boards, varied weather), with AR-108: the board earns 46.7 points per setup (−1 % of the mean; 53 on v7, 31 on AR-105), its oracle points stay highest (32–33 against 20–30), and knowing the ground types is worth 1.48× a guess (15 points; 1.29× on v7, 1.16× on AR-105); oracle health 69 %, greedy collapse 52 %; a third rule tried alongside (2 for a cell the use brought to the ideal, 1 for one moved closer or kept there) scored 52, as much as v7, with three cases to explain.
+- **Reflect:** Kept; the board sits at the mean and its knowledge pays as much as the others'; confirm with a 1000-run batch and the LLM players.
+
+### AR-107 · Farm advisory score · A farm at 1 counts double
+> branch: one-round · scale: minor · parents: AR-106 · date: 2026-12-07 · evidence: agent run · status: discarded
+
+- **Plan:** The advisory was the weakest power on v7 (37 points per setup, −20 % of the mean); reward the risky play of keeping farms at 1, the lowest good level, where one level less kills them (high risk, high reward).
+- **Act:** Built (first try): a farm doing well at level 1 scores twice its block's yield.
+- **Observe:** Bot runs of 2026-12-07 (100 runs each of greedy, oracle, idle and blind, both boards, varied weather): the advisory jumped to 64–67 points per setup (+29 % to +35 % of the mean, target a, FAIL) and became the strongest power.
+- **Reflect:** Discarded; far too strong; try a flat bonus instead (AR-108).
+
+### AR-108 · Farm advisory score · A farm at 1 scores 1 more
+> branch: one-round · scale: minor · parents: AR-107 · date: 2026-12-07 · evidence: agent run · status: kept
+
+- **Plan:** Keep the high-risk reward of AR-107 at a size that lifts the advisory to the other powers without passing them.
+- **Act:** Built (rule set let-in v8): a farm doing well at level 1 scores its block's yield + 1 (`lowFarmBonus`; the record lists those farms as `low`); the role card gets a second example (a farm at 1, +3 on a yield-2 block), and the briefing, the agents' rules and GAME-RULES say so.
+- **Observe:** Bot runs of 2026-12-07 (100 runs each of greedy, oracle, idle and blind, both boards, varied weather), with AR-106: the advisory earns 48.4 points per setup (+3 % of the mean; 37 on v7); every power is within −10 % to +8 % of the mean (board 46.7, company 51.0, fund 42.3, advisory 48.4); knowing the crop yields is worth 1.36× a guess, the lowest of the four layers; oracle health 69 %.
+- **Reflect:** Kept; balance target a now holds with room to spare; check in the LLM games whether players take the risk, and whether more farms die at 1.
+
+### AR-109 · Habitat layout · Spread the nature fund's best block over two or three blocks
+> branch: one-round · scale: minor · parents: AR-108 · date: 2026-12-07 · evidence: agent run · status: discarded
+
+- **Plan:** The fund's most-chosen block took nearly every round the repeat rule allowed (protect E5:F6 49.8 % of greedy rounds on board A, C3:D4 48.8 % on board B, AR-97); spread the high habitat values, total still 33 per board, so no single block is the obvious answer.
+- **Act:** Two tries on boards A and B: first moving value out of the best block (A: F6 3 → 0, F4 0 → 3; B: C4 2 → 0, A4 0 → 2), then adding a second cluster as rich as the best one (A: C5:D6 to 9; B: E3:F4 to 8), taking the value from elsewhere.
+- **Observe:** Bot runs of 2026-12-07 (100 runs each of greedy, oracle, idle and blind, both boards, varied weather): the first try cut the top block's share to 32–34 % but the fund fell to 35 points per setup (−23 %, −25 % on board A, target a FAIL there) and habitat knowledge to 1.34× a guess (1.54× before); the second kept points level (fund 49, every power within ±5 %) but the fund then took the new cluster in 50 % of rounds, and habitat knowledge fell to 1.42×.
+- **Reflect:** Discarded; neither try beat the version 3 boards; since the repeat rule caps any use near 50 %, the concentrated layout is what makes the habitat worth telling, so keep it (AR-103).
+
+### AR-110 · Crop yield layout · Low yields on the farmiest blocks, then a wider spread
+> branch: one-round · scale: minor · parents: AR-109 · date: 2026-12-07 · evidence: agent run · status: discarded
+
+- **Plan:** Crop yield is the least valuable layer (1.36× a guess, AR-108); make the map a worse guide to it so the advisory has more reason to ask for it.
+- **Act:** Two tries on boards A and B: first swapping the yield of a farm-dense block with that of a block with few farms (A: C1:D2 3 ↔ E3:F4 1; B: C1:D2 3 ↔ E3:F4 1), then turning every yield of 2 into 1 or 3 (A: 333 / 131 / 131; B: 131 / 311 / 331).
+- **Observe:** Bot runs of 2026-12-07 (100 runs each of greedy, oracle, idle and blind, both boards, varied weather): the swap lowered the layer's value to 1.31×, the advisory to 42 points per setup and raised greedy collapse to 63 %; the wider spread left the value at 1.37× (1.36× before, within noise) and raised greedy collapse to 56 % (52 %).
+- **Reflect:** Discarded; neither try improved the layer's value; keep the version 3 yields (AR-104) and look for the advisory's knowledge value elsewhere, e.g. in what the LLM players ask for.
+
