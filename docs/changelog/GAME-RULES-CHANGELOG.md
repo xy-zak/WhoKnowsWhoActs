@@ -4,6 +4,18 @@ History of [GAME-RULES.md](../GAME-RULES.md). Newest first. How entries are writ
 
 ## Unreleased
 
+### 2026-12-07 · `8c47121` · Docs: rule set v7, boards v3, the repeat rule, the play screen's notes, the playtests
+
+- **Type:** Feature
+- **Change:** § 1, § 4 and § 6: a well site delivers ×2 per level pumped (was ×3); the water board scores 2 per live cell of its province at its ground's ideal and 1 per cell its use moved closer; intensive farming spares farms already at 1; a province is tended only when one use reaches at least 2 of its cells (with a *Tending* example); a new **No repeats** rule (no power on the target it used in the previous round of the stage), also among the refused intents in § 5. § 5, § 6 and § 8: weather forecast in setup rounds 2–5, hitting rounds 3–6, Shelter only then. § 8 adds the reach notes and the dying warning; § 10 describes boards A and B version 3 (habitat 0–3 on nature cells, moved crop yields, totals, kept in `scripts/boards.ts`); § 12 lists the new functions.
+- **Reason:** Agent runs of 2026-12-06 and 2026-12-07 (bots and LLM players): the company dominated, the board came last, the advisory passed, fixed best answers repeated, the forecast barely mattered and the centre block tended every province (game design steps AR-94–99); the habitat and yield layers were worth little over a guess from the map (AR-103, AR-104).
+
+### 2026-12-06 · `09ffd34` · Docs: one-round powers, propose before act, the proposal feed, the fixed play screen
+
+- **Type:** Feature
+- **Change:** Rewritten for rule set 6: §§ 1–2 (a practice before each setup, 14 rounds), §§ 3–4 (every use acts only in its round; the water board's Drain, Wet and Shelter, protection and intensive farming that cancel out on one block, untended provinces drying out), § 5 (weather only in setup rounds 2 and 4, seen only by the holder of the ground types; a new diagram with Part A, propose, and Part B, act), §§ 6–7 (the resolution steps, each power scoring only on its own use) and § 8 (what players see). §§ 10–13 follow.
+- **Reason:** The game design steps AR-77 and AR-82–90 replace standing rules with one-round uses and give separated rounds a proposal part, so that every round needs the knowledge again; AR-72–76 add what players are told.
+
 ### 2026-12-02 · `64b7615` · Collapse line at 30 %
 
 - **Type:** Feature

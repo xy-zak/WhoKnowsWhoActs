@@ -4,6 +4,18 @@ History of [UI-RULES.md](../UI-RULES.md). Newest first. How entries are written:
 
 ## Unreleased
 
+### 2026-12-07 · `8c47121` · Docs: rule set v7, boards v3, the repeat rule, the play screen's notes, the playtests
+
+- **Type:** Feature
+- **Change:** § 20.1: the round dots carry the weather icon on setup rounds 2 to 5 (diagram label updated), and how a power scores gets a second example for the water board (+2 at the ideal, +1 moved closer) and the well (+2 on a site, +1 elsewhere). § 20.2: a live cell at 0 shows `✕ dies unless raised`; new **reach notes** grey a reached cell the use leaves as it was and tag the reason (dashed when only a proposal would cause it); the drying follows the 2-cell tending rule (also § 3.5); §§ 20.3–20.4 add the repeat-rule refusal (hint and toast), the well's hint with its cells and water, the disabled Shelter's weather rounds and "a proposal is always a use" (generated: the `weather` and `drying` icons' meanings).
+- **Reason:** LLM players misread when a cell dies, tried to pump dead or protected cells, wasted +1 at 5, tried Shelter without weather and to propose a pass (game design steps AR-100–102), and the rules changed (AR-94, AR-95, AR-97–99).
+
+### 2026-12-06 · `09ffd34` · Docs: one-round powers, propose before act, the proposal feed, the fixed play screen
+
+- **Type:** Feature
+- **Change:** § 3.5: a proposal is a hollow speech bubble, never dashed. Icons: `propose`, `weather`, `shelter`, `drying` and the role icons. § 14 adds the motion for the move to Part B and an arriving proposal, § 16 the keys, and § 20 describes the table with a fixed-width feed column and fixed-size pool and hand, the two parts of a round, solid for what will act and hollow for suggestions, how each power scores, who holds your layer, the health forecast and a use's value.
+- **Reason:** Game design steps AR-89–93 (propose first, the feed, fixed sizes so the board never rescales) and AR-72–76 (what players are told).
+
 ### 2026-12-02 · `64b7615` · Proposals as rings until a tile lifts
 
 - **Type:** Feature

@@ -4,6 +4,18 @@ History of [DATA-MANAGEMENT.md](../DATA-MANAGEMENT.md). Newest first. How entrie
 
 ## Unreleased
 
+### 2026-12-07 · `8c47121` · Docs: rule set v7, boards v3, the repeat rule, the play screen's notes, the playtests
+
+- **Type:** Risk mitigation
+- **Change:** § 3, the data inventory, gets a row for playtest results: bot and LLM games, the LLM players' answers and the judge's reviews, stored as files in `data/playtest/` (git-ignored), with no person, code or audio involved; the LLM players (through `claude -p`) are sent only the rules and the game's state.
+- **Reason:** The new playtest tooling (`scripts/playtest/`, used for design steps AR-94–104) writes data outside the databases and calls an outside model; the inventory has to list every place data goes.
+
+### 2026-12-06 · `09ffd34` · Docs: one-round powers, propose before act, the proposal feed, the fixed play screen
+
+- **Type:** Feature
+- **Change:** § 13 (generated): the new event `RoundPartChanged`, when a round moves from proposing to acting, is listed as non-personal.
+- **Reason:** Separated rounds now open with a proposal part (game design step AR-89).
+
 ### 2026-12-01 · `31c3a43` · No display settings
 
 - **Type:** Risk mitigation

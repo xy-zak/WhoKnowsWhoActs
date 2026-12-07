@@ -4,6 +4,18 @@ History of [ARCHITECTURE.md](../ARCHITECTURE.md). Newest first. How entries are 
 
 ## Unreleased
 
+### 2026-12-07 · `8c47121` · Docs: rule set v7, boards v3, the repeat rule, the play screen's notes, the playtests
+
+- **Type:** Feature
+- **Change:** § 2 says which target each power may not use (the repeat rule) and drops glossary entries left from before rule set 6 (standing rules, parcels, crops, two uses per round). § 4 lists `closedTargets`, `roundInfoFor`, `tendedProvinces`, `WEATHER_ROUNDS_TEXT`, `let-in` v7 and `scripts/playtest/`; § 6 and § 8 give the weather rounds as setup rounds 2–5 (hitting 3–6), § 9 adds the repeat rule to the `useAllowed` check, and § 12 says `scripts/boards.ts` keeps version 3's hand-set layers in a `TUNED` table; § 13 adds a *Playtests* row (bot policies, LLM games through `claude -p`, the matching Vitest suite) and updates the game-test row.
+- **Reason:** Rule set let-in v7 and scenario let-in v3, tuned with the new playtest bots (game design steps AR-94–99, AR-103, AR-104); the glossary and test descriptions had also drifted from the code.
+
+### 2026-12-06 · `09ffd34` · Docs: one-round powers, propose before act, the proposal feed, the fixed play screen
+
+- **Type:** Feature
+- **Change:** § 1, § 2 (new entries **Proposal** and **Round part**), § 5 (the three intents: propose, plan, lock), § 6 (the round's Part A and Part B in the state diagram, a practice before each setup and 14 rounds in the stage diagram, the weather schedule), § 8 (the forecast only for the holder of the ground types, the round part, proposals, who holds the player's layer) and § 9 (1 use and 120 s per round by default, a new diagram of the two parts, the `rightPartOfRound` check). §§ 12–14: round rules, bots and agent policies play both parts.
+- **Reason:** Rule set let-in v6: every power acts only in the round it is used, and separated rounds open with a proposal part in which every seat proposes once (game design steps AR-82–90; AR-76 for the layer holder).
+
 ### 2026-12-02 · `64b7615` · Collapse line at 30 %
 
 - **Type:** Feature

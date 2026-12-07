@@ -4,6 +4,18 @@ History of [DATA-TYPES.md](../DATA-TYPES.md). Newest first. How entries are writ
 
 ## Unreleased
 
+### 2026-12-07 · `8c47121` · Docs: rule set v7, boards v3, the repeat rule, the play screen's notes, the playtests
+
+- **Type:** Feature
+- **Change:** Generated only: `RoundStarted.weather` is empty except in setup rounds 2 to 5 (hitting 3 to 6); `RoundResolved.records.rule[]` gains `toward` (the cells the water board's use moved closer to their ideal) and `points` counts 2 per cell at the ideal and 1 per cell moved closer; `records.intensive[].lowered` leaves out farms already at 1; `untended` lists the provinces no use *tended* (reached on 2 cells).
+- **Reason:** Rule set let-in v7 (game design steps AR-95, AR-96, AR-98, AR-99).
+
+### 2026-12-06 · `09ffd34` · Docs: one-round powers, propose before act, the proposal feed, the fixed play screen
+
+- **Type:** Feature
+- **Change:** Generated tables: the session config (1 use per round, 120 s, 6 rounds per setup, `showLayerHolder`), the skin's new names (Shelter, protect, farm intensely, untended), `RoundStarted.part`, the new `RoundPartChanged` event, the one-round records in `RoundResolved` and the round-part columns of the exports. The hand-written example *One action, all its traces* now shows a proposal made in Part A.
+- **Reason:** Rule set let-in v6 and the proposal part of separated rounds (game design steps AR-79, AR-82–90).
+
 ### 2026-12-02 · `64b7615` · Rule set v4: farms 1–3, the line at 30 %
 
 - **Type:** Feature

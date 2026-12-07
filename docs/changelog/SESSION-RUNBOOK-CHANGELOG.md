@@ -4,6 +4,18 @@ History of [SESSION-RUNBOOK.md](../SESSION-RUNBOOK.md). Newest first. How entrie
 
 ## Unreleased
 
+### 2026-12-07 · `8c47121` · Docs: rule set v7, boards v3, the repeat rule, the play screen's notes, the playtests
+
+- **Type:** Risk mitigation
+- **Change:** The game paragraph names tending (one use on 2 cells of a province), the repeat rule and the weather rounds; preparation and troubleshooting say version 3 set two layers of boards A and B by hand (kept in `scripts/boards.ts`) and how to restore the files. The play-screen description drops marks removed with rule set 6 (bought land, crops, a proposal to confirm, two uses) and adds "dies unless raised", the reach notes and the well's hint; a new troubleshooting row explains the repeat-rule refusal.
+- **Reason:** Rule set let-in v7 and scenario let-in v3 (game design steps AR-97–102); without the warning a facilitator could replace the tuned boards before a session.
+
+### 2026-12-06 · `09ffd34` · Docs: one-round powers, propose before act, the proposal feed, the fixed play screen
+
+- **Type:** Feature
+- **Change:** The session diagram and the game paragraph show a practice before each setup (14 rounds); the default settings and setup steps 01, 02 and 09 give 1 use per round and 120 s for both parts. LIVE explains Part A's NEXT line, **Move to Part B** and withdrawing a proposal; new troubleshooting rows cover a mistaken proposal and a stalled Part A, and the checklist follows.
+- **Reason:** A practice before each setup, a shorter round and the proposal part of separated rounds (game design steps AR-87–90).
+
 ### 2026-12-02 · `64b7615` · What players see: the next round's strip
 
 - **Type:** Feature

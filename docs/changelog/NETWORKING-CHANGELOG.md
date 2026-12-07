@@ -4,6 +4,18 @@ History of [NETWORKING.md](../NETWORKING.md). Newest first. How entries are writ
 
 ## Unreleased
 
+### 2026-12-07 · `8c47121` · Docs: rule set v7, boards v3, the repeat rule, the play screen's notes, the playtests
+
+- **Type:** Risk mitigation
+- **Change:** § 9: the example of a use's hidden effect is *delivered 8 (well site)* instead of *delivered 12*, which one well can no longer reach.
+- **Reason:** A well site now delivers ×2 per level pumped (rule set let-in v7, game design step AR-94); keeps the document in line with the rules.
+
+### 2026-12-06 · `09ffd34` · Docs: one-round powers, propose before act, the proposal feed, the fixed play screen
+
+- **Type:** Feature
+- **Change:** § 9 (generated catalogue): `intent` has three kinds (`propose`, `plan`, `lock`), `round:end` works in either part of a round, and the new facilitator command `round:act` moves a round from Part A to Part B. The text after it explains that a player does everything with `intent` and that a separated round has two parts.
+- **Reason:** Separated rounds open with a proposal part, one proposal per seat (game design steps AR-89, AR-90).
+
 ### 2026-12-02 · `9019e4f` · Takedown cards in Allo
 
 - **Type:** Feature
