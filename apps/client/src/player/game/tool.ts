@@ -11,18 +11,27 @@ import {
   type ForecastInput,
   forecastBars,
   forecastRound,
+  type GameNumbers,
+  getGameRules,
+  guardsOf,
   hasWeather,
+  LET_IN,
+  MAX_LEVEL,
   type MapState,
+  MIN_LEVEL,
   type PLabel,
   type PlayerView,
   ROLE_LIST,
   type RoundInfo,
   roleOf,
+  roleOfUse,
+  type Skin,
   type Use,
   valueOfUse,
 } from "@wkwa/shared";
-import type { CellEffect } from "../../map/MapView";
-import { chipMark } from "../../map/roleLook";
+import type { CellEffect, ReachNote } from "../../map/MapView";
+import { skinOr } from "../../map/names";
+import { chipMark, SKIP_LOOK } from "../../map/roleLook";
 
 /**
  * The tool in the player's hand: the options of the power it uses (each role's `options`,
@@ -83,15 +92,18 @@ export function fullText(view: PlayerView): string {
 }
 
 /**
- * What the player knows of this round for the checks: whether it has weather (setup rounds 2 and 4;
- * a Shelter needs some). Everyone knows which rounds have weather; only the forecast's holder knows
- * where it hits, so the others get a stand-in forecast that only says "some".
+ * What the player knows of this round for the checks: whether it has weather (a Shelter needs some)
+ * and the uses of the previous round of this stage (no power on the same target two rounds running;
+ * public in the round summary). Everyone knows which rounds have weather; only the forecast's holder
+ * knows where it hits, so the others get a stand-in forecast that only says "some".
  */
 export function roundInfoOf(view: PlayerView): RoundInfo | undefined {
   const st = view.stage;
   if (!st) return undefined;
-  if (!hasWeather(st.stage, st.round)) return { weather: null };
-  return { weather: view.map.weather ?? { wetter: ["?"], drier: [] } };
+  const sum = view.summary;
+  const previous = sum && sum.stageRound < st.round ? sum.uses.map((u) => u.use) : [];
+  if (!hasWeather(st.stage, st.round)) return { weather: null, previous };
+  return { weather: view.map.weather ?? { wetter: ["?"], drier: [] }, previous };
 }
 
 /** Why a use cannot be placed now (null: it can). Planning fills the next empty slot. */
@@ -118,7 +130,9 @@ export function optionProblem(
   const use = cell
     ? toolUseAt(board, power, { ...tool, options: { ...tool.options, [key]: value } }, cell)
     : null;
-  return use ? checkUse(board, mapOf(view), power, use, [], roundInfoOf(view)) : null;
+  // the option alone: last round's targets (closedTargets, uses.ts) close a target, not an option
+  const round = roundInfoOf(view);
+  return use ? checkUse(board, mapOf(view), power, use, [], round && { ...round, previous: [] }) : null;
 }
 
 /** The tool with every option of `power` usable this round: a value that is not (a Shelter once the weather is over) gives way to the first that is. */
@@ -201,4 +215,132 @@ export function effectsOf(
       out[id] = { power, delta, mark: chipMark(use, id), preview };
     }
   return out;
+}
+
+/** A reached cell the use does nothing to: its tile's tag (ReachNote), and why in a sentence (its readout). */
+export interface CellNote extends ReachNote {
+  why: string;
+}
+
+/** The numbers of the session's rule set (LET_IN when the client does not know it). */
+export function numbersOf(view: PlayerView): GameNumbers {
+  return getGameRules(view.rules.id)?.numbers ?? LET_IN;
+}
+
+/**
+ * Why a reached cell is left as it was: its short form for the tile's tag (SKIP_LOOK, roleLook.tsx)
+ * and the start of the sentence. `verb`: what a proposal would do to make a guard (its skin term).
+ */
+const SKIP_REASON = {
+  dead: { short: "dead", says: (sk: Skin, id: string) => `${id} is dead (${sk.terms.lost})` },
+  empty: { short: `at ${MIN_LEVEL}`, says: (_sk: Skin, id: string) => `${id} is at ${MIN_LEVEL}` },
+  full: {
+    short: `already at ${MAX_LEVEL}`,
+    says: (_sk: Skin, id: string) => `${id} is already at ${MAX_LEVEL}`,
+  },
+  noLower: {
+    short: "protected",
+    says: (_sk: Skin, id: string) => `${id} is protected by your use this round`,
+    verb: (sk: Skin) => sk.terms.protect,
+  },
+  noRaise: {
+    short: "farmed intensely",
+    says: (_sk: Skin, id: string) => `${id} is farmed intensely by your use this round`,
+    verb: (sk: Skin) => sk.terms.intensive,
+  },
+} as const;
+
+/**
+ * The reached cells a use does nothing to, from what the player knows (AR-72): the forecast with the use
+ * (`withIt`) against the forecast without it (`without`, the player's other uses or none), as the strip
+ * shows them. A cell is left as it was when the use neither moves its water nor keeps the weather off it
+ * (a +1 of a protection on a cell at 5 is wasted, though the cell is still protected). Only then is the
+ * reason read from the cell: dead, at 0 for a use that lowers, at 5 for one that raises, else the guard
+ * of the player's other uses that stops it; with none of these, the cell just stays at its level (an
+ * intense farming spares a farm at its lowest good level). A cell the use does move is still marked
+ * `maybe` when a proposal on the table would guard it (others' plans are secret).
+ */
+export function reachNotes(
+  view: PlayerView,
+  use: Use,
+  without: Readonly<Record<string, CellForecast>>,
+  withIt: Readonly<Record<string, CellForecast>>,
+): Record<string, CellNote> {
+  const { board, cells } = view.map;
+  const out: Record<string, CellNote> = {};
+  if (!cells) return out;
+  const sk = skinOr(view.skin);
+  const look = SKIP_LOOK[roleOfUse(use).p];
+  const ending = look.why(view.skin, numbersOf(view), use);
+  const reached = cellsOfUse(board, use, cells);
+  // the use's own change of each cell (the drying and the weather left out)
+  const moved = (id: string) => (withIt[id]?.mine ?? 0) - (without[id]?.mine ?? 0);
+  // the way the use moves water, from the cells it does move (a use moves all its cells the same way)
+  const way = Math.sign(reached.map(moved).find((d) => d !== 0) ?? 0);
+  const proposed = guardsOf(
+    board,
+    view.proposals.map((p) => p.use),
+  );
+  for (const id of reached) {
+    const c = cells[id];
+    const before = without[id];
+    if (!c || !before) continue;
+    const d = moved(id);
+    if (d !== 0) {
+      const guard = d < 0 ? "noLower" : "noRaise";
+      if (proposed[guard].has(id))
+        out[id] = {
+          tag: `${SKIP_REASON[guard].short} in a proposal`,
+          maybe: true,
+          why: `${id} is in a ${sk.terms.block} a proposal would ${SKIP_REASON[guard].verb(sk)}: if that goes ahead, ${ending}`,
+        };
+      continue;
+    }
+    if (withIt[id]?.sheltered !== before.sheltered) continue;
+    const level = before.now + before.mine;
+    const reason = c.lost
+      ? SKIP_REASON.dead
+      : way <= 0 && level <= MIN_LEVEL
+        ? SKIP_REASON.empty
+        : way >= 0 && level >= MAX_LEVEL
+          ? SKIP_REASON.full
+          : way <= 0 && before.protected
+            ? SKIP_REASON.noLower
+            : way >= 0 && before.intensive
+              ? SKIP_REASON.noRaise
+              : null;
+    out[id] = {
+      tag: look.tag(reason?.short ?? null),
+      why: `${reason ? reason.says(sk, id) : `${id} stays at ${level}`}: ${ending}`,
+    };
+  }
+  return out;
+}
+
+/**
+ * A well in words: the cells it pumps (the reached cells without a note, or with one only from a
+ * proposal), the levels that makes and the water it delivers. Only the holder of the well sites knows
+ * the yield: they get the exact water (`delivered`, from valueWith), the others both yields. "At most":
+ * a cell that several wells reach is shared between them.
+ */
+export function wellText(
+  view: PlayerView,
+  use: Extract<Use, { power: "well" }>,
+  notes: Readonly<Record<string, CellNote>>,
+  delivered: number | null,
+): string {
+  const { board, cells } = view.map;
+  const pumped = cellsOfUse(board, use, cells).filter((id) => !notes[id] || notes[id].maybe);
+  const n = numbersOf(view).well;
+  const levels = pumped.length * n.pump;
+  const layer = view.map.layer;
+  const site = layer?.layer === "sites" ? layer.sites.includes(use.cell) : null;
+  let yieldText: string;
+  if (site === null) yieldText = `${levels} levels × ${n.yieldElsewhere} (× ${n.yieldAtSite} at a well site)`;
+  else {
+    const y = site ? n.yieldAtSite : n.yieldElsewhere;
+    const water = delivered ?? levels * y;
+    yieldText = `${Math.round((water / y) * 1000) / 1000} levels × ${y} (${site ? "a well site" : "not a well site"}) = ${water} water at most`;
+  }
+  return `well at ${use.cell} pumps ${pumped.length ? pumped.join(", ") : "nothing"}: ${yieldText}`;
 }

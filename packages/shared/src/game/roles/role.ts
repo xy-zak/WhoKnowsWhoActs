@@ -80,6 +80,19 @@ export interface Guards {
 export interface RoundInfo {
   /** The weather forecast of this round (null or empty: no weather this round). */
   weather: DeepReadonly<Weather> | null;
+  /**
+   * The uses locked in in the previous round of this stage, every power's (public once that round
+   * resolved; empty or left out in a stage's first round). A power may not use a target it used
+   * then: no two rounds running on the same province, cell or block (the repeat rule).
+   */
+  previous?: readonly DeepReadonly<Use>[];
+}
+
+/** A forecast has weather when it makes any cell wetter or drier (a round without weather has an empty one). */
+export function forecastHasWeather(
+  w: { readonly wetter: readonly string[]; readonly drier: readonly string[] } | null | undefined,
+): boolean {
+  return !!w && w.wetter.length + w.drier.length > 0;
 }
 
 /** What a resolution step may do to the map. */
@@ -168,12 +181,16 @@ export interface Role<U extends { power: string }, R, L extends string, V extend
   record: z.ZodType<R>;
   /** Apply this round's uses (seat and slot order) to the map; returns their records. */
   resolve(ctx: StepContext, uses: readonly Decided<U>[]): R[];
-  /** Once the uses and the drying have acted (before the deaths and the weather): complete the records from the map (optional). */
+  /**
+   * Once the uses and the drying have acted (before the deaths and the weather): complete the records from
+   * the map (optional). `start` is the map before the round (the water board scores what its use moved).
+   */
   settle?(
     board: DeepReadonly<GameBoard>,
     map: DeepReadonly<MapState>,
     records: readonly R[],
     numbers: GameNumbers,
+    start: DeepReadonly<MapState>,
   ): R[];
   /** Private points this round, from the map once the uses and the drying have acted (AR-25, AR-77). */
   points(
@@ -193,8 +210,8 @@ export interface Role<U extends { power: string }, R, L extends string, V extend
   /* ── words for the docs ── */
   /** Rows of the rules table (docs/GAME-RULES.md § 9, the setup summary). */
   params(numbers: GameNumbers): Record<string, string>;
-  /** How its private points are counted. */
-  pointsText: string;
+  /** How its private points are counted, in words. */
+  pointsText(numbers: GameNumbers): string;
 
   layer: RoleLayer<L, V>;
 }

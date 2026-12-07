@@ -42,11 +42,11 @@ describe("value of a use to the layer's holder", () => {
     }
   });
 
-  it("water company: a well on a site is worth three per level, elsewhere one", () => {
+  it("water company: a well on a site is worth two per level, elsewhere one", () => {
     const site: Use = { power: "well", cell: "B1" };
     const plain: Use = { power: "well", cell: "B3" };
     // B1 on the edge row: itself, A1, C1, B2 give one level each
-    expect(valueOfUse(input, view("Kb"), site)).toBe(12);
+    expect(valueOfUse(input, view("Kb"), site)).toBe(8);
     expect(valueOfUse(input, view("Kb"), plain)).toBe(5);
     expect(layerFits(view("Kb"))).toBe("Pb");
   });
@@ -65,31 +65,31 @@ describe("value of a use to the layer's holder", () => {
     expect(valueOfUse(input, view("Kd"), { power: "intensive", block: "A1:B2" })).toBe(12);
     expect(valueOfUse(input, view("Kd"), { power: "intensive", block: "C3:D4" })).toBe(4);
     expect(valueOfUse(input, view("Kd"), { power: "intensive", block: "C1:D2" })).toBe(0);
-    // farms at 1 are farmed to 0: not good (they die)
+    // farms at 1 are spared the −1 (rule set 7): they stay at 1, a good level
     const parched = Object.fromEntries(
       Object.entries(cells).map(([id, c]) => [id, { ...c, water: 1 as const }]),
     );
     expect(valueOfUse({ ...input, cells: parched }, view("Kd"), { power: "intensive", block: "A1:B2" })).toBe(
-      0,
+      12,
     );
   });
 
-  it("water board: the cells of its province it leaves at their ground's ideal", () => {
+  it("water board: 2 for each cell of its province at its ground's ideal, 1 for each moved closer", () => {
     const ground = view("Ka");
     const set = (province: "NW" | "NE", rule: "drain" | "wet" | "shelter"): Use => ({
       power: "rule",
       province,
       rule,
     });
-    // NW is peat (ideal 4) at 3: Wet brings its four cells to the ideal, Shelter and Drain do not
+    // NW is peat (ideal 4) at 3: Wet brings its four cells to the ideal (2 each), Shelter and Drain do not
     expect(LET_IN.groundIdeal.peat).toBe(4);
-    expect(valueOfUse(input, ground, set("NW", "wet"))).toBe(4);
+    expect(valueOfUse(input, ground, set("NW", "wet"))).toBe(8);
     expect(valueOfUse(input, ground, set("NW", "shelter"))).toBe(0);
     expect(valueOfUse(input, ground, set("NW", "drain"))).toBe(0);
     // NE is clay (ideal 3) at 3: any use that leaves it at 3 scores its four cells
-    expect(valueOfUse(input, ground, set("NE", "shelter"))).toBe(4);
+    expect(valueOfUse(input, ground, set("NE", "shelter"))).toBe(8);
     // clay in SE at 3 is at its ideal too, but the board did not act there: it does not count
-    expect(pointsWith(input, ground, [set("NW", "wet")])).toBe(4);
+    expect(pointsWith(input, ground, [set("NW", "wet")])).toBe(8);
     expect(pointsWith(input, ground, [])).toBe(0);
   });
 

@@ -1,0 +1,126 @@
+/**
+ * Runs a batch of LLM games (and the judge), a few at a time, resuming where a batch stopped.
+ *
+ *   npx tsx scripts/playtest/sweep.ts --batch pilot|haiku [--concurrency 3] [--fake] [--out DIR]
+ *   npx tsx scripts/playtest/sweep.ts --judge <batch dir name> [--concurrency 3]
+ *
+ *   pilot   1 Haiku game: archetype quarterback, special seat the water company (data/playtest/llm/pilot)
+ *   haiku   5 archetypes × 4 Haiku games (data/playtest/llm/main). For quarterback, withholding and
+ *           newcomer the special seat rotates over the four powers (game n: power n); cooperative
+ *           and competitive have no special seat (4 replicates). The layout rotates too (game n:
+ *           LAYOUT_ROTATION[n-1]): aligned-first/board A first, separated-first/A first,
+ *           aligned-first/B first, separated-first/B first, so that the condition is not
+ *           confounded with the board or the order. The layout tag is part of the game id.
+ *
+ * A game whose game.json has finishedAt is skipped; an unfinished one is played again from the start.
+ */
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { parseArgs } from "node:util";
+import { claudeResponder } from "./claude";
+import { LAYOUT_ROTATION, layoutTag, P_LABELS, type PLabel, REPO_ROOT, type SessionLayout } from "./engine";
+import { fakeResponder } from "./fake";
+import { judgeGame } from "./judge";
+import { type GameSpec, playGame } from "./llm";
+import { ARCHETYPES, type Archetype } from "./prompts";
+
+const SPECIAL: Archetype[] = ["quarterback", "withholding", "newcomer"];
+const LLM_ROOT = path.join(REPO_ROOT, "data", "playtest", "llm");
+
+export interface Planned {
+  id: string;
+  model: string;
+  archetype: Archetype;
+  special: PLabel | null;
+  /** Left out: the default layout (aligned first, board A first). */
+  layout?: SessionLayout;
+}
+
+export function batchGames(batch: string): Planned[] {
+  if (batch === "pilot")
+    return [{ id: "pilot-haiku-quarterback-Pb", model: "haiku", archetype: "quarterback", special: "Pb" }];
+  if (batch === "haiku")
+    return ARCHETYPES.flatMap((a) =>
+      [1, 2, 3, 4].map((n) => {
+        const special = SPECIAL.includes(a) ? P_LABELS[n - 1]! : null;
+        const layout = LAYOUT_ROTATION[(n - 1) % LAYOUT_ROTATION.length]!;
+        return {
+          id: `haiku-${a}-${n}${special ? `-${special}` : ""}-${layoutTag(layout)}`,
+          model: "haiku",
+          archetype: a,
+          special,
+          layout,
+        };
+      }),
+    );
+  throw new Error(`Unknown batch ${batch}`);
+}
+
+const finished = (dir: string) => {
+  const f = path.join(dir, "game.json");
+  return existsSync(f) && !!JSON.parse(readFileSync(f, "utf8")).finishedAt;
+};
+
+async function pool<T>(items: T[], n: number, work: (t: T) => Promise<void>): Promise<void> {
+  const queue = [...items];
+  await Promise.all(
+    Array.from({ length: Math.min(n, items.length) }, async () => {
+      for (let t = queue.shift(); t !== undefined; t = queue.shift()) await work(t);
+    }),
+  );
+}
+
+const isMain =
+  process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname);
+if (isMain) {
+  const { values } = parseArgs({
+    options: {
+      batch: { type: "string" },
+      judge: { type: "string" },
+      concurrency: { type: "string", default: "3" },
+      fake: { type: "boolean", default: false },
+      out: { type: "string" },
+    },
+  });
+  const n = Number(values.concurrency);
+  const stamp = () => new Date().toLocaleTimeString("en-GB");
+  if (values.judge) {
+    const root = path.join(LLM_ROOT, values.judge);
+    const dirs = readdirSync(root)
+      .map((d) => path.join(root, d))
+      .filter(finished);
+    const responder = values.fake ? fakeResponder("judge") : claudeResponder();
+    await pool(dirs, n, async (d) => {
+      try {
+        await judgeGame(d, responder);
+        console.log(`${stamp()} judged ${path.basename(d)}`);
+      } catch (e) {
+        console.error(`${stamp()} judge failed for ${path.basename(d)}: ${(e as Error).message}`);
+      }
+    });
+  } else {
+    const batch = values.batch ?? "pilot";
+    const outDir = values.out ?? path.join(LLM_ROOT, batch === "pilot" ? "pilot" : "main");
+    const games = batchGames(batch).filter((g) => !finished(path.join(outDir, g.id)));
+    console.log(`${stamp()} ${batch}: ${games.length} game(s) to play, ${n} at a time → ${outDir}`);
+    const t0 = Date.now();
+    await pool(games, n, async (g) => {
+      const spec: GameSpec = {
+        ...g,
+        outDir,
+        responder: values.fake ? fakeResponder(g.id) : claudeResponder(),
+        log: (m) => console.log(`${stamp()} ${m}`),
+      };
+      const s = Date.now();
+      try {
+        const game = await playGame(spec);
+        console.log(
+          `${stamp()} FINISHED ${g.id} in ${Math.round((Date.now() - s) / 60000)} min: ${game.calls.n} calls, ${game.calls.failed} failed, $${game.calls.costUsd}`,
+        );
+      } catch (e) {
+        console.error(`${stamp()} FAILED ${g.id}: ${(e as Error).stack}`);
+      }
+    });
+    console.log(`${stamp()} ${batch}: done in ${Math.round((Date.now() - t0) / 60000)} min`);
+  }
+}

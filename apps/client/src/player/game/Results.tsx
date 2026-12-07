@@ -1,7 +1,9 @@
 import {
+  cellsOfUse,
   LET_IN,
   type PlayerView,
   PROVINCES,
+  type Province,
   type RoundSummary,
   type StageResultView,
   tendedProvinces,
@@ -10,12 +12,23 @@ import type { CSSProperties } from "react";
 import { pct, powerName, provinceName, skinOr, stageName, textOfUse } from "../../map/names";
 import { GridTable, Icon, kColour, LabelTag } from "../../ui";
 import { RoleBadge } from "./parts";
+import { numbersOf } from "./tool";
 
 /** What comes next, in words ("round 3", "Setup 2" …). */
 export function nextText(view: PlayerView, summary: RoundSummary): string | null {
   if (view.stageResult === null) return `round ${summary.stageRound + 1}`;
   const next = view.stage?.next ?? null;
   return next ? stageName(view.skin, next) : null;
+}
+
+/** The provinces no use of the round tended (reached 2 of their cells), which dried out (every use of the round is in the summary). */
+export function untendedOf(view: PlayerView, summary: RoundSummary): Province[] {
+  const tended = tendedProvinces(
+    view.map.board,
+    summary.uses.map((u) => u.use),
+    numbersOf(view),
+  );
+  return PROVINCES.filter((p) => !tended.has(p));
 }
 
 /**
@@ -30,12 +43,7 @@ export function RoundResults({ view, summary }: { view: PlayerView; summary: Rou
   const sk = skinOr(skin);
   const line = view.health?.collapseLine ?? LET_IN.collapseLine;
   const up = summary.after.health - summary.before.health;
-  // the provinces no use reached, which dried out (every use of the round is in the summary)
-  const tended = tendedProvinces(
-    view.map.board,
-    summary.uses.map((u) => u.use),
-  );
-  const dried = PROVINCES.filter((p) => !tended.has(p));
+  const dried = untendedOf(view, summary);
   return (
     <div className="col gap-3" data-testid="results-card">
       {view.stageResult && <StageResultBlock view={view} result={view.stageResult} />}
@@ -51,7 +59,7 @@ export function RoundResults({ view, summary }: { view: PlayerView; summary: Rou
       {dried.length > 0 && (
         <p
           className="m-0 gm-dried"
-          data-tip="No use reached these provinces this round: every cell in them lost 1"
+          data-tip={`No single use reached at least ${numbersOf(view).tendCells} cells of these provinces this round: every cell in them lost 1`}
           data-testid="dried"
         >
           <Icon name="drying" size={20} />
@@ -85,6 +93,8 @@ export function RoundResults({ view, summary }: { view: PlayerView; summary: Rou
                 {u.mine ? " (you)" : ""}:
               </span>{" "}
               {textOfUse(skin, u.use)}
+              {u.use.power === "well" &&
+                ` reaching ${cellsOfUse(view.map.board, u.use, view.map.cells).join(", ")}`}
               {u.effect && <span className={u.advised ? "strong" : "muted"}> · {u.effect}</span>}
             </span>
             {u.advised && view.me.layer && (

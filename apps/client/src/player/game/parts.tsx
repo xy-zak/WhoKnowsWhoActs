@@ -57,11 +57,15 @@ export function ScoreSum({ power, skin }: { power: PLabel; skin: Skin | null }) 
   return (
     <span className="gm-sum" role="img" aria-label={tip} data-tip={tip} data-testid={`score-sum-${power}`}>
       <Icon name="score" size={16} />
-      <span className="gm-sum-eq">
-        {look.earns(skin)}
-        <span aria-hidden="true">→</span>
-        <span className="gm-sum-pts">+1</span>
-      </span>
+      {[look, look.also].map((ex) =>
+        ex ? (
+          <span key={ex.pts} className="gm-sum-eq">
+            {ex.earns(skin)}
+            <span aria-hidden="true">→</span>
+            <span className="gm-sum-pts">{ex.pts}</span>
+          </span>
+        ) : null,
+      )}
     </span>
   );
 }

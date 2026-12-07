@@ -2,12 +2,10 @@ import {
   cellsOfUse,
   checkUse,
   type PlayerView,
-  PROVINCES,
   type ProposalMark,
   roleOfUse,
   sameUse,
   targetOfUse,
-  tendedProvinces,
   type Use,
 } from "@wkwa/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -19,7 +17,7 @@ import { Feed } from "./game/Feed";
 import { Hand, type Hint } from "./game/Hand";
 import { Pool } from "./game/Pool";
 import { proposerPower } from "./game/parts";
-import { nextText } from "./game/Results";
+import { nextText, untendedOf } from "./game/Results";
 import { SharedCards } from "./game/Shared";
 import { TopBar } from "./game/TopBar";
 import {
@@ -30,13 +28,17 @@ import {
   kindOf,
   mapOf,
   NEW_TOOL,
+  numbersOf,
   partOf,
   powerOfTool,
   problemOf,
+  reachNotes,
+  roundInfoOf,
   type Tool,
   toolForRound,
   toolUseAt,
   valueWith,
+  wellText,
 } from "./game/tool";
 import type { UseValue } from "./game/Value";
 import { RecordingProblem } from "./RecordingIndicator";
@@ -88,6 +90,28 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
   /* ── the use under the pointer: what it reaches, and why it can't go there ── */
   const hoverUse = hover && power && can ? toolUseAt(board, power, tool, hover) : null;
   const problem = hoverUse && power ? problemOf(view, kind, power, hoverUse) : null;
+  /* ── what the player's uses do: the plan (filled badges) and the use under the pointer (outlined) ── */
+  const myUses = useMemo(() => me.plan.filter((u): u is Use => u !== null), [me.plan]);
+  const base = useMemo(() => (between ? null : forecastWith(view, null, [])), [view, between]);
+  const planned = useMemo(
+    () => (between || !me.power ? null : forecastWith(view, me.power, myUses)),
+    [view, between, me.power, myUses],
+  );
+  // the use under the pointer that can go there: the forecast without it (the plan when it joins the
+  // player's own uses, else nothing) and with it
+  const shownUse = hoverUse && !problem ? hoverUse : null;
+  const shown = useMemo(() => {
+    if (!shownUse || !power || !base) return null;
+    const mine = power === me.power && kind === "decide";
+    const without = mine ? planned : base;
+    const withIt = forecastWith(view, power, mine ? [...myUses, shownUse] : [shownUse]);
+    return without && withIt ? { use: shownUse, power, mine, without, withIt } : null;
+  }, [shownUse, power, base, planned, me.power, kind, view, myUses]);
+  // the reached cells it does nothing to (a well on a dead cell, a +1 at 5)
+  const notes = useMemo(
+    () => (shown ? reachNotes(view, shown.use, shown.without, shown.withIt) : null),
+    [shown, view],
+  );
   // the tiles that lift: the use under the pointer (a proposal hollow, a use solid), else a proposal
   // pointed at in the feed (hollow), else one of the player's uses pointed at in the hand (solid)
   const reach: MapReach | null =
@@ -97,6 +121,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
           power,
           proposal: kind === "propose",
           blocked: problem !== null,
+          notes: notes ?? undefined,
         }
       : pointed
         ? {
@@ -109,13 +134,6 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
           ? { cells: highlight, power: me.power, proposal: false, blocked: false }
           : null;
 
-  /* ── what the player's uses do: the plan (filled badges) and the use under the pointer (outlined) ── */
-  const myUses = useMemo(() => me.plan.filter((u): u is Use => u !== null), [me.plan]);
-  const base = useMemo(() => (between ? null : forecastWith(view, null, [])), [view, between]);
-  const planned = useMemo(
-    () => (between || !me.power ? null : forecastWith(view, me.power, myUses)),
-    [view, between, me.power, myUses],
-  );
   // what the strip of each tile shows: the plan, with the player's own use under the pointer added
   const [effects, projection] = useMemo((): [Record<string, CellEffect> | null, typeof base] => {
     if (!base || !planned || !me.power) return [null, planned ?? base];
@@ -129,19 +147,15 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
       planned,
       false,
     );
-    const shown = hoverUse && !problem ? hoverUse : null;
-    const shownPower = shown ? power : null;
-    if (shown && shownPower) {
-      const mine = shownPower === me.power && kind === "decide";
-      const without = mine ? planned : base;
-      const withIt = forecastWith(view, shownPower, mine ? [...myUses, shown] : [shown]);
-      if (withIt) {
-        Object.assign(out, effectsOf(board, shownPower, [shown], view.map.cells, without, withIt, true));
-        if (mine) projected = withIt;
-      }
+    if (shown) {
+      Object.assign(
+        out,
+        effectsOf(board, shown.power, [shown.use], view.map.cells, shown.without, shown.withIt, true),
+      );
+      if (shown.mine) projected = shown.withIt;
     }
     return [out, projected];
-  }, [base, planned, me.power, myUses, hoverUse, problem, power, kind, view, board]);
+  }, [base, planned, me.power, myUses, shown, view.map.cells, board]);
 
   /* ── the health after the round with the plan, and the use under the pointer (AR-74) ── */
   const previewUse = hoverUse && !problem && kind === "decide" ? hoverUse : null;
@@ -166,7 +180,6 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
     },
     [view, skin],
   );
-  const shownUse = hoverUse && !problem ? hoverUse : null;
   const hoverValue = useMemo(
     () => (!between && shownUse ? worthOf(shownUse, kind === "decide" ? myUses : []) : null),
     [between, shownUse, worthOf, kind, myUses],
@@ -191,7 +204,9 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
   const place = (cell: string) => {
     if (!power || !can) return;
     const use = toolUseAt(board, power, tool, cell);
-    if (!use || problemOf(view, kind, power, use)) return;
+    if (!use) return;
+    const bad = problemOf(view, kind, power, use);
+    if (bad) return conn.showToast(bad);
     const regionId = targetOfUse(use);
     conn.track("action_draft", { kind, regionId, outcome: "opened" });
     conn.track("action_draft", { kind, regionId, outcome: "confirmed" });
@@ -216,7 +231,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
     void run(async () => {
       const slot = me.plan.indexOf(null) + 1;
       if (slot <= 0 || !me.power) return;
-      const bad = checkUse(board, mapOf(view), me.power, p.use, me.plan);
+      const bad = checkUse(board, mapOf(view), me.power, p.use, me.plan, roundInfoOf(view));
       if (bad) return conn.showToast(bad);
       const regionId = targetOfUse(p.use);
       conn.track("action_draft", { kind: "decide", regionId, outcome: "opened" });
@@ -289,23 +304,14 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
           : []),
       ];
   const changes = between ? Object.fromEntries(summary!.cells.map((c) => [c.cell, c])) : null;
-  // between rounds: the provinces no use reached last round, which dried out (every use is in the summary)
+  // between rounds: the provinces no use tended last round, which dried out
   const dried = useMemo(
-    () =>
-      between && summary
-        ? PROVINCES.filter(
-            (p) =>
-              !tendedProvinces(
-                board,
-                summary.uses.map((u) => u.use),
-              ).has(p),
-          )
-        : null,
-    [between, summary, board],
+    () => (between && summary ? untendedOf(view, summary) : null),
+    [between, summary, view],
   );
 
   // the readout of a cell: where its level is heading, from what the player can know: their uses act,
-  // a province none of them reaches dries unless someone acts there, a cell at 0 then dies, and the
+  // a province none of them tends dries unless someone's use does, a cell at 0 then dies, and the
   // weather forecast (if the player sees it) opens the next round
   const tip = (cell: string) => {
     const f = projection?.[cell] ?? base?.[cell];
@@ -313,7 +319,10 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
     const sk = skinOr(view.skin);
     const terms: string[] = [];
     if (f.touched) terms.push(`your use ${signed(f.mine)}`);
-    if (f.untended && f.dry) terms.push(`${sk.terms.untended} ${signed(f.dry)} unless someone acts here`);
+    if (f.untended && f.dry)
+      terms.push(
+        `${sk.terms.untended} ${signed(f.dry)} unless one use reaches ${numbersOf(view).tendCells} of its cells`,
+      );
     const dies = f.lost ? `: it dies (${sk.terms.lost})` : "";
     const weather = f.sheltered
       ? "; sheltered from the weather"
@@ -322,6 +331,10 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
         : "";
     return `after the uses ${f.acted}${terms.length ? ` (${terms.join(", ")})` : ""}${dies}${weather}, before the others act`;
   };
+
+  /** The use under the pointer in words; a well also names the cells it pumps and the water that makes (wellText). */
+  const wordsOf = (u: Use): string =>
+    u.power === "well" ? wellText(view, u, notes ?? {}, hoverValue?.points ?? null) : textOfUse(skin, u);
 
   // what a click would do, or why it can't
   const hint: Hint = (() => {
@@ -337,11 +350,11 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
         return { text: "Part A: the others propose. Wait for Part B", tone: "muted" };
       if (problem) return { text: problem, tone: "danger" };
       if (hoverUse && myProposal && sameUse(hoverUse, myProposal.use))
-        return { value: hoverValue, text: `Your proposal: ${textOfUse(skin, hoverUse)}`, tone: "muted" };
+        return { value: hoverValue, text: `Your proposal: ${wordsOf(hoverUse)}`, tone: "muted" };
       if (hoverUse)
         return {
           value: hoverValue,
-          text: `${myProposal ? "Click to propose this instead" : "Click to propose"}: ${textOfUse(skin, hoverUse)}`,
+          text: `${myProposal ? "Click to propose this instead" : "Click to propose"}: ${wordsOf(hoverUse)}`,
         };
       const waiting = [me.proposed, ...view.others.filter((o) => !o.withdrawn).map((o) => o.proposed)].filter(
         (x) => !x,
@@ -349,7 +362,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
       return {
         text: myProposal
           ? `You propose ${textOfUse(skin, myProposal.use)}. ${waiting ? `Waiting for ${waiting} more` : "Part B is next"}; click the board to change it`
-          : `Part A: tell the ${fits} what to do. Point at the board, click to propose`,
+          : `Part A: propose a use for the ${fits}. A proposal is always a use: you cannot propose a pass. Point at the board, click to propose`,
         tone: "muted",
       };
     }
@@ -359,7 +372,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
     if (hoverUse)
       return {
         value: hoverValue,
-        text: `Click to plan use ${me.plan.indexOf(null) + 1}: ${textOfUse(skin, hoverUse)}`,
+        text: `Click to plan use ${me.plan.indexOf(null) + 1}: ${wordsOf(hoverUse)}`,
       };
     return {
       text: me.plan.includes(null)
@@ -387,6 +400,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
           layers: view.map.layer ? [view.map.layer] : [],
           changes,
         }),
+        notes?.[hover]?.why,
         tip(hover),
       ]
         .filter(Boolean)

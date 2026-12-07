@@ -8,8 +8,10 @@ import { defineRole } from "./role";
  * Pd · FARM ADVISORY — farms a 2 × 2 block intensely, this round  ↔  Kd · CROP YIELD
  *
  * Power (rule set 6): farm a 2 × 2 block intensely (the nine blocks A1:B2 …
- * E5:F6). In the round it is used, and no other: −1 water on its 4 cells,
- * and no player's use may raise those cells (the water board's Wet, the
+ * E5:F6). In the round it is used, and no other: −1 water on its nature
+ * cells, and on its farm cells that are above the lowest good farm level (a
+ * farm at 1 is not lowered: the advisory does not kill its own farms), and no
+ * player's use may raise any of its 4 cells (the water board's Wet, the
  * nature fund's protection). The weather is nobody's use and still acts.
  * Protecting the same block blocks the −1 in turn, so the two cancel out
  * there. Its uses in a round must be for different blocks.
@@ -38,7 +40,11 @@ const IntensiveRecordSchema = z.object({
   seat: SeatSchema,
   seq: z.number().int(),
   block: BlockIdSchema,
-  lowered: z.array(CellIdSchema).describe("The block's cells the −1 lowered (not protected, not at 0)"),
+  lowered: z
+    .array(CellIdSchema)
+    .describe(
+      "The block's cells the −1 lowered (not protected, not at 0, and not a farm already at the lowest good farm level)",
+    ),
   good: z.array(CellIdSchema).describe("The block's live farms at a good level once the uses had acted"),
   points: z.number().describe("Their yield: the advisory's points for this use"),
 });
@@ -83,11 +89,12 @@ export const farmAdvisory = defineRole<
   record: IntensiveRecordSchema,
   resolve(ctx, uses) {
     return uses.map((u) => {
-      const lowered = blockCells(ctx.board.size, u.use.block).filter(
-        (cell) =>
-          !!ctx.map.cells[cell] &&
-          ctx.setWater(cell, ctx.map.cells[cell].water + ctx.numbers.intensive, [u.seq]),
-      );
+      const lowered = blockCells(ctx.board.size, u.use.block).filter((cell) => {
+        const c = ctx.map.cells[cell];
+        // a farm already at the lowest good level is left alone: the advisory does not kill its own farms
+        if (!c || (c.land === "farm" && c.water <= ctx.numbers.good.farm.min)) return false;
+        return ctx.setWater(cell, c.water + ctx.numbers.intensive, [u.seq]);
+      });
       return { seat: u.seat, seq: u.seq, block: u.use.block, lowered, good: [], points: 0 };
     });
   },
@@ -107,9 +114,9 @@ export const farmAdvisory = defineRole<
   },
 
   params: (n) => ({
-    "farm advisory: farm a block intensely, this round": `${n.intensive} on the 4 cells of one 2 × 2 block, and no player's use may raise them that round (wet, protection); the weather still acts`,
+    "farm advisory: farm a block intensely, this round": `${n.intensive} on the nature cells and the farm cells above level ${n.good.farm.min} of one 2 × 2 block (a farm at ${n.good.farm.min} is not lowered), and no player's use may raise any of its 4 cells that round (wet, protection); the weather still acts`,
   }),
-  pointsText: "the block's yield for each of its live farms at a good level",
+  pointsText: () => "the block's yield for each of its live farms at a good level",
 
   layer: {
     id: "yield",

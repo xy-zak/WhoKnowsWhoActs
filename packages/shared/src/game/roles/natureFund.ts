@@ -109,7 +109,7 @@ export const natureFund = defineRole<
   params: (n) => ({
     "nature fund: protect a block, this round": `+${n.protect} on the 4 cells of one 2 × 2 block, and no player's use may lower them that round (drain, wells, intensive farming); the drying and the weather still act`,
   }),
-  pointsText: "habitat value of the protected block's live nature at a good level",
+  pointsText: () => "habitat value of the protected block's live nature at a good level",
 
   layer: {
     id: "habitat",

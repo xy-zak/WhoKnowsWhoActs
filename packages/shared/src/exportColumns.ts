@@ -347,7 +347,7 @@ export const EXPORT_FILES: ExportFileDef[] = [
       col(
         "effect",
         "string",
-        "Decisions: what the use did when the round resolved, e.g. 'drain NW; 9 cells lowered; 3 at their ground's ideal', 'pumped 4, delivered 12 (well site)', 'protected A1:B2; raised A1, B1; 1 nature doing well (B1)'",
+        "Decisions: what the use did when the round resolved, e.g. 'drain NW; 9 cells lowered; 3 at their ground's ideal', 'pumped 4, delivered 8 (well site)', 'protected A1:B2; raised A1, B1; 1 nature doing well (B1)'",
         "RoundResolved",
       ),
       col(
@@ -465,7 +465,7 @@ export const EXPORT_FILES: ExportFileDef[] = [
       col(
         "untended",
         "string",
-        "Provinces no use reached this round, which dried out, space-separated (empty before rule set 6)",
+        "Provinces no use tended this round, which dried out, space-separated (empty before rule set 6)",
         "RoundResolved.untended",
       ),
       col(

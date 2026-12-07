@@ -12,7 +12,7 @@ import { defineRole } from "./role";
  * and delivers that water. It acts in the round it is drilled only.
  * A cell that cannot give every well that reaches it a level shares what it
  * has equally (fractions of a level are allowed in the delivery).
- * Layer: a few cells where a well delivers 3 water per level pumped instead of 1.
+ * Layer: a few cells where a well delivers 2 water per level pumped instead of 1.
  * Points: water delivered.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
@@ -21,7 +21,7 @@ export const WATER_COMPANY_NUMBERS = {
     /** Levels a well pumps from its cell and from each side neighbour (spill-over). */
     pump: 1,
     /** Water delivered per level pumped, at a well site and elsewhere. */
-    yieldAtSite: 3,
+    yieldAtSite: 2,
     yieldElsewhere: 1,
   },
 };
@@ -113,7 +113,7 @@ export const waterCompany = defineRole<WellUse, Delivery, "sites", { sites: stri
     "well: pumped per cell": `${n.well.pump} level from the well cell and each side neighbour, the round it is drilled (not dried-out (0) cells, nor cells protected this round)`,
     "well: water delivered per level": `${n.well.yieldAtSite} at a well site, ${n.well.yieldElsewhere} elsewhere`,
   }),
-  pointsText: "water delivered",
+  pointsText: () => "water delivered",
 
   layer: {
     id: "sites",

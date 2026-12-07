@@ -52,10 +52,10 @@ const STEP_TEXT: Record<(typeof RESOLUTION_STEPS)[number], string> = {
 
 export const letInRules: GameRules = {
   id: "let-in",
-  version: "6",
+  version: "7",
   name: "Water game, one-round uses",
   summary:
-    "Four seats manage water on a shared 6 × 6 map of farms and nature. Every use acts only in the round it is used; the water levels and dead cells it leaves carry over. The water board drains, wets or shelters one province from the weather, the water company drills wells, the nature fund protects a 2 × 2 block (+1, and no use may lower it) and the farm advisory farms a 2 × 2 block intensely (−1, and no use may raise it); on the same block the two cancel out. A province no use reaches dries out. Each round every seat plans and locks in its use, and all uses resolve at once, before the round's weather. System health is the lowest of three bars (groundwater, farms at a good level, nature alive); below the collapse line at the end of a setup, everyone loses.",
+    "Four seats manage water on a shared 6 × 6 map of farms and nature. Every use acts only in the round it is used; the water levels and dead cells it leaves carry over. The water board drains, wets or shelters one province from the weather, the water company drills wells, the nature fund protects a 2 × 2 block (+1, and no use may lower it) and the farm advisory farms a 2 × 2 block intensely (−1, and no use may raise it); on the same block the two cancel out. A province no use tends dries out. Each round every seat plans and locks in its use, and all uses resolve at once, before the round's weather. System health is the lowest of three bars (groundwater, farms at a good level, nature alive); below the collapse line at the end of a setup, everyone loses.",
   numbers: n,
   params: {
     "water levels": "0 Dried out, 1 Parched … 5 Flooded",
@@ -68,13 +68,13 @@ export const letInRules: GameRules = {
     ...Object.assign({}, ...ROLE_LIST.map((r) => r.params(n))),
     blocking:
       "on the cells it covers, protection blocks every lowering by players' uses and intensive farming every raising; on one block the two cancel out; the drying and the weather are nobody's use and are not blocked",
-    "untended land dries out": `every province no use reached this round (any power, any seat, any of its cells): ${n.drying} on all its cells, after the uses`,
+    "untended land dries out": `every province no use tended this round (any power, any seat; a use tends a province when it reaches at least ${n.tendCells} of its cells, so a block in the centre of the map, with one cell in each of 4 provinces, tends none): ${n.drying} on all its cells, after the uses`,
     weather: `in the rounds that have it: ${Math.round(n.weather.wetterShare * 100)} % of cells +${n.weather.step}, ${Math.round(n.weather.drierShare * 100)} % −${n.weather.step} (seeded per board and round); sheltered provinces are skipped`,
     "resolution order": RESOLUTION_STEPS.map((s) => STEP_TEXT[s]).join(" → "),
     bars: "groundwater = total water ÷ (cells × 5); farms = farms at a good level ÷ farms; nature = live nature ÷ nature",
     "system health": "the lowest bar",
     "collapse line": `${n.collapseLine} %, checked once at the end of each setup`,
-    "private points per round": `each power scores only on what its own uses reached, on the map as only its own uses would leave it (the other powers' uses left out, so every province its uses do not reach dries), counted before the deaths and the weather; ${ROLE_LIST.map((r) => `${r.name}: ${r.pointsText}`).join("; ")}`,
+    "private points per round": `each power scores only on what its own uses reached, on the map as only its own uses would leave it (the other powers' uses left out, so every province its uses do not tend dries), counted before the deaths and the weather; ${ROLE_LIST.map((r) => `${r.name}: ${r.pointsText(n)}`).join("; ")}`,
   },
 };
 

@@ -675,7 +675,7 @@ export const EVENT_DEFS = {
 
   RoundStarted: defineRecord({
     summary:
-      "A round began, with the weather forecast for the start of the next round (empty except in setup rounds 2 and 4) and the part it opens in: Part A (propose: every seat proposes one use) when separated, Part B (act: plan and lock in) when aligned. Players may talk throughout. Only the seat holding the ground-types layer (Ka) is shown the forecast.",
+      "A round began, with the weather forecast for the start of the next round (empty except in setup rounds 2 to 5) and the part it opens in: Part A (propose: every seat proposes one use) when separated, Part B (act: plan and lock in) when aligned. Players may talk throughout. Only the seat holding the ground-types layer (Ka) is shown the forecast.",
     trigger: "Facilitator clicks 'Start round' (or auto-advance timer fires).",
     actors: ["facilitator", "system"],
     changesState: true,
@@ -688,7 +688,7 @@ export const EVENT_DEFS = {
       stageRound: z.number().int().min(1).describe("Round number within the stage (1-based)"),
       spec: RoundSpecSchema.describe("Effective round definition"),
       weather: WeatherSchema.describe(
-        "The weather forecast for the start of the next round (drawn from the board's seed, shown to the Ka holder while the players act; it acts at the end of this round's resolution, so it hits at the start of setup rounds 3 and 5; empty in every other round and in practice rounds)",
+        "The weather forecast for the start of the next round (drawn from the board's seed, shown to the Ka holder while the players act; it acts at the end of this round's resolution, so it hits at the start of setup rounds 3 to 6; empty in every other round and in practice rounds)",
       ),
       startedBy: z
         .enum(["facilitator", "auto"])

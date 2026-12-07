@@ -36,7 +36,7 @@ export function Trend({
 }) {
   const d = Math.round((to - from) * 10) / 10;
   if (d === 0 && !warn) return null;
-  const tip = `${what} after this round: ${pct(to)} % (${d > 0 ? "up" : d < 0 ? "down" : "no change"}${d ? ` ${pct(Math.abs(d))}` : ""}), with only your own plan (every province it does not reach dries out); the others are not known${warn ? ". Below the collapse line" : ""}`;
+  const tip = `${what} after this round: ${pct(to)} % (${d > 0 ? "up" : d < 0 ? "down" : "no change"}${d ? ` ${pct(Math.abs(d))}` : ""}), with only your own plan (every province none of its uses tends dries out); the others are not known${warn ? ". Below the collapse line" : ""}`;
   return (
     <span
       className={`health-trend ${d > 0 ? "up" : d < 0 ? "down" : "flat"}`}

@@ -412,7 +412,7 @@ describe("player projection (information asymmetry)", () => {
     }
   });
 
-  it("has weather only in setup rounds 2 and 4 (it hits at the start of rounds 3 and 5), none in practice", () => {
+  it("has weather only in setup rounds 2 to 5 (it hits at the start of rounds 3 to 6), none in practice", () => {
     const log = readySession({ game: { roundsPerCondition: 6 } });
     const drawn: Array<[string, number, boolean]> = [];
     for (let r = 1; r <= 8; r++) {
@@ -434,21 +434,34 @@ describe("player projection (information asymmetry)", () => {
       ["practice", 1, false],
       ["setup1", 1, false],
       ["setup1", 2, true],
-      ["setup1", 3, false],
+      ["setup1", 3, true],
       ["setup1", 4, true],
-      ["setup1", 5, false],
+      ["setup1", 5, true],
       ["setup1", 6, false],
       ["practice2", 1, false],
     ]);
     expect(hasWeather("setup2", 2) && hasWeather("setup2", 4)).toBe(true);
     expect(hasWeather("practice2", 2)).toBe(false);
+    for (const stage of ["setup1", "setup2"] as const)
+      expect([1, 2, 3, 4, 5, 6].map((r) => hasWeather(stage, r))).toEqual([
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+      ]);
+    for (const stage of ["practice", "practice2"] as const)
+      expect([1, 2, 3, 4, 5].some((r) => hasWeather(stage, r))).toBe(false);
   });
 
   it.each([
     ["aligned", "aligned-first"],
     ["separated", "separated-first"],
   ] as const)("shows the weather forecast only to the seat holding Ka (%s)", (_name, order) => {
-    const log = readySession({ game: { practice: false, order, separatedPairing: 1 } });
+    const log = readySession({
+      game: { practice: false, order, separatedPairing: 1, roundsPerCondition: 6 },
+    });
     playRound(log);
     startRound(log); // setup round 2: the first with weather
     const forecast = log.state.weather!;
@@ -464,7 +477,11 @@ describe("player projection (information asymmetry)", () => {
     endRound(log);
     // what the weather did is public map history afterwards
     expect(playerView(log.state, 2, null, 0).summary?.weather).toEqual(forecast);
-    // a round without weather: the holder gets null too
+    // a round without weather (setup round 6): the holder gets null too
+    for (let r = 3; r <= 5; r++) {
+      startRound(log);
+      endRound(log);
+    }
     startRound(log);
     expect(playerView(log.state, holder, null, 0).map.weather).toBeNull();
   });
@@ -492,9 +509,9 @@ describe("player projection (information asymmetry)", () => {
     expect(v2.summary!.uses.find((u) => u.mine)?.effect).toMatch(/well site/);
     // private scores: only one's own until the stage ends
     const delivered = log.state.resolutions[0]!.records.well[0]!.delivered; // C2 is protected: no water from it
-    expect(delivered).toBe(12);
-    // … but the company is paid for what its well would have done alone (AR-77): C2 not protected, 15
-    expect(v2.me.score).toEqual({ total: 15, lastRound: 15 });
+    expect(delivered).toBe(8);
+    // … but the company is paid for what its well would have done alone (AR-77): C2 not protected, 10
+    expect(v2.me.score).toEqual({ total: 10, lastRound: 10 });
     expect(v1.me.score).toEqual({ total: v1.me.score!.total, lastRound: v1.me.score!.total });
     expect(JSON.stringify(v1.others)).not.toContain("score");
   });

@@ -679,7 +679,7 @@ function RoundResult({ st }: { st: ReadonlyGameState }) {
                 .map((r) => r.province)
                 .join(" ")})`
             : ""}{" "}
-          · dried out (no use reached): {res.untended?.join(" ") || "none"} · {res.changes.length} changes ·
+          · dried out (no use tended): {res.untended?.join(" ") || "none"} · {res.changes.length} changes ·
           lost: {res.losses.join(" ") || "none"} · {roundCountOf(st.config) - st.round} round
           {roundCountOf(st.config) - st.round === 1 ? "" : "s"} left
         </span>

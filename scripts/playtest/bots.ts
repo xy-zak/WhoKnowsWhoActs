@@ -1,0 +1,359 @@
+/**
+ * ARITHMETIC PLAYTESTS — scripted bots play the setups, no language model involved.
+ *
+ *   npx tsx scripts/playtest/bots.ts --policy greedy|oracle|idle|blind|all --runs N [--out DIR] [--tag NAME]
+ *
+ * A run is one setup on board A and one on board B (6 rounds each, the server's defaults; no
+ * practice rounds: they have no collapse check). Bots do not talk, so the condition (aligned or
+ * separated) changes nothing for them: every bot that needs a layer simply knows it.
+ *
+ *   greedy  each seat plays the use that scores it the most points this round (it knows its own layer);
+ *           ties are broken at random. A power's points come only from its own use (AR-77), so the
+ *           seats' choices do not interact and the argmax is exact.
+ *   oracle  one planner that sees all four layers chooses all four uses together for system health
+ *           after the round (weather included), by coordinate ascent from three starts (the greedy
+ *           profile, all passing, a random profile); ties go to the larger sum of the bars, then to
+ *           more private points. It looks one round ahead: a strong cooperative baseline, not a proof
+ *           of the best possible play.
+ *   idle    nobody acts.
+ *   blind   greedy without the knowledge layer: each seat picks the use with the best EXPECTED own points,
+ *           the expectation taken over 8 guessed boards in which its power's layer is shuffled (ground
+ *           types across the cells, well sites moved to random cells, habitat values across the cells,
+ *           block yields across the blocks: the right distribution in the wrong places). Points are then
+ *           scored on the true board as usual. greedy minus blind is what holding the layer is worth.
+ *           `--policy all` = greedy, oracle, idle, blind.
+ *
+ * The boards fix their weather (one seed per board), so identical runs would repeat exactly. Run 1
+ * uses each board's own seed; run r > 1 uses "<board seed>#r", so the weather differs per run.
+ * Tie-breaks are seeded per policy and run. Output: one JSON line per run in <out>/<policy>.jsonl.
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { parseArgs } from "node:util";
+import { forecastHasWeather, keyOfUse } from "@wkwa/shared";
+import {
+  addPoints,
+  type Bars,
+  DEFAULT_LAYOUT,
+  type GameBoard,
+  loadBoards,
+  type MapState,
+  type Move,
+  mapHealth,
+  movesOf,
+  type PLabel,
+  POWER_OF_SEAT,
+  pointsAlone,
+  REPO_ROOT,
+  resolveMoves,
+  rng,
+  round2,
+  roundedPoints,
+  roundsOf,
+  SEATS,
+  type Seat,
+  stageFinal,
+  stagesOf,
+  startMap,
+  type Use,
+  usesOf,
+  type Weather,
+  weatherOf,
+  zeroPoints,
+} from "./engine";
+
+export interface RoundCtx {
+  board: GameBoard;
+  map: MapState;
+  weather: Weather;
+  rand: () => number;
+  /** The uses locked in in the previous round of this stage (the repeat rule); empty in round 1. */
+  previous?: readonly Use[];
+}
+export type BotPolicy = (ctx: RoundCtx) => Move[];
+
+/** Pick a random element among those with the highest score (score ties within 1e-9). */
+function argmaxRandom<T>(items: readonly T[], score: (t: T) => number, rand: () => number): T | null {
+  let best = -Infinity;
+  let top: T[] = [];
+  for (const it of items) {
+    const s = score(it);
+    if (s > best + 1e-9) {
+      best = s;
+      top = [it];
+    } else if (Math.abs(s - best) <= 1e-9) top.push(it);
+  }
+  return top.length ? top[Math.floor(rand() * top.length)]! : null;
+}
+
+const pointsMemo = new WeakMap<RoundCtx, Map<string, number>>();
+
+/**
+ * pointsAlone on the round's true board, remembered for the round by power and use: a power's points
+ * depend only on its own use (AR-77), so greedy and the oracle's profiles share them.
+ */
+function ownPoints(ctx: RoundCtx, p: PLabel, use: Use): number {
+  let memo = pointsMemo.get(ctx);
+  if (!memo) {
+    memo = new Map();
+    pointsMemo.set(ctx, memo);
+  }
+  const key = `${p}|${keyOfUse(use)}`;
+  let v = memo.get(key);
+  if (v === undefined) {
+    v = pointsAlone(ctx.board, ctx.map, ctx.weather, p, use);
+    memo.set(key, v);
+  }
+  return v;
+}
+
+/** The use that scores power `p` the most this round (random among ties). */
+export function greedyUse(ctx: RoundCtx, p: PLabel): Use | null {
+  return argmaxRandom(
+    movesOf(ctx.board, ctx.map, p, ctx.weather, ctx.previous),
+    (u) => ownPoints(ctx, p, u),
+    ctx.rand,
+  );
+}
+
+export const greedy: BotPolicy = (ctx) =>
+  SEATS.map((seat) => ({ seat, use: greedyUse(ctx, POWER_OF_SEAT[seat]) }));
+
+/** How many guessed boards a blind seat averages over. */
+export const BLIND_SAMPLES = 8;
+
+/** Fisher–Yates shuffle with the given generator (a copy). */
+function shuffled<T>(xs: readonly T[], rand: () => number): T[] {
+  const a = [...xs];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+}
+
+/** The same keys with their values shuffled among them. */
+function shuffleRecord<V>(record: Readonly<Record<string, V>>, rand: () => number): Record<string, V> {
+  const keys = Object.keys(record);
+  const values = shuffled(
+    keys.map((k) => record[k]!),
+    rand,
+  );
+  return Object.fromEntries(keys.map((k, i) => [k, values[i]!]));
+}
+
+/**
+ * A board as a player without power `p`'s layer might guess it: that layer's values (the board fields its
+ * `layer.toBoard` fills) in the right distribution but the wrong places; everything else is the true board.
+ */
+export function guessBoard(board: GameBoard, p: PLabel, rand: () => number): GameBoard {
+  switch (p) {
+    case "Pa":
+      return { ...board, ground: shuffleRecord(board.ground, rand) };
+    case "Pb":
+      return { ...board, wellSites: shuffled(board.cells, rand).slice(0, board.wellSites.length) };
+    case "Pc":
+      return { ...board, habitat: shuffleRecord(board.habitat, rand) };
+    case "Pd":
+      return { ...board, yields: shuffleRecord(board.yields, rand) };
+  }
+}
+
+/** The use with the best expected points for power `p` over BLIND_SAMPLES guessed boards (random among ties). */
+function blindUse(ctx: RoundCtx, p: PLabel): Use | null {
+  const guesses = Array.from({ length: BLIND_SAMPLES }, () => guessBoard(ctx.board, p, ctx.rand));
+  return argmaxRandom(
+    movesOf(ctx.board, ctx.map, p, ctx.weather, ctx.previous),
+    (u) => guesses.reduce((s, g) => s + pointsAlone(g, ctx.map, ctx.weather, p, u), 0) / guesses.length,
+    ctx.rand,
+  );
+}
+
+export const blind: BotPolicy = (ctx) =>
+  SEATS.map((seat) => ({ seat, use: blindUse(ctx, POWER_OF_SEAT[seat]) }));
+
+export const idle: BotPolicy = () => SEATS.map((seat) => ({ seat, use: null }));
+
+/**
+ * What the oracle maximises: health first, then the sum of the bars, then a little for private points.
+ * The map, bars and health come from one shared resolution (no private passes); each power's private
+ * points are its use's points alone, added in label order (Pa, Pb, Pc, Pd) as resolveRound's would be.
+ */
+function oracleScore(ctx: RoundCtx, profile: readonly (Use | null)[]): number {
+  const res = resolveMoves(
+    ctx.board,
+    ctx.map,
+    ctx.weather,
+    profile.map((use, i) => ({ seat: SEATS[i]!, use })),
+    { privatePoints: false },
+  );
+  const b = res.bars;
+  const pts = profile.reduce((s, use, i) => s + (use ? ownPoints(ctx, POWER_OF_SEAT[SEATS[i]!], use) : 0), 0);
+  return res.health * 1e6 + (b.groundwater + b.food + b.nature) * 1e2 + pts;
+}
+
+export const oracle: BotPolicy = (ctx) => {
+  const options = SEATS.map((s) => [
+    null,
+    ...movesOf(ctx.board, ctx.map, POWER_OF_SEAT[s], ctx.weather, ctx.previous),
+  ]);
+  const cache = new Map<string, number>();
+  const key = (p: readonly (Use | null)[]) => JSON.stringify(p);
+  const score = (p: readonly (Use | null)[]) => {
+    const k = key(p);
+    let v = cache.get(k);
+    if (v === undefined) {
+      v = oracleScore(ctx, p);
+      cache.set(k, v);
+    }
+    return v;
+  };
+  const starts: (Use | null)[][] = [
+    greedy(ctx).map((m) => m.use),
+    SEATS.map(() => null),
+    options.map((o) => o[Math.floor(ctx.rand() * o.length)]!),
+  ];
+  let best: (Use | null)[] = starts[0]!;
+  let bestScore = -Infinity;
+  for (const start of starts) {
+    const prof = [...start];
+    let cur = score(prof);
+    for (let sweep = 0; sweep < 10; sweep++) {
+      let improved = false;
+      for (let i = 0; i < SEATS.length; i++) {
+        for (const opt of options[i]!) {
+          const trial = [...prof];
+          trial[i] = opt;
+          const s = score(trial);
+          if (s > cur + 1e-9) {
+            cur = s;
+            prof[i] = opt;
+            improved = true;
+          }
+        }
+      }
+      if (!improved) break;
+    }
+    if (cur > bestScore + 1e-9) {
+      bestScore = cur;
+      best = prof;
+    }
+  }
+  return best.map((use, i) => ({ seat: SEATS[i]!, use }));
+};
+
+/** `--policy all` plays them in this order. */
+export const POLICIES: Record<string, BotPolicy> = { greedy, oracle, idle, blind };
+
+/** The policies a `--policy` argument names: "all" is every one (greedy, oracle, idle, blind). */
+export function policyList(arg: string): string[] {
+  const ids = arg === "all" ? Object.keys(POLICIES) : [arg];
+  for (const id of ids) if (!POLICIES[id]) throw new Error(`Unknown policy '${id}'`);
+  return ids;
+}
+
+/* ─────────────────────────── one run ─────────────────────────── */
+
+export interface BotRound {
+  stageRound: number;
+  weather: boolean;
+  moves: { seat: Seat; p: PLabel; use: Use | null }[];
+  points: Record<PLabel, number>;
+  bars: Bars;
+  health: number;
+  losses: number;
+  untended: string[];
+}
+export interface BotStage {
+  stage: string;
+  board: string;
+  rounds: BotRound[];
+  startHealth: number;
+  final: ReturnType<typeof stageFinal>;
+}
+export interface BotRun {
+  policy: string;
+  run: number;
+  weatherSeeds: Record<string, string>;
+  stages: BotStage[];
+  ms: number;
+}
+
+/** Play one run: the setups of the default layout (no practice), with this policy. */
+export function playRun(policyId: string, run: number, boards = loadBoards()): BotRun {
+  const policy = POLICIES[policyId];
+  if (!policy) throw new Error(`Unknown policy '${policyId}'`);
+  const t0 = performance.now();
+  const rand = rng(`${policyId}:run${run}`);
+  const out: BotStage[] = [];
+  const weatherSeeds: Record<string, string> = {};
+  for (const plan of stagesOf({ ...DEFAULT_LAYOUT, practice: false })) {
+    const board = boards[plan.board];
+    const seed = run === 1 ? board.weatherSeed : `${board.weatherSeed}#${run}`;
+    weatherSeeds[board.id] = seed;
+    let map = startMap(board);
+    const totals = zeroPoints();
+    const rounds: BotRound[] = [];
+    let previous: Use[] = [];
+    for (let sr = 1; sr <= roundsOf(plan); sr++) {
+      const weather = weatherOf(plan, board, sr, seed);
+      const moves = policy({ board, map, weather, rand, previous });
+      previous = usesOf(moves);
+      const res = resolveMoves(board, map, weather, moves);
+      addPoints(totals, res.points);
+      rounds.push({
+        stageRound: sr,
+        weather: forecastHasWeather(weather),
+        moves: moves.map((m) => ({ seat: m.seat, p: POWER_OF_SEAT[m.seat], use: m.use })),
+        points: roundedPoints(res.points),
+        bars: res.bars,
+        health: res.health,
+        losses: res.losses.length,
+        untended: res.untended ?? [],
+      });
+      map = res.map;
+    }
+    out.push({
+      stage: plan.stage,
+      board: board.id,
+      rounds,
+      startHealth: mapHealth(startMap(board)).health,
+      final: stageFinal(plan, rounds.at(-1)!, totals, map),
+    });
+  }
+  return { policy: policyId, run, weatherSeeds, stages: out, ms: Math.round(performance.now() - t0) };
+}
+
+/* ─────────────────────────── CLI ─────────────────────────── */
+
+const isMain =
+  process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname);
+if (isMain) {
+  const { values } = parseArgs({
+    options: {
+      policy: { type: "string", default: "all" },
+      runs: { type: "string", default: "1" },
+      out: { type: "string" },
+      tag: { type: "string", default: new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") },
+    },
+  });
+  const runs = Number(values.runs);
+  const policies = policyList(values.policy);
+  const outDir = values.out ?? path.join(REPO_ROOT, "data", "playtest", "bots", values.tag);
+  mkdirSync(outDir, { recursive: true });
+  const boards = loadBoards();
+  for (const policy of policies) {
+    const t0 = performance.now();
+    const lines: string[] = [];
+    for (let r = 1; r <= runs; r++) {
+      const res = playRun(policy, r, boards);
+      lines.push(JSON.stringify(res));
+      if (runs <= 3 || r % 10 === 0)
+        console.log(
+          `${policy} run ${r}: ${res.stages.map((s) => `${s.board} health ${round2(s.final.health)}${s.final.collapsed ? " COLLAPSED" : ""}`).join(", ")} (${res.ms} ms)`,
+        );
+    }
+    writeFileSync(path.join(outDir, `${policy}.jsonl`), `${lines.join("\n")}\n`);
+    console.log(`${policy}: ${runs} run(s) in ${((performance.now() - t0) / 1000).toFixed(1)} s → ${outDir}`);
+  }
+}

@@ -1,8 +1,14 @@
 import type { PLabel } from "../labels";
-import { currentBoard, currentStage, type DeepReadonly, type ReadonlyGameState } from "../state";
+import {
+  currentBoard,
+  currentStage,
+  type DeepReadonly,
+  lastResolution,
+  type ReadonlyGameState,
+} from "../state";
 import type { Bars } from "./model";
 import { barsOf, type DecidedUse, healthOf, type Resolution, resolveRound } from "./resolve";
-import { powerForLayer } from "./roles";
+import { powerForLayer, type RoundInfo } from "./roles";
 import { DEFAULT_GAME_RULES, type GameRules, getGameRules } from "./rules";
 import type { Use } from "./uses";
 import { NO_WEATHER } from "./weather";
@@ -61,6 +67,17 @@ export function decidedUses(state: ReadonlyGameState, round: number = state.roun
   return state.actions
     .filter((a) => a.kind === "decide" && a.round === round && !a.revoked && a.p)
     .map((a) => ({ seat: a.seat, seq: a.seq, slot: a.slot ?? 1, p: a.p!, use: plain<Use>(a.use) }));
+}
+
+/**
+ * What the checks of the current round may know besides the map: its weather (a Shelter needs some)
+ * and the uses locked in in the previous round of this stage (a power may not use the same target
+ * two rounds running).
+ */
+export function roundInfoFor(state: ReadonlyGameState): RoundInfo {
+  const res = lastResolution(state);
+  const previous = res && res.round < state.round ? decidedUses(state, res.round).map((u) => u.use) : [];
+  return { weather: state.weather ?? null, previous };
 }
 
 /** Resolve the current round from the state (the server records the result in RoundResolved). */

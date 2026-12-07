@@ -1,7 +1,7 @@
 {
   "id": "board-b",
   "title": "Board B",
-  "version": "2",
+  "version": "3",
   "description": "Matched board B (the mirror of A): NE and SW start wet or flooded, NW and SE dry, sand bands through the wet provinces; health starts just below the collapse line.",
   "size": {
     "cols": 6,
@@ -32,12 +32,12 @@
     "SCCSCS"
   ],
   "habitat": [
-    "310010",
-    "031311",
-    "023313",
-    "211033",
-    "021120",
-    "022002"
+    "300000",
+    "030300",
+    "003301",
+    "002012",
+    "003030",
+    "003003"
   ],
   "wellSites": [
     "B3",
@@ -46,9 +46,9 @@
     "F6"
   ],
   "yields": [
-    "212",
-    "213",
-    "133"
+    "231",
+    "311",
+    "232"
   ],
   "weatherSeed": "board-b-weather"
 }

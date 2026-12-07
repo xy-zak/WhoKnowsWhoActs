@@ -20,6 +20,7 @@ import {
   roleOfUse,
   type Skin,
   type Use,
+  WEATHER_ROUNDS_TEXT,
 } from "@wkwa/shared";
 import {
   type CSSProperties,
@@ -74,9 +75,9 @@ import "./map.css";
  *            board's Drain ▼, Wet ▲ or Shelter (umbrella) on its province's
  *            cells, a well on its cell (pump) and the cells beside it (an
  *            arrow to the well), protection and intensive farming on their
- *            block's 4 cells. A grey chip marks a province no use reaches: it
- *            dries out (−1). A chip carries its option's mark (roleLook.tsx)
- *            and its label (a slot, a proposer)
+ *            block's 4 cells. A grey chip marks a province no use tends
+ *            (reaches 2 of its cells): it dries out (−1). A chip carries its
+ *            option's mark (roleLook.tsx) and its label (a slot, a proposer)
  *   bottom   the viewer's knowledge at the left, one round badge per layer in
  *            its colour (ground letter and ideal level, well site, habitat
  *            dots, crop-yield squares; roleLook.tsx); between rounds what changed
@@ -162,6 +163,13 @@ interface Term {
   text?: string;
 }
 
+/** A reached cell the use does nothing to: a short tag on its tile (`maybe`: not sure, from a proposal). */
+export interface ReachNote {
+  tag: string;
+  /** Only possibly (a proposal on the table): marked but not greyed. */
+  maybe?: boolean;
+}
+
 /** The cells the use under the pointer would reach: they lift, on an edge in its power's colour. */
 export interface MapReach {
   cells: readonly string[];
@@ -170,6 +178,11 @@ export interface MapReach {
   proposal: boolean;
   /** The use cannot be placed here: the tiles stay down, washed in the danger colour. */
   blocked: boolean;
+  /**
+   * Reached cells the use does nothing to (a well on a dead cell, a +1 on a cell at 5): they are greyed
+   * and say why in a short tag.
+   */
+  notes?: Readonly<Record<string, ReachNote>>;
 }
 
 export interface MapViewProps {
@@ -182,8 +195,9 @@ export interface MapViewProps {
   layers?: readonly LayerView[];
   uses?: readonly MapUse[];
   /**
-   * Provinces that dry out (−1 on every cell): on the facilitator's maps those no planned use reaches;
-   * between rounds those no use reached. The play screen's strip takes it from `projection` instead.
+   * Provinces that dry out (−1 on every cell): on the facilitator's maps those no planned use tends;
+   * between rounds those no use tended (reached 2 of their cells). The play screen's strip takes it
+   * from `projection` instead.
    */
   untended?: readonly Province[] | null;
   /** The reach of the use under the pointer (the play screen). */
@@ -286,6 +300,7 @@ function cellSummary(skin: Skin | null, id: string, c: CellState | undefined): s
   const sk = skinOr(skin);
   const parts = [id, sk.land[c.land], `${sk.terms.water} ${c.water} (${levelName(skin, c.water)})`];
   if (c.lost) parts.push(sk.terms.lost);
+  else if (c.water <= 0) parts.push("dies this round unless raised");
   return parts.join(" · ");
 }
 
@@ -765,13 +780,14 @@ export function MapView(props: MapViewProps) {
 
   /* ── the tiles that lift: the reach of the use under the pointer (on an edge in its power's colour,
      or washed red and left down where it cannot go), else the cells pointed out (on an ink edge) ── */
-  const lit = new Map<string, { edge: string; blocked: boolean; suggest: boolean }>();
+  const lit = new Map<string, { edge: string; blocked: boolean; suggest: boolean; note?: ReachNote }>();
   for (const id of highlight ?? []) lit.set(id, { edge: "var(--text)", blocked: false, suggest: false });
   for (const id of reach?.cells ?? [])
     lit.set(id, {
       edge: reach!.blocked ? "var(--danger)" : kColour(reach!.power),
       blocked: reach!.blocked,
       suggest: reach!.proposal && !reach!.blocked,
+      note: reach!.blocked ? undefined : reach!.notes?.[id],
     });
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const maskId = `map-dim-${uid}`;
@@ -811,7 +827,9 @@ export function MapView(props: MapViewProps) {
           );
         })
       : null;
-    const band = c && !c.lost ? goodRange(c) : null;
+    // a live cell at 0 dies when the round ends unless a use raises it: said in words where its droplets would be
+    const dying = !compact && c && !c.lost && c.water <= 0;
+    const band = c && !c.lost && !dying ? goodRange(c) : null;
     const zone = band ? (
       <rect
         className="map-zone"
@@ -822,6 +840,20 @@ export function MapView(props: MapViewProps) {
         height={DROP_SIZE + 6}
         rx={7}
       />
+    ) : null;
+    const dyingMark = dying ? (
+      <g className="map-dying" data-dying="true">
+        <rect x={x + 8} y={dropY - 2} width={S - 16} height={DROP_SIZE + 4} rx={7} />
+        <text
+          x={x + S / 2}
+          y={dropY + DROP_SIZE * 0.75}
+          textAnchor="middle"
+          textLength={S - 30}
+          lengthAdjust="spacingAndGlyphs"
+        >
+          ✕ dies unless raised
+        </text>
+      </g>
     ) : null;
     const changed = ch && ch.to.water !== ch.from.water ? signed(ch.to.water - ch.from.water) : null;
     const badge = !compact && c ? (fx ? effectText(fx) : changed) : null;
@@ -871,7 +903,8 @@ export function MapView(props: MapViewProps) {
         next = strip(id, x, y, {
           label: "last round",
           last: true,
-          // the drying of a province no use reached, then the weather that acted (not on a sheltered one)
+          // the drying of a province no use tended (reached 2 of its cells), then the weather that
+          // acted (not on a sheltered one)
           terms: dried ? [{ key: "dry", kind: "dry", power: null, mark: DRY_MARK, text: "−1" }] : [],
           weather: weatherHere,
           kept: shelteredAt.has(id),
@@ -986,6 +1019,17 @@ export function MapView(props: MapViewProps) {
               pointerEvents="none"
             />
           )}
+          {up?.note && !up.note.maybe && (
+            <rect
+              className="map-skip-wash"
+              x={x}
+              y={y}
+              width={S}
+              height={S}
+              rx={TILE_R}
+              pointerEvents="none"
+            />
+          )}
           {up?.blocked && (
             <rect
               className="map-blocked-wash"
@@ -1054,13 +1098,27 @@ export function MapView(props: MapViewProps) {
               )}
               {/* middle: its water, on its good levels */}
               {zone}
-              {drops}
+              {dyingMark ?? drops}
               {/* the uses that act on it: every one as a chip; play: proposals only (the rest is in the strip) */}
               {play ? playNodes : chipRow(id, x, y)}
               {/* bottom left: the viewer's knowledge */}
               {knowledge}
               {/* bottom right: what the viewer's uses do here, or what changed this round */}
               {next}
+              {up?.note && (
+                <g className={`map-skip${up.note.maybe ? " maybe" : ""}`} data-skip={up.note.tag}>
+                  <rect x={x + 6} y={y + CHIP_TOP} width={S - 12} height={20} rx={6} />
+                  <text
+                    x={x + S / 2}
+                    y={y + CHIP_TOP + 14}
+                    textAnchor="middle"
+                    textLength={Math.min(up.note.tag.length * 5.6, S - 24)}
+                    lengthAdjust="spacingAndGlyphs"
+                  >
+                    {up.note.tag}
+                  </text>
+                </g>
+              )}
               {badge !== null && !play && (
                 <g
                   key={`${badge}-${fx?.preview ? "p" : "f"}`}
@@ -1288,8 +1346,7 @@ export function MapLegend({
     ) : (
       <span className="strong">{letter}</span>
     );
-  const weatherTip =
-    "The weather forecast, in setup rounds 2 and 4: it acts at the end of the round, after everyone's uses. Only the player who knows the ground types sees it";
+  const weatherTip = `The weather forecast, in setup rounds ${WEATHER_ROUNDS_TEXT.forecast}: it acts at the end of the round, after everyone's uses, so it hits the start of rounds ${WEATHER_ROUNDS_TEXT.hits}. Only the player who knows the ground types sees it`;
   return (
     <div className="legend">
       <span>
@@ -1322,7 +1379,7 @@ export function MapLegend({
         <span className="legend-round drier">{icon("drier", "▼")}</span>
         {sk.terms.drier} −1
       </span>
-      <span data-tip="A cell at 0 once everyone's uses have acted dies for good, farm or nature">
+      <span data-tip="A live cell at 0 dies for good when the round ends, farm or nature, unless a use raises it. It says “dies unless raised” on its tile">
         <span className="map-sw dead" />
         {sk.terms.lost}
       </span>
@@ -1354,8 +1411,8 @@ export function MapLegend({
       <span
         data-tip={
           effects
-            ? "None of your uses reaches this province: it dries out (−1 on every cell) unless someone acts there"
-            : "No use reaches this province this round: it dries out, −1 on every cell"
+            ? `None of your uses reaches ${LET_IN.tendCells} of this province's cells: it dries out (−1 on every cell) unless someone's use does. A block in the centre reaches 1 cell of each of four provinces: it tends none`
+            : `No use reached ${LET_IN.tendCells} of this province's cells this round: it dries out, −1 on every cell`
         }
       >
         <span className="legend-chip others">

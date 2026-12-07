@@ -44,9 +44,25 @@ export const ConditionSchema = z
 /**
  * The rounds of a setup that have weather, counted within the setup: the weather is drawn and
  * forecast in these rounds and acts at their end, so it hits at the START of the next round
- * (rounds 3 and 5). Every other round of a setup, and every practice round, has none.
+ * (rounds 3 to 6). Every other round of a setup, and every practice round, has none.
  */
-export const WEATHER_SETUP_ROUNDS: readonly number[] = [2, 4];
+export const WEATHER_SETUP_ROUNDS: readonly number[] = [2, 3, 4, 5];
+
+/** Rounds as words: "2", "2 and 3", "2 to 5", or "1, 3, 5" when they are not consecutive. */
+export function roundsText(rounds: readonly number[]): string {
+  const first = rounds[0];
+  const last = rounds.at(-1);
+  if (first === undefined || last === undefined || rounds.length === 1) return String(first ?? "");
+  if (last - first === rounds.length - 1)
+    return rounds.length === 2 ? `${first} and ${last}` : `${first} to ${last}`;
+  return rounds.join(", ");
+}
+
+/** The setup rounds the weather is forecast in ("2 to 5") and the rounds it hits, one later ("3 to 6"). */
+export const WEATHER_ROUNDS_TEXT = {
+  forecast: roundsText(WEATHER_SETUP_ROUNDS),
+  hits: roundsText(WEATHER_SETUP_ROUNDS.map((r) => r + 1)),
+} as const;
 
 /** True when round `stageRound` of a stage has a weather forecast (setup rounds in WEATHER_SETUP_ROUNDS only). */
 export function hasWeather(stage: StageId, stageRound: number): boolean {

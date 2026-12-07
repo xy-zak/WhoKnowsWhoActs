@@ -1,4 +1,11 @@
-import { type ActionKind, LET_IN, type PLabel, type PlayerView, roleOf } from "@wkwa/shared";
+import {
+  type ActionKind,
+  LET_IN,
+  type PLabel,
+  type PlayerView,
+  roleOf,
+  WEATHER_ROUNDS_TEXT,
+} from "@wkwa/shared";
 import { type KeyboardEvent, type ReactNode, useRef } from "react";
 import { powerAction, powerName, skinOr } from "../../map/names";
 import { type Mark, OPTION_LOOK } from "../../map/roleLook";
@@ -107,11 +114,12 @@ export function Pool({
   const skin = view.skin;
   const sk = skinOr(skin);
   const proposing = kind === "propose";
+  const shelterRounds = `Weather comes only in setup rounds ${WEATHER_ROUNDS_TEXT.forecast} (a cloud on the round counter), so a ${sk.rules.shelter} works only then.`;
   const piece = power
     ? proposing
       ? {
           name: `Propose for the ${powerName(skin, power)}`,
-          says: `Part A: click the board to propose a use of the ${powerName(skin, power)}'s power; your knowledge fits it. Click again to replace it. A proposal changes nothing.`,
+          says: `Part A: click the board to propose a use of the ${powerName(skin, power)}'s power; your knowledge fits it. Click again to replace it. A proposal is always a use: you cannot propose a pass. It changes nothing on the board.`,
         }
       : {
           name: `Plan · ${powerAction(skin, power)}`,
@@ -151,7 +159,7 @@ export function Pool({
                   value: v,
                   tile: <OptionMark mark={t} themed={sk.mapIcons !== "plain"} />,
                   name: t.name,
-                  says: why ? `${why}.` : t.says,
+                  says: why ? `${why}.${v === "shelter" ? ` ${shelterRounds}` : ""}` : t.says,
                   disabled: why !== null,
                 };
               })}

@@ -2,7 +2,7 @@ import type { Board } from "../board";
 import type { PLabel } from "../labels";
 import type { DeepReadonly } from "../state";
 import type { CellState, MapState } from "./model";
-import { POWER_OF, type RoundInfo, roleOf, roleOfUse, type Use } from "./roles";
+import { POWER_OF, type PowerId, type RoundInfo, roleOf, roleOfUse, type Use } from "./roles";
 
 export { type PowerId, type Use, type UseOf, UseSchema } from "./roles";
 
@@ -70,9 +70,18 @@ export function anchorOfUse(board: Board, use: DeepReadonly<Use>): string {
 }
 
 /**
+ * The targets a power may not use this round: those its uses had in the previous round of the stage
+ * (the repeat rule; `previous` as in RoundInfo).
+ */
+export function closedTargets(power: PowerId, previous: readonly DeepReadonly<Use>[] = []): string[] {
+  return previous.filter((u) => u.power === power).map(targetOfUse);
+}
+
+/**
  * Is `use` a valid use of power `p` on this map? Returns a reason when it is not, else null.
  * `others` are the seat's other uses this round (planned or locked), checked for clashes. `round`
- * is what is known of the round (its weather: a Shelter needs some); left out, it is not checked.
+ * is what is known of the round (its weather: a Shelter needs some; the previous round's uses: a
+ * power may not use the same target two rounds running); left out, it is not checked.
  */
 export function checkUse(
   board: Board,
@@ -83,6 +92,9 @@ export function checkUse(
   round?: RoundInfo,
 ): string | null {
   if (use.power !== POWER_OF[p]) return `That is not a use of your power`;
+  const target = targetOfUse(use);
+  if (closedTargets(use.power, round?.previous).includes(target))
+    return `Your power acted on ${target} last round: choose another target this round`;
   return roleOfUse(use).check(board, map, use, others, round);
 }
 

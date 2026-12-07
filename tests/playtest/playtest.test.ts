@@ -1,0 +1,384 @@
+/**
+ * Checks of the playtest scripts (scripts/playtest/) before they are run for real:
+ *
+ *  - FIDELITY: a whole session on the let-in boards, played through the shared reducer and the
+ *    server's flow (the same helpers the shared tests use: startRound, propose, plan, lock,
+ *    endRound) and through the playtest engine side by side. Every round must start with the same
+ *    weather, labels and map, every proposal and use the engine accepts must pass the server's
+ *    validator, and every resolution (map, health, points) must be identical.
+ *  - INFORMATION HYGIENE: in every seat's prompt of a full dry run, no other seat's layer and no
+ *    forecast unless it holds Ground types.
+ *  - BOTS: greedy plays the best-scoring use; idle never acts; blind plays only valid uses without its
+ *    layer; `--policy all` includes blind; a run completes.
+ *  - A DRY RUN of an LLM game with a fake model that fails calls and gets uses refused, and one with a
+ *    rotated layout.
+ *  - COUNTERBALANCING: the haiku batch rotates through the four layouts.
+ */
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {
+  cellsOf,
+  EXAMPLE_SKIN,
+  K_LABELS,
+  letInRules,
+  onboardingStepsFor,
+  pairedK,
+  readScenarioBoards,
+  SessionConfigSchema,
+  type Use,
+} from "@wkwa/shared";
+import { describe, expect, it } from "vitest";
+import {
+  code,
+  EventLog,
+  endRound,
+  lock,
+  onboard,
+  plan as planUse,
+  propose,
+  startRound,
+} from "../../packages/shared/test/helpers";
+import {
+  blind,
+  greedy,
+  greedyUse,
+  guessBoard,
+  idle,
+  POLICIES,
+  playRun,
+  policyList,
+} from "../../scripts/playtest/bots";
+import {
+  checkMove,
+  hasProposals,
+  LAYOUT_ROTATION,
+  layersOf,
+  loadBoards,
+  movesOf,
+  POWER_OF_SEAT,
+  pointsAlone,
+  REPO_ROOT,
+  resolveMoves,
+  rng,
+  roundsOf,
+  SEATS,
+  servedSeat,
+  stagesOf,
+  startMap,
+  usesOf,
+  weatherOf,
+} from "../../scripts/playtest/engine";
+import { fakeResponder } from "../../scripts/playtest/fake";
+import { playGame } from "../../scripts/playtest/llm";
+import { batchGames } from "../../scripts/playtest/sweep";
+
+/** A session on the let-in scenario with the default layout, every seat onboarded (as newSession in the shared helpers). */
+function letInSession(): EventLog {
+  const dir = path.join(REPO_ROOT, "scenarios", "let-in");
+  const read = (f: string) => JSON.parse(readFileSync(path.join(dir, f), "utf8"));
+  const { files } = readScenarioBoards({
+    practice: read("practice.json"),
+    a: read("board-a.json"),
+    b: read("board-b.json"),
+  });
+  const log = new EventLog();
+  const config = SessionConfigSchema.parse({ seatCount: 4, audio: { enabled: false } });
+  log.push(
+    "SessionCreated",
+    {
+      config,
+      scenario: { id: "let-in", title: "Let-in", version: "2", hash: "test" },
+      regionIds: cellsOf({ cols: 6, rows: 6 }),
+      viewIds: ["Ka", "Kb", "Kc", "Kd"],
+      board: { cols: 6, rows: 6 },
+      boards: files,
+      skin: EXAMPLE_SKIN,
+      rules: { id: letInRules.id, version: letInRules.version },
+      harness: { version: "0", gitCommit: "test" },
+      notes: "",
+    },
+    { actor: "facilitator" },
+  );
+  for (const seat of SEATS) {
+    log.push(
+      "SeatBound",
+      { seat, terminal: seat, bindingId: `b${seat}` },
+      { seat, code: code(seat), actor: "facilitator" },
+    );
+    log.push("PlayerConnected", { seat, reconnect: false }, { seat, code: code(seat) });
+  }
+  const aligned = { mode: "aligned", id: null } as const;
+  log.push(
+    "LabelsAssigned",
+    {
+      assignments: SEATS.map((seat) => {
+        const k = pairedK(POWER_OF_SEAT[seat], aligned);
+        return { seat, k, p: POWER_OF_SEAT[seat], view: k };
+      }),
+      method: "manual",
+      seed: null,
+      pairing: aligned,
+    },
+    { actor: "facilitator" },
+  );
+  log.push("OnboardingStarted", { steps: onboardingStepsFor(config) }, { actor: "facilitator" });
+  for (const seat of SEATS) onboard(log, seat);
+  return log;
+}
+
+describe("playtest engine fidelity", () => {
+  it("plays a whole let-in session exactly like the server's reducer and flow", () => {
+    const log = letInSession();
+    const boards = loadBoards();
+    const plans = stagesOf();
+    expect(plans.map((p) => `${p.stage}:${p.condition}:${p.board}:${p.firstRound}-${p.lastRound}`)).toEqual([
+      "practice:aligned:practice:1-1",
+      "setup1:aligned:a:2-7",
+      "practice2:separated:practice:8-8",
+      "setup2:separated:b:9-14",
+    ]);
+    let rounds = 0;
+    let proposalsChecked = 0;
+    for (const plan of plans) {
+      const board = boards[plan.board];
+      let map = startMap(board);
+      /** The uses locked in last round of this stage: the server refuses a repeat of their targets. */
+      let previous: Use[] = [];
+      for (let sr = 1; sr <= roundsOf(plan); sr++) {
+        const weather = weatherOf(plan, board, sr);
+        startRound(log);
+        const st = log.state;
+        expect(st.weather).toEqual(weather);
+        expect(st.map).toEqual(map);
+        for (const seat of SEATS) {
+          expect(st.seats[seat]!.p).toBe(POWER_OF_SEAT[seat]);
+          expect(st.seats[seat]!.k).toBe(layersOf(plan)[seat]);
+        }
+        const rand = rng(`fidelity:${plan.stage}:${sr}`);
+        const ctx = { board, map, weather, rand, previous };
+        // Part A: every seat proposes a use of the power its layer fits; the server must accept each
+        expect(st.roundPart).toBe(hasProposals(plan) ? "propose" : "act");
+        if (hasProposals(plan)) {
+          for (const seat of SEATS) {
+            const use = greedyUse(ctx, POWER_OF_SEAT[servedSeat(plan, seat)])!;
+            const v = propose(log, seat, use);
+            expect(v.ok, `proposal of seat ${seat}: ${v.ok ? "" : v.detail}`).toBe(true);
+            proposalsChecked++;
+          }
+          expect(log.state.roundPart).toBe("act");
+        }
+        // Part B: greedy uses, with one seat passing per round (rotating)
+        const moves = greedy(ctx).map((m) => (m.seat === (rounds % 4) + 1 ? { ...m, use: null } : m));
+        for (const m of moves)
+          if (m.use) {
+            expect(checkMove(board, map, POWER_OF_SEAT[m.seat], m.use, weather, previous)).toBeNull();
+            const v = planUse(log, m.seat, 1, m.use);
+            expect(v.ok, `use of seat ${m.seat}: ${v.ok ? "" : v.detail}`).toBe(true);
+          }
+        for (const seat of SEATS) expect(lock(log, seat).ok).toBe(true);
+        endRound(log);
+        const rr = log.events.filter((e) => e.type === "RoundResolved").at(-1)!.payload as {
+          map: unknown;
+          health: number;
+          points: unknown;
+          untended: unknown;
+          losses: unknown;
+        };
+        const mine = resolveMoves(board, map, weather, moves);
+        expect(rr.map).toEqual(mine.map);
+        expect(rr.health).toBe(mine.health);
+        expect(rr.points).toEqual(mine.points);
+        expect(rr.untended).toEqual(mine.untended);
+        expect(rr.losses).toEqual(mine.losses);
+        map = mine.map;
+        previous = usesOf(moves);
+        rounds++;
+      }
+    }
+    expect(rounds).toBe(14);
+    expect(proposalsChecked).toBe(7 * 4);
+    expect(log.events.at(-1)!.type).toBe("GameCompleted");
+  });
+});
+
+describe("bots", () => {
+  const boards = loadBoards();
+  const board = boards.a;
+  const map = startMap(board);
+  const weather = { wetter: [], drier: [] };
+
+  it("greedy plays a use worth the most points for every power", () => {
+    const ctx = { board, map, weather, rand: rng("t") };
+    for (const m of greedy(ctx)) {
+      const p = POWER_OF_SEAT[m.seat];
+      const best = Math.max(
+        ...movesOf(board, map, p, weather).map((u) => pointsAlone(board, map, weather, p, u)),
+      );
+      expect(pointsAlone(board, map, weather, p, m.use!)).toBe(best);
+    }
+  });
+
+  it("the server refuses a repeat of last round's target, and greedy never plays one", () => {
+    const first = greedy({ board, map, weather, rand: rng("repeat") });
+    const previous = usesOf(first);
+    for (const m of first) {
+      const p = POWER_OF_SEAT[m.seat];
+      expect(checkMove(board, map, p, m.use!, weather, previous)).not.toBeNull();
+    }
+    for (const m of greedy({ board, map, weather, rand: rng("repeat2"), previous }))
+      expect(checkMove(board, map, POWER_OF_SEAT[m.seat], m.use!, weather, previous)).toBeNull();
+  });
+
+  it("blind plays only valid uses, scored on the true board, and never beats greedy's best", () => {
+    const w = { wetter: [], drier: [] };
+    for (const previous of [[], usesOf(greedy({ board, map, weather: w, rand: rng("prev") }))]) {
+      const ctx = { board, map, weather: w, rand: rng("blind"), previous };
+      const moves = blind(ctx);
+      expect(moves).toHaveLength(4);
+      for (const m of moves) {
+        const p = POWER_OF_SEAT[m.seat];
+        expect(m.use).not.toBeNull();
+        expect(movesOf(board, map, p, w, previous).map((u) => JSON.stringify(u))).toContain(
+          JSON.stringify(m.use),
+        );
+        const best = Math.max(
+          ...movesOf(board, map, p, w, previous).map((u) => pointsAlone(board, map, w, p, u)),
+        );
+        expect(pointsAlone(board, map, w, p, m.use!)).toBeLessThanOrEqual(best + 1e-9);
+      }
+    }
+  });
+
+  it("a guessed board keeps the layer's values but moves them", () => {
+    const r = rng("guess");
+    const sorted = (xs: unknown[]) => xs.map(String).sort().join(",");
+    const ga = guessBoard(board, "Pa", r);
+    expect(sorted(Object.values(ga.ground))).toBe(sorted(Object.values(board.ground)));
+    expect(ga.ground).not.toEqual(board.ground);
+    const gb = guessBoard(board, "Pb", r);
+    expect(gb.wellSites).toHaveLength(board.wellSites.length);
+    expect(new Set(gb.wellSites).size).toBe(board.wellSites.length);
+    expect(gb.wellSites.every((c) => board.cells.includes(c))).toBe(true);
+    const gc = guessBoard(board, "Pc", r);
+    expect(sorted(Object.values(gc.habitat))).toBe(sorted(Object.values(board.habitat)));
+    const gd = guessBoard(board, "Pd", r);
+    expect(sorted(Object.values(gd.yields))).toBe(sorted(Object.values(board.yields)));
+    expect(gd.ground).toEqual(board.ground); // the other layers stay true
+  });
+
+  it("--policy all runs greedy, oracle, idle and blind; blind runs are reproducible", () => {
+    expect(policyList("all")).toEqual(["greedy", "oracle", "idle", "blind"]);
+    expect(Object.keys(POLICIES)).toContain("blind");
+    expect(() => policyList("nope")).toThrow();
+    const r1 = playRun("blind", 2, boards);
+    expect(r1.stages.map((s) => s.rounds.length)).toEqual([6, 6]);
+    expect(playRun("blind", 2, boards).stages).toEqual(r1.stages);
+  });
+
+  it("idle never acts", () => {
+    expect(idle({ board, map, weather, rand: rng("t") }).every((m) => m.use === null)).toBe(true);
+  });
+
+  it("a run plays both setups, and runs differ only through their weather seed", () => {
+    const r1 = playRun("idle", 1, boards);
+    const r2 = playRun("idle", 2, boards);
+    expect(r1.stages.map((s) => s.rounds.length)).toEqual([6, 6]);
+    expect(r1.weatherSeeds["board-a"]).toBe(board.weatherSeed);
+    expect(r2.weatherSeeds["board-a"]).toBe(`${board.weatherSeed}#2`);
+    // same policy, same seed → same run
+    expect(playRun("greedy", 3, boards).stages).toEqual(playRun("greedy", 3, boards).stages);
+  });
+});
+
+describe("LLM game dry run (fake model)", () => {
+  it("plays 14 rounds, survives failures and refusals, and never leaks hidden information", async () => {
+    const out = mkdtempSync(path.join(os.tmpdir(), "wkwa-playtest-"));
+    try {
+      const game = await playGame({
+        id: "dry",
+        model: "fake",
+        archetype: "quarterback",
+        special: "Pb",
+        outDir: out,
+        responder: fakeResponder("dry"),
+      });
+      expect(game.stages.map((s) => s.rounds.length)).toEqual([1, 6, 1, 6]);
+      expect(game.calls.failed).toBeGreaterThan(0); // the fake fails ~4 % of calls
+      expect(game.calls.refusedUses).toBeGreaterThan(0); // and asks for Shelter without weather
+      const calls = readFileSync(path.join(out, "dry", "calls.jsonl"), "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => JSON.parse(l) as { seat: number; round: number; step: string; prompt: string });
+      // aligned 7 rounds × 1 step × 4 seats + separated 7 × 2 × 4, plus retries
+      expect(calls.length).toBeGreaterThanOrEqual(7 * 4 + 7 * 2 * 4);
+      // no seat sees another seat's answer to the same step: an act prompt in a separated round shows
+      // the propose step, and a propose prompt shows nothing of the round yet
+      for (const c of calls)
+        if (c.step === "propose" && !c.prompt.includes("was refused"))
+          expect(c.prompt).not.toContain("=== THIS ROUND SO FAR");
+      const plans = stagesOf();
+      for (const c of calls) {
+        const plan = plans.find((p) => c.round >= p.firstRound && c.round <= p.lastRound)!;
+        const mine = layersOf(plan)[c.seat as 1 | 2 | 3 | 4];
+        for (const k of K_LABELS) expect(c.prompt.includes(`[LAYER ${k}]`)).toBe(k === mine);
+        if (mine !== "Ka") expect(c.prompt).not.toContain("[FORECAST]");
+      }
+      // the forecast reaches the Ground types holder in the weather rounds
+      const forecastSeen = calls.filter((c) => c.prompt.includes("[FORECAST]"));
+      expect(forecastSeen.length).toBeGreaterThan(0);
+      expect(readFileSync(path.join(out, "dry", "transcript.md"), "utf8")).toContain("## Setup 2");
+      // every seat is told what the repeat rule closes to it, and the layout is recorded
+      expect(calls.every((c) => c.prompt.includes("Repeat rule:"))).toBe(true);
+      expect(
+        calls.some((c) => /You may NOT use /.test(c.prompt) || /You may NOT propose /.test(c.prompt)),
+      ).toBe(true);
+      expect(game.layout).toEqual(LAYOUT_ROTATION[0]);
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
+
+  it("plays a rotated layout (separated first, board B first) and records it", async () => {
+    const out = mkdtempSync(path.join(os.tmpdir(), "wkwa-playtest-"));
+    try {
+      const layout = LAYOUT_ROTATION[3]!;
+      const game = await playGame({
+        id: "rot",
+        model: "fake",
+        archetype: "cooperative",
+        special: null,
+        layout,
+        outDir: out,
+        responder: fakeResponder("rot"),
+      });
+      expect(game.stages.map((s) => `${s.condition}:${s.board}`)).toEqual([
+        "separated:practice",
+        "separated:board-b",
+        "aligned:practice",
+        "aligned:board-a",
+      ]);
+      const saved = JSON.parse(readFileSync(path.join(out, "rot", "game.json"), "utf8"));
+      expect(saved.layout).toEqual(layout);
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("counterbalancing", () => {
+  it("the haiku batch rotates its 4 games per archetype through the 4 layouts", () => {
+    const games = batchGames("haiku");
+    expect(games).toHaveLength(20);
+    for (const a of new Set(games.map((g) => g.archetype))) {
+      const mine = games.filter((g) => g.archetype === a);
+      expect(mine.map((g) => `${g.layout!.order}/${g.layout!.boardOrder}`)).toEqual([
+        "aligned-first/a-b",
+        "separated-first/a-b",
+        "aligned-first/b-a",
+        "separated-first/b-a",
+      ]);
+    }
+    expect(new Set(games.map((g) => g.id)).size).toBe(20);
+  });
+});

@@ -18,6 +18,7 @@ import {
   planOf,
   proposalPowerOf,
   resolveCurrentRound,
+  roundInfoFor,
   rulesFor,
   seatPointsOf,
   seatWithPower,
@@ -74,7 +75,7 @@ export function stageStartFor(
 /**
  * RoundStarted for `round` (call after the stage has started): the round spec and the weather forecast
  * for the start of the next round (it acts at the end of this round's resolution). Only setup rounds
- * 2 and 4 have weather (WEATHER_SETUP_ROUNDS in stages.ts), so it hits at the start of rounds 3 and 5;
+ * 2 to 5 have weather (WEATHER_SETUP_ROUNDS in stages.ts), so it hits at the start of rounds 3 to 6;
  * every other round, and every practice round, has none.
  */
 export function roundStartFor(
@@ -195,7 +196,7 @@ export function lockInFor(
   plan.forEach((use, i) => {
     if (!use || !s?.p || !board) return;
     const others = plan.filter((_, j) => j !== i);
-    if (checkUse(board.size, state.map, s.p, use, others) !== null) return;
+    if (checkUse(board.size, state.map, s.p, use, others, roundInfoFor(state)) !== null) return;
     decisions.push({
       regionId: targetOfUse(use),
       use: normaliseUse(use),

@@ -1,3 +1,5 @@
+import { LET_IN, WEATHER_ROUNDS_TEXT } from "@wkwa/shared";
+
 /**
  * Semantic icon table: every concept in the app has exactly ONE Iconoir icon (the play screen and
  * the board's controls, inside <LineIcons>) and at most one Allo glyph (everywhere else, GLYPHS
@@ -72,13 +74,16 @@ export const ICON_TABLE = {
   drier: { iconoir: "SunLight", meaning: "Weather: drier this round (−1)" },
   weather: {
     iconoir: "CloudSunny",
-    meaning: "A round with weather (setup rounds 2 and 4); only the ground-types holder sees where it hits",
+    meaning: `A round with weather (setup rounds ${WEATHER_ROUNDS_TEXT.forecast}, so it hits the start of rounds ${WEATHER_ROUNDS_TEXT.hits}); only the ground-types holder sees where it hits`,
   },
   shelter: {
     iconoir: "Umbrella",
     meaning: "The water board's Shelter: the weather skips a province this round",
   },
-  drying: { iconoir: "DropletHalf", meaning: "Untended land dries out: −1 on a province no use reaches" },
+  drying: {
+    iconoir: "DropletHalf",
+    meaning: `Untended land dries out: −1 on a province in which no one use reaches at least ${LET_IN.tendCells} cells`,
+  },
   rolePa: { iconoir: "SeaWaves", meaning: "Power Pa (water board): drain, wet or shelter a province" },
   rolePb: { iconoir: "OilIndustry", meaning: "Power Pb (water company): wells (a pump)" },
   rolePc: { iconoir: "Leaf", meaning: "Power Pc (nature fund): protecting a block" },

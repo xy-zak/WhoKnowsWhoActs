@@ -63,8 +63,10 @@ export const BarsSchema = z
 export const MAP_NUMBERS = {
   /** Good water levels (inclusive) per land use. */
   good: { farm: { min: 1, max: 3 }, nature: { min: 3, max: 5 } },
-  /** Change per cell of a province that no use reached this round ("land nobody tends dries out"). */
+  /** Change per cell of a province that no use tended this round ("land nobody tends dries out"). */
   drying: -1,
+  /** Cells of a province one use must reach for the use to tend the province (a corner touch tends nothing). */
+  tendCells: 2,
   /** Random weather each round: this share of the cells gets wetter, this share drier, by `step`. */
   weather: { wetterShare: 1 / 3, drierShare: 1 / 3, step: 1 },
   /** Health (the lowest bar, %) below which everyone loses, checked once at the end of a condition. */

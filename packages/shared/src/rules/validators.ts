@@ -2,7 +2,7 @@ import type { PayloadOf } from "../events";
 import { onBoard } from "../game/geometry";
 import type { Use } from "../game/roles";
 import { POWER_OF } from "../game/roles";
-import { planOf, proposalPowerOf, seatWithPower, usesPerRound } from "../game/session";
+import { planOf, proposalPowerOf, roundInfoFor, seatWithPower, usesPerRound } from "../game/session";
 import { cellsOfUse, checkUse } from "../game/uses";
 import type { PLabel } from "../labels";
 import { currentBoard, type ReadonlyGameState } from "../state";
@@ -122,8 +122,9 @@ export const useAllowed: Validator = (state, seat, intent) => {
   const board = currentBoard(state);
   if (!board || !state.map) return rule("There is no map yet");
   const map = state.map;
-  // what the round's checks may know besides the map: its weather (a Shelter needs some)
-  const round = { weather: state.weather ?? null };
+  // what the round's checks may know besides the map: its weather (a Shelter needs some) and the
+  // previous round's uses (no power on the same target two rounds running)
+  const round = roundInfoFor(state);
   if (intent.kind === "propose") {
     const power = proposalPowerOf(state, seat);
     if (!power) return rule("You have no knowledge layer yet");

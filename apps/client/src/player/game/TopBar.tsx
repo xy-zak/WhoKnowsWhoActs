@@ -1,4 +1,4 @@
-import { FORECAST_LAYER, hasWeather, type PlayerView, roleOf, roundActiveMs } from "@wkwa/shared";
+import { FORECAST_LAYER, hasWeather, type PlayerView, roleOf, roundActiveMs, roundsText } from "@wkwa/shared";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { fmtDuration } from "../../common/format";
 import { layerName, powerName, stageName } from "../../map/names";
@@ -44,8 +44,8 @@ function usePartMoves(view: PlayerView): number {
 
 /**
  * The rounds of the part as dots (done and current filled), with the weather icon on the rounds that
- * have weather (a setup's rounds 2 and 4: it hits at their end), so everyone knows when a Shelter can
- * be used. Only the forecast's holder sees where it hits: everyone else gets a grey ? beside each
+ * have weather (a setup's rounds 2 to 5: it hits at their end, the start of rounds 3 to 6), so everyone
+ * knows when a Shelter can be used. Only the forecast's holder sees where it hits: everyone else gets a grey ? beside each
  * weather icon; a holder whose knowledge fits another power (separated) gets, in a weather round, →
  * and that power's badge: the forecast is theirs to pass on. The words are the tip.
  */
@@ -65,7 +65,7 @@ function RoundTrack({ view }: { view: PlayerView }) {
       : "You see where it hits, on the board"
     : `Only the player who knows ${layerName(skin, FORECAST_LAYER).toLowerCase()} sees where it hits${ask ? `: ask seat ${ask}` : ""}`;
   const tip = wx.length
-    ? `Round ${st.round} of ${st.rounds}. Weather in round${wx.length === 1 ? "" : "s"} ${wx.join(" and ")}: it hits at the end of the round. ${where}`
+    ? `Round ${st.round} of ${st.rounds}. Weather in round${wx.length === 1 ? "" : "s"} ${roundsText(wx)}: it hits at the end of the round, so the next round starts with it. A Shelter works only in these rounds. ${where}`
     : `Round ${st.round} of ${st.rounds}. No weather in this part`;
   return (
     <span

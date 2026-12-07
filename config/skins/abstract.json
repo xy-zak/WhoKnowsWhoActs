@@ -7,12 +7,12 @@
     "Pa": {
       "name": "Player A",
       "action": "Lower, raise or cover a zone",
-      "description": "Acts on a whole zone for this round only: Lower takes every cell down one level, Raise adds one, Cover keeps the round's up and down changes off its cells."
+      "description": "Acts on a whole zone for this round only: Lower takes every cell down one level, Raise adds one, Cover keeps the round's up and down changes off its cells (only in a round with weather). You score for every active cell of the zone after the round: most for a cell at its type's ideal level, less for a cell your use moved closer to it."
     },
     "Pb": {
       "name": "Player B",
       "action": "Place a pump",
-      "description": "A pump takes one level from its cell and from the cells beside it this round, and you collect those units. On a site the same pump collects much more. Locked cells give nothing."
+      "description": "A pump takes one level from its cell and from each cell beside it this round, and you collect those units. It takes nothing from cells at level 0 or locked this round. On a site every level taken collects more units than elsewhere."
     },
     "Pc": {
       "name": "Player C",
@@ -22,7 +22,7 @@
     "Pd": {
       "name": "Player D",
       "action": "Push a block down",
-      "description": "Pushes a block of 2 × 2 cells down for this round: its cells go down one level, and no player can raise them this round."
+      "description": "Pushes a block of 2 × 2 cells down for this round: its N cells go down one level, and so do its F cells unless they are already at the lowest good level for an F cell. No player can raise any of its cells this round."
     }
   },
   "layers": {

@@ -113,7 +113,7 @@ function CellDetail({
               {untended?.includes(province) && (
                 <span
                   className="muted"
-                  data-tip="No planned use reaches this province: it dries out (−1 on every cell) unless someone plans a use there"
+                  data-tip={`No planned use reaches ${numbers.tendCells} cells of this province: it dries out (−1 on every cell) unless someone plans a use that does`}
                 >
                   {" "}
                   · {sk.terms.untended}, dries −1
@@ -323,9 +323,10 @@ export function CompositeMap({
         </div>
         <span className="hint">
           Outlines = the cell a seat is hovering now. Labels: proposals S‹seat›, plans ‹seat›·‹use›. Grey −1 =
-          a province no planned use reaches: it dries out. The weather forecast is drawn on every map here;
-          among the players only the ground-types holder sees it. Click a cell to see every layer there.
-          Rules: {rules.name} v{state.rules?.version ?? rules.version}, collapse line {LET_IN.collapseLine} %.
+          a province in which no planned use reaches {rules.numbers.tendCells} cells: it dries out. The
+          weather forecast is drawn on every map here; among the players only the ground-types holder sees it.
+          Click a cell to see every layer there. Rules: {rules.name} v{state.rules?.version ?? rules.version},
+          collapse line {LET_IN.collapseLine} %.
         </span>
       </div>
     </Panel>

@@ -57,9 +57,10 @@ import type { Weather } from "./weather";
  *   3. wells      each well pumps one level from its cell and its side
  *                 neighbours (not dried-out or protected cells); a cell that
  *                 cannot give every well a level shares what it has equally
- *   4. drying     every province that no use of the round reached (any
- *                 power, any seat: role.reach) loses 1 on all its cells:
- *                 land nobody tends dries out
+ *   4. drying     every province that no use of the round tended (any
+ *                 power, any seat: a use tends a province when its role.reach
+ *                 covers at least 2 of the province's cells, tendedProvinces)
+ *                 loses 1 on all its cells: land nobody tends dries out
  *      (the round's private points are counted here: each power's on the map its
  *      OWN uses made, the others' left out (AR-77), so a player is paid for what
  *      their uses did; everyone's uses still make the real map, bars and health)
@@ -73,7 +74,7 @@ import type { Weather } from "./weather";
  * province-wide uses follow; wells go last among the uses, so a well pumps
  * what the round's other uses left (a well in a wetted province pumps the
  * river water). The drying comes once every use has acted, since only then is
- * it known which provinces nobody reached. Points and deaths read the map the
+ * it known which provinces nobody tended. Points and deaths read the map the
  * uses and the drying made; the weather comes last, as the next round's
  * opening. Guards make the order between blocks and provinces matter only at
  * the edges of the scale (0 and 5).
@@ -140,7 +141,7 @@ export const ResolutionSchema = z.object({
   untended: z
     .array(ProvinceSchema)
     .optional()
-    .describe("Provinces no use reached this round, which dried out (absent before rule set 6)"),
+    .describe("Provinces no use tended this round, which dried out (absent before rule set 6)"),
   losses: z.array(CellIdSchema).describe("Cells that died this round (at 0 once the uses had acted)"),
   map: MapStateSchema.describe("The map after the round"),
   bars: BarsSchema,
@@ -150,7 +151,7 @@ export const ResolutionSchema = z.object({
 export type Resolution = {
   changes: CellChange[];
   records: ResolutionRecords;
-  /** Provinces no use reached this round, which dried out (absent in rounds recorded before rule set 6). */
+  /** Provinces no use tended this round, which dried out (absent in rounds recorded before rule set 6). */
   untended?: Province[];
   losses: string[];
   map: MapState;
@@ -183,15 +184,27 @@ export function guardsOf(size: Board, uses: readonly DeepReadonly<Use>[]): Round
   return out;
 }
 
-/** The provinces these uses reach (any cell of a province counts): the land they tend this round. */
-export function tendedProvinces(size: Board, uses: readonly DeepReadonly<Use>[]): Set<Province> {
-  return new Set(
-    uses.flatMap((u) =>
-      roleOfUse(u)
-        .reach(size, u)
-        .map((c) => provinceOf(size, c)),
-    ),
-  );
+/**
+ * The provinces these uses tend this round: a use tends a province when it reaches at least
+ * `numbers.tendCells` (2) of that province's cells, counted per use, not summed across uses. So an edge
+ * block (2 cells in each of 2 provinces) tends both, the centre block C3:D4 (one cell in each of 4
+ * provinces) tends none, a well tends the provinces holding 2 or more of its reached cells.
+ */
+export function tendedProvinces(
+  size: Board,
+  uses: readonly DeepReadonly<Use>[],
+  numbers: GameNumbers = LET_IN,
+): Set<Province> {
+  const tended = new Set<Province>();
+  for (const u of uses) {
+    const per = new Map<Province, number>();
+    for (const c of roleOfUse(u).reach(size, u)) {
+      const p = provinceOf(size, c);
+      per.set(p, (per.get(p) ?? 0) + 1);
+    }
+    for (const [p, n] of per) if (n >= numbers.tendCells) tended.add(p);
+  }
+  return tended;
 }
 
 /* ─────────────────────────── Bars, health ─────────────────────────── */
@@ -243,7 +256,9 @@ const bySeatAndSlot = (a: DecidedUse, b: DecidedUse) => a.seat - b.seat || a.slo
  * Resolve one round: the map after it, every change and why, the bars, health and this round's private
  * points. Each power's points are those of the same round with only its own uses acting (AR-77): the map
  * at the start of the round and that power's uses, none of the others' (so, in that pass, every province
- * its own uses do not reach dries out; the points are counted before the weather).
+ * its own uses do not tend dries out; the points are counted before the weather). With
+ * `privatePoints: false` the points are those of the shared map instead, for searches that need only the
+ * map, the bars and health.
  */
 export function resolveRound(
   input: {
@@ -253,11 +268,14 @@ export function resolveRound(
     uses: readonly DecidedUse[];
   },
   numbers: GameNumbers = LET_IN,
+  { privatePoints = true }: { privatePoints?: boolean } = {},
 ): Resolution {
   const res = resolveOnce(input, numbers);
+  if (!privatePoints) return res;
   for (const role of ROLE_LIST) {
     const own = input.uses.filter((u) => u.use.power === role.power);
-    if (own.length < input.uses.length)
+    // a power with no use scores 0 in either pass; one whose uses are all the round's needs no second pass
+    if (own.length > 0 && own.length < input.uses.length)
       res.points[role.p] = resolveOnce({ ...input, uses: own }, numbers).points[role.p];
   }
   return res;
@@ -290,6 +308,7 @@ function resolveOnce(
   const tended = tendedProvinces(
     board.size,
     uses.map((u) => u.use),
+    numbers,
   );
   const untended = PROVINCES.filter((p) => !tended.has(p));
 
@@ -332,7 +351,8 @@ function resolveOnce(
       // the uses and the drying have acted: count the points on the map they made (resolveRound
       // keeps each power's from a pass with only its own uses)
       for (const role of ROLE_LIST as readonly unknown[] as GenericRole[]) {
-        if (role.settle) records[role.power] = role.settle(board, map, records[role.power]!, numbers);
+        if (role.settle)
+          records[role.power] = role.settle(board, map, records[role.power]!, numbers, input.map);
         points[role.p] = role.points(board, map, records[role.power]!, numbers);
       }
       for (const cell of board.cells) {

@@ -25,6 +25,7 @@ import {
   sideNeighbours,
   startMap,
   targetOfUse,
+  tendedProvinces,
   type Use,
 } from "../src/game";
 
@@ -334,13 +335,13 @@ describe("resolving a round", () => {
     expect(water(r.map, "E5")).toBe(3); // farmed 2, then the weather +1
   });
 
-  it("dries only the provinces no use reached, any cell of them counting", () => {
-    // a well at C3 reaches C2 B3 C3 (NW), D3 (NE) and C4 (SW): only SE dries
+  it("dries only the provinces no use tended: a use must reach 2 cells of a province", () => {
+    // a well at C3 reaches C2 B3 C3 (NW: 3 cells), D3 (NE) and C4 (SW): one cell is not enough, so only NW is tended
     const well = decided(2, { power: "well", cell: "C3" });
     const r = resolveRound({ board, map: startMap(board), weather: NO_WEATHER, uses: [well] });
-    expect(r.untended).toEqual(["SE"]);
+    expect(r.untended).toEqual(["NE", "SW", "SE"]);
     expect(water(r.map, "A1")).toBe(3);
-    expect(water(r.map, "F1")).toBe(3);
+    expect(water(r.map, "F1")).toBe(2);
     expect(cellsOfProvince(board.size, "SE").every((c) => water(r.map, c) === 2)).toBe(true);
     // a cell the drying takes to 0 dies
     const b = withWater(["333333", "333333", "333333", "333331", "333333", "333333"]);
@@ -349,7 +350,35 @@ describe("resolving a round", () => {
     expect(r2.losses).toEqual(["F4"]);
   });
 
-  it("delivers three times as much at a well site, and nothing from dried-out cells", () => {
+  it("tends a province per use with at least 2 of its cells: edge block both, centre block none, a well its main province", () => {
+    const tendedBy = (use: Use) => [...tendedProvinces(board.size, [use])].sort();
+    // C1:D2 has 2 cells in NW and 2 in NE
+    expect(tendedBy({ power: "protect", block: "C1:D2" })).toEqual(["NE", "NW"]);
+    // the centre block C3:D4 has one cell in each of the four provinces
+    expect(tendedBy({ power: "protect", block: "C3:D4" })).toEqual([]);
+    expect(tendedBy({ power: "intensive", block: "C3:D4" })).toEqual([]);
+    // a well at C3 reaches 3 cells of NW, one of NE and one of SW
+    expect(tendedBy({ power: "well", cell: "C3" })).toEqual(["NW"]);
+    // a well in a corner reaches 3 cells of its province; a water board use tends its province
+    expect(tendedBy({ power: "well", cell: "A1" })).toEqual(["NW"]);
+    expect(tendedBy({ power: "rule", province: "SE", rule: "drain" })).toEqual(["SE"]);
+    // per use, not summed: two single-cell touches of NW from two uses tend nothing
+    const touches: Use[] = [
+      { power: "protect", block: "C3:D4" },
+      { power: "intensive", block: "C3:D4" },
+    ];
+    expect([...tendedProvinces(board.size, touches)]).toEqual([]);
+    // and the whole round: the centre block alone leaves all four provinces to dry
+    const r = resolveRound({
+      board,
+      map: startMap(board),
+      weather: NO_WEATHER,
+      uses: [decided(3, { power: "protect", block: "C3:D4" })],
+    });
+    expect(r.untended).toEqual(["NW", "NE", "SW", "SE"]);
+  });
+
+  it("delivers twice as much at a well site, and nothing from dried-out cells", () => {
     const b = withWater(["333333", "302333", "333333", "333333", "333333", "333333"]);
     const r = resolveRound({
       board: b,
@@ -358,10 +387,18 @@ describe("resolving a round", () => {
       uses: [decided(2, { power: "well", cell: "B2" })],
     });
     // B2 (site) is 0 → gives nothing; B1, A2, C2 (2), B3 give one level each
-    expect(r.records.well[0]).toMatchObject({ site: true, pumped: 4, delivered: 12 });
+    expect(r.records.well[0]).toMatchObject({ site: true, pumped: 4, delivered: 8 });
     expect(water(r.map, "B2")).toBe(0);
     expect(water(r.map, "C2")).toBe(1);
-    expect(r.points.Pb).toBe(12);
+    expect(r.points.Pb).toBe(8);
+    // away from a site the yield is 1 per level
+    const off = resolveRound({
+      board: b,
+      map: startMap(b),
+      weather: NO_WEATHER,
+      uses: [decided(2, { power: "well", cell: "E5" })],
+    });
+    expect(off.records.well[0]).toMatchObject({ site: false, pumped: 5, delivered: 5 });
   });
 
   it("shares a cell's last level equally between wells", () => {
@@ -409,7 +446,7 @@ describe("resolving a round", () => {
   });
 
   it("pays each power only for what its use reached", () => {
-    // water board: the province it acted on, its live cells at their ground's ideal (NW: A–B peat 4, C clay 3)
+    // water board: the province it acted on, 2 per live cell at its ground's ideal, 1 per cell moved closer (NW: A–B peat 4, C clay 3)
     const board1 = (rule: "drain" | "wet" | "shelter") =>
       resolveRound({
         board,
@@ -417,8 +454,12 @@ describe("resolving a round", () => {
         weather: NO_WEATHER,
         uses: [decided(1, { power: "rule", province: "NW", rule })],
       }).records.rule[0]!;
-    expect(board1("wet")).toMatchObject({ ideal: ["A1", "B1", "A2", "B2", "A3", "B3"], points: 6 });
-    expect(board1("shelter")).toMatchObject({ ideal: ["C1", "C2", "C3"], points: 3 });
+    expect(board1("wet")).toMatchObject({
+      ideal: ["A1", "B1", "A2", "B2", "A3", "B3"],
+      toward: [],
+      points: 12,
+    });
+    expect(board1("shelter")).toMatchObject({ ideal: ["C1", "C2", "C3"], toward: [], points: 6 });
     expect(board1("drain").points).toBe(0);
     // cells at their ideal outside the province do not count (SE row 4 is clay at 3)
     const r = resolveRound({
@@ -427,7 +468,7 @@ describe("resolving a round", () => {
       weather: NO_WEATHER,
       uses: [decided(1, { power: "rule", province: "NW", rule: "shelter" })],
     });
-    expect(r.points.Pa).toBe(3);
+    expect(r.points.Pa).toBe(6);
     // nature fund: habitat of the block's live nature at 3–5 (C2 and D2 have habitat 1)
     const fund = (block: string, rows?: string[]) =>
       resolveRound({
@@ -451,11 +492,59 @@ describe("resolving a round", () => {
     expect(advisory("A1:B2")).toBe(12);
     expect(advisory("E1:F2")).toBe(4);
     expect(advisory("C1:D2")).toBe(0); // nature only
-    // farmed from 1 to 0: no longer good (and it dies)
-    expect(advisory("A1:B2", ["113333", "133333", "333333", "333333", "333333", "333333"])).toBe(3);
+    // farms at 1 are not lowered: they stay alive and good (the advisory does not kill its own farms)
+    expect(advisory("A1:B2", ["113333", "133333", "333333", "333333", "333333", "333333"])).toBe(12);
     // a power with no use scores nothing
     const none = resolveRound({ board, map: startMap(board), weather: NO_WEATHER, uses: [] });
     expect(none.points).toEqual({ Pa: 0, Pb: 0, Pc: 0, Pd: 0 });
+  });
+
+  it("scores the water board 2 per cell at its ideal and 1 per cell moved closer to it", () => {
+    // NW: A–B peat (ideal 4), C clay (ideal 3). Wet raises all nine cells by one.
+    const b = withWater(["233333", "333333", "433333", "333333", "333333", "333333"]);
+    const r = resolveRound({
+      board: b,
+      map: startMap(b),
+      weather: NO_WEATHER,
+      uses: [decided(1, { power: "rule", province: "NW", rule: "wet" })],
+    });
+    // A1 2→3 is closer to 4 (1 point); B1, A2, B2, B3 reach 4 (2 each); A3 4→5 and the clay column move away (0)
+    expect(r.records.rule[0]).toMatchObject({
+      ideal: ["B1", "A2", "B2", "B3"],
+      toward: ["A1"],
+      points: 9,
+    });
+    expect(r.points.Pa).toBe(9);
+    // a cell that dies is not scored, and a cell already at its ideal that the use leaves there still counts
+    const b2 = withWater(["433333", "333333", "333333", "333333", "333333", "333333"]);
+    const shelter = resolveRound({
+      board: b2,
+      map: startMap(b2),
+      weather: NO_WEATHER,
+      uses: [decided(1, { power: "rule", province: "NW", rule: "shelter" })],
+    });
+    expect(shelter.records.rule[0]).toMatchObject({ ideal: ["A1", "C1", "C2", "C3"], toward: [], points: 8 });
+  });
+
+  it("farms intensely without lowering a farm at the lowest good level, but lowers nature", () => {
+    // E5:F6 is farm E5, nature F5, nature E6, farm F6
+    const b = withWater(["333333", "333333", "333333", "333333", "333311", "333331"]);
+    const use = decided(4, { power: "intensive", block: "E5:F6" });
+    const r = resolveRound({ board: b, map: startMap(b), weather: NO_WEATHER, uses: [use] });
+    expect(r.records.intensive[0]).toMatchObject({
+      lowered: ["F5", "E6"],
+      good: ["E5", "F6"],
+      points: 2,
+    });
+    expect([water(r.map, "E5"), water(r.map, "F6")]).toEqual([1, 1]); // farms at 1 stay
+    expect(r.map.cells.E5!.lost).toBe(false);
+    expect(water(r.map, "E6")).toBe(2); // nature is lowered as before
+    expect(r.map.cells.F5).toMatchObject({ water: 0, lost: true });
+    // a farm at 2 is still lowered
+    const b2 = withWater(["333333", "333333", "333333", "333333", "333323", "333333"]);
+    const r2 = resolveRound({ board: b2, map: startMap(b2), weather: NO_WEATHER, uses: [use] });
+    expect(r2.records.intensive[0]!.lowered).toContain("E5");
+    expect(water(r2.map, "E5")).toBe(1);
   });
 
   it("pays each power for what its own uses did, not the others' (AR-77)", () => {
@@ -464,8 +553,8 @@ describe("resolving a round", () => {
     const r = resolveRound({ board, map: startMap(board), weather: NO_WEATHER, uses: [farm, wet] });
     // really: the intensive farming blocks the wet on A1:B2, so those peat cells end at 2, not 4
     expect(r.records.rule[0]!.ideal).toEqual(["A3", "B3"]);
-    // … but the board is paid as if only its wet had acted: six peat cells at 4
-    expect(r.points.Pa).toBe(6);
+    // … but the board is paid as if only its wet had acted: six peat cells at 4, 2 points each
+    expect(r.points.Pa).toBe(12);
     // and the advisory as if only its farming had acted (the same here: its cells are at 2)
     expect(r.points.Pd).toBe(12);
     // a well next to a protected block: really it gets nothing from it, alone it would
@@ -496,8 +585,8 @@ describe("resolving a round", () => {
     const protect = decided(3, { power: "protect", block: "C1:D2" });
     const farm = decided(4, { power: "intensive", block: "E1:F2" });
     const r = resolveRound({ board, map, weather: NO_WEATHER, uses: [rule, well, protect, farm] });
-    expect(effectOf(r, rule)).toBe("wet SE; 9 cells raised; 3 at their ground's ideal");
-    expect(effectOf(r, well)).toBe("pumped 4, delivered 12 (well site)"); // C2 is protected: nothing from it
+    expect(effectOf(r, rule)).toBe("wet SE; 9 cells raised; 3 at their ground's ideal, 0 closer to it");
+    expect(effectOf(r, well)).toBe("pumped 4, delivered 8 (well site)"); // C2 is protected: nothing from it
     expect(effectOf(r, protect)).toBe(
       "protected C1:D2; raised C1, D1, C2, D2; 4 nature doing well (C1, D1, C2, D2)",
     );
@@ -506,6 +595,8 @@ describe("resolving a round", () => {
     );
     const shelter = decided(1, { power: "rule", province: "NW", rule: "shelter" });
     const r2 = resolveRound({ board, map, weather: NO_WEATHER, uses: [shelter] });
-    expect(effectOf(r2, shelter)).toBe("shelter NW; the weather skips it; 3 at their ground's ideal");
+    expect(effectOf(r2, shelter)).toBe(
+      "shelter NW; the weather skips it; 3 at their ground's ideal, 0 closer to it",
+    );
   });
 });

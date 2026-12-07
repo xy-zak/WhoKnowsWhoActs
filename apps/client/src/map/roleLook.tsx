@@ -4,6 +4,7 @@ import {
   type GroundType,
   type LayerId,
   type LayerView,
+  LET_IN,
   type PLabel,
   PROVINCES,
   type Province,
@@ -12,6 +13,7 @@ import {
   type Skin,
   targetOfUse,
   type Use,
+  WEATHER_ROUNDS_TEXT,
 } from "@wkwa/shared";
 import type { ReactNode } from "react";
 import { Icon, kColour, kOnColour } from "../ui";
@@ -27,8 +29,8 @@ import { skinOr } from "./names";
  * how they look: the icon of each power, the tiles of each option in the
  * action pool (docs/UI-RULES.md § 20.3), the mark on a use's chip, the marks
  * of what a use shields this round (its guards), each knowledge layer's mark
- * inside its round badge on a tile and in the key, and how each power scores
- * (AR-72). A new role, or a new option, gets its look here; every name still
+ * inside its round badge on a tile and in the key, how a use tags a reached cell
+ * it leaves as it was, and how each power scores (AR-72). A new role, or a new option, gets its look here; every name still
  * comes from the skin.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
@@ -83,7 +85,7 @@ export const OPTION_LOOK: Record<
         name: skin.rules[r],
         says:
           r === "shelter"
-            ? "The weather skips the province you click at the end of this round. Only in a round with weather."
+            ? `The weather skips the province you click at the end of this round. Only in a round with weather: setup rounds ${WEATHER_ROUNDS_TEXT.forecast} (the cloud on the round counter).`
             : `${sign(n.rule[r])} on the 9 cells of the province you click, this round only (not on a cell no use may ${r === "drain" ? "lower" : "raise"}).`,
       };
     },
@@ -416,17 +418,53 @@ function LayerDots({ p, glyph }: { p: PLabel; glyph: string }) {
 }
 
 /**
+ * How each power says that its use leaves a reached cell as it was (reachNotes, tool.ts): the tile's tag
+ * from the reason's short form ("at 0"; null: no reason but the cell staying at its level), and the end
+ * of the readout's sentence.
+ */
+export const SKIP_LOOK: Record<
+  PLabel,
+  { tag: (reason: string | null) => string; why: (skin: Skin | null, n: GameNumbers, use: Use) => string }
+> = {
+  Pa: {
+    tag: noEffect,
+    why: (_skin, n, u) =>
+      `the ${u.power === "rule" && u.rule !== "shelter" ? sign(n.rule[u.rule]) : "use"} has no effect there`,
+  },
+  Pb: {
+    tag: (r) => (r ? `can't pump: ${r}` : "pumps nothing here"),
+    why: (skin) => `a ${skinOr(skin).terms.well} cannot pump it`,
+  },
+  Pc: {
+    tag: noEffect,
+    why: (skin, n) =>
+      `the ${sign(n.protect)} has no effect there (it is still ${skinOr(skin).terms.protect}ed)`,
+  },
+  Pd: { tag: noEffect, why: (_skin, n) => `the ${sign(n.intensive)} has no effect there` },
+};
+
+function noEffect(reason: string | null): string {
+  return reason ? `${reason}: no effect` : "no effect";
+}
+
+/**
  * How each power scores, as a tiny worked example in the board's own look (AR-72): what has to
  * stand on the board (`earns`, pieces of a tile) and the points it brings are drawn by ScoreSum
- * (parts.tsx) as `earns → +1`. Each power scores only on what its own use reached this round, so the
- * example starts with the use's chip. It never shows a layer's values: only the kind of thing that
- * counts. `tip` says it in words, in the skin's names.
+ * (parts.tsx) as `earns → +1` (`pts` when it is not 1, `also`: a second example). Each power scores
+ * only on what its own use reached this round, so the example starts with the use's chip. It never
+ * shows a layer's values: only the kind of thing that counts. `tip` says it in words, in the skin's
+ * names, with the numbers of the rules (LET_IN).
  */
+export interface ScoreExample {
+  earns: (skin: Skin | null) => ReactNode;
+  /** The points it brings, e.g. "+2". */
+  pts: string;
+}
 export const SCORE_LOOK: Record<
   PLabel,
-  { earns: (skin: Skin | null) => ReactNode; tip: (skin: Skin | null) => string }
+  ScoreExample & { also?: ScoreExample; tip: (skin: Skin | null) => string }
 > = {
-  // a cell of the province it acted on, at its ground's ideal level: the use's chip, a tile with a tick
+  // each live cell of the province it acted on: at its ground's ideal level 2, moved closer to it 1
   Pa: {
     earns: (skin) => (
       <>
@@ -434,18 +472,44 @@ export const SCORE_LOOK: Record<
         <span className="map-sw">✓</span>
       </>
     ),
+    pts: `+${LET_IN.score.atIdeal}`,
+    also: {
+      earns: (skin) => (
+        <>
+          <PowerChip p="Pa" skin={skin} />
+          <span className="map-sw">→✓</span>
+        </>
+      ),
+      pts: `+${LET_IN.score.toward}`,
+    },
     tip: (skin) =>
-      `One point for every live cell at the ideal ${skinOr(skin).terms.water} level of its ground type, in the province you acted on this round`,
+      `For every live cell of the province you acted on, after all the uses of the round: ${LET_IN.score.atIdeal} points if it is at the ideal ${skinOr(skin).terms.water} level of its ground type (✓), ${LET_IN.score.toward} point if your use moved it closer to that ideal but it is not there yet (→✓), else 0`,
   },
-  // water delivered: the well's chip, a droplet
+  // water delivered: the well's chip, a droplet; at a well site every level counts for more
   Pb: {
     earns: (skin) => (
       <>
         <PowerChip p="Pb" skin={skin} />
         <Icon name="water" size={16} />
+        <Swatch>
+          <SiteMark x={10} y={10} colour={kColour("Kb")} />
+        </Swatch>
       </>
     ),
-    tip: (skin) => `One point for every level of ${skinOr(skin).terms.water} your well delivers this round`,
+    pts: `+${LET_IN.well.yieldAtSite}`,
+    also: {
+      earns: (skin) => (
+        <>
+          <PowerChip p="Pb" skin={skin} />
+          <Icon name="water" size={16} />
+        </>
+      ),
+      pts: `+${LET_IN.well.yieldElsewhere}`,
+    },
+    tip: (skin) => {
+      const sk = skinOr(skin);
+      return `Your ${sk.terms.well} pumps ${LET_IN.well.pump} level from its own cell and from each side neighbour that is alive, above 0 and not protected this round. Points: the ${sk.terms.water} it delivers, ${LET_IN.well.yieldAtSite} for every level pumped at a ${sk.terms.wellSite}, ${LET_IN.well.yieldElsewhere} elsewhere`;
+    },
   },
   // habitat value of the block's live nature at a good level: the use's chip, one dot per point
   Pc: {
@@ -456,6 +520,7 @@ export const SCORE_LOOK: Record<
         <LayerDots p="Pc" glyph="●" />
       </>
     ),
+    pts: "+1",
     tip: (skin) => {
       const sk = skinOr(skin);
       return `One point for every point of habitat value of a live ${sk.land.nature.toLowerCase()} cell at a good level, in the ${sk.terms.block} you ${sk.terms.protect} this round`;
@@ -470,9 +535,10 @@ export const SCORE_LOOK: Record<
         <LayerDots p="Pd" glyph="■" />
       </>
     ),
+    pts: "+1",
     tip: (skin) => {
       const sk = skinOr(skin);
-      return `For every live ${sk.land.farm.toLowerCase()} at a good level, in the ${sk.terms.block} you ${sk.terms.intensive} this round: the ${sk.terms.block}'s yield`;
+      return `For every live ${sk.land.farm.toLowerCase()} at a good level, in the ${sk.terms.block} you ${sk.terms.intensive} this round: the ${sk.terms.block}'s yield. Your ${sk.terms.intensive} does not lower a ${sk.land.farm.toLowerCase()} already at ${LET_IN.good.farm.min}, but it does lower ${sk.land.nature.toLowerCase()}`;
     },
   },
 };
@@ -506,7 +572,7 @@ export const KEY_LOOK: Record<PLabel, (skin: Skin | null, n: GameNumbers) => Key
       },
     ];
   },
-  Pb: (skin) => {
+  Pb: (skin, n) => {
     const sk = skinOr(skin);
     return [
       {
@@ -518,7 +584,7 @@ export const KEY_LOOK: Record<PLabel, (skin: Skin | null, n: GameNumbers) => Key
           </>
         ),
         text: `${cap(sk.terms.well)}, → to the ${sk.terms.well}`,
-        tip: `A ${sk.terms.well} pumps 1 level from its cell and from each cell beside it (the arrow points to the ${sk.terms.well}), this round only`,
+        tip: `A ${sk.terms.well} pumps ${n.well.pump} level from its cell and from each side neighbour (the arrow points to the ${sk.terms.well}), this round only. Not from a dead cell, a cell at 0 or a cell protected this round. It delivers ${n.well.yieldAtSite} water per level at a ${sk.terms.wellSite}, ${n.well.yieldElsewhere} elsewhere`,
       },
     ];
   },
@@ -534,7 +600,7 @@ export const KEY_LOOK: Record<PLabel, (skin: Skin | null, n: GameNumbers) => Key
           </>
         ),
         text: `${cap(sk.terms.protect)} ${sign(n.protect)}, no lowering`,
-        tip: `${cap(sk.terms.protect)} a ${sk.terms.block} of 2 × 2 cells: ${sign(n.protect)} on each, and ${GUARD_LOOK.noLower.says} (▼ struck through)`,
+        tip: `${cap(sk.terms.protect)} a ${sk.terms.block} of 2 × 2 cells: ${sign(n.protect)} on each (no effect on a cell already at 5), and ${GUARD_LOOK.noLower.says} (▼ struck through)`,
       },
     ];
   },
@@ -550,7 +616,7 @@ export const KEY_LOOK: Record<PLabel, (skin: Skin | null, n: GameNumbers) => Key
           </>
         ),
         text: `${cap(sk.terms.intensive)} ${sign(n.intensive)}, no raising`,
-        tip: `${cap(sk.terms.intensive)} a ${sk.terms.block} of 2 × 2 cells: ${sign(n.intensive)} on each, and ${GUARD_LOOK.noRaise.says} (▲ struck through)`,
+        tip: `${cap(sk.terms.intensive)} a ${sk.terms.block} of 2 × 2 cells: ${sign(n.intensive)} on each ${sk.land.nature.toLowerCase()} cell and on each ${sk.land.farm.toLowerCase()} cell above level ${n.good.farm.min} (a ${sk.land.farm.toLowerCase()} at ${n.good.farm.min} is not lowered), and ${GUARD_LOOK.noRaise.says} (▲ struck through)`,
       },
     ];
   },

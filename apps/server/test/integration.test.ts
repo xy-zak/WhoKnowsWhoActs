@@ -90,11 +90,11 @@ describe("full game with 4 bot players (default: a practice before each of 2 set
       },
     ]);
     expect(types.filter((t) => t === "StageCompleted")).toHaveLength(4);
-    // weather only in setup rounds 2 and 4 (session rounds 3 and 5, then 10 and 12)
+    // weather only in setup rounds 2–5 (session rounds 3–6, then 10–13)
     const drawn = events
       .filter((e) => e.type === "RoundStarted" && e.payload.weather.wetter.length > 0)
       .map((e) => (e.payload as { round: number }).round);
-    expect(drawn).toEqual([3, 5, 10, 12]);
+    expect(drawn).toEqual([3, 4, 5, 6, 10, 11, 12, 13]);
     expect(types.at(-1)).toBe("GameCompleted");
     // seq is gap-free and every player event carries the participant code in the column
     events.forEach((e, i) => {

@@ -7,12 +7,12 @@
     "Pa": {
       "name": "Water board",
       "action": "Drain, wet or shelter a province",
-      "description": "Acts on a whole province for this round only: Drain lowers every cell one level, Wet brings in river water to raise every cell one level, Shelter keeps the weather off its cells at the end of the round."
+      "description": "Acts on a whole province for this round only: Drain lowers every cell one level, Wet brings in river water to raise every cell one level, Shelter keeps the weather off its cells at the end of the round (only in a round with weather). You score for every live cell of the province after the round: most for a cell at its ground type's ideal level, less for a cell your use moved closer to it."
     },
     "Pb": {
       "name": "Water company",
       "action": "Drill a well",
-      "description": "A well pumps water from its cell and from the cells beside it this round, and you deliver that water. On a well site the same pumping delivers much more. Protected land gives no water."
+      "description": "A well pumps one level of water from its cell and from each cell beside it this round, and you deliver that water. It does not pump cells that are dried out or protected this round. On a well site every level pumped delivers more water than elsewhere."
     },
     "Pc": {
       "name": "Nature fund",
@@ -22,7 +22,7 @@
     "Pd": {
       "name": "Farm advisory",
       "action": "Farm a block intensely",
-      "description": "Farms a block of 2 × 2 cells intensely for this round: its cells get one level drier, and nobody can raise them this round (no wetting, no protection)."
+      "description": "Farms a block of 2 × 2 cells intensely for this round: its nature cells get one level drier, and so do its farm cells unless they are already at the lowest good farm level. Nobody can raise any of its cells this round (no wetting, no protection)."
     }
   },
   "layers": {

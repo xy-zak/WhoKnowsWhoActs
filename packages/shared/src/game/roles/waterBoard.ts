@@ -3,7 +3,7 @@ import { SeatSchema } from "../../labels";
 import { CellIdSchema, cellsOfProvince, PROVINCES, ProvinceSchema, provinceOf } from "../geometry";
 import { Rows, readGrid } from "../grid";
 import type { Level } from "../model";
-import { defineRole } from "./role";
+import { defineRole, forecastHasWeather } from "./role";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * Pa · WATER BOARD — one province, this round               ↔  Ka · GROUND TYPES
@@ -18,8 +18,9 @@ import { defineRole } from "./role";
  * in a round must be for different provinces.
  * Layer: the ground under every cell (peat, clay or sand), in zones that cross
  * province borders; each ground has an ideal level.
- * Points: the cells of the province it acted on that are alive and at their
- * ground's ideal, once the uses have acted.
+ * Points: per live cell of the province it acted on, once the uses (and the
+ * drying) have acted: 2 if the cell is at its ground's ideal, else 1 if the use
+ * moved it closer to its ideal than it was at the start of the round, else 0.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
 export const PROVINCE_RULES = ["drain", "wet", "shelter"] as const;
@@ -37,6 +38,8 @@ export const GROUND_CHAR: Record<GroundType, string> = { peat: "P", clay: "C", s
 export const WATER_BOARD_NUMBERS = {
   /** Ideal water level per ground type (the water board's private score). */
   groundIdeal: { peat: 4, clay: 3, sand: 2 } satisfies Record<GroundType, Level>,
+  /** Points per live cell of the province: at its ground's ideal, or (not there) moved closer to it this round. */
+  score: { atIdeal: 2, toward: 1 },
   /** Change per cell of a province, the round the rule is used (Shelter changes no water). */
   rule: { drain: -1, wet: 1 },
 };
@@ -56,7 +59,15 @@ const RuleRecordSchema = z.object({
   ideal: z
     .array(CellIdSchema)
     .describe("The province's live cells at their ground's ideal once the uses had acted"),
-  points: z.number().describe("The board's points for this use: the number of those cells"),
+  toward: z
+    .array(CellIdSchema)
+    .optional()
+    .describe(
+      "The province's live cells not at their ground's ideal but closer to it than at the start of the round (absent in rounds recorded before this was scored)",
+    ),
+  points: z
+    .number()
+    .describe("The board's points for this use: 2 per cell at the ideal, 1 per cell moved closer to it"),
 });
 
 export type RuleRecord = z.infer<typeof RuleRecordSchema>;
@@ -64,10 +75,6 @@ export interface GroundView {
   ground: Record<string, GroundType>;
   ideals: Record<GroundType, number>;
 }
-
-/** A round has weather when its forecast makes any cell wetter or drier. */
-const hasWeather = (w: { readonly wetter: readonly string[]; readonly drier: readonly string[] } | null) =>
-  !!w && w.wetter.length + w.drier.length > 0;
 
 export const waterBoard = defineRole<RuleUse, RuleRecord, "ground", GroundView>({
   p: "Pa",
@@ -89,7 +96,7 @@ export const waterBoard = defineRole<RuleUse, RuleRecord, "ground", GroundView>(
   check(_size, _map, u, others, round) {
     if (others.some((o) => o?.power === "rule" && o.province === u.province))
       return "Each province can get only one rule per round";
-    if (u.rule === "shelter" && round && !hasWeather(round.weather))
+    if (u.rule === "shelter" && round && !forecastHasWeather(round.weather))
       return "There is no weather this round to shelter from";
     return null;
   },
@@ -110,17 +117,33 @@ export const waterBoard = defineRole<RuleUse, RuleRecord, "ground", GroundView>(
         for (const cell of cellsOfProvince(ctx.board.size, u.use.province))
           if (ctx.map.cells[cell]) ctx.setWater(cell, ctx.map.cells[cell].water + delta, [u.seq]);
       }
-      return { seat: u.seat, seq: u.seq, province: u.use.province, rule: u.use.rule, ideal: [], points: 0 };
+      return {
+        seat: u.seat,
+        seq: u.seq,
+        province: u.use.province,
+        rule: u.use.rule,
+        ideal: [],
+        toward: [],
+        points: 0,
+      };
     });
   },
-  settle: (board, map, records, n) =>
+  settle: (board, map, records, n, start) =>
     records.map((r) => {
-      const ideal = cellsOfProvince(board.size, r.province).filter((id) => {
+      const ideal: string[] = [];
+      const toward: string[] = [];
+      for (const id of cellsOfProvince(board.size, r.province)) {
         const c = map.cells[id];
         const g = board.ground[id];
-        return !!c && !!g && !c.lost && c.water === n.groundIdeal[g];
-      });
-      return { ...r, ideal, points: ideal.length };
+        if (!c || !g || c.lost) continue;
+        const target = n.groundIdeal[g];
+        if (c.water === target) ideal.push(id);
+        else {
+          const before = start.cells[id]?.water;
+          if (before !== undefined && Math.abs(c.water - target) < Math.abs(before - target)) toward.push(id);
+        }
+      }
+      return { ...r, ideal, toward, points: n.score.atIdeal * ideal.length + n.score.toward * toward.length };
     }),
   points: (_board, _map, records) => records.reduce((s, r) => s + r.points, 0),
   effect(records, changes, seq, use) {
@@ -132,14 +155,16 @@ export const waterBoard = defineRole<RuleUse, RuleRecord, "ground", GroundView>(
       use.rule === "shelter"
         ? "the weather skips it"
         : `${cells.size} cell${cells.size === 1 ? "" : "s"} ${use.rule === "drain" ? "lowered" : "raised"}`;
-    return `${use.rule} ${use.province}; ${did}; ${r?.ideal?.length ?? 0} at their ground's ideal`;
+    return `${use.rule} ${use.province}; ${did}; ${r?.ideal?.length ?? 0} at their ground's ideal, ${r?.toward?.length ?? 0} closer to it`;
   },
 
   params: (n) => ({
     "ground ideal: peat / clay / sand": `${n.groundIdeal.peat} / ${n.groundIdeal.clay} / ${n.groundIdeal.sand}`,
+    "water board: points per cell": `${n.score.atIdeal} for a live cell of the province at its ground's ideal, ${n.score.toward} for one not there but closer to it than at the start of the round`,
     "water board: one province, this round": `drain ${n.rule.drain} / wet +${n.rule.wet} on its 9 cells (not protected cells for drain, not intensely farmed cells for wet), or shelter: the weather skips its cells (only in a round with weather)`,
   }),
-  pointsText: "live cells at their ground's ideal in the province it acted on",
+  pointsText: (n) =>
+    `per live cell of the province it acted on: ${n.score.atIdeal} at its ground's ideal, ${n.score.toward} if the use moved it closer to its ideal this round`,
 
   layer: {
     id: "ground",

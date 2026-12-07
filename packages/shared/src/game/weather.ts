@@ -30,6 +30,9 @@ export type Weather = z.infer<typeof WeatherSchema>;
 
 export const NO_WEATHER: Weather = { wetter: [], drier: [] };
 
+// forecastHasWeather lives in roles/role.ts (beside RoundInfo), so the roles can use it without an import cycle
+export { forecastHasWeather } from "./roles/role";
+
 /** The weather of round `stageRound` (1-based, within the condition) on a board. Pure: same board and round, same draw. */
 export function drawWeather(
   board: DeepReadonly<GameBoard>,

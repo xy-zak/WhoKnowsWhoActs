@@ -216,7 +216,7 @@ export interface PlayerView {
      * The weather forecast in this round: it acts once the uses have, opening the next round. It is
      * KNOWLEDGE held with the ground-types layer: only the seat holding layer Ka sees it (aligned: the
      * water board itself; separated: the seat that must warn the board). Everyone else gets null, as
-     * does the Ka holder in a round without weather (a setup's rounds 2 and 4 have it, nothing else).
+     * does the Ka holder in a round without weather (a setup's rounds 2 to 5 have it, nothing else).
      * What the weather did is public afterwards, in the round summary.
      */
     weather: Weather | null;
