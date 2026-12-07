@@ -54,6 +54,7 @@ import {
   hasProposals,
   LAYOUT_ROTATION,
   layersOf,
+  layoutTag,
   loadBoards,
   movesOf,
   POWER_OF_SEAT,
@@ -380,5 +381,20 @@ describe("counterbalancing", () => {
       ]);
     }
     expect(new Set(games.map((g) => g.id)).size).toBe(20);
+  });
+
+  it("with 12 per archetype, each special seat meets 3 layouts and each layout is played 3 times", () => {
+    const games = batchGames("haiku", 12);
+    expect(games).toHaveLength(60);
+    expect(new Set(games.map((g) => g.id)).size).toBe(60);
+    for (const a of new Set(games.map((g) => g.archetype))) {
+      const mine = games.filter((g) => g.archetype === a);
+      const tags = mine.map((g) => layoutTag(g.layout!));
+      for (const t of new Set(tags)) expect(tags.filter((x) => x === t)).toHaveLength(3);
+      for (const seat of new Set(mine.map((g) => g.special).filter(Boolean))) {
+        const seen = mine.filter((g) => g.special === seat).map((g) => layoutTag(g.layout!));
+        expect(new Set(seen).size).toBe(3);
+      }
+    }
   });
 });

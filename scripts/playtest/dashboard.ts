@@ -61,6 +61,15 @@ const VERSIONS = [
     bots: "bots/runs100-v7-boards3c",
     llm: [],
   },
+  {
+    id: "v7-b3-long",
+    label: "v7 · boards v3 · long run",
+    date: "2026-12-07",
+    notes:
+      "v7 rules, boards v3 as kept: 1000 bot runs per policy, and 60 Haiku games (12 per archetype; the special seat meets 3 layouts, each layout played 3 times per archetype), judged by Sonnet.",
+    bots: "bots/runs1000-v7-boards3",
+    llm: ["llm/main-v7"],
+  },
 ] as const;
 
 const POLICIES = ["oracle", "greedy", "blind", "idle"] as const;

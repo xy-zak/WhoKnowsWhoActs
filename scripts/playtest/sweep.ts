@@ -1,16 +1,19 @@
 /**
  * Runs a batch of LLM games (and the judge), a few at a time, resuming where a batch stopped.
  *
- *   npx tsx scripts/playtest/sweep.ts --batch pilot|haiku [--concurrency 3] [--fake] [--out DIR]
+ *   npx tsx scripts/playtest/sweep.ts --batch pilot|haiku [--per N] [--concurrency 3] [--fake] [--out DIR]
  *   npx tsx scripts/playtest/sweep.ts --judge <batch dir name> [--concurrency 3]
  *
  *   pilot   1 Haiku game: archetype quarterback, special seat the water company (data/playtest/llm/pilot)
- *   haiku   5 archetypes × 4 Haiku games (data/playtest/llm/main). For quarterback, withholding and
- *           newcomer the special seat rotates over the four powers (game n: power n); cooperative
- *           and competitive have no special seat (4 replicates). The layout rotates too (game n:
- *           LAYOUT_ROTATION[n-1]): aligned-first/board A first, separated-first/A first,
- *           aligned-first/B first, separated-first/B first, so that the condition is not
- *           confounded with the board or the order. The layout tag is part of the game id.
+ *   haiku   5 archetypes × N Haiku games (--per, default 4; data/playtest/llm/main). For quarterback,
+ *           withholding and newcomer the special seat rotates over the four powers (game n: power
+ *           (n-1) mod 4); cooperative and competitive have no special seat (N replicates). The layout
+ *           rotates too, through LAYOUT_ROTATION (aligned-first/board A first, separated-first/A
+ *           first, aligned-first/B first, separated-first/B first), so that the condition is not
+ *           confounded with the board or the order. Each block of 4 games shifts the layout by one
+ *           (game n: LAYOUT_ROTATION[(n-1 + floor((n-1)/4)) mod 4]), so with N = 12 each special seat
+ *           meets 3 different layouts and each layout is played 3 times per archetype; with N = 4 the
+ *           batch is the original one. The layout tag is part of the game id.
  *
  * A game whose game.json has finishedAt is skipped; an unfinished one is played again from the start.
  */
@@ -36,14 +39,15 @@ export interface Planned {
   layout?: SessionLayout;
 }
 
-export function batchGames(batch: string): Planned[] {
+export function batchGames(batch: string, per = 4): Planned[] {
   if (batch === "pilot")
     return [{ id: "pilot-haiku-quarterback-Pb", model: "haiku", archetype: "quarterback", special: "Pb" }];
   if (batch === "haiku")
     return ARCHETYPES.flatMap((a) =>
-      [1, 2, 3, 4].map((n) => {
-        const special = SPECIAL.includes(a) ? P_LABELS[n - 1]! : null;
-        const layout = LAYOUT_ROTATION[(n - 1) % LAYOUT_ROTATION.length]!;
+      Array.from({ length: per }, (_, i) => i + 1).map((n) => {
+        const special = SPECIAL.includes(a) ? P_LABELS[(n - 1) % P_LABELS.length]! : null;
+        const shift = Math.floor((n - 1) / LAYOUT_ROTATION.length);
+        const layout = LAYOUT_ROTATION[(n - 1 + shift) % LAYOUT_ROTATION.length]!;
         return {
           id: `haiku-${a}-${n}${special ? `-${special}` : ""}-${layoutTag(layout)}`,
           model: "haiku",
@@ -80,6 +84,7 @@ if (isMain) {
       concurrency: { type: "string", default: "3" },
       fake: { type: "boolean", default: false },
       out: { type: "string" },
+      per: { type: "string", default: "4" },
     },
   });
   const n = Number(values.concurrency);
@@ -101,7 +106,7 @@ if (isMain) {
   } else {
     const batch = values.batch ?? "pilot";
     const outDir = values.out ?? path.join(LLM_ROOT, batch === "pilot" ? "pilot" : "main");
-    const games = batchGames(batch).filter((g) => !finished(path.join(outDir, g.id)));
+    const games = batchGames(batch, Number(values.per)).filter((g) => !finished(path.join(outDir, g.id)));
     console.log(`${stamp()} ${batch}: ${games.length} game(s) to play, ${n} at a time → ${outDir}`);
     const t0 = Date.now();
     await pool(games, n, async (g) => {
