@@ -300,7 +300,8 @@ const DIMS = {
   none: { label: "(nothing)", values: () => [{ key: "all", label: "All" }], get: () => "all" },
 };
 /** Versions are ordered: one blue, light (oldest) to dark (newest). */
-const VCOL = ["#86b6ef", "#5598e7", "#2a78d6", "#1c5cab", "#104281"];
+/** One colour per version when versions are compared (told apart by hue, not by shades of one). */
+const VCOL = ["#2a78d6", "#eb6834", "#1baf7a", "#a3489e", "#e34948", "#00838f", "#a86f00", "#6250d6", "#5d7a00", "#d55181", "#455a64", "#8d6e63", "#0f9bd7", "#b3541e", "#7e57c2"];
 const colorOf = (dim, key) => (dim === "v" ? VCOL[Number(key) % VCOL.length] : dim === "pol" ? POL[key]?.color : dim === "cond" ? COND[key]?.color : dim === "arch" ? ARCH[key]?.color : dim === "special" ? POW[key]?.color ?? "#858585" : INK);
 
 /* ── state: the filters, kept in this browser ── */
@@ -312,10 +313,10 @@ const S = (() => {
     p: { bot: {}, llm: {} }, table: { src: "bot", sort: null, desc: false, page: 0 },
     hidden: {},
   };
-  try { const s = JSON.parse(localStorage.getItem("wkwa.playtest.dashboard.v2") || "null"); if (s) return { ...base, ...s, hidden: s.hidden || {}, p: { bot: {}, llm: {}, ...(s.p || {}) } }; } catch {}
+  try { const s = JSON.parse(localStorage.getItem("wkwa.playtest.dashboard.v3") || "null"); if (s) return { ...base, ...s, hidden: s.hidden || {}, p: { bot: {}, llm: {}, ...(s.p || {}) } }; } catch {}
   return base;
 })();
-const save = () => { try { localStorage.setItem("wkwa.playtest.dashboard.v2", JSON.stringify(S)); } catch {} };
+const save = () => { try { localStorage.setItem("wkwa.playtest.dashboard.v3", JSON.stringify(S)); } catch {} };
 const pass = (r) =>
   S.v.includes(r.v) && S.b.includes(r.b) && S.st.includes(r.st) &&
   (r.src === "bot" ? S.pol.includes(r.pol) : S.cond.includes(r.cond) && S.arch.includes(r.arch));
@@ -361,8 +362,8 @@ function refLine(svg, y, v, x0, x1, label) {
 }
 
 /* ── legend: click isolates an item (click it again to show all); shift-click hides or shows one ── */
-function legend(host, id, items, redraw) {
-  const hidden = new Set(S.hidden[id] || []);
+function legend(host, id, items, redraw, defHidden = []) {
+  const hidden = new Set(S.hidden[id] ?? defHidden.map(String));
   const div = document.createElement("div"); div.className = "legend";
   for (const it of items) {
     const b = document.createElement("button");
@@ -412,20 +413,41 @@ function dotBars(host, { groups, max, ref, refLabel, unit = "", fmt = f1, what }
 }
 
 /* ── lines over the rounds: the mean, a band from the 25th to the 75th percentile, a crosshair ── */
-function lines(host, { xs, xLabel, series, yLabel, ref, refLabel, height = 220, yMax = 100 }) {
+/**
+ * Lines over the rounds. With `dots` (one per setup and round: { x, y, key, color, tip, r }), every
+ * result is drawn as a dot, the series side by side within each round, and each series' line is the
+ * mean through its dots (the trend); without, each line has its 25–75 % band.
+ */
+function lines(host, { xs, xLabel, series, yLabel, ref, refLabel, height = 220, yMax = 100, dots = null }) {
   const W = Math.max(260, host.clientWidth || 500), H = height, L = 40, R = 70, T = 10, B = 30;
   const svg = el("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": yLabel }, host);
-  const x = scale(xs[0], xs[xs.length - 1], L, W - R), y = scale(0, yMax, H - B, T);
+  // with dots, room after the last round for its columns, so they stay clear of the line labels
+  const x = scale(xs[0], xs[xs.length - 1] + (dots ? 0.45 : 0), L, W - R), y = scale(0, yMax, H - B, T);
   yAxis(svg, y, 0, yMax, L, W - R);
   for (const v of xs) { const t = el("text", { x: x(v), y: H - B + 14, "text-anchor": "middle" }, svg); t.textContent = v === 0 ? "start" : v; }
   const xl = el("text", { x: (L + W - R) / 2, y: H - 2, "text-anchor": "middle", class: "faint" }, svg); xl.textContent = xLabel;
   refLine(svg, y, ref, L, W - R, refLabel);
+  // each series gets its own column within a round, so the colours sit side by side
+  const step = xs.length > 1 ? x(xs[1]) - x(xs[0]) : 40;
+  const col = (key) => { const i = series.findIndex((s) => s.key === key), n = series.length; return n > 1 ? ((i + 0.5) / n - 0.5) * step * 0.7 : 0; };
+  if (dots) {
+    const g = el("g", {}, svg), w = (step * 0.7) / Math.max(1, series.length);
+    for (const d of dots) {
+      const j = (((d.seed * 9301 + 49297) % 233280) / 233280 - 0.5) * w * 0.8;
+      const c = el("circle", { cx: x(d.x) + col(d.key) + j, cy: y(d.y), r: 2.6, fill: d.color, opacity: 0.4 }, g);
+      c.style.cursor = "pointer";
+      c.onmousemove = (e) => { e.stopPropagation(); showTip(e, `${xLabel} ${d.x}: <b>${f1(d.y)} %</b><br>${d.tip}`); };
+      c.onmouseleave = hideTip;
+      c.onclick = () => openSetup(d.r);
+    }
+  }
   const labels = [];
   for (const s of series) {
-    const pts = s.pts.filter((p) => Number.isFinite(p.y));
+    const pts = s.pts.filter((p) => Number.isFinite(p.y)).map((p) => (dots && p.x > xs[0] ? { ...p, xo: col(s.key) } : p));
     if (!pts.length) continue;
-    if (pts[0].lo !== undefined) el("path", { d: `M${pts.map((p) => `${x(p.x)},${y(p.hi)}`).join("L")}L${[...pts].reverse().map((p) => `${x(p.x)},${y(p.lo)}`).join("L")}Z`, fill: s.color, opacity: 0.1 }, svg);
-    el("path", { d: `M${pts.map((p) => `${x(p.x)},${y(p.y)}`).join("L")}`, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-dasharray": s.dash || null, "stroke-linejoin": "round" }, svg);
+    if (!dots && pts[0].lo !== undefined) el("path", { d: `M${pts.map((p) => `${x(p.x)},${y(p.hi)}`).join("L")}L${[...pts].reverse().map((p) => `${x(p.x)},${y(p.lo)}`).join("L")}Z`, fill: s.color, opacity: 0.1 }, svg);
+    if (dots) el("path", { d: `M${pts.map((p) => `${x(p.x) + (p.xo ?? 0)},${y(p.y)}`).join("L")}`, fill: "none", stroke: "#fff", "stroke-width": 5, "stroke-linejoin": "round", opacity: 0.9 }, svg);
+    el("path", { d: `M${pts.map((p) => `${x(p.x) + (p.xo ?? 0)},${y(p.y)}`).join("L")}`, fill: "none", stroke: s.color, "stroke-width": dots ? 2.5 : 2, "stroke-dasharray": s.dash || null, "stroke-linejoin": "round" }, svg);
     const last = pts[pts.length - 1]; const text = s.short ?? s.label; if (text) labels.push({ y: y(last.y), text, color: s.color });
   }
   // direct labels at the line ends, nudged apart
@@ -434,6 +456,7 @@ function lines(host, { xs, xLabel, series, yLabel, ref, refLabel, height = 220, 
   for (const l of labels) { const t = el("text", { x: W - R + 6, y: l.y + 4 }, svg); t.textContent = l.text; t.style.fill = INK; }
   const cross = el("line", { y1: T, y2: H - B, stroke: INK, "stroke-width": 1, opacity: 0 }, svg);
   const hit = el("rect", { class: "hit", x: L, y: T, width: W - R - L, height: H - B - T }, svg);
+  if (dots) svg.insertBefore(hit, svg.querySelector("g")); // under the dots, so a dot still answers the mouse
   hit.onmousemove = (e) => {
     const bb = svg.getBoundingClientRect(), px = ((e.clientX - bb.left) / bb.width) * W;
     let xv = xs[0]; for (const v of xs) if (Math.abs(x(v) - px) < Math.abs(x(xv) - px)) xv = v;
@@ -647,7 +670,7 @@ function renderFilters() {
   if (src === "bot") chipGroup(f, "Policy", POLICIES.filter((p) => counts("pol")(p.key)), "pol", true);
   if (src === "llm") { chipGroup(f, "Condition", CONDS, "cond", true); chipGroup(f, "Player type", ARCHS, "arch", true); }
   const reset = document.createElement("button"); reset.className = "quiet"; reset.textContent = "Reset filters";
-  reset.onclick = () => { try { localStorage.removeItem("wkwa.playtest.dashboard.v2"); } catch {} location.reload(); };
+  reset.onclick = () => { try { localStorage.removeItem("wkwa.playtest.dashboard.v3"); } catch {} location.reload(); };
   f.appendChild(reset);
 }
 
@@ -712,26 +735,41 @@ function renderPlay(src) {
   /* 1 · system health: over the rounds, or every setup's end */
   panel(grid, {
     id: "health", src, wide: true, title: "System health",
-    note: "Over the rounds: the mean after each round, with a band from the 25th to the 75th percentile. Every setup: one dot per setup at its final health, the tick is the mean; click a dot to open it round by round.",
+    note: `Over the rounds: every ${src === "bot" ? "bot setup" : "game part"} as a dot at its health after each round, side by side by what is compared, and the mean as a trend line (or, without dots, a band from the 25th to the 75th percentile); point at a dot for the setup, click to open it round by round. Every setup: one dot per setup at its final health, the tick is the mean. The chips under the switches show or hide a ${esc(MAIN.label.toLowerCase())}.`,
     controls: (st) => {
       const by = st.by ?? sp.main;
-      const pickDim = by === sp.main ? "v" : sp.main;
-      const pickOpts = pickDim === "v" ? [...vers, ...(vers.length > 1 ? [{ ...ALL, label: "All versions" }] : [])] : [ALL, ...mains];
       return [
         { name: "view", label: "Show", options: [{ key: "rounds", label: "Over the rounds" }, { key: "final", label: "Every setup" }] },
+        st.view === "final" ? null : { name: "dots", label: "Dots", options: [{ key: "on", label: "Every result" }, { key: "off", label: "Band only" }] },
         { name: "by", label: "Compare", options: [{ key: sp.main, label: MAIN.label }, { key: sp.alt, label: ALT.label }] },
-        { name: "pick", label: pickDim === "v" ? "Version" : MAIN.label, options: pickOpts, def: pickDim === "v" ? latest : sp.mainDefault, kind: pickDim === "v" ? "select" : undefined },
+        by === sp.main
+          ? { name: "pickV", label: "Version", options: [...vers, ...(vers.length > 1 ? [{ ...ALL, label: "All versions" }] : [])], def: latest, kind: "select" }
+          : { name: "pickM", label: MAIN.label, options: [ALL, ...mains], def: sp.mainDefault },
       ];
     },
     draw: (body, st, refresh) => {
-      const by = st.by ?? sp.main, pickDim = by === sp.main ? "v" : sp.main;
-      const sub = pick(rows, pickDim, st.pick);
+      const by = st.by ?? sp.main;
+      const sub = by === sp.main ? pick(rows, "v", st.pickV) : pick(rows, sp.main, st.pickM);
       const series = present(sub, by);
-      const shown = legend(body, `${src}-health-${by}`, series, refresh);
+      // comparing versions: the tries start hidden (the legend shows them again)
+      const shown = legend(body, `${src}-health-${by}`, series, refresh, by === "v" ? series.filter((x) => VERS[x.key]?.isTry).map((x) => x.key) : []);
       const vis = series.filter((s) => shown(s.key));
-      if ((st.view ?? "rounds") === "rounds")
-        lines(body, { xs: [0, 1, 2, 3, 4, 5, 6], xLabel: "Round", series: healthSeries(sub, (r) => DIMS[by].get(r), vis), yLabel: "System health (%)", ref: COLLAPSE, refLabel: "collapse 30 %", height: 260 });
-      else
+      if ((st.view ?? "rounds") === "rounds") {
+        const mine = sub.filter((r) => vis.some((s) => s.key === DIMS[by].get(r)));
+        let dots = null;
+        if ((st.dots ?? "on") === "on") {
+          // every result, up to a cap per series (a fixed sample beyond it, so the page stays quick)
+          const CAP = 400, kept = [];
+          for (const s of vis) {
+            const rs = mine.filter((r) => DIMS[by].get(r) === s.key);
+            const every = Math.max(1, Math.ceil(rs.length / CAP));
+            kept.push(...rs.filter((_, i) => i % every === 0));
+          }
+          dots = kept.flatMap((r, i) => r.hr.map((h, k) => ({ x: k + 1, y: h, key: DIMS[by].get(r), color: colorOf(by, DIMS[by].get(r)) || INK, seed: (r.run ?? r.g ?? 0) * 7 + r.st * 3 + k + i, r, tip: setupTip(r) })));
+          if (kept.length < mine.length) body.insertAdjacentHTML("beforeend", `<p class="micro faint">Dots: a fixed sample of ${kept.length} of ${mine.length} setups (every n-th per ${esc(DIMS[by].label.toLowerCase())}); the trend lines use all of them.</p>`);
+        }
+        lines(body, { xs: [0, 1, 2, 3, 4, 5, 6], xLabel: "Round", series: healthSeries(sub, (r) => DIMS[by].get(r), vis), yLabel: "System health (%)", ref: COLLAPSE, refLabel: "collapse 30 %", height: dots ? 360 : 260, dots });
+      } else
         strip(body, { rows: vis.map((s) => ({ key: s.key, label: s.label })), xLabel: "Final system health (%)", ref: COLLAPSE, refLabel: "collapse 30 %", dots: sub.filter((r) => vis.some((s) => s.key === DIMS[by].get(r))).map((r, i) => ({ row: DIMS[by].get(r), v: r.h, color: colorOf(by, DIMS[by].get(r)) || INK, seed: (r.run ?? r.g) * 7 + r.st + i, r, tip: setupTip(r) })) });
     },
   });
