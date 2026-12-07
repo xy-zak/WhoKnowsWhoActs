@@ -98,6 +98,31 @@ export const TELEMETRY_DEFS = {
     example: { x: 120, y: 80, w: 500, h: 350, zoom: 2 },
   }),
 
+  guide_step: defineRecord({
+    summary:
+      "The play screen's guide (the step-by-step notes round the screen in the practice rounds) opened, moved to another step or closed.",
+    trigger:
+      "The guide opens by itself in a practice round on a part of the round the player has not been shown yet (or the player opens it with the Guide button), then the player presses Next, Back, Done or Hide.",
+    actors: ["player"],
+    changesState: false,
+    visibleTo: "Facilitator",
+    dataClass: "pseudonymous",
+    frequency: "~25 per seat per session",
+    payload: z.object({
+      step: z.string().describe("Step of the guide, e.g. 'board', 'drying', 'propose-click'"),
+      action: z
+        .enum(["open", "next", "back", "done", "hide"])
+        .describe(
+          "'open' (the step shows as the guide opens), 'next' / 'back' (the player leaves this step), 'done' (the last step closed it), 'hide' (closed early)",
+        ),
+      source: z
+        .enum(["auto", "button"])
+        .describe("The guide opened by itself (a practice round) or from the Guide button"),
+      durationMs: Ms("How long this step was shown (0 on open)"),
+    }),
+    example: { step: "drying", action: "next", source: "auto", durationMs: 8400 },
+  }),
+
   tool_select: defineRecord({
     summary:
       "The player switched the action pool (the tiles left of the board; under the board on the first board-game screen) between planning a use of their own power (decide) and proposing one (propose). Older play screens: the choice in a cell's card, or going back (null).",

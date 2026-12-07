@@ -174,7 +174,12 @@ export function Feed({
 
   const quiet = all.length === 0 && part !== "propose";
   return (
-    <aside className={`gm-feed${quiet ? " quiet" : ""}`} aria-label="Proposals" data-testid="feed">
+    <aside
+      className={`gm-feed${quiet ? " quiet" : ""}`}
+      aria-label="Proposals"
+      data-testid="feed"
+      data-tour="feed"
+    >
       <header className="gm-feed-head">
         <span
           className="gm-count"

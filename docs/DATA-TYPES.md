@@ -367,6 +367,7 @@ A new session was created with a scenario and configuration.
       "seatCount": 4,
       "game": {
         "practice": true,
+        "practiceUntimed": true,
         "order": "aligned-first",
         "separatedPairing": 1,
         "boardOrder": "a-b",
@@ -3072,7 +3073,7 @@ Telemetry is fine-grained interface behaviour. It **never changes game state** a
 | `seat` | `seat` | `integer 1–4` | Seat that produced the telemetry |
 | `participant_code` | `participantCode` | `string` | Pseudonymous participant code of that seat |
 | `round` | `round` | `integer ≥ 0` | Round when the batch was received (0 = before round 1) |
-| `type` | `type` | `"screen_view" \| "region_hover" \| "region_inspect" \| "map_view_change" \| "tool_select" \| "action_draft" \| "focus_change" \| "visibility_change" \| "idle" \| "state_received" \| "clock_sync" \| "mic_permission"` | Telemetry type |
+| `type` | `type` | `"screen_view" \| "region_hover" \| "region_inspect" \| "map_view_change" \| "guide_step" \| "tool_select" \| "action_draft" \| "focus_change" \| "visibility_change" \| "idle" \| "state_received" \| "clock_sync" \| "mic_permission"` | Telemetry type |
 | `client_ts` | `clientTs` | `number` | Client timestamp corrected to server time (epoch ms) |
 | `client_offset_ms` | `clientOffsetMs` | `number` | Clock offset applied by the client when correcting clientTs (ms) |
 | `server_ts` | `serverTs` | `number` | Server receive time, epoch ms |
@@ -3092,6 +3093,7 @@ Telemetry is fine-grained interface behaviour. It **never changes game state** a
 | [`region_hover`](#region_hover) | The pointer rested on a cell of the map (recorded when it leaves). | player | no | pseudonymous | tens to hundreds per seat per round |
 | [`region_inspect`](#region_inspect) | The player opened or closed the card of a cell (on the board). Only in sessions before the board-game play screen (2026-12-02), which has no cell card: what a cell holds is written in the player's hand, under the board, while the pointer is on it (see region_hover). | player | no | pseudonymous | tens per seat per round |
 | [`map_view_change`](#map_view_change) | The player panned or zoomed the map. | player | no | pseudonymous | 0–tens per seat per round |
+| [`guide_step`](#guide_step) | The play screen's guide (the step-by-step notes round the screen in the practice rounds) opened, moved to another step or closed. | player | no | pseudonymous | ~25 per seat per session |
 | [`tool_select`](#tool_select) | The player switched the action pool (the tiles left of the board; under the board on the first board-game screen) between planning a use of their own power (decide) and proposing one (propose). Older play screens: the choice in a cell's card, or going back (null). | player | no | pseudonymous | tens per seat per round |
 | [`action_draft`](#action_draft) | Confirmation step of a proposal or a planned use: opened, cancelled or confirmed. | player | no | pseudonymous | ≥ number of actions |
 | [`focus_change`](#focus_change) | The game window gained or lost keyboard focus. | player | no | pseudonymous | 0–n |
@@ -3278,6 +3280,53 @@ The player panned or zoomed the map.
     "w": 500,
     "h": 350,
     "zoom": 2
+  }
+}
+```
+
+</details>
+
+### `guide_step`
+
+The play screen's guide (the step-by-step notes round the screen in the practice rounds) opened, moved to another step or closed.
+
+|  |  |
+| --- | --- |
+| **Trigger** | The guide opens by itself in a practice round on a part of the round the player has not been shown yet (or the player opens it with the Guide button), then the player presses Next, Back, Done or Hide. |
+| **Caused by** | player |
+| **Changes game state** | no |
+| **Visible to** | Facilitator |
+| **Data class** | pseudonymous |
+| **Typical frequency** | ~25 per seat per session |
+
+**Payload**
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `step` | `string` | Step of the guide, e.g. 'board', 'drying', 'propose-click' |
+| `action` | `"open" \| "next" \| "back" \| "done" \| "hide"` | 'open' (the step shows as the guide opens), 'next' / 'back' (the player leaves this step), 'done' (the last step closed it), 'hide' (closed early) |
+| `source` | `"auto" \| "button"` | The guide opened by itself (a practice round) or from the Guide button |
+| `durationMs` | `number ≥ 0` | How long this step was shown (0 on open) (milliseconds) |
+
+<details><summary>Example row</summary>
+
+```json
+{
+  "id": 1234,
+  "sessionId": "S-20261116-7KQ2",
+  "seat": 2,
+  "participantCode": "WK-7F3K-Q9XM-Z",
+  "round": 1,
+  "type": "guide_step",
+  "clientTs": 1794825998799.6,
+  "clientOffsetMs": -12.4,
+  "serverTs": 1794826000000.9,
+  "serverWall": "2026-11-16T10:46:40.000Z",
+  "payload": {
+    "step": "drying",
+    "action": "next",
+    "source": "auto",
+    "durationMs": 8400
   }
 }
 ```
@@ -3700,6 +3749,7 @@ Stored verbatim in `SessionCreated.config` and in `sessions.config_json`. Defaul
 | `seatCount` | `integer 1–4` | `4` | Number of player seats (4 for real sessions; fewer for pilots) |
 | `game` | `object` | — | Practice, the two conditions and the skin |
 | `game.practice` | `boolean` | `true` | Play one practice round on the practice board before each setup, in the condition of the setup it precedes |
+| `game.practiceUntimed` | `boolean` | `true` | Practice rounds have no time limit (unless a round override sets one), so each player can go through the play screen's guide at their own pace; the facilitator can still end the round |
 | `game.order` | `"aligned-first" \| "separated-first"` | `"aligned-first"` | Which condition is Setup 1: 'aligned-first' or 'separated-first' (balance this across groups) |
 | `game.separatedPairing` | `integer 1–6` | `1` | The fully dissociated pairing (D1–D6) used in the separated condition, the same for every group |
 | `game.boardOrder` | `"a-b" \| "b-a"` | `"a-b"` | Which of the scenario's two matched boards Setup 1 uses: 'a-b' (board A, then B) or 'b-a' |

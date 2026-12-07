@@ -128,10 +128,13 @@ export function TopBar({
   view,
   conn,
   shared,
+  guide,
 }: {
   view: PlayerView;
   conn: PlayerConnection;
   shared: ReactNode;
+  /** The Guide button (the play screen's notes, Guide.tsx). */
+  guide?: ReactNode;
 }) {
   useNow(); // redraw the countdown each second
   const limit = view.roundSpec?.timeLimitSec;
@@ -155,6 +158,7 @@ export function TopBar({
       <span
         key={`${part}-${moves}`}
         className={`gm-steps${moves > 0 ? " moved" : ""}`}
+        data-tour="steps"
         data-testid="round-part"
       >
         <Stepper steps={steps} current={step} completed={(i) => i < step} />
@@ -168,6 +172,7 @@ export function TopBar({
       <span className="spacer" />
       {shared}
       <span className="spacer" />
+      {guide}
       <RecordingTag conn={conn} view={view} />
       {left !== null && (
         <span

@@ -91,7 +91,7 @@ export function roundStartFor(
     round,
     stage: plan.stage,
     stageRound: sr,
-    spec: roundSpecFor(state.config, round),
+    spec: roundSpecFor(state.config, round, plan.stage),
     weather: hasWeather(plan.stage, sr) ? drawWeather(board, sr, rulesFor(state).numbers) : NO_WEATHER,
     startedBy,
     part: openingPartOf(state),

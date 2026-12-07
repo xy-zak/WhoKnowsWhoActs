@@ -55,6 +55,7 @@ export function PullCard({
   tip,
   className = "",
   testid,
+  tour,
   children,
 }: {
   /** What the tab shows (an icon, a badge, a number). */
@@ -78,6 +79,8 @@ export function PullCard({
   tip?: string;
   className?: string;
   testid?: string;
+  /** Where the guide points at this card (data-tour). */
+  tour?: string;
   children: ReactNode;
 }) {
   const [hover, setHover] = useState(false);
@@ -123,6 +126,7 @@ export function PullCard({
   return (
     <div
       className={`gm-pull from-${edge} align-${align}${open ? " open" : ""}${stuck ? " pinned" : ""} ${className}`}
+      data-tour={tour}
       onPointerEnter={enter}
       onPointerLeave={exit}
       onFocus={enter}

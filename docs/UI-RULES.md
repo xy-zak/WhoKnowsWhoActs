@@ -393,7 +393,7 @@ Generated from `ui/icons.ts` (`npm run docs:generate`). A unit test checks that 
 | `agent` | — | `Cpu` | A simulated player (agent) in a seat |
 | `simulation` | — | `Flask` | Simulated session, simulation database |
 | `fake` | — | `TestTube` | A fake player: a test client the server created, not a participant |
-| `labels` | — | `Label` | K/P labels; which seat holds which power (setup step 09, Edit powers) |
+| `labels` | — | `Label` | K/P labels; which seat holds which power (setup step 07, Edit powers) |
 | `randomise` | — | `DiceFive` | Random draw (a pairing drawn with a logged seed) |
 | `connected` | `●` | `Wifi` | Connected |
 | `disconnected` | `○` | `WifiOff` | Disconnected |
@@ -908,3 +908,18 @@ Only answers to the player (§ 14): the cell under the pointer gets an ink outli
 ### 20.6 Skins
 
 A skin with `mapIcons: "plain"` (the abstract skin) draws letters and shapes instead of the farm, tree, droplet, rain, sun and role icons, so the reference version carries no theme.
+
+### 20.7 The guide
+
+The practice rounds teach the screen, so the briefing stays short (`config/briefing.md`: the roles, the round in three steps, the scores). The practice rounds have no time limit (`game.practiceUntimed`, on by default), so each player reads at their own pace. The facilitator can still end the round.
+
+- **A note at a time** (`Guide.tsx`). Each note points at one part of the table: a 2 px ink ring round it, with the rest of the screen dimmed a little and still usable, so the player can try things while reading. The note card sits beside the ring, or over the feed for the board. It has a title, *n / m*, and one piece of the game (a play tile, a role badge, a point square, ▶, ☁, an icon) with one or two short lines beside it. Its controls are quiet *Hide*, *Back* (`←`) and the primary *Next* or *Done* (`→`). Notes with no part to point at (the welcome, what comes next) sit in the middle of a dimmed screen.
+- **Notes explain, they never direct.** They say what a thing is and what it means ("This line says what a click would do"), never "click here now".
+- **The notes follow the round**, from the top of the table down, **at most seven per part**:
+  - **Part B, or an aligned round:** practice round, the round (the bar), the board (a tile and drying), shared (health, the other players, the key), your hand (your role or roles, what you know), point then click (with the water board's moves), your use.
+  - **Part A:** the same, with the two parts in place of the round, then proposing and the proposals in place of point then click and your use.
+  - **Part B after Part A:** one note at the feed: plan your own use, and the proposal for you (*Plan this*).
+  - **Results:** the results card, and what comes next (a setup: the clock and the weather rounds).
+- **Each note shows by itself once.** In a practice round, the notes of the current part that the player has not seen open by themselves. Seen notes are kept in the browser per session and seat. The second practice therefore shows only what is new: Part A, your hand with the new knowledge (a note per layer), and Part B's proposal for you. The start-of-part note on *What you know* (§ 20.4) waits until the guide closes.
+- **The Guide button** (quiet, `?` icon, in the top bar before the timer) opens every note of the current part, in any round.
+- **Telemetry:** `guide_step` records each note opened, left (*Next*, *Back*) or closed (*Done*, *Hide*), and how long it was shown.

@@ -869,3 +869,83 @@
   color: var(--danger);
   border-color: var(--danger);
 }
+
+/* ── the guide (Guide.tsx): a note at a time round the table in the practice rounds. A ring round the
+   part it is about, the rest dimmed a little; the screen stays usable underneath (docs/UI-RULES.md § 20.7) ── */
+.gd-ring,
+.gd-veil {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+}
+.gd-ring {
+  border: 2px solid var(--text);
+  border-radius: var(--r2, 6px);
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.22);
+  transition:
+    left var(--t-fade) var(--ease),
+    top var(--t-fade) var(--ease),
+    width var(--t-fade) var(--ease),
+    height var(--t-fade) var(--ease);
+}
+.gd-veil {
+  inset: 0;
+  background: rgb(0 0 0 / 0.22);
+}
+.gd-note {
+  position: fixed;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  padding: var(--s3) var(--s4);
+  background: var(--panel);
+  border: 1px solid var(--text);
+  box-shadow: var(--shadow);
+  animation: fade-in var(--t-fade) var(--ease) both;
+}
+.gd-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+}
+.gd-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.gd-body p {
+  margin: 0;
+}
+.gd-pic {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--s3);
+}
+.gd-pic-img {
+  display: inline-flex;
+  justify-content: center;
+  min-width: 2.5rem;
+}
+.gd-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.gd-pic-img .role-badge,
+.gd-pic-img .point-square {
+  flex: none;
+}
+.gd-glyphs {
+  font-size: var(--fs-title);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+.gd-badges {
+  display: inline-flex;
+  gap: var(--s1);
+}

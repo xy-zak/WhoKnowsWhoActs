@@ -124,7 +124,7 @@ export function Hand({
       {rules && (
         <RulesPopup view={view} power={rules.power} mode={rules.mode} onClose={() => setRules(null)} />
       )}
-      <div className="gm-mine">
+      <div className="gm-mine" data-tour="mine">
         {roles.length > 0 && (
           <nav className="gm-roles" aria-label="Your roles: their rules and points">
             {roles.map((r) => {
@@ -209,7 +209,7 @@ export function Hand({
         )}
       </div>
 
-      <div className="gm-say gm-hint" aria-live="polite">
+      <div className="gm-say gm-hint" data-tour="hint" aria-live="polite">
         <span
           className={`gm-hint-line${hint.tone === "danger" ? " t-danger" : hint.tone === "muted" ? " muted" : ""}`}
           data-tip={hint.text}
@@ -225,7 +225,7 @@ export function Hand({
         </span>
       </div>
 
-      <div className="gm-uses">
+      <div className="gm-uses" data-tour="uses">
         <ol className="gm-slots" aria-label={`Your uses this round: ${planned} of ${me.plan.length}`}>
           {me.plan.map((u, i) => {
             const n = i + 1;

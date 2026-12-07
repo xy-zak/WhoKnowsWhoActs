@@ -11,9 +11,10 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { describeCell, type MapReach, type MapUse, MapView, signed } from "../map/MapView";
 import { powerName, skinOr, textOfUse } from "../map/names";
-import { kColour, LineIcons, useBusy } from "../ui";
+import { Button, kColour, LineIcons, useBusy } from "../ui";
 import type { PlayerConnection } from "./connection";
 import { Feed } from "./game/Feed";
+import { GuideNote, useGuide } from "./game/Guide";
 import { Hand, type Hint } from "./game/Hand";
 import { Pool } from "./game/Pool";
 import { proposerPower } from "./game/parts";
@@ -72,6 +73,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
   const [messageSeen, setMessageSeen] = useState(0);
   const [busy, run] = useBusy((e) => conn.showToast(e.message));
   const hoverStart = useRef<{ id: string; t: number } | null>(null);
+  const guide = useGuide(view, conn);
 
   const active = view.phase === "round_active" && !view.paused;
   const between =
@@ -371,8 +373,13 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
   })();
 
   const stageKey = view.stage ? `${view.stage.stage}` : null;
+  // the start-of-part note waits while the guide is open (the guide says the same, and more)
   const notice =
-    view.stage?.round === 1 && view.phase === "round_active" && me.layer !== null && noticeSeen !== stageKey;
+    view.stage?.round === 1 &&
+    view.phase === "round_active" &&
+    me.layer !== null &&
+    noticeSeen !== stageKey &&
+    guide.open === null;
   // the round's results and a new message come down over the board by themselves, until put back
   const resultsKey = between ? `${view.stage?.stage}-${summary!.round}` : null;
   const lastMessage = view.broadcasts.reduce((m, b) => Math.max(m, b.seq), 0);
@@ -399,6 +406,19 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
         <TopBar
           view={view}
           conn={conn}
+          guide={
+            <Button
+              variant="quiet"
+              size="sm"
+              icon="help"
+              disabled={!guide.canOpen}
+              onClick={guide.openAll}
+              tip="Notes round the screen: what each part is and what it means"
+              data-testid="guide-open"
+            >
+              Guide
+            </Button>
+          }
           shared={
             <SharedCards
               view={view}
@@ -414,7 +434,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
           <Pool view={view} tool={tool} power={between ? null : power} onTool={setTool} />
           <main className="gm-board">
             <RecordingProblem conn={conn} view={view} />
-            <div className="gm-map">
+            <div className="gm-map" data-tour="board">
               <MapView
                 board={board}
                 skin={skin}
@@ -460,6 +480,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
             onPoint={setPointed}
           />
         </div>
+        <GuideNote view={view} guide={guide} />
         <Hand
           view={view}
           canPlan={canPlan}

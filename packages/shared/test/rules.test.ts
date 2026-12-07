@@ -118,7 +118,20 @@ describe("stages: a practice before each setup, then the two conditions", () => 
       ["setup2", "separated", "b", 9, 14],
     ]);
     expect(log.state.config.game.roundsPerCondition).toBe(6);
-    expect(roundSpecFor(log.state.config, 1)).toMatchObject({ quota: { decide: 1 }, timeLimitSec: 120 });
+    expect(roundSpecFor(log.state.config, 2, "setup1")).toMatchObject({
+      quota: { decide: 1 },
+      timeLimitSec: 120,
+    });
+  });
+
+  it("plays the practice rounds untimed (the guide is read there), unless the config says otherwise", () => {
+    const log = readySession();
+    expect(roundSpecFor(log.state.config, 1, "practice").timeLimitSec).toBeNull();
+    expect(roundSpecFor(log.state.config, 8, "practice2").timeLimitSec).toBeNull();
+    const timed = readySession({ game: { practiceUntimed: false } });
+    expect(roundSpecFor(timed.state.config, 1, "practice").timeLimitSec).toBe(120);
+    const override = readySession({ roundOverrides: { "1": { timeLimitSec: 60 } } });
+    expect(roundSpecFor(override.state.config, 1, "practice").timeLimitSec).toBe(60);
   });
 
   it("plays each practice with the labels of the setup it precedes, on the practice board", () => {
@@ -369,7 +382,7 @@ describe("rounds: plan, lock in, resolve", () => {
   });
 
   it("time limit excludes paused time", () => {
-    const log = readySession({ defaultRound: { timeLimitSec: 60 } });
+    const log = readySession({ game: { practice: false }, defaultRound: { timeLimitSec: 60 } });
     startRound(log);
     const t0 = log.state.roundStartedTs!;
     expect(roundRemainingMs(log.state, t0 + 10_000)).toBe(50_000);

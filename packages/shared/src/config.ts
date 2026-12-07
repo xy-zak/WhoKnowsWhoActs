@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DEFAULT_GAME_RULES } from "./game/rules";
 import { MAX_SEATS } from "./labels";
+import { isPracticeStage, type StageId } from "./stages";
 import type { DeepReadonly } from "./state";
 
 /* ─────────────────────────── Rounds ─────────────────────────── */
@@ -136,6 +137,12 @@ export const GameSetupSchema = z
       .default(true)
       .describe(
         "Play one practice round on the practice board before each setup, in the condition of the setup it precedes",
+      ),
+    practiceUntimed: z
+      .boolean()
+      .default(true)
+      .describe(
+        "Practice rounds have no time limit (unless a round override sets one), so each player can go through the play screen's guide at their own pace; the facilitator can still end the round",
       ),
     order: z
       .enum(["aligned-first", "separated-first"])
@@ -377,9 +384,16 @@ export function normaliseForPlayers(config: SessionConfig): SessionConfig {
   };
 }
 
-/** Effective round spec for round `n` (1-based). */
-export function roundSpecFor(config: DeepReadonly<SessionConfig>, round: number): RoundSpec {
-  return config.roundOverrides[String(round)] ?? config.defaultRound;
+/**
+ * Effective round spec for round `n` (1-based): its override, else the default round, without a time
+ * limit in a practice stage when `game.practiceUntimed` (the guide is read there).
+ */
+export function roundSpecFor(config: DeepReadonly<SessionConfig>, round: number, stage?: StageId): RoundSpec {
+  const override = config.roundOverrides[String(round)];
+  if (override) return override;
+  if (stage && isPracticeStage(stage) && config.game.practiceUntimed)
+    return { ...config.defaultRound, timeLimitSec: null };
+  return config.defaultRound;
 }
 
 /** Number of rounds in a session: a practice round before each setup (if on) plus both setups. */

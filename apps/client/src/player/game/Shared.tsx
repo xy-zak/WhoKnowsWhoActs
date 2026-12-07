@@ -45,7 +45,7 @@ export function SharedCards({
   const between = view.phase === "round_complete" && summary !== null && summary.round === view.round;
   const layers = view.map.layer ? [view.map.layer] : [];
   return (
-    <div className="gm-shared">
+    <div className="gm-shared" data-tour="shared">
       {h && (
         <PullCard
           edge="top"
@@ -119,6 +119,7 @@ export function SharedCards({
       {between && summary && (
         <PullCard
           edge="top"
+          tour="results"
           title={`Round ${summary.stageRound} results`}
           pinned={resultsPinned}
           onUnpin={onResultsDone}

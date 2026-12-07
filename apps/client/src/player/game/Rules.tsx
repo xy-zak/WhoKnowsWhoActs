@@ -18,7 +18,7 @@ import { ValueChip } from "./Value";
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** How each power's knowledge looks on a tile, as a small sample (in that knowledge's colour). */
-const SAMPLE: Record<PLabel, (colour: string) => ReactNode> = {
+export const SAMPLE: Record<PLabel, (colour: string) => ReactNode> = {
   Pa: (colour) => <TileSample level={3} target={{ min: 4, max: 4 }} colour={colour} />,
   Pb: (colour) => <TileSample level={3} squares={LET_IN.well.yieldAtSite} colour={colour} />,
   Pc: (colour) => (

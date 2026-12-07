@@ -387,10 +387,6 @@ export function BriefingScreen({ conn, view }: { conn: PlayerConnection; view: P
           </span>
         </Callout>
       )}
-      <p className="hint row gap-1">
-        Each round: talk, propose, plan your uses, then <strong>lock in</strong>. Every locked-in use takes
-        effect at once when the round ends · keys <kbd>P</kbd> <kbd>D</kbd> <kbd>Enter</kbd> <kbd>Esc</kbd>
-      </p>
     </Page>
   );
 }
