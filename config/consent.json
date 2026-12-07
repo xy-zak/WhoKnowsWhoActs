@@ -1,43 +1,49 @@
 {
-  "version": "PLACEHOLDER-v2",
+  "version": "v3",
   "markdownFile": "consent.md",
   "items": [
     {
-      "id": "read_information",
-      "section": "What is this study about?",
-      "text": "I have read the information about the study and had the opportunity to ask questions.",
+      "id": "informed",
+      "section": "About this study",
+      "text": "I have been informed about the study and my part in it by the information on this screen. I have had the opportunity to ask questions, and my questions have been answered to my satisfaction.",
+      "required": true
+    },
+    {
+      "id": "voluntary",
+      "section": "Taking part is voluntary",
+      "text": "I take part in this study freely. I have not been forced, explicitly or implicitly, to take part. I understand that I can decline to take part and stop at any time, without any negative consequences and without giving a reason.",
+      "required": true
+    },
+    {
+      "id": "methods",
+      "section": "What you will do",
+      "text": "I agree to take part in the following research methods: playing a map-based group game with three other participants, and answering a short background questionnaire.",
       "required": true
     },
     {
       "id": "data_collection",
-      "section": "What data is collected?",
-      "text": "I agree that my in-game actions, timings and interface use are recorded under a pseudonymous code.",
-      "required": true
-    },
-    {
-      "id": "demographics",
-      "section": "Background questions",
-      "text": "I agree that my answers to the short background questionnaire are stored under the same code.",
+      "section": "What data is collected",
+      "text": "I give permission for the data collected from me during the study to be collected, analysed and stored as explained on this screen. Specifically, I agree to these kinds of data being collected: my moves in the game and their timing, how I use the game screen, and my answers to the background questions, all under a random code.",
       "required": true
     },
     {
       "id": "audio_recording",
       "section": "Audio recording",
-      "text": "[Placeholder: approved wording] I agree that my microphone records my voice, and what is said around me, from the microphone check until the end of the game, and that the recordings are stored encrypted under my code.",
+      "text": "I agree that my microphone records my voice, and what is said around me, from the microphone check until the end of the game; that the recordings are stored encrypted under my code and transcribed as explained above; and that anonymised quotes of what I say may be used in the thesis and publications.",
       "required": true,
       "when": "audio"
     },
     {
-      "id": "voluntary",
-      "section": "Taking part and withdrawal",
-      "text": "I understand that participation is voluntary and that I can stop at any moment without giving a reason.",
+      "id": "data_access",
+      "section": "Who sees your data",
+      "text": "I give permission for the researcher and the supervisor of this study to access and process my data, under the controlled conditions explained on this screen.",
       "required": true
     },
     {
-      "id": "future_research",
-      "section": "Future research",
-      "text": "I agree that my pseudonymised data may be reused in future research by the same research group. (optional)",
-      "required": false
+      "id": "publication",
+      "section": "How the results are used",
+      "text": "I understand that anonymised results from this study will be used in the thesis, reports and publications, and that any information that could identify me will be removed or obscured.",
+      "required": true
     }
   ]
 }

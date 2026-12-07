@@ -1,10 +1,10 @@
 {
   "title": "Who Knows, Who Acts? — collaborative map decision study",
-  "institution": "[Institution]",
-  "researcher": "[Researcher name], MSc student",
+  "institution": "Breda University of Applied Sciences",
+  "researcher": "Zak Silver-Lennard, MSc student",
   "contactEmail": "[study contact e-mail]",
   "supervisor": "[Supervisor name]",
-  "retention": "Pseudonymised research data are kept for [N] years after the thesis is completed, then anonymised or deleted, in line with [institution] research data policy.",
-  "takedownInstructions": "Keep this card. If you want your data removed from the study at any time, e-mail the contact address above and quote this code. You do not need to give a reason.",
+  "retention": "Pseudonymised research data are kept for 10 years after the thesis is completed, then deleted, in line with Breda University of Applied Sciences research data policy.",
+  "takedownInstructions": "Keep this card. If you want your data removed from the study, e-mail the contact address above and quote this code. You do not need to give a reason. This is possible until the thesis has been graded; after that your data can no longer be linked to you.",
   "briefingMarkdownFile": "briefing.md"
 }

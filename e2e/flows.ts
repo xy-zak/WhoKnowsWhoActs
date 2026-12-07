@@ -263,16 +263,17 @@ export async function openPlayer(page: Page): Promise<Player> {
 const screenTitle = (page: Page, title: string | RegExp) => page.locator(".panel-title", { hasText: title });
 
 /**
- * Consent: each sub-section of the accordion in turn, ticking its one statement (which confirms it
- * and opens the next; in a session that records audio, also the audio section), then "I agree".
+ * Consent: each sub-section of the accordion in turn, answering Yes to its one statement (which
+ * confirms it and opens the next; in a session that records audio, also the audio section), then
+ * "I agree".
  */
 export async function consent(page: Page) {
   await expect(page.getByText("Information and consent").first()).toBeVisible({ timeout: 20_000 });
   const sections = page.locator(".accordion .acc-step");
   const n = await sections.count();
   for (let i = 0; i < n; i++) {
-    // ticking confirms the section: it closes (its box goes with it) and the next one opens
-    await sections.nth(i).locator("input[type=checkbox]").click();
+    // Yes confirms the section: it closes (its answer goes with it) and the next one opens
+    await sections.nth(i).getByRole("radio", { name: "Yes" }).check();
     await expect(sections.nth(i)).toHaveClass(/\bdone\b/);
   }
   await page.getByRole("button", { name: /I agree/ }).click();

@@ -5,10 +5,10 @@ import { powerAction, powerName } from "../map/names";
 import {
   Button,
   Callout,
-  Check,
   type IconName,
   LabelTag,
   Panel,
+  Segmented,
   StatusTag,
   stepGlyph,
   stepNum,
@@ -78,7 +78,7 @@ export function ConsentScreen({ conn, view }: { conn: PlayerConnection; view: Pl
   /** The sub-section open now (one at a time), and how far the participant has come. */
   const [open, setOpen] = useState(0);
   const [passed, setPassed] = useState<ReadonlySet<number>>(new Set());
-  const allRequired = c.items.every((i) => !i.required || answers[i.id]);
+  const allRequired = c.items.every((i) => !i.required || answers[i.id] === true);
   const allPassed = !split || sections.every((_, i) => passed.has(i));
   const canAgree = allRequired && allPassed;
   const sectionRefs = useRef<Array<HTMLElement | null>>([]);
@@ -90,14 +90,17 @@ export function ConsentScreen({ conn, view }: { conn: PlayerConnection; view: Pl
     if (next >= 0)
       requestAnimationFrame(() => sectionRefs.current[next]?.scrollIntoView({ block: "nearest" }));
   };
-  const tick = (i: number, item: ConsentItemView, v: boolean) => {
+  /**
+   * Yes confirms the sub-section: it closes and the next one opens. No to an optional statement
+   * passes it too; No to a required one keeps it open, with the way out (declining) beside it.
+   */
+  const answer = (i: number, item: ConsentItemView, v: boolean) => {
     setAnswers((a) => ({ ...a, [item.id]: v }));
-    // ticking confirms the sub-section: it closes and the next one opens
-    if (v) pass(i);
+    if (v || !item.required) pass(i);
     else
       setPassed((p) => {
         const n = new Set(p);
-        if (item.required) n.delete(i);
+        n.delete(i);
         return n;
       });
   };
@@ -114,17 +117,46 @@ export function ConsentScreen({ conn, view }: { conn: PlayerConnection; view: Pl
       });
     });
 
-  const statement = (item: ConsentItemView, onChange: (v: boolean) => void) => (
-    <Check
-      label={
-        <>
+  /** The statement and its Yes / No answer (none chosen until the participant answers). */
+  const statement = (item: ConsentItemView, onChange: (v: boolean) => void) => {
+    const a = answers[item.id];
+    return (
+      <div className="col gap-2" style={{ flex: "1 1 auto" }}>
+        <p style={{ margin: 0 }}>
           {item.text} {item.required && <span className="t-danger">*</span>}
-        </>
-      }
-      checked={answers[item.id] === true}
-      onChange={onChange}
-    />
-  );
+        </p>
+        <div className="row">
+          <Segmented<"yes" | "no" | "">
+            legend="Your answer"
+            value={a === true ? "yes" : a === false ? "no" : ""}
+            options={[
+              { value: "yes", label: "Yes" },
+              {
+                value: "no",
+                label: "No",
+                tip: item.required ? "Needed to take part" : "Optional: you can take part without it",
+              },
+            ]}
+            onChange={(v) => onChange(v === "yes")}
+          />
+          {item.required && a === false && (
+            <>
+              <span className="small t-danger">You can only take part with Yes.</span>
+              <Button
+                variant="danger"
+                icon="warning"
+                disabled={busy}
+                onClick={() => submit(true)}
+                tip="You will not play and no game or interaction data will be collected from you"
+              >
+                I do not want to take part
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <Page
@@ -170,7 +202,7 @@ export function ConsentScreen({ conn, view }: { conn: PlayerConnection; view: Pl
             tip={
               canAgree
                 ? "Give consent and go on to a few short questions"
-                : "Go through every section and tick every required box first"
+                : "Answer the statement of every section first; every required one needs Yes"
             }
           >
             I agree — continue
@@ -196,7 +228,7 @@ export function ConsentScreen({ conn, view }: { conn: PlayerConnection; view: Pl
             const isOpen = i === open;
             const done = passed.has(i);
             const reachable = i === 0 || passed.has(i - 1) || done;
-            const ticked = answers[sec.item.id] === true;
+            const said = answers[sec.item.id];
             return (
               <section
                 key={sec.title}
@@ -216,26 +248,14 @@ export function ConsentScreen({ conn, view }: { conn: PlayerConnection; view: Pl
                   <span className="num">{stepNum(i)}</span>
                   <span className="title">{sec.title}</span>
                   <span className="summary">
-                    {isOpen ? "" : done ? (ticked ? "confirmed" : "not given (optional)") : ""}
+                    {isOpen ? "" : done ? (said ? "yes" : "no (optional)") : said === false ? "no" : ""}
                   </span>
                   {!sec.item.required && <StatusTag>optional</StatusTag>}
                 </button>
                 {isOpen && (
                   <div className="acc-body">
                     <Markdown text={sec.markdown} />
-                    <div className="acc-foot">
-                      {statement(sec.item, (v) => tick(i, sec.item, v))}
-                      <span className="spacer" />
-                      {!sec.item.required && !ticked && (
-                        <Button
-                          icon="next"
-                          onClick={() => pass(i)}
-                          tip="Go on without this optional permission"
-                        >
-                          Continue without
-                        </Button>
-                      )}
-                    </div>
+                    <div className="acc-foot">{statement(sec.item, (v) => answer(i, sec.item, v))}</div>
                   </div>
                 )}
               </section>
@@ -250,8 +270,8 @@ export function ConsentScreen({ conn, view }: { conn: PlayerConnection; view: Pl
         </div>
       )}
       <span className="hint">
-        {split && "Tick the box of each section to confirm it; you can reopen a section. "}* required to take
-        part · consent form version {c.version}
+        {split && "Answer Yes or No in each section; you can reopen a section to change an answer. "}* Yes is
+        required to take part · consent form version {c.version}
       </span>
     </Page>
   );

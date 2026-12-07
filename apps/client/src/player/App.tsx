@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useStore } from "../net/store";
 import { Icon, Popup, StatusTag, ToastView, TooltipLayer, useSignalClass } from "../ui";
 import { CalibrationPendingScreen, CalibrationScreen, isCalibrating } from "./CalibrationScreen";
-import { Centered, ReadyScreen } from "./chrome";
+import { Centered, ReadyScreen, SessionPlan } from "./chrome";
 import type { PlayerConnection } from "./connection";
 import { Game, StageResultBlock } from "./Game";
 import { MicCheckScreen } from "./MicCheckScreen";
@@ -75,6 +75,7 @@ export function App({ conn }: { conn: PlayerConnection }) {
           <Centered title="Welcome" icon="seat">
             <h1>Seat {st.seat}</h1>
             <p className="muted">The session will start shortly. Please wait</p>
+            <SessionPlan />
           </Centered>
         );
       case "declined":
@@ -163,6 +164,7 @@ function Waiting({
           : "Connecting to the game server"}
       </p>
       {notice && <StatusTag>{notice}</StatusTag>}
+      <SessionPlan />
     </Centered>
   );
 }

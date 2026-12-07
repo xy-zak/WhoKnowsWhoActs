@@ -16,6 +16,41 @@ export function OnboardingStepper({ v, current }: { v: PlayerView; current: stri
 }
 
 /**
+ * The parts of a session and how long each takes, shown while a participant waits for a seat and
+ * for the session to start. Keep in step with the table in config/consent.md (About this study).
+ */
+const SESSION_PLAN: ReadonlyArray<readonly [part: string, minutes: number]> = [
+  ["Onboarding", 5],
+  ["Practice · game A", 5],
+  ["Play · game A", 15],
+  ["Practice · game B", 5],
+  ["Play · game B", 15],
+  ["Wrap-up", 5],
+];
+
+export function SessionPlan() {
+  const total = SESSION_PLAN.reduce((t, [, m]) => t + m, 0);
+  return (
+    <table className="session-plan" aria-label="How long the session takes">
+      <tbody>
+        {SESSION_PLAN.map(([part, m]) => (
+          <tr key={part}>
+            <td>{part}</td>
+            <td>{m} min</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td>Total</td>
+          <td>{total} min</td>
+        </tr>
+      </tfoot>
+    </table>
+  );
+}
+
+/**
  * READY: onboarding done, waiting for the other players and for `waitingFor` (round 1, or the
  * facilitator's calibration). `children` (e.g. what comes next) goes under the heading.
  */
