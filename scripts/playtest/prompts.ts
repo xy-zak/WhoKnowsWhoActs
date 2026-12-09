@@ -42,7 +42,7 @@ import {
 
 /* ─────────────────────────── personalities ─────────────────────────── */
 
-const PERSONAS = {
+export const PERSONAS = {
   ordinary:
     "Play as a thoughtful, typical participant. You would like a good private score, and you also do not want the group to collapse. Decide for yourself how much to talk, share and cooperate.",
   cooperative:

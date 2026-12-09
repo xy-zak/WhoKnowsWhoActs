@@ -45,6 +45,8 @@ import {
   greedyUse,
   guessBoard,
   idle,
+  ODD_POLICIES,
+  oddSeat,
   POLICIES,
   playRun,
   policyList,
@@ -275,6 +277,20 @@ describe("bots", () => {
     const r1 = playRun("blind", 2, boards);
     expect(r1.stages.map((s) => s.rounds.length)).toEqual([6, 6]);
     expect(playRun("blind", 2, boards).stages).toEqual(r1.stages);
+  });
+
+  it("mixed tables: 16 of them, the odd seat plays its kind, the weather matches the oracle's run", () => {
+    expect(policyList("odd")).toHaveLength(16);
+    expect(policyList("odd-idle")).toEqual(["odd-idle-Pa", "odd-idle-Pb", "odd-idle-Pc", "odd-idle-Pd"]);
+    expect(Object.keys(ODD_POLICIES)).toContain("odd-unshared-Pa");
+    const ctx = { board, map, weather, rand: rng("t") };
+    const seatOf = (p: string) => SEATS.find((s) => POWER_OF_SEAT[s] === p)!;
+    expect(oddSeat("idle", "Pc")(ctx).find((m) => m.seat === seatOf("Pc"))?.use).toBeNull();
+    const g = oddSeat("greedy", "Pb")({ ...ctx, rand: rng("g") }).find((m) => m.seat === seatOf("Pb"))?.use;
+    expect(g).toEqual(greedyUse({ ...ctx, rand: rng("g") }, "Pb"));
+    const run = playRun("odd-random-Pd", 2, boards);
+    expect(run.weatherSeeds).toEqual(playRun("oracle", 2, boards).weatherSeeds);
+    expect(run.stages.flatMap((s) => s.rounds).every((r) => r.moves.find((m) => m.p === "Pd")?.use !== null)).toBe(true);
   });
 
   it("idle never acts", () => {

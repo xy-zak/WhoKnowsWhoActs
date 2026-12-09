@@ -25,6 +25,15 @@
  *           play with no plan at all reaches.
  *           `--policy all` = greedy, oracle, idle, blind, random.
  *
+ * MIXED TABLES (`--policy odd`, or `odd-<kind>`, or one id `odd-<kind>-<power>`): three cooperative seats
+ * (the oracle's planner, working around the fourth) and one odd seat out, in each of the four roles:
+ *   odd-greedy-Px    the odd seat plays greedy: one selfish player (is a role too strong or too weak alone?)
+ *   odd-unshared-Px  the table plays as the oracle, but Px's layer is never shared: the planner guesses it
+ *                    (and without the water board's layer it does not see the forecast): which knowledge matters
+ *   odd-idle-Px      the odd seat does nothing: a disengaged player
+ *   odd-random-Px    the odd seat plays at random: a player who acts without a plan
+ * Run r has the same weather as run r of every other policy, so a mixed table compares with the oracle.
+ *
  * The boards fix their weather (one seed per board), so identical runs would repeat exactly. Run 1
  * uses each board's own seed; run r > 1 uses "<board seed>#r", so the weather differs per run.
  * Tie-breaks are seeded per policy and run. Output: one JSON line per run in <out>/<policy>.jsonl.
@@ -32,7 +41,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { forecastHasWeather, keyOfUse } from "@wkwa/shared";
+import { forecastHasWeather, keyOfUse, NO_WEATHER } from "@wkwa/shared";
 import {
   addPoints,
   type Bars,
@@ -250,13 +259,157 @@ export const oracle: BotPolicy = (ctx) => {
   return best.map((use, i) => ({ seat: SEATS[i]!, use }));
 };
 
+/**
+ * How the planner plays. `fixed`: a seat whose use is already chosen (the odd seat out at a mixed table):
+ * the planner works around it. `unshared`: a power whose layer nobody shares, so the planner only guesses
+ * it: that power's points are its expected points over BLIND_SAMPLES guessed boards, and for the water
+ * board (whose layer holds the weather forecast) the planner also plans as if no weather were coming.
+ */
+interface PlanOptions {
+  fixed?: { seat: Seat; use: Use | null };
+  unshared?: PLabel;
+}
+
+/** One planner choosing all four uses for system health after the round, by coordinate ascent. */
+function plan(ctx: RoundCtx, opts: PlanOptions = {}): Move[] {
+  const blindP = opts.unshared;
+  // what the planner believes: without the water board's layer it does not see the forecast
+  const view: RoundCtx = blindP === "Pa" ? { ...ctx, weather: NO_WEATHER } : ctx;
+  const guesses = blindP
+    ? Array.from({ length: BLIND_SAMPLES }, () => guessBoard(ctx.board, blindP, ctx.rand))
+    : [];
+  const believed = new Map<string, number>();
+  const pointsOf = (p: PLabel, use: Use) => {
+    if (p !== blindP) return ownPoints(view, p, use);
+    const k = keyOfUse(use);
+    let v = believed.get(k);
+    if (v === undefined) {
+      v =
+        guesses.reduce((sum, g) => sum + pointsAlone(g, view.map, view.weather, p, use), 0) / guesses.length;
+      believed.set(k, v);
+    }
+    return v;
+  };
+  const score = (profile: readonly (Use | null)[]) => {
+    const res = resolveMoves(
+      view.board,
+      view.map,
+      view.weather,
+      profile.map((use, i) => ({ seat: SEATS[i]!, use })),
+      { privatePoints: false },
+    );
+    const b = res.bars;
+    const pts = profile.reduce((sum, use, i) => sum + (use ? pointsOf(POWER_OF_SEAT[SEATS[i]!], use) : 0), 0);
+    return res.health * 1e6 + (b.groundwater + b.food + b.nature) * 1e2 + pts;
+  };
+  const fixedAt = opts.fixed ? SEATS.indexOf(opts.fixed.seat) : -1;
+  const options = SEATS.map((s, i) =>
+    i === fixedAt
+      ? [opts.fixed!.use]
+      : [null, ...movesOf(view.board, view.map, POWER_OF_SEAT[s], view.weather, view.previous)],
+  );
+  const cache = new Map<string, number>();
+  const scored = (p: readonly (Use | null)[]) => {
+    const k = JSON.stringify(p);
+    let v = cache.get(k);
+    if (v === undefined) {
+      v = score(p);
+      cache.set(k, v);
+    }
+    return v;
+  };
+  const best1 = (i: number) => {
+    const p = POWER_OF_SEAT[SEATS[i]!];
+    return argmaxRandom(
+      movesOf(view.board, view.map, p, view.weather, view.previous),
+      (u) => pointsOf(p, u),
+      ctx.rand,
+    );
+  };
+  const pin = (prof: (Use | null)[]) => prof.map((u, i) => (i === fixedAt ? opts.fixed!.use : u));
+  const starts: (Use | null)[][] = [
+    pin(SEATS.map((_, i) => (i === fixedAt ? null : best1(i)))),
+    pin(SEATS.map(() => null)),
+    options.map((o) => o[Math.floor(ctx.rand() * o.length)]!),
+  ];
+  let best: (Use | null)[] = starts[0]!;
+  let bestScore = -Infinity;
+  for (const start of starts) {
+    const prof = [...start];
+    let cur = scored(prof);
+    for (let sweep = 0; sweep < 10; sweep++) {
+      let improved = false;
+      for (let i = 0; i < SEATS.length; i++) {
+        for (const opt of options[i]!) {
+          const trial = [...prof];
+          trial[i] = opt;
+          const v = scored(trial);
+          if (v > cur + 1e-9) {
+            cur = v;
+            prof[i] = opt;
+            improved = true;
+          }
+        }
+      }
+      if (!improved) break;
+    }
+    if (cur > bestScore + 1e-9) {
+      bestScore = cur;
+      best = prof;
+    }
+  }
+  return best.map((use, i) => ({ seat: SEATS[i]!, use }));
+}
+
+/* ─────────── mixed tables: one odd seat out, the other three a cooperative planner ─────────── */
+
+/**
+ * How the odd seat plays: `greedy` (its own best-scoring use: one selfish player), `unshared` (it
+ * cooperates, but its layer is never shared, so the table only guesses it), `idle` (it does nothing:
+ * a disengaged player) or `random` (a use at random, no pass: a player who acts without a plan).
+ */
+export const ODD_KINDS = ["greedy", "unshared", "idle", "random"] as const;
+export type OddKind = (typeof ODD_KINDS)[number];
+
+/** A table of three cooperative seats (the oracle's planner) and one odd seat out, the seat of power `p`. */
+export function oddSeat(kind: OddKind, p: PLabel): BotPolicy {
+  const seat = SEATS.find((s) => POWER_OF_SEAT[s] === p)!;
+  return (ctx) => {
+    if (kind === "unshared") return plan(ctx, { unshared: p });
+    const options = movesOf(ctx.board, ctx.map, p, ctx.weather, ctx.previous);
+    const use =
+      kind === "greedy"
+        ? greedyUse(ctx, p)
+        : kind === "random"
+          ? (options[Math.floor(ctx.rand() * options.length)] ?? null)
+          : null;
+    return plan(ctx, { fixed: { seat, use } });
+  };
+}
+const PS = SEATS.map((s) => POWER_OF_SEAT[s]);
+/** The mixed tables, by id `odd-<kind>-<power>` (odd-greedy-Pa … odd-random-Pd). */
+export const ODD_POLICIES: Record<string, BotPolicy> = Object.fromEntries(
+  ODD_KINDS.flatMap((k) => PS.map((p) => [`odd-${k}-${p}`, oddSeat(k, p)])),
+);
+
 /** `--policy all` plays them in this order. */
 export const POLICIES: Record<string, BotPolicy> = { greedy, oracle, idle, blind, random };
+const ANY_POLICY: Record<string, BotPolicy> = { ...POLICIES, ...ODD_POLICIES };
 
-/** The policies a `--policy` argument names: "all" is every one (greedy, oracle, idle, blind, random). */
+/**
+ * The policies a `--policy` argument names: "all" is the five whole tables (greedy, oracle, idle, blind,
+ * random), "odd" the 16 mixed tables, "odd-<kind>" its four (one per power); or one id.
+ */
 export function policyList(arg: string): string[] {
-  const ids = arg === "all" ? Object.keys(POLICIES) : [arg];
-  for (const id of ids) if (!POLICIES[id]) throw new Error(`Unknown policy '${id}'`);
+  const ids =
+    arg === "all"
+      ? Object.keys(POLICIES)
+      : arg === "odd"
+        ? Object.keys(ODD_POLICIES)
+        : (ODD_KINDS as readonly string[]).includes(arg.replace(/^odd-/, "")) && arg.startsWith("odd-")
+          ? Object.keys(ODD_POLICIES).filter((id) => id.startsWith(`${arg}-`))
+          : [arg];
+  for (const id of ids) if (!ANY_POLICY[id]) throw new Error(`Unknown policy '${id}'`);
   return ids;
 }
 
@@ -289,7 +442,7 @@ export interface BotRun {
 
 /** Play one run: the setups of the default layout (no practice), with this policy. */
 export function playRun(policyId: string, run: number, boards = loadBoards()): BotRun {
-  const policy = POLICIES[policyId];
+  const policy = ANY_POLICY[policyId];
   if (!policy) throw new Error(`Unknown policy '${policyId}'`);
   const t0 = performance.now();
   const rand = rng(`${policyId}:run${run}`);

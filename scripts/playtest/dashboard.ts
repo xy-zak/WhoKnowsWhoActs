@@ -5,14 +5,16 @@
  *   npx tsx scripts/playtest/dashboard.ts              → data/playtest/results.html
  *   npx tsx scripts/playtest/dashboard.ts --out <file>
  *
- * The page is self-contained (data, the Allo font and the charts inline; no network), in the look of
- * the app (apps/client/src/ui/theme.css). Its template is scripts/playtest/dashboard.html. A folder
- * missing from VERSIONS is left out, so a new batch needs a line there.
+ * The page is a small app in scripts/playtest/results/ (index.html, style.css, src/: the charts and
+ * one module per view), bundled here with esbuild into one self-contained file (data, the Allo font,
+ * the styles and the script inline; no network), in the look of the app (apps/client/src/ui/theme.css).
+ * A folder missing from VERSIONS is left out, so a new batch needs a line there.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { buildSync } from "esbuild";
 import { P_LABELS } from "./engine";
-import { describeUse } from "./prompts";
+import { describeUse, PERSONAS } from "./prompts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const DATA = path.join(ROOT, "data/playtest");
@@ -21,11 +23,13 @@ const DATA = path.join(ROOT, "data/playtest");
  * Each batch: its folder, and the rule set and boards it was played on (design log AR-72..110).
  * `family` is the rule set it belongs to (the page groups versions by it), `isTry` marks a draft or
  * a discarded try (folded away under its rule set), `current` the version in force (exactly one;
- * the page highlights it and opens on it).
+ * the page highlights it and opens on it), `line` the collapse line its runs were scored against
+ * (30 % when absent), `odd` the folder of its mixed-table runs (bots.ts --policy odd), `short` the one line the page shows for it (the notes open on request).
  */
 const VERSIONS = [
   {
     id: "v6-b2",
+    short: "One-round powers; well site ×3; weather in setup rounds 3 and 5.",
     family: "v6",
     label: "v6 · boards v2",
     date: "2026-12-06",
@@ -36,6 +40,7 @@ const VERSIONS = [
   },
   {
     id: "v7-b2",
+    short: "Well site ×2; the water board scores the ideal and moving closer; the repeat rule.",
     family: "v7",
     isTry: true,
     label: "v7 · boards v2",
@@ -47,6 +52,7 @@ const VERSIONS = [
   },
   {
     id: "v7-b3a",
+    short: "Boards v3, first hand-set draft.",
     family: "v7",
     isTry: true,
     label: "v7 · boards v3 draft 1",
@@ -57,6 +63,7 @@ const VERSIONS = [
   },
   {
     id: "v7-b3b",
+    short: "Boards v3, second draft.",
     family: "v7",
     isTry: true,
     label: "v7 · boards v3 draft 2",
@@ -67,6 +74,7 @@ const VERSIONS = [
   },
   {
     id: "v7-b3",
+    short: "Boards v3 as kept.",
     family: "v7",
     label: "v7 · boards v3",
     date: "2026-12-07",
@@ -76,6 +84,7 @@ const VERSIONS = [
   },
   {
     id: "v7-b3-long",
+    short: "v7 with 1000 bot runs and 60 Haiku games.",
     family: "v7",
     label: "v7 · boards v3 · long run",
     date: "2026-12-07",
@@ -86,6 +95,7 @@ const VERSIONS = [
   },
   {
     id: "v8-try-1",
+    short: "Water board 1 per cell: it falls to the weakest power.",
     family: "v8",
     isTry: true,
     label: "v8 try · board 1 per cell",
@@ -97,6 +107,7 @@ const VERSIONS = [
   },
   {
     id: "v8-try-farm2",
+    short: "A farm at 1 scores ×2: the advisory becomes the strongest.",
     family: "v8",
     isTry: true,
     label: "v8 try · farm at 1 ×2",
@@ -108,6 +119,7 @@ const VERSIONS = [
   },
   {
     id: "v8-try-ideal-farm2",
+    short: "Water board on the ideal only; a farm at 1 scores ×2.",
     family: "v8",
     isTry: true,
     label: "v8 try · board ideal only, farm ×2",
@@ -118,6 +130,7 @@ const VERSIONS = [
   },
   {
     id: "v8-try-reached-farm2",
+    short: "Water board 2 or 1 per cell; three cases to explain.",
     family: "v8",
     isTry: true,
     label: "v8 try · board reached 2, farm ×2",
@@ -129,6 +142,7 @@ const VERSIONS = [
   },
   {
     id: "v8-try-habitat-1",
+    short: "Best habitat block moved: the nature fund drops 23 %.",
     family: "v8",
     isTry: true,
     label: "v8 try · habitat spread",
@@ -140,6 +154,7 @@ const VERSIONS = [
   },
   {
     id: "v8-try-habitat-2",
+    short: "A second rich habitat cluster takes 50 % of rounds.",
     family: "v8",
     isTry: true,
     label: "v8 try · habitat 2 clusters",
@@ -151,6 +166,7 @@ const VERSIONS = [
   },
   {
     id: "v8-try-yield-swap",
+    short: "Two crop-yield blocks swapped.",
     family: "v8",
     isTry: true,
     label: "v8 try · yields swapped",
@@ -162,6 +178,7 @@ const VERSIONS = [
   },
   {
     id: "v8-try-yield-wide",
+    short: "Yields 1 or 3: within noise of v8.",
     family: "v8",
     isTry: true,
     label: "v8 try · yields 1 or 3",
@@ -173,6 +190,7 @@ const VERSIONS = [
   },
   {
     id: "v8-b3",
+    short: "Water board on the ideal only; a farm at 1 scores its yield + 1.",
     family: "v8",
     label: "v8 · boards v3",
     date: "2026-12-07",
@@ -183,6 +201,7 @@ const VERSIONS = [
   },
   {
     id: "v10-try-b4",
+    short: "Groundwater against level 4, recharge, collapse line 35 %; boards v4 draft.",
     family: "v10",
     isTry: true,
     label: "v10 try · boards v4 draft",
@@ -190,20 +209,24 @@ const VERSIONS = [
     notes:
       "Rule set let-in v10: groundwater measured against level 4 (at most 100 %), a tended province no use lowered recharges its nature +1 after the weather, collapse line 35 % (AR-118–120); boards v4 draft, every wet or flooded cell one level drier (AR-121). Oracle 87.6 %, greedy 26.1 % (A 22.8 %, B 29.5 %), random 24.7 %.",
     bots: "bots/runs100-v10",
+    line: 35,
     llm: [],
   },
   {
     id: "v10-b4",
+    short: "Collapse line 33 %; board A retuned.",
     family: "v10",
     label: "v10 · boards v4",
     date: "2026-12-09",
     notes:
       "Rule set let-in v10 as kept, collapse line 33 % (AR-123); boards v4 as kept: on A the wet nature gives up the water instead of the farms, and C4, B5, C5 start at 2 (AR-122). Oracle 86.8 %, greedy 27.8 % (A 26.2 %, B 29.5 %), random 26.2 %, blind 19.2 %, idle 0 %; greedy points within −11 % to +16 % of the mean; greedy collapse 63 %.",
     bots: "bots/runs100-v10-b4",
+    line: 33,
     llm: [],
   },
   {
     id: "v11-b5",
+    short: "No farm-at-1 bonus; crop yields 1 or 3.",
     family: "v11",
     current: true,
     label: "v11 · boards v5",
@@ -211,6 +234,8 @@ const VERSIONS = [
     notes:
       "Rule set let-in v11: the farm advisory no longer scores 1 more for a farm at 1 (AR-124); boards v5, crop yields 1 or 3, three blocks at 3 per board (AR-125). Crop yield worth 1.56× a guess (1.28× on v10); oracle 86.8 %, greedy 28.5 % (A 28.4 %, B 28.5 %), random 26.2 %; every power within −10 % to +9 % of the mean.",
     bots: "bots/runs100-v11",
+    odd: "bots/runs100-v11-odd",
+    line: 33,
     llm: [],
   },
 ] as const;
@@ -235,12 +260,37 @@ const useOf = (u: unknown): number => {
 
 type Row = Record<string, unknown>;
 const bots: Row[] = [];
+/** Mixed tables, one row per run and setup, as `bots` plus the odd seat's `kind` and power `p`. */
+const odd: Row[] = [];
 const llm: Row[] = [];
 const games: Row[] = [];
 const balance: Record<string, unknown> = {};
 const layerValue: Record<string, unknown> = {};
 
 /* ── bots: one row per run and setup ── */
+const botRow = (vi: number, pol: string, run: Row, st: Row): Row => {
+  const rounds = st.rounds as Row[];
+  const fin = st.final as Row & { bars: Record<string, number>; totals: Record<string, number> };
+  return {
+    v: vi,
+    pol,
+    run: run.run,
+    st: st.stage === "setup1" ? 1 : 2,
+    b: BOARD(st.board as string),
+    h0: r1(st.startHealth as number),
+    h: r1(fin.health as number),
+    col: fin.collapsed ? 1 : 0,
+    bars: [fin.bars.groundwater, fin.bars.food, fin.bars.nature].map((x) => r1(x ?? 0)),
+    pts: P_LABELS.map((p) => fin.totals[p] ?? 0),
+    dead: fin.deadCells,
+    hr: rounds.map((r) => r1(r.health as number)),
+    pr: rounds.map((r) => P_LABELS.map((p) => (r.points as Record<string, number>)[p] ?? 0)),
+    wx: rounds.map((r) => (r.weather ? 1 : 0)),
+    dry: rounds.map((r) => (r.untended as string[]).length),
+    lost: rounds.map((r) => r.losses as number),
+    uses: rounds.map((r) => P_LABELS.map((p) => useOf((r.moves as Row[]).find((m) => m.p === p)?.use))),
+  };
+};
 for (const [vi, v] of VERSIONS.entries()) {
   const dir = path.join(DATA, v.bots);
   if (!existsSync(dir)) continue;
@@ -253,30 +303,18 @@ for (const [vi, v] of VERSIONS.entries()) {
   for (const pol of POLICIES) {
     const f = path.join(dir, `${pol}.jsonl`);
     if (!existsSync(f)) continue;
-    for (const run of readJsonl(f))
-      for (const st of run.stages) {
-        const rounds = st.rounds as Row[];
-        bots.push({
-          v: vi,
-          pol,
-          run: run.run,
-          st: st.stage === "setup1" ? 1 : 2,
-          b: BOARD(st.board),
-          h0: r1(st.startHealth),
-          h: r1(st.final.health),
-          col: st.final.collapsed ? 1 : 0,
-          bars: [st.final.bars.groundwater, st.final.bars.food, st.final.bars.nature].map(r1),
-          pts: P_LABELS.map((p) => st.final.totals[p] ?? 0),
-          dead: st.final.deadCells,
-          hr: rounds.map((r) => r1(r.health as number)),
-          pr: rounds.map((r) => P_LABELS.map((p) => (r.points as Record<string, number>)[p] ?? 0)),
-          wx: rounds.map((r) => (r.weather ? 1 : 0)),
-          dry: rounds.map((r) => (r.untended as string[]).length),
-          lost: rounds.map((r) => r.losses as number),
-          uses: rounds.map((r) => P_LABELS.map((p) => useOf((r.moves as Row[]).find((m) => m.p === p)?.use))),
-        });
-      }
+    for (const run of readJsonl(f)) for (const st of run.stages) bots.push(botRow(vi, pol, run, st));
   }
+  /* the mixed tables (bots.ts odd-<kind>-<power>): three cooperative seats and one odd seat out */
+  const oddDir = "odd" in v ? path.join(DATA, v.odd) : null;
+  if (oddDir && existsSync(oddDir))
+    for (const f of readdirSync(oddDir).sort()) {
+      const m = /^odd-(\w+)-(P[a-d])\.jsonl$/.exec(f);
+      if (!m) continue;
+      for (const run of readJsonl(path.join(oddDir, f)))
+        for (const st of run.stages)
+          odd.push({ ...botRow(vi, `odd-${m[1]}-${m[2]}`, run, st), kind: m[1], p: m[2] });
+    }
 }
 
 /* ── LLM games: one row per game and part (practice rounds too), plus the judge per game ── */
@@ -390,13 +428,19 @@ const data = {
     id: v.id,
     label: v.label,
     date: v.date,
+    short: v.short,
     notes: v.notes,
     family: v.family,
     isTry: "isTry" in v && v.isTry === true,
     current: "current" in v && v.current === true,
+    /** The collapse line the version's runs were scored against (%): 30 until rule set 10. */
+    line: "line" in v ? v.line : 30,
   })),
+  /** Each LLM personality, exactly as the seat's prompt gives it (prompts.ts). */
+  personas: PERSONAS,
   uses: [...useIds.keys()],
   bots,
+  odd,
   llm,
   games,
   balance,
@@ -407,11 +451,23 @@ const out = (() => {
   const i = process.argv.indexOf("--out");
   return i > 0 ? path.resolve(process.argv[i + 1]!) : path.join(DATA, "results.html");
 })();
+const APP = path.join(import.meta.dirname, "results");
 const font = readFileSync(path.join(ROOT, "apps/client/src/ui/fonts/AlloVariable.woff2")).toString("base64");
-const html = readFileSync(path.join(import.meta.dirname, "dashboard.html"), "utf8")
-  .replace("__FONT__", font)
-  .replace("__DATA__", JSON.stringify(data).replace(/</g, "\\u003c"));
+const script = buildSync({
+  entryPoints: [path.join(APP, "src/main.js")],
+  bundle: true,
+  format: "iife",
+  target: "es2022",
+  write: false,
+  legalComments: "none",
+}).outputFiles[0]!.text;
+const style = readFileSync(path.join(APP, "style.css"), "utf8").replace("__FONT__", font);
+// replacer functions, so a "$" in the data or the script is never read as a pattern
+const html = readFileSync(path.join(APP, "index.html"), "utf8")
+  .replace("/* __STYLE__ */", () => style)
+  .replace("__DATA__", () => JSON.stringify(data).replace(/</g, "\\u003c"))
+  .replace("__SCRIPT__", () => script.replace(/<\/script/gi, "<\\/script"));
 writeFileSync(out, html);
 console.log(
-  `${out}: ${bots.length} bot setups, ${llm.length} LLM parts of ${games.length} games, ${useIds.size} uses (${Math.round(html.length / 1024)} KB)`,
+  `${out}: ${bots.length} bot setups, ${odd.length} mixed-table setups, ${llm.length} LLM parts of ${games.length} games, ${useIds.size} uses (${Math.round(html.length / 1024)} KB)`,
 );

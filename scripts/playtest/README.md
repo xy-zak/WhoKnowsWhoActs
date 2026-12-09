@@ -5,13 +5,14 @@ Automated playtests of the water game, outside the server. Each one drives the g
 | File | What it does |
 | --- | --- |
 | `engine.ts` | session bookkeeping around the shared rules (seats 1–4 = Pa–Pd): the stage plan, weather, moves and their resolution, stage totals and the final record; the names players see come from `config/skins/water.json` |
-| `bots.ts` | arithmetic runs: `greedy`, `oracle`, `idle`, `blind`, `random` (`--policy all` plays all five) |
+| `bots.ts` | arithmetic runs: `greedy`, `oracle`, `idle`, `blind`, `random` (`--policy all` plays all five), and the 16 mixed tables `odd-<kind>-<power>` (`--policy odd`) |
 | `llm.ts` | one LLM game: four seats answer each step at once (propose, act), then resolve; 14 rounds, 21 steps |
 | `prompts.ts` | rules text (every number read from the shared rules), player types, each seat's view as text, answer schemas |
 | `claude.ts` | one isolated `claude -p` call (no tools, no saved session, safe mode, empty folder, low effort) |
 | `fake.ts` | a fake model for dry runs |
 | `sweep.ts` | batches of games (`pilot`, `haiku`) and the judge, run in parallel, resumable; the `haiku` batch rotates the session layout |
 | `judge.ts` | one fresh Sonnet review per game: quarterbacking, information flow, confusion, dull rounds |
+| `dashboard.ts` | the results page `data/playtest/results.html`: bundles the small app in `results/` (charts, one module per view) with the data into one self-contained file |
 | `analyse.ts` | aggregates into `summary.json` and `report.md` (bots: layer value and balance targets; LLM: by condition, board, order and layout) |
 
 ```sh
@@ -19,6 +20,12 @@ Automated playtests of the water game, outside the server. Each one drives the g
 npx tsx scripts/playtest/bots.ts --policy all --runs 1 --tag single
 npx tsx scripts/playtest/bots.ts --policy all --runs 100 --tag runs100
 npx tsx scripts/playtest/analyse.ts bots data/playtest/bots/runs100
+
+# mixed tables: one odd seat out in each role, the other three cooperative (same weather as the oracle's runs)
+npx tsx scripts/playtest/bots.ts --policy odd --runs 100 --tag runs100-v11-odd
+
+# the results page
+npx tsx scripts/playtest/dashboard.ts
 
 # LLM: the pilot, then the main batches, then the judge and the report
 npx tsx scripts/playtest/sweep.ts --batch pilot
@@ -32,6 +39,8 @@ npx tsx scripts/playtest/sweep.ts --batch haiku --fake --out data/playtest/llm/d
 ```
 
 **Bot policies.** `greedy`: each seat plays its own best-scoring use (it knows its layer). `oracle`: one planner picks all four uses for system health, by coordinate ascent (each profile is resolved once without the private passes; a power's points depend only on its own use, so they are remembered per round by power and use). `idle`: nobody acts. `blind`: like greedy but without the knowledge layer; each seat picks the use with the best *expected* own points over 8 seeded guessed boards in which its layer is shuffled (ground types across the cells, well sites moved to random cells, habitat values across the cells, block yields across the blocks), and is scored on the true board. `random`: every seat plays a use drawn at random from those it may play (no pass). All of them respect the repeat rule (no power on the same target two rounds running).
+
+**Mixed tables** (`--policy odd`). Three seats are the oracle's planner, which plans around the fourth, and one odd seat out takes each of the four roles in turn: `odd-greedy-Px` (one selfish player), `odd-unshared-Px` (all four cooperate but Px's layer is never shared: the planner scores that power on guessed boards, as blind does, and without the water board's layer it does not see the forecast), `odd-idle-Px` (a disengaged player) and `odd-random-Px` (a player with no plan). Run r has the weather of run r of every other policy, so each mixed table is read against the oracle's run on the same weather. They answer three questions: is a role too strong or too weak alone (greedy), which knowledge the group cannot do without (unshared), and whether a player who does nothing or one who does the wrong thing hurts the table more (idle against random).
 
 **Bot report** (`analyse.ts bots`). The existing per-policy sections, plus:
 - *Value of each layer*: per power and board, mean points per setup of greedy (knows its layer) and blind (guesses it), the difference and the ratio. Needs both `greedy.jsonl` and `blind.jsonl`.
