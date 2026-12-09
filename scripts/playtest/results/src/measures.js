@@ -60,8 +60,14 @@ export function lowest(rows) {
   return n.map((c) => (rows.length ? (100 * c) / rows.length : Number.NaN));
 }
 
-/** The four balance targets on these bot rows (of one version): value, target and whether it is met. */
-export function targets(rows) {
+/**
+ * The balance targets on these bot rows (of one version `ver`): value, target and whether it is met.
+ * Set 1 (until rule set 11): greedy collapse 40–70 %, oracle health ≥ 60 %, the role gap, the top move.
+ * Set 2 (rule set 12 on, ver.targets 2): greedy collapse ≥ 80 %, no oracle collapse, the role gap, the
+ * top move, and caring a little (`caring`: the pro-0.25 rows) collapsing in 40–60 % of setups (20–40 % at first, corrected by the designer).
+ */
+export function targets(rows, ver, caring = []) {
+  const two = ver?.targets === 2;
   const g = withPol(rows, "greedy");
   const o = withPol(rows, "oracle");
   const bal = roleBalance(g);
@@ -71,18 +77,27 @@ export function targets(rows) {
       key: "collapse",
       label: "Greedy collapse",
       value: g.length ? collapse(g).m : Number.NaN,
-      target: "40–70 %",
-      ok: (v) => v >= 40 && v <= 70,
+      target: two ? "≥ 80 %" : "40–70 %",
+      ok: two ? (v) => v >= 80 : (v) => v >= 40 && v <= 70,
       what: "greedy setups ending below the collapse line",
     },
-    {
-      key: "oracle",
-      label: "Oracle health",
-      value: o.length ? health(o).m : Number.NaN,
-      target: "≥ 60 %",
-      ok: (v) => v >= 60,
-      what: "mean final health of the oracle",
-    },
+    two
+      ? {
+          key: "oracle",
+          label: "Oracle collapse",
+          value: o.length ? collapse(o).m : Number.NaN,
+          target: "0 %",
+          ok: (v) => v === 0,
+          what: "oracle setups ending below the collapse line",
+        }
+      : {
+          key: "oracle",
+          label: "Oracle health",
+          value: o.length ? health(o).m : Number.NaN,
+          target: "≥ 60 %",
+          ok: (v) => v >= 60,
+          what: "mean final health of the oracle",
+        },
     {
       key: "balance",
       label: "Role gap",
@@ -100,6 +115,15 @@ export function targets(rows) {
       what: top.role ? `${top.role.label}: ${top.use}` : "",
     },
   ];
+  if (two)
+    list.push({
+      key: "caring",
+      label: "Caring a little",
+      value: caring.length ? collapse(caring).m : Number.NaN,
+      target: "40–60 %",
+      ok: (v) => v >= 40 && v <= 60,
+      what: "setups ending below the line when every seat wants its points + 0.25 × health",
+    });
   for (const t of list) t.pass = Number.isFinite(t.value) ? t.ok(t.value) : null;
   return list;
 }

@@ -24,7 +24,8 @@ const DATA = path.join(ROOT, "data/playtest");
  * `family` is the rule set it belongs to (the page groups versions by it), `isTry` marks a draft or
  * a discarded try (folded away under its rule set), `current` the version in force (exactly one;
  * the page highlights it and opens on it), `line` the collapse line its runs were scored against
- * (30 % when absent), `odd` the folder of its mixed-table runs (bots.ts --policy odd), `grad` the folder of its two gradients
+ * (30 % when absent), `targets` the set of balance targets it is read against (2 from rule set 12,
+ * 1 before; measures.js), `odd` the folder of its mixed-table runs (bots.ts --policy odd), `grad` the folder of its two gradients
  * from cooperative to selfish (bots.ts --policy grad), `short` the one line the page shows for it (the notes open on request).
  */
 const VERSIONS = [
@@ -229,7 +230,6 @@ const VERSIONS = [
     id: "v11-b5",
     short: "No farm-at-1 bonus; crop yields 1 or 3.",
     family: "v11",
-    current: true,
     label: "v11 · boards v5",
     date: "2026-12-09",
     notes:
@@ -238,6 +238,37 @@ const VERSIONS = [
     odd: "bots/runs100-v11-odd",
     grad: "bots/runs100-v11-grad",
     line: 33,
+    llm: [],
+  },
+  {
+    id: "v12-b5",
+    short: "Collapse line 45 %; new balance targets.",
+    family: "v12",
+    label: "v12 · boards v5",
+    date: "2026-12-09",
+    notes:
+      "Rule set let-in v12: the collapse line rises from 33 % to 45 %, so a table that cares only a little about system health is at real risk; nothing else changes, and the bots play exactly as on v11 (none of them looks at the line). New balance targets from this version: greedy collapses in at least 80 % of setups, a table caring a little (every seat wants its points + 0.25 × health) in 40–60 % (first set at 20–40 %, which this version met at 28.5 %), the oracle never; the role gap (±25 %) and the top move (≤ 50 %) stay.",
+    bots: "bots/runs100-v12",
+    odd: "bots/runs100-v12-odd",
+    grad: "bots/runs100-v12-grad",
+    line: 45,
+    targets: 2,
+    llm: [],
+  },
+  {
+    id: "v12-b6",
+    short: "A new board B that plays like board A.",
+    family: "v12",
+    current: true,
+    label: "v12 · boards v6",
+    date: "2026-12-09",
+    notes:
+      "Rule set let-in v12 on boards v6: board B is a new map (not a mirror of A), found by play with scripts/playtest/boardSearch.ts so that it plays like A (AR-127), its habitat values placed by hand and tuned so the nature fund's layer is worth as much as on A (AR-128). A table caring a little now collapses in 42 % of setups on each board (42 % and 15 % on boards v5); greedy 97 %, the oracle never (86.7 %); each layer worth 1.48× (crop yield) to 1.71× (ground types) a guess.",
+    bots: "bots/runs100-v12-b6",
+    odd: "bots/runs100-v12-b6-odd",
+    grad: "bots/runs100-v12-b6-grad",
+    line: 45,
+    targets: 2,
     llm: [],
   },
 ] as const;
@@ -262,7 +293,11 @@ const useOf = (u: unknown): number => {
 
 type Row = Record<string, unknown>;
 const bots: Row[] = [];
-/** Mixed tables, one row per run and setup, as `bots` plus the odd seat's `kind` and power `p`. */
+/**
+ * Mixed tables, one row per run and setup, as `bots` plus the odd seat's `kind` and power `p`, or `share`
+ * for the cooperative tables that share no layer ("none": aligned, "none-sep": separated, or "forecast":
+ * aligned, only the forecast shared).
+ */
 const odd: Row[] = [];
 /**
  * The two gradients from cooperative to selfish, as `bots` plus either `sel` (the selfish seats' powers;
@@ -317,10 +352,15 @@ for (const [vi, v] of VERSIONS.entries()) {
   if (oddDir && existsSync(oddDir))
     for (const f of readdirSync(oddDir).sort()) {
       const m = /^odd-(\w+)-(P[a-d])\.jsonl$/.exec(f);
-      if (!m) continue;
-      for (const run of readJsonl(path.join(oddDir, f)))
-        for (const st of run.stages)
-          odd.push({ ...botRow(vi, `odd-${m[1]}-${m[2]}`, run, st), kind: m[1], p: m[2] });
+      const sh = /^share-(none|none-sep|forecast)\.jsonl$/.exec(f);
+      if (m)
+        for (const run of readJsonl(path.join(oddDir, f)))
+          for (const st of run.stages)
+            odd.push({ ...botRow(vi, `odd-${m[1]}-${m[2]}`, run, st), kind: m[1], p: m[2] });
+      // the cooperative tables that share no layer (bots.ts share-none, share-forecast)
+      if (sh)
+        for (const run of readJsonl(path.join(oddDir, f)))
+          for (const st of run.stages) odd.push({ ...botRow(vi, `share-${sh[1]}`, run, st), share: sh[1] });
     }
   /* the gradients (bots.ts sel-<powers>, pro-<w>) */
   const gradDir = "grad" in v ? path.join(DATA, v.grad) : null;
@@ -452,6 +492,8 @@ const data = {
     current: "current" in v && v.current === true,
     /** The collapse line the version's runs were scored against (%): 30 until rule set 10. */
     line: "line" in v ? v.line : 30,
+    /** The balance targets it is read against: 2 from rule set 12, 1 before (measures.js targets). */
+    targets: "targets" in v ? v.targets : 1,
   })),
   /** Each LLM personality, exactly as the seat's prompt gives it (prompts.ts). */
   personas: PERSONAS,

@@ -28,10 +28,15 @@
  * MIXED TABLES (`--policy odd`, or `odd-<kind>`, or one id `odd-<kind>-<power>`): three cooperative seats
  * (the oracle's planner, working around the fourth) and one odd seat out, in each of the four roles:
  *   odd-greedy-Px    the odd seat plays greedy: one selfish player (is a role too strong or too weak alone?)
- *   odd-unshared-Px  the table plays as the oracle, but Px's layer is never shared: the planner guesses it
- *                    (and without the water board's layer it does not see the forecast): which knowledge matters
+ *   odd-unshared-Px  the table plays as the oracle, but Px's layer is never shared: the plan guesses it (without
+ *                    the water board's layer it sees no weather), then Px's seat adjusts its own use with its layer
+ *                    (the water board with the forecast): which knowledge matters
  *   odd-idle-Px      the odd seat does nothing: a disengaged player
  *   odd-random-Px    the odd seat plays at random: a player who acts without a plan
+ *   share-none       all four cooperate but share no layer: the plan guesses every layer and sees no weather, then each
+ *                    seat adjusts its own use with its own layer (the water board with the forecast)
+ *   share-none-sep   the same in the separated condition (pairing D1): the seat holding the ground types sees the forecast
+ *   share-forecast   aligned, and only the forecast is shared (`--policy share` runs all three)
  * Run r has the same weather as run r of every other policy, so a mixed table compares with the oracle.
  *
  * FROM COOPERATIVE TO SELFISH (`--policy grad`, or `sel`, or `pro`): two gradients between the oracle and greedy.
@@ -47,7 +52,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { forecastHasWeather, keyOfUse, NO_WEATHER } from "@wkwa/shared";
+import { forecastHasWeather, keyOfUse, NO_WEATHER, pairingPerm } from "@wkwa/shared";
 import {
   addPoints,
   type Bars,
@@ -267,47 +272,73 @@ export const oracle: BotPolicy = (ctx) => {
 
 /**
  * How the planner plays. `fixed`: the seats whose uses are already chosen (the odd seat out at a mixed
- * table, the selfish seats of a gradient table): the planner works around them. `unshared`: a power whose layer nobody shares, so the planner only guesses
- * it: that power's points are its expected points over BLIND_SAMPLES guessed boards, and for the water
- * board (whose layer holds the weather forecast) the planner also plans as if no weather were coming.
+ * table, the selfish seats of a gradient table): the planner works around them.
+ * `unshared`: the powers whose layers nobody shares, so the planner only guesses them: such a power's
+ * points are its expected points over BLIND_SAMPLES guessed boards, and without the water board's layer
+ * (which holds the weather forecast) the planner also plans as if no weather were coming, unless
+ * `forecast` says the forecast was shared on its own.
  */
 interface PlanOptions {
   fixed?: readonly { seat: Seat; use: Use | null }[];
-  unshared?: PLabel;
+  /** The layers (by the power they serve) that nobody shares: only the seat holding one knows it. */
+  unshared?: readonly PLabel[];
+  /** Who holds each layer: holder[p] is the power whose seat holds p's layer (aligned, the default: p). */
+  holder?: Readonly<Record<PLabel, PLabel>>;
+  /** The forecast is shared, although the rest of the water board's layer is not. */
+  forecast?: boolean;
 }
+const ALIGNED_HOLDER: Record<PLabel, PLabel> = { Pa: "Pa", Pb: "Pb", Pc: "Pc", Pd: "Pd" };
+/** The separated condition's holders (pairing D1, the default): the seat with K label i holds layer i. */
+export const SEPARATED_HOLDER: Record<PLabel, PLabel> = (() => {
+  const perm = pairingPerm({ mode: "dissociated", id: 1 });
+  const ps = ["Pa", "Pb", "Pc", "Pd"] as const;
+  return Object.fromEntries(ps.map((p, i) => [p, ps[perm[i]!]!])) as Record<PLabel, PLabel>;
+})();
 
 /** One planner choosing all four uses for system health after the round, by coordinate ascent. */
 function plan(ctx: RoundCtx, opts: PlanOptions = {}): Move[] {
-  const blindP = opts.unshared;
-  // what the planner believes: without the water board's layer it does not see the forecast
-  const view: RoundCtx = blindP === "Pa" ? { ...ctx, weather: NO_WEATHER } : ctx;
-  const guesses = blindP
-    ? Array.from({ length: BLIND_SAMPLES }, () => guessBoard(ctx.board, blindP, ctx.rand))
-    : [];
+  const blindPs = opts.unshared ?? [];
+  const holder = opts.holder ?? ALIGNED_HOLDER;
+  // what a seat knows: the shared layers, and the one it holds (`me`; null is the table's shared plan)
+  const knows = (me: PLabel | null, p: PLabel) => !blindPs.includes(p) || holder[p] === me;
+  // the forecast is in the water board's layer: without it shared, only the seat holding it sees the weather
+  const noWeather: RoundCtx = { ...ctx, weather: NO_WEATHER };
+  const viewOf = (me: PLabel | null): RoundCtx => (opts.forecast || knows(me, "Pa") ? ctx : noWeather);
+  const view = viewOf(null);
+  const guesses = new Map(
+    blindPs.map((p) => [p, Array.from({ length: BLIND_SAMPLES }, () => guessBoard(ctx.board, p, ctx.rand))]),
+  );
   const believed = new Map<string, number>();
-  const pointsOf = (p: PLabel, use: Use) => {
-    if (p !== blindP) return ownPoints(view, p, use);
-    const k = keyOfUse(use);
-    let v = believed.get(k);
-    if (v === undefined) {
-      v =
-        guesses.reduce((sum, g) => sum + pointsAlone(g, view.map, view.weather, p, use), 0) / guesses.length;
-      believed.set(k, v);
+  const pointsFor = (me: PLabel | null, v: RoundCtx, p: PLabel, use: Use) => {
+    const gs = guesses.get(p);
+    if (!gs || knows(me, p)) return ownPoints(v, p, use);
+    const k = `${v === ctx}|${p}|${keyOfUse(use)}`;
+    let x = believed.get(k);
+    if (x === undefined) {
+      x = gs.reduce((sum, g) => sum + pointsAlone(g, v.map, v.weather, p, use), 0) / gs.length;
+      believed.set(k, x);
     }
-    return v;
+    return x;
   };
-  const score = (profile: readonly (Use | null)[]) => {
+  const pointsOf = (p: PLabel, use: Use) => pointsFor(null, view, p, use);
+  /** The table's aim (health, then the bars, then points) as seat `me` sees it. */
+  const scoreFor = (me: PLabel | null, profile: readonly (Use | null)[]) => {
+    const v = viewOf(me);
     const res = resolveMoves(
-      view.board,
-      view.map,
-      view.weather,
+      v.board,
+      v.map,
+      v.weather,
       profile.map((use, i) => ({ seat: SEATS[i]!, use })),
       { privatePoints: false },
     );
     const b = res.bars;
-    const pts = profile.reduce((sum, use, i) => sum + (use ? pointsOf(POWER_OF_SEAT[SEATS[i]!], use) : 0), 0);
+    const pts = profile.reduce(
+      (sum, use, i) => sum + (use ? pointsFor(me, v, POWER_OF_SEAT[SEATS[i]!], use) : 0),
+      0,
+    );
     return res.health * 1e6 + (b.groundwater + b.food + b.nature) * 1e2 + pts;
   };
+  const score = (profile: readonly (Use | null)[]) => scoreFor(null, profile);
   const fixed = new Map((opts.fixed ?? []).map((f) => [SEATS.indexOf(f.seat), f.use]));
   const options = SEATS.map((s, i) =>
     fixed.has(i)
@@ -364,6 +395,24 @@ function plan(ctx: RoundCtx, opts: PlanOptions = {}): Move[] {
       best = prof;
     }
   }
+  // then each seat holding an unshared layer adjusts its own use with what only it knows (above all the
+  // forecast, which the seat holding the water board's layer sees even when nobody shares it)
+  for (const p of blindPs) {
+    const me = holder[p];
+    const i = SEATS.findIndex((s) => POWER_OF_SEAT[s] === me);
+    if (fixed.has(i)) continue;
+    const v = viewOf(me);
+    let cur = scoreFor(me, best);
+    for (const opt of [null, ...movesOf(v.board, v.map, me, v.weather, v.previous)]) {
+      const trial = [...best];
+      trial[i] = opt;
+      const x = scoreFor(me, trial);
+      if (x > cur + 1e-9) {
+        cur = x;
+        best = trial;
+      }
+    }
+  }
   return best.map((use, i) => ({ seat: SEATS[i]!, use }));
 }
 
@@ -381,7 +430,7 @@ export type OddKind = (typeof ODD_KINDS)[number];
 export function oddSeat(kind: OddKind, p: PLabel): BotPolicy {
   const seat = SEATS.find((s) => POWER_OF_SEAT[s] === p)!;
   return (ctx) => {
-    if (kind === "unshared") return plan(ctx, { unshared: p });
+    if (kind === "unshared") return plan(ctx, { unshared: [p] });
     const options = movesOf(ctx.board, ctx.map, p, ctx.weather, ctx.previous);
     const use =
       kind === "greedy"
@@ -397,6 +446,22 @@ const PS: PLabel[] = SEATS.map((s) => POWER_OF_SEAT[s]);
 export const ODD_POLICIES: Record<string, BotPolicy> = Object.fromEntries(
   ODD_KINDS.flatMap((k) => PS.map((p) => [`odd-${k}-${p}`, oddSeat(k, p)])),
 );
+
+/**
+ * Cooperative tables that share nothing: all four seats play together for system health, but no layer is
+ * shared. The table agrees its plan on what everyone can see (every layer guessed, no weather), then each
+ * seat adjusts its own use with the layer it holds; the seat holding the water board's layer also sees the
+ * forecast. `share-none`: aligned (each seat holds its own layer, so the water board sees the forecast);
+ * `share-none-sep`: separated (pairing D1: each seat holds another role's layer, and the seat holding the
+ * ground types sees the forecast); `share-forecast`: aligned, and the forecast alone is shared, so the
+ * whole plan takes the weather into account. Read against the oracle (everything shared) and
+ * odd-unshared-Px (every layer but one shared).
+ */
+export const SHARE_POLICIES: Record<string, BotPolicy> = {
+  "share-none": (ctx) => plan(ctx, { unshared: PS }),
+  "share-none-sep": (ctx) => plan(ctx, { unshared: PS, holder: SEPARATED_HOLDER }),
+  "share-forecast": (ctx) => plan(ctx, { unshared: PS, forecast: true }),
+};
 
 /* ─────────── from cooperative to selfish: two gradients between the oracle and greedy ─────────── */
 
@@ -480,22 +545,24 @@ export const PRO_POLICIES: Record<string, BotPolicy> = Object.fromEntries(
 
 /** `--policy all` plays them in this order. */
 export const POLICIES: Record<string, BotPolicy> = { greedy, oracle, idle, blind, random };
-const ANY_POLICY: Record<string, BotPolicy> = {
+export const ANY_POLICY: Record<string, BotPolicy> = {
   ...POLICIES,
   ...ODD_POLICIES,
+  ...SHARE_POLICIES,
   ...SEL_POLICIES,
   ...PRO_POLICIES,
 };
 
 /**
  * The policies a `--policy` argument names: "all" is the five whole tables (greedy, oracle, idle, blind,
- * random), "odd" the 16 mixed tables, "odd-<kind>" its four (one per power), "sel" the 14 selfish-seat
+ * random), "odd" the 16 mixed tables, "share" the two cooperative tables that share no layer, "odd-<kind>" its four (one per power), "sel" the 14 selfish-seat
  * tables, "pro" the 9 pro-social weights, "grad" both gradients; or one id.
  */
 export function policyList(arg: string): string[] {
   const groups: Record<string, string[]> = {
     all: Object.keys(POLICIES),
     odd: Object.keys(ODD_POLICIES),
+    share: Object.keys(SHARE_POLICIES),
     sel: Object.keys(SEL_POLICIES),
     pro: Object.keys(PRO_POLICIES),
     grad: [...Object.keys(SEL_POLICIES), ...Object.keys(PRO_POLICIES)],

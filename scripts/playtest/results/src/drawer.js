@@ -3,17 +3,19 @@ import { roundsChart } from "./charts/rounds.js";
 import { D, VERS } from "./data.js";
 import { $, swatch } from "./dom.js";
 import { esc, f1 } from "./stats.js";
-import { ARCH, COND, INK, ODD_KIND, POL, POW, POWERS } from "./traits.js";
+import { ARCH, COND, INK, ODD_KIND, POL, POW, POWERS, SHARE_KIND } from "./traits.js";
 
 /** Who played a bot setup: the policy, or the mixed table and its odd seat. */
 const botName = (r) =>
   r.kind
     ? `${ODD_KIND[r.kind].label}: ${POW[r.p].label}`
-    : r.sel
-      ? `Selfish: ${r.sel.map((p) => POW[p].label).join(" + ")}`
-      : Number.isFinite(r.w)
-        ? `Pro-social, w = ${r.w}`
-        : POL[r.pol].label;
+    : r.share
+      ? SHARE_KIND[r.share].label
+      : r.sel
+        ? `Selfish: ${r.sel.map((p) => POW[p].label).join(" + ")}`
+        : Number.isFinite(r.w)
+          ? `Pro-social, w = ${r.w}`
+          : POL[r.pol].label;
 
 /** A setup in a tooltip: who played it, where, and how it ended. */
 export function setupTip(r) {

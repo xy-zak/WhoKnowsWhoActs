@@ -966,7 +966,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Pending; test with the LLM players and the next pilot whether these confusions are gone.
 
 ### AR-103 · Habitat layout · Habitat values on nature cells no longer follow how much nature a block has
-> branch: one-round · scale: minor · parents: AR-102 · date: 2026-12-07 · evidence: agent run · status: kept
+> branch: one-round · scale: minor · parents: AR-102 · date: 2026-12-07 · evidence: agent run · status: superseded by AR-128
 
 - **Plan:** In the v7 bot runs knowing the habitat values was worth only 1.16× guessing them: every nature cell was worth 1–3 (mostly 2 or 3), so a block's value followed its count of nature cells, which the map shows anyone; spread the values so the map misleads and the habitat holder has something to tell in the separated condition.
 - **Act:** Boards A and B (scenario let-in version 3): habitat 0–3 on nature cells with about a third at 0 and over half at 3, total 33 on each board; nature-heavy blocks made poor (A: E3:F4 worth 1, A3:B4 2; B: E3:F4, four nature cells, worth 4) and blocks with two nature cells rich (A: A1:B2 and C3:D4 worth 6); farm cells 0; the same profile of block values on both boards (best 9 or 8, three at 6).
@@ -1062,7 +1062,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept for both starting levels and for board B; board A's water is spread differently (AR-122).
 
 ### AR-122 · Board matching · Board A's wet nature gives up the water instead of its farms, and three dry farms start at 2
-> branch: one-round · scale: minor · parents: AR-121 · date: 2026-12-09 · evidence: agent run · status: kept
+> branch: one-round · scale: minor · parents: AR-121 · date: 2026-12-09 · evidence: agent run · status: superseded by AR-127
 
 - **Plan:** After AR-121 greedy play lost more farms on board A than on B; take A's lowering off its farms so that the matched boards play alike again (V7), with the same total water.
 - **Act:** On board A the farms keep their version 3 water; the wet provinces' nature gives up the 12 levels instead (A1, C2, F4, D5, D6 and F6 −2; A2, F5 and E6 −1), and the dry SW's farms C4, B5 and C5 start at 2 instead of 1; start health stays 64.6 %.
@@ -1070,7 +1070,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept: greedy's gap between the boards halves to 3.3 points and random leans 2.7 points the other way, so on average the boards are level; the rotation of boards across groups balances the rest.
 
 ### AR-123 · Collapse line level · The collapse line at 33 % instead of 35 %
-> branch: one-round · scale: minor · parents: AR-122 · date: 2026-12-09 · evidence: agent run · status: kept
+> branch: one-round · scale: minor · parents: AR-122 · date: 2026-12-09 · evidence: agent run · status: superseded by AR-126
 
 - **Plan:** At 35 % (AR-120) greedy play collapsed in 79 % of setups, above the 40–70 % balance target; lower the line a little so that selfish play survives more often while random and passive play still lose most setups.
 - **Act:** Everyone loses a setup that ends below 33 % health (AR-13, AR-14); nothing else changes.
@@ -1092,3 +1092,28 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Act:** Boards version 5: yields 1 or 3, the 3s on blocks with two or three farms (A: C1:D2, E1:F2, C3:D4; B: C1:D2, A3:B4, C5:D6); the practice board keeps its three 3s and its other blocks become 1.
 - **Observe:** Bot runs of 2026-12-09 (100 runs per bot, both boards): with the +1 still paid, three blocks at 3 gave 1.34× and two blocks 1.24× (the bots could not stay on two small high-yield blocks); with AR-124, three blocks at 3 give 1.56× and 42.6 advisory points per setup (−9 % of the mean); the full run on v11 gives oracle 86.8 %, greedy 28.5 % (28.4 % on A, 28.5 % on B; 60 % collapse), random 26.2 % (70 %), blind 18.4 % (91 %), idle 0 %, and layers worth 1.49× (habitat) to 1.72× (ground types).
 - **Reflect:** Kept: crop yield is now in the range of the other layers, every power is within −10 % to +9 % of the mean, and greedy plays both boards alike; check in the LLM games whether the advisory asks for the yields more often in the separated condition.
+
+
+### AR-126 · Collapse line level · The collapse line at 45 % instead of 33 %
+> branch: one-round · scale: minor · parents: AR-125 · date: 2026-12-09 · evidence: agent run · status: kept
+
+- **Plan:** Players should struggle a little to stay above the line; bot runs of 2026-12-09 on v11 with two gradients from cooperative to selfish (0 to 4 greedy seats, the others planning for health; every seat weighing its points against w × health) showed that at 33 % only near-total selfishness collapses (3 selfish seats 2 %, every seat caring a little, w = 0.25, 2 %), so raise the line until a table that cares a little is at real risk, and judge balance by new targets: greedy collapses in at least 80 % of setups, caring a little (w = 0.25) in 20–40 %, the oracle never (instead of greedy 40–70 % and oracle health of at least 60 %).
+- **Act:** Everyone loses a setup that ends below 45 % health (AR-13, AR-14; rule set let-in v12); nothing else changes, so every board starts above the line (63–65 %, AR-121).
+- **Observe:** Bot runs of 2026-12-09 on v12 (100 runs per bot, both boards; the bots do not read the line, so the same seeds play the same games as on v11): greedy collapses in 95 % of setups (94 % on board A, 96 % on B), caring a little in 28.5 % (42 % on A, 15 % on B), the oracle in none (86.8 % final health), random in 99 %, blind and idle in all; one, two and three selfish seats collapse in 0 %, 1 % and 32 % of setups, and caring at w = 0.5 in 4 %, at w = 1 in none; points per role are unchanged (within −10 % to +9 % of the mean).
+- **Reflect:** Kept: all five targets hold over both boards, so a well-coordinated table is safe while half-hearted play is often lost; the per-board split for caring a little (42 % on A, 15 % on B) is outside the target on each board, so check in the LLM games and the pilot whether board A plays harder and whether real players land in the risky middle.
+
+### AR-127 · Board matching · Board B is a new map, matched to board A by bot play instead of by its starting bars
+> branch: one-round · scale: minor · parents: AR-126 · date: 2026-12-09 · evidence: agent run · status: kept
+
+- **Plan:** On v12 a table caring a little collapsed in 42 % of setups on board A and 15 % on B (AR-126); A mirrored or turned a quarter still collapsed in 45–49 % and B in 19–21 %, in either slot and with either board's weather, and drying A's too-wet farms, moving its dry well site or adding a level of water to its dry farms changed little on new weather, so the gap is the map; replace B with a different map (not a transform of A) that plays like A, so that the board no longer weighs more than the condition in the collapse rate (V7).
+- **Act:** `scripts/playtest/boardSearch.ts` drew 215 maps for B's layout (NE and SW wet, NW and SE dry, sand bands through the wet provinces, start water to A's total, A's habitat values shuffled over the nature, yields 1 or 3), 179 passed its checks (start health within 2 of A's, groundwater the lowest bar, three idle rounds below the line); each was screened with the caring table (50 runs), the twelve closest to A profiled with six bots (100 runs) and the best four checked on 200 runs with weather the screen never saw; board B version 6 is candidate 95 (start health 65.3 %, farms 72.2 %, against 64.6 % and 77.8 % on A), at most 9 of 36 cells alike with A or old B in land, water and ground in any orientation; board A keeps its version 5 map (AR-122).
+- **Observe:** Bot runs of 2026-12-09 on v12 with boards v6 (100 runs per bot): a table caring a little collapses in 42 % of setups on board A and 42 % on B (before 42 % and 15 %), greedy in 94 % and 100 % (97 % together), the oracle in none (86.2 % and 87.2 %); greedy points per role 45, 52, 52 and 45 (within −8 % to +8 % of the mean); the water board's layer is still worth more on A (1.97× a guess) than on B (1.50×), the others 1.47× to 1.58× on both; together caring a little collapses in 42 %; the designer then set its target at 40–60 % instead of the 20–40 % of AR-126, so it is met (at 20–40 % it would just miss).
+- **Reflect:** Kept: the boards now play alike for the caring table, and all five targets hold with caring a little at 40–60 %, so the line stays at 45 %; check in the LLM games whether the two boards also play alike for language-model players.
+
+### AR-128 · Habitat layout · Board B's habitat values placed so a guess no longer finds the best blocks
+> branch: one-round · scale: minor · parents: AR-127 · date: 2026-12-09 · evidence: agent run · status: kept
+
+- **Plan:** On the new board B (AR-127) knowing the habitat values was worth only 1.25× a guess (1.48× on A): most of its 3s lay on the dense wet nature in the north-east, which a fund guessing the values would protect anyway; move them where only the habitat holder would look, as AR-103 did on the old boards, without cutting the fund's points.
+- **Act:** Board B version 6 keeps A's habitat values (ten at 3, one at 2, one at 1, six at 0 on its nature, 33 in all); three placements by hand (the north-east mostly at 0, the 3s on the drier north-west and the south-west) reached 1.48× to 2.88× but cut the fund's greedy points from 57 to 36, so the swap search of `boardSearch.ts habitat`, started from the 1.48× placement, moved values back towards 1.48× and 52 points (board A's); against the search's first placement, D1, E1 (the north-east's top row) and B3 drop to 0, E2 to 2, D3 rises to 1, and B1, A5 and F5 to 3, so the 3s sit on A1, B1, F1, D2, E3, F3, C4, A5, F5 and B6.
+- **Observe:** Bot runs on 200 runs with weather the search never saw: habitat worth 1.48× a guess on B (A 1.48×), the fund's greedy points 51 (A 52), and the caring table still collapsing in 41 % (A 41 %); in the full runs of AR-127, 1.50× on B and 1.52× on A; the fund's favourite block on B, E2:F3, is protected in exactly 50 % of its greedy rounds, at the limit of the top-move target.
+- **Reflect:** Kept; the habitat layer pays to be told on both boards again; watch E2:F3, which sits at the 50 % limit of the top-move target.

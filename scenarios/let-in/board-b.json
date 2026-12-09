@@ -1,54 +1,54 @@
 {
   "id": "board-b",
   "title": "Board B",
-  "version": "5",
-  "description": "Matched board B (the mirror of A): NE and SW start wet, NW and SE dry, sand bands through the wet provinces; health starts at 63.2 %, above the collapse line (version 4).",
+  "version": "6",
+  "description": "Board B (version 6): NE and SW start wet, NW and SE dry, sand bands through the wet provinces; a different map from A, found by play so that it plays like A (scripts/playtest/boardSearch.ts, AR-127); health starts at 65.3 %, above the collapse line.",
   "size": {
     "cols": 6,
     "rows": 6
   },
   "land": [
-    "NFFFFF",
-    "FNFNFF",
+    "NNFNNN",
+    "FFNNNF",
     "FNNNNN",
-    "NFNFNN",
-    "FNNFNF",
-    "FNNFFN"
+    "FFNFFF",
+    "NFFFFN",
+    "FNNFFF"
   ],
   "water": [
-    "212433",
-    "231433",
-    "123333",
-    "433122",
-    "344121",
-    "333222"
+    "221333",
+    "322334",
+    "122434",
+    "433111",
+    "344123",
+    "444113"
   ],
   "ground": [
-    "CSSCSP",
-    "SSSPSP",
-    "SCCCSP",
-    "SCPSSC",
+    "SCSPCC",
+    "CSCPPP",
+    "SCSSSS",
     "SPPSCS",
-    "SCCSCS"
+    "SPPSCS",
+    "SPPCSS"
   ],
   "habitat": [
-    "300000",
-    "030300",
-    "003301",
-    "002012",
-    "003030",
-    "003003"
+    "330003",
+    "000320",
+    "000133",
+    "003000",
+    "300003",
+    "030000"
   ],
   "wellSites": [
-    "B3",
-    "F1",
-    "B6",
-    "F6"
+    "C2",
+    "D1",
+    "C6",
+    "F5"
   ],
   "yields": [
-    "131",
-    "311",
-    "131"
+    "111",
+    "313",
+    "311"
   ],
   "weatherSeed": "board-b-weather"
 }

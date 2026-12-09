@@ -251,14 +251,30 @@ interface TargetResult {
   pass: boolean | null;
 }
 
-/** The four balance targets for a set of setups (null verdict: the policy was not run). */
-function evalTargets(greedyStages: BotStage[], oracleStages: BotStage[]): TargetResult[] {
+/**
+ * The policy that stands for a table that cares only a little about system health (bots.ts pro-0.25: every
+ * seat wants its points + 0.25 × health): target (e) asks that it is at real risk. Run it into the folder
+ * with `--policy pro-0.25`.
+ */
+const CARING = "pro-0.25";
+
+/**
+ * The five balance targets for a set of setups (null verdict: the policy was not run). Since rule set 12
+ * (collapse line 45 %) selfish play should almost always lose, caring a little should often lose and the
+ * oracle never; until rule set 11 the targets were greedy collapse 40–70 % and oracle health ≥ 60 %.
+ */
+function evalTargets(
+  greedyStages: BotStage[],
+  oracleStages: BotStage[],
+  caringStages: BotStage[],
+): TargetResult[] {
   const out: TargetResult[] = [];
+  const rateOf = (st: BotStage[]) => pct(st.filter((s) => s.final.collapsed).length, st.length);
   if (!greedyStages.length)
     for (const t of [
       "(a) greedy points within ±25 % of the mean",
       "(b) no use in more than 50 % of greedy rounds",
-      "(c) greedy collapse rate 40–70 %",
+      "(c) greedy collapse rate ≥ 80 %",
     ])
       out.push({ target: t, value: "no greedy runs", pass: null });
   else {
@@ -280,21 +296,36 @@ function evalTargets(greedyStages: BotStage[], oracleStages: BotStage[]): Target
       value: tops.map((t) => `${t.p}: ${t.use} ${t.share} %`).join("; "),
       pass: tops.every((t) => t.share <= 50),
     });
-    const rate = pct(greedyStages.filter((s) => s.final.collapsed).length, greedyStages.length);
+    const rate = rateOf(greedyStages);
     out.push({
-      target: `(c) greedy collapse rate (setups ending below the ${COLLAPSE_LINE} % line) between 40 % and 70 %`,
+      target: `(c) greedy collapse rate (setups ending below the ${COLLAPSE_LINE} % line) ≥ 80 %`,
       value: `${rate} % of ${greedyStages.length} setups`,
-      pass: rate >= 40 && rate <= 70,
+      pass: rate >= 80,
     });
   }
   if (!oracleStages.length)
-    out.push({ target: "(d) oracle mean final health ≥ 60 %", value: "no oracle runs", pass: null });
+    out.push({ target: "(d) no oracle setup collapses", value: "no oracle runs", pass: null });
   else {
+    const rate = rateOf(oracleStages);
     const h = mean(oracleStages.map((s) => s.final.health));
     out.push({
-      target: "(d) oracle mean final health ≥ 60 %",
-      value: `${fmt(h)} % over ${oracleStages.length} setups`,
-      pass: h >= 60,
+      target: "(d) no oracle setup collapses",
+      value: `${rate} % of ${oracleStages.length} setups (mean final health ${fmt(h)} %)`,
+      pass: rate === 0,
+    });
+  }
+  if (!caringStages.length)
+    out.push({
+      target: `(e) caring a little (${CARING}) collapses 40–60 %`,
+      value: `no ${CARING} runs`,
+      pass: null,
+    });
+  else {
+    const rate = rateOf(caringStages);
+    out.push({
+      target: `(e) caring a little (${CARING}: points + 0.25 × health) collapses in 40–60 % of setups`,
+      value: `${rate} % of ${caringStages.length} setups`,
+      pass: rate >= 40 && rate <= 60,
     });
   }
   return out;
@@ -306,16 +337,17 @@ const verdictText = (p: boolean | null) => (p === null ? "n/a" : p ? "PASS" : "F
 function balanceTargets(runsOf: Record<string, BotRun[]>) {
   const g = stagesOfRuns(runsOf.greedy);
   const o = stagesOfRuns(runsOf.oracle);
+  const c = stagesOfRuns(runsOf[CARING]);
   const scopes = ["both boards", ...boardIds([...g, ...o])];
   const data: Record<string, TargetResult[]> = {};
   const md = [
     "## Balance targets",
     "",
-    "Greedy and oracle runs against the design targets. The verdict is for both boards together; the per-board tables are for diagnosis.",
+    "Greedy, oracle and caring-a-little runs against the design targets. The verdict is for both boards together; the per-board tables are for diagnosis.",
     "",
   ];
   for (const scope of scopes) {
-    const res = evalTargets(onBoard(g, scope), onBoard(o, scope));
+    const res = evalTargets(onBoard(g, scope), onBoard(o, scope), onBoard(c, scope));
     data[scope] = res;
     md.push(
       `### ${scope}`,

@@ -14,17 +14,25 @@ Automated playtests of the water game, outside the server. Each one drives the g
 | `judge.ts` | one fresh Sonnet review per game: quarterbacking, information flow, confusion, dull rounds |
 | `dashboard.ts` | the results page `data/playtest/results.html`: bundles the small app in `results/` (charts, one module per view) with the data into one self-contained file |
 | `analyse.ts` | aggregates into `summary.json` and `report.md` (bots: layer value and balance targets; LLM: by condition, board, order and layout) |
+| `boardSearch.ts` | draws maps for board B's layout and plays bots on them to find one that plays like board A (how board B version 6 was found) |
 
 ```sh
 # bots: one run each, then 100 (run r > 1 uses weather seed "<board seed>#r")
 npx tsx scripts/playtest/bots.ts --policy all --runs 1 --tag single
-npx tsx scripts/playtest/bots.ts --policy all --runs 100 --tag runs100
-npx tsx scripts/playtest/analyse.ts bots data/playtest/bots/runs100
+npx tsx scripts/playtest/bots.ts --policy all --runs 100 --tag runs100-v12-b6
+# the caring-a-little table, which the balance targets read from the same folder
+npx tsx scripts/playtest/bots.ts --policy pro-0.25 --runs 100 --tag runs100-v12-b6
+npx tsx scripts/playtest/analyse.ts bots data/playtest/bots/runs100-v12-b6
 
-# mixed tables: one odd seat out in each role, the other three cooperative (same weather as the oracle's runs)
-npx tsx scripts/playtest/bots.ts --policy odd --runs 100 --tag runs100-v11-odd
+# mixed tables: one odd seat out in each role, the other three cooperative (same weather as the oracle's runs),
+# and tables that cooperate but share no layer, or only the forecast
+npx tsx scripts/playtest/bots.ts --policy odd --runs 100 --tag runs100-v12-b6-odd
+npx tsx scripts/playtest/bots.ts --policy share --runs 100 --tag runs100-v12-b6-odd
 # from cooperative to selfish: 1–3 selfish seats (14 tables) and 9 pro-social weights
-npx tsx scripts/playtest/bots.ts --policy grad --runs 100 --tag runs100-v11-grad
+npx tsx scripts/playtest/bots.ts --policy grad --runs 100 --tag runs100-v12-b6-grad
+
+# matching a board by play (how board B version 6 was found; see the script's header)
+npx tsx scripts/playtest/boardSearch.ts screen --from 0 --count 215 --runs 50 --out search.jsonl
 
 # the results page
 npx tsx scripts/playtest/dashboard.ts

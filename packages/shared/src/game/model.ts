@@ -78,8 +78,11 @@ export const MAP_NUMBERS = {
   tendCells: 2,
   /** Random weather each round: this share of the cells gets wetter, this share drier, by `step`. */
   weather: { wetterShare: 1 / 3, drierShare: 1 / 3, step: 1 },
-  /** Health (the lowest bar, %) below which everyone loses, checked once at the end of a condition. */
-  collapseLine: 33,
+  /**
+   * Health (the lowest bar, %) below which everyone loses, checked once at the end of a condition. 45 since
+   * rule set 12 (33 in 10–11, 30 before): a table that cares only a little about health should be at real risk.
+   */
+  collapseLine: 45,
   /**
    * The average level at which the groundwater bar is full (100 %): total water ÷ (cells × this), at most
    * 100 % (rule set 10; 5, every cell Flooded, before). With every farm at 3 and all nature at 5 it is full.

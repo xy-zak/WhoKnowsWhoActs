@@ -4,12 +4,13 @@
  *
  *   practice  one wet province, the rest mixed; health starts just below the collapse line
  *   board-a   NW and SE start wet or flooded, NE and SW dry (AR-28)
- *   board-b   the mirror: NE and SW wet, NW and SE dry
+ *   board-b   the opposite corners: NE and SW wet, NW and SE dry. Since version 6 (AR-127) a different
+ *             map found by play with scripts/playtest/boardSearch.ts and written out here (BOARD_B)
  *
  * Every board: sand ("dry ground") bands run through the wet provinces (AR-28); system health starts
  * just below the collapse line, and three rounds of doing nothing (the board's own weather, Hold
- * everywhere) still end below it (AR-29). A and B are searched to start with nearly the same bars and
- * the same layer totals (V7). The balance checks of the design (V1–V10) still need agent runs: these
+ * everywhere) still end below it (AR-29). A and B were searched to start with nearly the same bars and
+ * the same layer totals (V7); since version 6, B is matched to A on how bots play it instead. The balance checks of the design (V1–V10) still need agent runs: these
  * boards only meet the constraints above.
  *
  * Run: npx tsx scripts/boards.ts            (writes the files)
@@ -72,7 +73,7 @@ interface Spec {
   first?: number;
 }
 
-const SPECS: Record<"practice" | "a" | "b", Spec> = {
+const SPECS: Record<"practice" | "a", Spec> = {
   practice: {
     id: "practice",
     title: "Practice board",
@@ -91,19 +92,6 @@ const SPECS: Record<"practice" | "a" | "b", Spec> = {
     dry: ["NE", "SW"],
     health: [44, LINE],
     idleRounds: 3,
-  },
-  b: {
-    id: "board-b",
-    title: "Board B",
-    description:
-      "Matched board B (the mirror of A): NE and SW start wet, NW and SE dry, sand bands through the wet provinces; health starts at 63.2 %, above the collapse line (version 4).",
-    wet: ["NE", "SW"],
-    dry: ["NW", "SE"],
-    health: [44, LINE],
-    idleRounds: 3,
-    // where board version 2 was found: since cells die at 0 (AR-57) an earlier candidate would pass
-    // too, so the search starts here to keep the matched boards as they were
-    first: 560,
   },
 };
 
@@ -261,24 +249,37 @@ function search(spec: Spec, accept: (b: GameBoard) => boolean = () => true): Boa
 
 const practice = search(SPECS.practice);
 const a = search(SPECS.a);
-const boardA = parseBoard(a);
-const barsA = barsOf(startMap(boardA), BUILT_WITH);
-const totA = totals(boardA);
-// B: the mirrored layout, matched to A on its starting bars and layer totals
-const b = search(SPECS.b, (board) => {
-  const bars = barsOf(startMap(board), BUILT_WITH);
-  const tot = totals(board);
-  return (
-    Math.abs(healthOf(bars) - healthOf(barsA)) <= 1.5 &&
-    Math.abs(bars.groundwater - barsA.groundwater) <= 2.5 &&
-    Math.abs(bars.food - barsA.food) <= 6 &&
-    Math.abs(tot.habitat - totA.habitat) <= 2 &&
-    Math.abs(tot.sand - totA.sand) <= 2
-  );
-});
+/**
+ * Board B, version 6 (AR-127, 2026-12-09): a new map, not a mirror of A. Matched on starting bars only,
+ * the old B (versions 1–5) played far easier than A under rule set 12: a table caring a little about
+ * health (bot `pro-0.25`) collapsed in 20 % of setups on it against 41 % on A, wherever either map was
+ * placed and with either board's weather. scripts/playtest/boardSearch.ts drew 215 maps for B's layout
+ * (179 passed its checks), screened them with that table and profiled the twelve closest to A with six
+ * bots; this is candidate 95 (`board-b6:95`). Its habitat values (A's values, shuffled over its nature
+ * by the search) were then placed by hand off the dense wet nature in the north-east, where a guess would
+ * protect anyway, and tuned with the script's `habitat` step, which moved some back (AR-128). On 200 runs with weather the search never
+ * saw, against A: caring a little 41 % collapse (A 41 %), caring less (w = 0.1) 72 % (61 %), more
+ * (w = 0.5) 2 % (6 %), greedy 99 % (98 %), the planner never; habitat worth 1.48× a guess (1.48×), the
+ * fund's greedy points 51 (52). Start: health 65.3 % (groundwater), farms 72.2 %, nature 100 %.
+ */
+const BOARD_B: BoardFile = {
+  id: "board-b",
+  title: "Board B",
+  version: "6",
+  description:
+    "Board B (version 6): NE and SW start wet, NW and SE dry, sand bands through the wet provinces; a different map from A, found by play so that it plays like A (scripts/playtest/boardSearch.ts, AR-127); health starts at 65.3 %, above the collapse line.",
+  size: SIZE,
+  land: ["NNFNNN", "FFNNNF", "FNNNNN", "FFNFFF", "NFFFFN", "FNNFFF"],
+  water: ["221333", "322334", "122434", "433111", "344123", "444113"],
+  ground: ["SCSPCC", "CSCPPP", "SCSSSS", "SPPSCS", "SPPSCS", "SPPCSS"],
+  habitat: ["330003", "000320", "000133", "003000", "300003", "030000"],
+  wellSites: ["C2", "D1", "C6", "F5"],
+  yields: ["111", "313", "311"],
+  weatherSeed: "board-b-weather",
+};
 
 /**
- * Version 3 of boards A and B (AR-103, AR-104): the habitat values and crop yields set by hand from the
+ * Version 3 of boards A and B (AR-103, AR-104; board B is replaced in version 6, above): the habitat values and crop yields set by hand from the
  * bot runs of 2026-12-07, so that a block's value no longer follows how much nature or farmland it has.
  * The search above still finds the boards (land, water, ground, well sites); only these layers are
  * replaced. Habitat is 0–3 on nature cells (33 on each board) and 0 on farms.
@@ -296,32 +297,27 @@ const b = search(SPECS.b, (board) => {
  * A guess averages 1.67, so knowing the yields can be worth up to 1.8× a guess instead of 1.5× (bot runs
  * of 2026-12-09, with the farm at 1 no longer scoring 1 more: 1.56× against 1.28×).
  */
-const TUNED: Record<"a" | "b", Pick<BoardFile, "habitat" | "yields" | "water">> = {
+const TUNED: Record<"a", Pick<BoardFile, "habitat" | "yields" | "water">> = {
   a: {
     habitat: ["300000", "303000", "003301", "020000", "000303", "000333"],
     yields: ["133", "131", "111"],
     water: ["254222", "333112", "353322", "222332", "322342", "122343"],
   },
-  b: {
-    habitat: ["300000", "030300", "003301", "002012", "003030", "003003"],
-    yields: ["131", "311", "131"],
-    water: ["212433", "231433", "123333", "433122", "344121", "333222"],
-  },
 };
-const tuned = (file: BoardFile, key: "a" | "b"): BoardFile => ({ ...file, version: "5", ...TUNED[key] });
+const tuned = (file: BoardFile, key: "a"): BoardFile => ({ ...file, version: "5", ...TUNED[key] });
 /** The practice board, version 3 (boards version 5): its yields 1 or 3, the searched board's 3s kept. */
 const practiceTuned: BoardFile = { ...practice, version: "3", yields: ["113", "311", "311"] };
 
 const files: Record<string, unknown> = {
   "practice.json": practiceTuned,
   "board-a.json": tuned(a, "a"),
-  "board-b.json": tuned(b, "b"),
+  "board-b.json": BOARD_B,
   "scenario.json": {
     id: "let-in",
     title: "Let-in boards (AR-27 to AR-31, crop yield AR-48)",
-    version: "5",
+    version: "6",
     description:
-      "Practice board and the matched boards A and B of the let-in branch: wet and dry provinces at the start and sand bands through the wet ones. Generated by scripts/boards.ts for the earlier rules (standing rules, weather every round): to be retuned with agent runs for the one-round rules (AR-82), with the balance checks V1–V10. Version 3: habitat values on nature cells spread 0–3 so they no longer follow how many nature cells a block has, and crop yields moved so the farmiest blocks are not the best ones (agent runs, 2026-12-07). Version 4 (rule set 10): boards A and B start one level drier on every wet or flooded cell, so they start at 63–65 % health with groundwater measured against level 4. Version 5 (rule set 11): crop yields of 1 or 3 only, three blocks at 3 on every board.",
+      "Practice board and the matched boards A and B of the let-in branch: wet and dry provinces at the start and sand bands through the wet ones. Generated by scripts/boards.ts for the earlier rules (standing rules, weather every round): to be retuned with agent runs for the one-round rules (AR-82), with the balance checks V1–V10. Version 3: habitat values on nature cells spread 0–3 so they no longer follow how many nature cells a block has, and crop yields moved so the farmiest blocks are not the best ones (agent runs, 2026-12-07). Version 4 (rule set 10): boards A and B start one level drier on every wet or flooded cell, so they start at 63–65 % health with groundwater measured against level 4. Version 5 (rule set 11): crop yields of 1 or 3 only, three blocks at 3 on every board. Version 6 (rule set 12): board B is a new map, matched to A by bot play rather than starting bars (scripts/playtest/boardSearch.ts, AR-127).",
     boards: { practice: "practice.json", a: "board-a.json", b: "board-b.json" },
   },
 };
@@ -342,7 +338,7 @@ for (const [name, content] of Object.entries(files)) {
     }
   } else writeFileSync(path, text);
 }
-for (const [name, file] of Object.entries({ practice: practiceTuned, a: tuned(a, "a"), b: tuned(b, "b") })) {
+for (const [name, file] of Object.entries({ practice: practiceTuned, a: tuned(a, "a"), b: BOARD_B })) {
   const board = parseBoard(file);
   const bars = barsOf(startMap(board));
   console.log(

@@ -82,7 +82,7 @@ export const ODD_KINDS = [
     label: "One layer not shared",
     short: "Not shared",
     color: "#8f6b00",
-    does: "All four play together, but the odd role's layer is never shared: the planner only guesses it (as blind does), and without the water board's layer it does not see the weather forecast.",
+    does: "All four play together, but the odd role's layer is never shared: the table's plan only guesses it (as blind does), and without the water board's layer the plan sees no weather. The odd seat then adjusts its own use with its layer, so the water board still uses the forecast it sees. (Until v11 it did not: the whole table played without the forecast.)",
     stands:
       "A table that cooperates but leaves one piece of knowledge unspoken: which layer the group cannot do without.",
   },
@@ -125,6 +125,33 @@ export const GRADIENTS = [
     does: "Every seat wants its own points plus w × system health after the round, seeing the whole board. At w = 1 a seat gives up 1 point for 1 % of health. From everyone's greedy use, the seats reply to each other in turn until none wants to switch. w = 0 is greedy; w = 0.01 only breaks a seat's ties in favour of health.",
     stands:
       "Players who are neither saints nor purely selfish: how much concern for the group does a table need before it stops collapsing?",
+  },
+];
+
+/** Cooperative tables that share less (bots.ts share-*): read against the oracle, which shares everything. */
+export const SHARE_KINDS = [
+  {
+    key: "forecast",
+    label: "Only the forecast shared",
+    color: INK,
+    does: "All four play together for system health and the water board tells the table the forecast, but no layer is shared: the plan guesses every layer, then each seat adjusts its own use with its own layer.",
+    stands: "A table that talks about the weather and nothing else.",
+  },
+  {
+    key: "none",
+    label: "Nothing shared, aligned",
+    color: INK,
+    does: "All four play together, but nobody shares anything: the plan guesses every layer and sees no weather, then each seat adjusts its own use with its own layer, the water board with the forecast it sees.",
+    stands: "A group that agrees to cooperate but never says what it knows, in the aligned condition.",
+  },
+  {
+    key: "none-sep",
+    label: "Nothing shared, separated",
+    color: INK,
+    hollow: true,
+    does: "The same in the separated condition (pairing D1): each seat holds another role's layer, so no seat knows its own, and the seat holding the ground types sees the forecast and adjusts its own use with it.",
+    stands:
+      "The separated condition when nobody shares: what the knowledge–lever split costs a table that still cooperates.",
   },
 ];
 
@@ -210,6 +237,7 @@ const byKey = (list) => Object.fromEntries(list.map((x) => [x.key, x]));
 export const POW = byKey(POWERS);
 export const POL = byKey(POLICIES);
 export const ODD_KIND = byKey(ODD_KINDS);
+export const SHARE_KIND = byKey(SHARE_KINDS);
 export const GRADIENT = byKey(GRADIENTS);
 export const COND = byKey(CONDS);
 export const ARCH = byKey(ARCHS);

@@ -52,6 +52,8 @@ import {
   policyList,
   proSocial,
   SELFISH_SETS,
+  SEPARATED_HOLDER,
+  SHARE_POLICIES,
   selfishSeats,
 } from "../../scripts/playtest/bots";
 import {
@@ -314,6 +316,17 @@ describe("bots", () => {
     const g = proSocial(0)({ ...ctx, rand: rng("p") }).map((m) => m.use);
     expect(g).toEqual(greedy({ ...ctx, rand: rng("p") }).map((m) => m.use));
     expect(playRun("pro-1", 2, boards).weatherSeeds).toEqual(playRun("oracle", 2, boards).weatherSeeds);
+  });
+
+  it("tables that share nothing: three of them; separated, no seat holds its own layer", () => {
+    expect(policyList("share")).toEqual(["share-none", "share-none-sep", "share-forecast"]);
+    expect(Object.entries(SEPARATED_HOLDER).every(([layer, seat]) => layer !== seat)).toBe(true);
+    expect(new Set(Object.values(SEPARATED_HOLDER)).size).toBe(4);
+    const ctx = { board, map, weather, rand: rng("t") };
+    for (const id of policyList("share")) expect(SHARE_POLICIES[id]!(ctx)).toHaveLength(4);
+    expect(playRun("share-none-sep", 2, boards).weatherSeeds).toEqual(
+      playRun("oracle", 2, boards).weatherSeeds,
+    );
   });
 
   it("idle never acts", () => {

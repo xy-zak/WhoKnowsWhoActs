@@ -194,7 +194,7 @@ gitGraph TB:
   commit id: "AR-100 Dying warning" type: NORMAL tag: "open"
   commit id: "AR-101 Reach notes" type: NORMAL tag: "open"
   commit id: "AR-102 Rules briefing" type: NORMAL tag: "open"
-  commit id: "AR-103 Habitat layout" type: HIGHLIGHT
+  commit id: "AR-103 Habitat layout" type: NORMAL
   commit id: "AR-104 Crop yield layout" type: NORMAL
   commit id: "AR-105 Water board score" type: REVERSE
   commit id: "AR-106 Water board score" type: HIGHLIGHT
@@ -206,10 +206,13 @@ gitGraph TB:
   commit id: "AR-119 Recharge" type: HIGHLIGHT
   commit id: "AR-120 Collapse line level" type: NORMAL
   commit id: "AR-121 Starting health" type: HIGHLIGHT
-  commit id: "AR-122 Board matching" type: HIGHLIGHT
-  commit id: "AR-123 Collapse line level" type: HIGHLIGHT
+  commit id: "AR-122 Board matching" type: NORMAL
+  commit id: "AR-123 Collapse line level" type: NORMAL
   commit id: "AR-124 Farm advisory score" type: HIGHLIGHT
   commit id: "AR-125 Crop yield layout" type: HIGHLIGHT
+  commit id: "AR-126 Collapse line level" type: HIGHLIGHT
+  commit id: "AR-127 Board matching" type: HIGHLIGHT
+  commit id: "AR-128 Habitat layout" type: HIGHLIGHT
 ```
 
 ## Current design
@@ -258,7 +261,7 @@ gitGraph TB:
 | Province spacing | Provinces only a little further apart than cells | [[Game Design Changelog#AR-64 · Province spacing · Provinces only a little further apart than cells\|AR-64]] | — |
 | Water display | *(dropped)* | — | — |
 | Good levels | Farms do well at 1–3 and nature at 3–5 | [[Game Design Changelog#AR-66 · Good levels · Farms do well at 1–3 and nature at 3–5\|AR-66]] | — |
-| Collapse line level | The collapse line at 33 % instead of 35 % | [[Game Design Changelog#AR-123 · Collapse line level · The collapse line at 33 % instead of 35 %\|AR-123]] | — |
+| Collapse line level | The collapse line at 45 % instead of 33 % | [[Game Design Changelog#AR-126 · Collapse line level · The collapse line at 45 % instead of 33 %\|AR-126]] | — |
 | Good level display | *(new, under test)* | — | [[Game Design Changelog#AR-70 · Good level display · A pale band behind the droplets at the land's good levels\|AR-70]] A pale band behind the droplets at the land's good levels |
 | Score explanation | Every player is told how each power scores | [[Game Design Changelog#AR-72 · Score explanation · Every player is told how each power scores\|AR-72]] | — |
 | Round summary | Advisers see what the uses of the power they serve earned | [[Game Design Changelog#AR-73 · Round summary · Advisers see what the uses of the power they serve earned\|AR-73]] | — |
@@ -279,9 +282,9 @@ gitGraph TB:
 | Dying warning | *(new, under test)* | — | [[Game Design Changelog#AR-100 · Dying warning · A live cell at 0 says it dies this round unless raised\|AR-100]] A live cell at 0 says it dies this round unless raised |
 | Reach notes | *(new, under test)* | — | [[Game Design Changelog#AR-101 · Reach notes · The lifted tiles say what the use does there\|AR-101]] The lifted tiles say what the use does there |
 | Rules briefing | *(new, under test)* | — | [[Game Design Changelog#AR-102 · Rules briefing · The briefing states tending, repeats, weather and proposals exactly\|AR-102]] The briefing states tending, repeats, weather and proposals exactly |
-| Habitat layout | Habitat values on nature cells no longer follow how much nature a block has | [[Game Design Changelog#AR-103 · Habitat layout · Habitat values on nature cells no longer follow how much nature a block has\|AR-103]] | — |
+| Habitat layout | Board B's habitat values placed so a guess no longer finds the best blocks | [[Game Design Changelog#AR-128 · Habitat layout · Board B's habitat values placed so a guess no longer finds the best blocks\|AR-128]] | — |
 | Crop yield layout | Yields of 1 or 3 only, three blocks at 3 on every board | [[Game Design Changelog#AR-125 · Crop yield layout · Yields of 1 or 3 only, three blocks at 3 on every board\|AR-125]] | — |
 | Farm advisory score | A farm at 1 no longer scores 1 more | [[Game Design Changelog#AR-124 · Farm advisory score · A farm at 1 no longer scores 1 more\|AR-124]] | — |
 | Groundwater bar | Measured against level 4, at most 100 %, instead of every cell flooded | [[Game Design Changelog#AR-118 · Groundwater bar · Measured against level 4, at most 100 %, instead of every cell flooded\|AR-118]] | — |
 | Recharge | A province one use tends and no use lowers recharges its nature +1 | [[Game Design Changelog#AR-119 · Recharge · A province one use tends and no use lowers recharges its nature +1\|AR-119]] | — |
-| Board matching | Board A's wet nature gives up the water instead of its farms, and three dry farms start at 2 | [[Game Design Changelog#AR-122 · Board matching · Board A's wet nature gives up the water instead of its farms, and three dry farms start at 2\|AR-122]] | — |
+| Board matching | Board B is a new map, matched to board A by bot play instead of by its starting bars | [[Game Design Changelog#AR-127 · Board matching · Board B is a new map, matched to board A by bot play instead of by its starting bars\|AR-127]] | — |

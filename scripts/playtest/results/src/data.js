@@ -46,6 +46,13 @@ for (const r of GRAD) {
   r.total = sum(r.pts);
 }
 
+/** A table caring a little about system health (pro-0.25), the balance target of rule set 12 on. */
+export const caringRows = (vk, b) =>
+  onBoard(
+    GRAD.filter((r) => r.v === vk && r.w === 0.25),
+    b,
+  );
+
 /** The LLM parts that count: the two setups (practice rounds left out). */
 export const LLM_PLAY = D.llm.filter((r) => r.st > 0);
 

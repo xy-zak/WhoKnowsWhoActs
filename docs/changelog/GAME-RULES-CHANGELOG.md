@@ -4,7 +4,19 @@ History of [GAME-RULES.md](../GAME-RULES.md). Newest first. How entries are writ
 
 ## Unreleased
 
-### 2026-12-09 · uncommitted · Rule set let-in v11: the farm advisory's bonus for a farm at 1 is dropped; crop yields 1 or 3 (boards v5)
+### Not yet committed · Boards v6: a new board B that plays like board A
+
+- **Type:** Feature
+- **Change:** § 7: board B starts at 65.3 % (farms 72.2 %), with the v12 bot results on boards v6 (a table caring a little collapses in 42 % on each board) § 10: the caring-a-little target is 40–60 %, not 20–40 %. § 10: scenario version 6, board B a new map found with `scripts/playtest/boardSearch.ts`, its habitat values placed by hand and tuned, its crop yields at 3 on A3:B4, E3:F4 and A5:B6; B is no longer described as A's mirror.
+- **Reason:** Matched only on starting bars, the old B played far easier than A: a table caring a little collapsed in 15 % of setups on it against 42 % on A, wherever either map was placed, so the board would have weighed more than the condition in the collapse rate (game design steps AR-127, AR-128).
+
+### Not yet committed · Rule set let-in v12: the collapse line at 45 %; new balance targets
+
+- **Type:** Feature
+- **Change:** § 7: the collapse line is 45 % (was 33 %), with the v12 bot results, including a table on which every seat cares a little about health. § 10: the bot runs check five balance targets from rule set 12 (greedy collapse ≥ 80 %, caring a little 40–60 %, the planner never, plus the role gap and the top move) instead of four. Generated: rule set `let-in` v12, the collapse line.
+- **Reason:** At 33 % only near-total selfishness collapsed (bot gradients of 2026-12-09), so players would not struggle to keep the map alive; at 45 % coordinated play stays safe while half-hearted play often loses (game design step AR-126).
+
+### 2026-12-09 · `2bb63aa` · Rule set let-in v11: the farm advisory scores only its yield; crop yields 1 or 3 (boards v5)
 
 - **Type:** Feature
 - **Change:** § 4 and § 6: the farm advisory scores its block's yield for each live farm doing well, nothing more for a farm at 1 (`lowFarmBonus` removed; `records.intensive[].low` only in rounds of rule sets 8–10). § 7: the v11 bot results. § 10: boards version 5, crop yields 1 or 3 with three blocks at 3 on each board (practice board too). Generated: rule set `let-in` v11, the advisory's points.

@@ -6,7 +6,7 @@ import { passCell, table, tiles } from "../charts/figures.js";
 import { roundsChart } from "../charts/rounds.js";
 import { barRows, dotRows } from "../charts/rows.js";
 import { niceMax } from "../charts/svg.js";
-import { BOT_VERSIONS, boardText, D, GRAD, ODD, ofVersion, onBoard, VERS } from "../data.js";
+import { BOT_VERSIONS, boardText, caringRows, D, GRAD, ODD, ofVersion, onBoard, VERS } from "../data.js";
 import { keys, legend, tipRow } from "../dom.js";
 import { openSetup, setupTip } from "../drawer.js";
 import {
@@ -26,6 +26,7 @@ import { S } from "../state.js";
 import { esc, f0, f1, f2, mean, signed } from "../stats.js";
 import { BARS, INK, ODD_KINDS, POL, POLICIES, POWERS } from "../traits.js";
 import { gradientSections } from "./gradients.js";
+import { sharingSection } from "./sharing.js";
 
 const collapseLabel = (line) => `collapse ${line} %`;
 const policyOptions = (pols) =>
@@ -42,11 +43,11 @@ export function botsOne(main) {
   add({
     id: "glance",
     title: "At a glance",
-    sub: `${esc(ver.label)} on ${boardText(S.board.bot)}: the four balance targets, and what playing together is worth.`,
+    sub: `${esc(ver.label)} on ${boardText(S.board.bot)}: the balance targets, and what playing together is worth.`,
     draw: (body) => {
       const gain = health(withPol(rows, "oracle"))?.m - health(withPol(rows, "random"))?.m;
       tiles(body, [
-        ...targets(rows).map((t) => ({
+        ...targets(rows, ver, caringRows(ver.key, S.board.bot)).map((t) => ({
           label: t.label,
           value: f0(t.value),
           unit: "%",
@@ -207,6 +208,7 @@ export function botsOne(main) {
       },
     });
 
+  sharingSection(add, { ver, rows, odd });
   gradientSections(add, { ver, rows, grad: onBoard(ofVersion(GRAD, ver.key), S.board.bot) });
 
   add({
@@ -308,17 +310,27 @@ export function botsAcross(main) {
   add({
     id: "targets",
     title: "Balance targets",
-    sub: `Each version against the four balance targets, on ${boardText(S.board.bot)}.`,
+    sub: `Each version against the balance targets it was set (in brackets), on ${boardText(S.board.bot)}. From rule set 12 the targets changed: greedy should almost always collapse, a table caring a little often, the oracle never.`,
     draw: (body) => {
-      const heads = targets([]);
+      const each = vers.map((v) => targets(rowsOf(v), v, caringRows(v.key, S.board.bot)));
+      const heads = [];
+      for (const ts of each) for (const t of ts) if (!heads.some((x) => x.key === t.key)) heads.push(t);
       table(
         body,
-        [{ label: "Version" }, ...heads.map((t) => ({ label: `${t.label} ${t.target}`, n: true }))],
-        vers.map((v) => ({
+        [
+          { label: "Version" },
+          ...heads.map((t) => ({ label: t.key === "oracle" ? "Oracle" : t.label, n: true })),
+        ],
+        vers.map((v, k) => ({
           strong: v.current,
           cells: [
             `${esc(v.label)}${v.current ? ' <span class="tag-cur">current</span>' : ""}`,
-            ...targets(rowsOf(v)).map((t) => passCell(`${f0(t.value)} %`, t.pass)),
+            ...heads.map((hd) => {
+              const t = each[k].find((x) => x.key === hd.key);
+              return t
+                ? passCell(`${f0(t.value)} % <span class="faint">(${esc(t.target)})</span>`, t.pass)
+                : '<span class="faint">–</span>';
+            }),
           ],
         })),
       );
