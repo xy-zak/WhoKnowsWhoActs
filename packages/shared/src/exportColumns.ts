@@ -469,6 +469,12 @@ export const EXPORT_FILES: ExportFileDef[] = [
         "RoundResolved.untended",
       ),
       col(
+        "recharged",
+        "string",
+        "Provinces a use tended and no player's use lowered this round, whose live nature recharged +1 after the weather, space-separated (empty before rule set 10)",
+        "RoundResolved.recharged",
+      ),
+      col(
         "losses",
         "string",
         "Cells that died this round (at 0 once the uses had acted), space-separated",

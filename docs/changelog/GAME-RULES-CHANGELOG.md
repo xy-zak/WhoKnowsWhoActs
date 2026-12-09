@@ -4,6 +4,12 @@ History of [GAME-RULES.md](../GAME-RULES.md). Newest first. How entries are writ
 
 ## Unreleased
 
+### 2026-12-09 · uncommitted · Rule set let-in v10: groundwater against level 4, recharge, collapse line 33 %, boards v4
+
+- **Type:** Feature
+- **Change:** § 4: a province a use tended and no player's use lowered recharges +1 on its live nature, after the weather. § 6: step 7, recharge. § 7: the groundwater bar is total water ÷ (cells × 4), at most 100 %; the collapse line is 33 %; boards A and B v4 start at 64.6 % and 63.2 %, with the bot results. § 10: boards v4, the start water set by hand. Generated: rule set `let-in` v10, the bars, the recharge, the resolution order, the collapse line.
+- **Reason:** Perfect play stopped at about 70 % health. Measured against level 5 the groundwater bar could not pass 80 % with the farms at a good level, and there were too few ways to add water. Bot runs of 2026-12-09: the planner now ends at 86.8 % while greedy, random and idle stay where they were (27.8 %, 26.2 %, 0 %), and each power's greedy points stay within ±25 % of the mean; board A's water was moved off its farms so greedy play does about as well on both boards (game design steps AR-118–122).
+
 ### 2026-12-07 · `c8bb045` · Rule set let-in v8: the water board scores 2 only at the ideal; a farm at 1 scores 1 more
 
 - **Type:** Feature

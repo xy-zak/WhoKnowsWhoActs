@@ -42,7 +42,7 @@ export interface MapState {
 
 /** The three bars of system health, each 0–100 (%). */
 export interface Bars {
-  /** Total water on the map as a share of the maximum (every cell Flooded). */
+  /** Total water on the map as a share of a full aquifer (every cell at `groundwaterFull`), at most 100. */
   groundwater: number;
   /** Share of farms at a good level (1–3). */
   food: number;
@@ -53,7 +53,11 @@ export const BAR_IDS = ["groundwater", "food", "nature"] as const satisfies read
 
 export const BarsSchema = z
   .object({
-    groundwater: z.number().describe("Total water on the map as a share of the maximum (%)"),
+    groundwater: z
+      .number()
+      .describe(
+        "Total water on the map as a share of a full aquifer (every cell at level 4 since rule set 10; 5 before), at most 100 (%)",
+      ),
     food: z.number().describe("Share of farms at a good water level: 1–3 (%)"),
     nature: z.number().describe("Share of nature still alive (%)"),
   })
@@ -65,10 +69,20 @@ export const MAP_NUMBERS = {
   good: { farm: { min: 1, max: 3 }, nature: { min: 3, max: 5 } },
   /** Change per cell of a province that no use tended this round ("land nobody tends dries out"). */
   drying: -1,
+  /**
+   * Recharge (rule set 10): a province that one use tended this round and that no player's use lowered
+   * (no cell of it lower after the uses than before) gains this on its live nature cells, after the weather.
+   */
+  recharge: 1,
   /** Cells of a province one use must reach for the use to tend the province (a corner touch tends nothing). */
   tendCells: 2,
   /** Random weather each round: this share of the cells gets wetter, this share drier, by `step`. */
   weather: { wetterShare: 1 / 3, drierShare: 1 / 3, step: 1 },
   /** Health (the lowest bar, %) below which everyone loses, checked once at the end of a condition. */
-  collapseLine: 30,
+  collapseLine: 33,
+  /**
+   * The average level at which the groundwater bar is full (100 %): total water ÷ (cells × this), at most
+   * 100 % (rule set 10; 5, every cell Flooded, before). With every farm at 3 and all nature at 5 it is full.
+   */
+  groundwaterFull: 4,
 } as const;

@@ -963,7 +963,7 @@ export const EVENT_DEFS = {
 
   RoundResolved: defineRecord({
     summary:
-      "Every locked-in use of the round took effect at once, in the fixed order (block uses, province uses, wells, the drying of untended provinces, loss, weather). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again.",
+      "Every locked-in use of the round took effect at once, in the fixed order (block uses, province uses, wells, the drying of untended provinces, loss, weather, recharge). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again.",
     trigger:
       "Server, as soon as every active seat has locked in, or when the time limit runs out, or the facilitator ends the round.",
     actors: ["system"],
@@ -1000,6 +1000,7 @@ export const EVENT_DEFS = {
         intensive: [],
       },
       untended: [],
+      recharged: [],
       losses: ["A2"],
       map: {
         cells: {

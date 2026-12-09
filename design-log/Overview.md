@@ -131,7 +131,7 @@ gitGraph TB:
   branch block-layers
   checkout crop-advice
   commit id: "AR-66 Good levels" type: HIGHLIGHT
-  commit id: "AR-67 Collapse line level" type: HIGHLIGHT
+  commit id: "AR-67 Collapse line level" type: NORMAL
   checkout now-next
   commit id: "AR-68 Board look" type: NORMAL tag: "MAJOR · open"
   commit id: "AR-69 Others' badges" type: NORMAL tag: "open"
@@ -202,6 +202,12 @@ gitGraph TB:
   commit id: "AR-108 Farm advisory score" type: HIGHLIGHT
   commit id: "AR-109 Habitat layout" type: REVERSE
   commit id: "AR-110 Crop yield layout" type: REVERSE
+  commit id: "AR-118 Groundwater bar" type: HIGHLIGHT
+  commit id: "AR-119 Recharge" type: HIGHLIGHT
+  commit id: "AR-120 Collapse line level" type: NORMAL
+  commit id: "AR-121 Starting health" type: HIGHLIGHT
+  commit id: "AR-122 Board matching" type: HIGHLIGHT
+  commit id: "AR-123 Collapse line level" type: HIGHLIGHT
 ```
 
 ## Current design
@@ -227,7 +233,7 @@ gitGraph TB:
 | Weather | Forecast in setup rounds 2–5, hitting rounds 3–6 | [[Game Design Changelog#AR-98 · Weather · Forecast in setup rounds 2–5, hitting rounds 3–6\|AR-98]] | — |
 | Private score measures | Each power scores only on what its use reached this round | [[Game Design Changelog#AR-84 · Private score measures · Each power scores only on what its use reached this round\|AR-84]] | — |
 | Starting board | Wet and dry provinces at the start | [[Game Design Changelog#AR-28 · Starting board · Wet and dry provinces at the start\|AR-28]] | — |
-| Starting health | *(dropped)* | — | — |
+| Starting health | Boards A and B start at 63–65 %, every wet or flooded cell one level drier | [[Game Design Changelog#AR-121 · Starting health · Boards A and B start at 63–65 %, every wet or flooded cell one level drier\|AR-121]] | — |
 | Action input | Choose the move under the board, then click a cell | [[Game Design Changelog#AR-38 · Action input · Choose the move under the board, then click a cell\|AR-38]] | — |
 | Round forecast | A crop's badge says whether the farm does well on it | [[Game Design Changelog#AR-52 · Round forecast · A crop's badge says whether the farm does well on it\|AR-52]] | — |
 | Others' badges | *(new, under test)* | — | [[Game Design Changelog#AR-69 · Others' badges · A grey ? in every strip for the other players\|AR-69]] A grey ? in every strip for the other players; [[Game Design Changelog#AR-81 · Others' badges · The other players' planned uses shown in place of the ?\|AR-81]] The other players' planned uses shown in place of the ? |
@@ -250,7 +256,7 @@ gitGraph TB:
 | Province spacing | Provinces only a little further apart than cells | [[Game Design Changelog#AR-64 · Province spacing · Provinces only a little further apart than cells\|AR-64]] | — |
 | Water display | *(dropped)* | — | — |
 | Good levels | Farms do well at 1–3 and nature at 3–5 | [[Game Design Changelog#AR-66 · Good levels · Farms do well at 1–3 and nature at 3–5\|AR-66]] | — |
-| Collapse line level | The collapse line at 30 % instead of 50 % | [[Game Design Changelog#AR-67 · Collapse line level · The collapse line at 30 % instead of 50 %\|AR-67]] | — |
+| Collapse line level | The collapse line at 33 % instead of 35 % | [[Game Design Changelog#AR-123 · Collapse line level · The collapse line at 33 % instead of 35 %\|AR-123]] | — |
 | Good level display | *(new, under test)* | — | [[Game Design Changelog#AR-70 · Good level display · A pale band behind the droplets at the land's good levels\|AR-70]] A pale band behind the droplets at the land's good levels |
 | Score explanation | Every player is told how each power scores | [[Game Design Changelog#AR-72 · Score explanation · Every player is told how each power scores\|AR-72]] | — |
 | Round summary | Advisers see what the uses of the power they serve earned | [[Game Design Changelog#AR-73 · Round summary · Advisers see what the uses of the power they serve earned\|AR-73]] | — |
@@ -274,3 +280,6 @@ gitGraph TB:
 | Habitat layout | Habitat values on nature cells no longer follow how much nature a block has | [[Game Design Changelog#AR-103 · Habitat layout · Habitat values on nature cells no longer follow how much nature a block has\|AR-103]] | — |
 | Crop yield layout | The farmiest blocks are no longer the best-yielding ones | [[Game Design Changelog#AR-104 · Crop yield layout · The farmiest blocks are no longer the best-yielding ones\|AR-104]] | — |
 | Farm advisory score | A farm at 1 scores 1 more | [[Game Design Changelog#AR-108 · Farm advisory score · A farm at 1 scores 1 more\|AR-108]] | — |
+| Groundwater bar | Measured against level 4, at most 100 %, instead of every cell flooded | [[Game Design Changelog#AR-118 · Groundwater bar · Measured against level 4, at most 100 %, instead of every cell flooded\|AR-118]] | — |
+| Recharge | A province one use tends and no use lowers recharges its nature +1 | [[Game Design Changelog#AR-119 · Recharge · A province one use tends and no use lowers recharges its nature +1\|AR-119]] | — |
+| Board matching | Board A's wet nature gives up the water instead of its farms, and three dry farms start at 2 | [[Game Design Changelog#AR-122 · Board matching · Board A's wet nature gives up the water instead of its farms, and three dry farms start at 2\|AR-122]] | — |

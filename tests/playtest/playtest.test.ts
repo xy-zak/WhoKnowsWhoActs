@@ -268,8 +268,8 @@ describe("bots", () => {
     expect(gd.ground).toEqual(board.ground); // the other layers stay true
   });
 
-  it("--policy all runs greedy, oracle, idle and blind; blind runs are reproducible", () => {
-    expect(policyList("all")).toEqual(["greedy", "oracle", "idle", "blind"]);
+  it("--policy all runs greedy, oracle, idle, blind and random; blind runs are reproducible", () => {
+    expect(policyList("all")).toEqual(["greedy", "oracle", "idle", "blind", "random"]);
     expect(Object.keys(POLICIES)).toContain("blind");
     expect(() => policyList("nope")).toThrow();
     const r1 = playRun("blind", 2, boards);

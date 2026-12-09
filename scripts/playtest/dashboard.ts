@@ -174,7 +174,6 @@ const VERSIONS = [
   {
     id: "v8-b3",
     family: "v8",
-    current: true,
     label: "v8 · boards v3",
     date: "2026-12-07",
     notes:
@@ -182,9 +181,31 @@ const VERSIONS = [
     bots: "bots/runs100-v8-wbA-farm1",
     llm: [],
   },
+  {
+    id: "v10-try-b4",
+    family: "v10",
+    isTry: true,
+    label: "v10 try · boards v4 draft",
+    date: "2026-12-09",
+    notes:
+      "Rule set let-in v10: groundwater measured against level 4 (at most 100 %), a tended province no use lowered recharges its nature +1 after the weather, collapse line 35 % (AR-118–120); boards v4 draft, every wet or flooded cell one level drier (AR-121). Oracle 87.6 %, greedy 26.1 % (A 22.8 %, B 29.5 %), random 24.7 %.",
+    bots: "bots/runs100-v10",
+    llm: [],
+  },
+  {
+    id: "v10-b4",
+    family: "v10",
+    current: true,
+    label: "v10 · boards v4",
+    date: "2026-12-09",
+    notes:
+      "Rule set let-in v10 as kept, collapse line 33 % (AR-123); boards v4 as kept: on A the wet nature gives up the water instead of the farms, and C4, B5, C5 start at 2 (AR-122). Oracle 86.8 %, greedy 27.8 % (A 26.2 %, B 29.5 %), random 26.2 %, blind 19.2 %, idle 0 %; greedy points within −11 % to +16 % of the mean; greedy collapse 63 %.",
+    bots: "bots/runs100-v10-b4",
+    llm: [],
+  },
 ] as const;
 
-const POLICIES = ["oracle", "greedy", "blind", "idle"] as const;
+const POLICIES = ["oracle", "greedy", "blind", "random", "idle"] as const;
 const BOARD = (b: string) => (b === "board-a" ? "A" : b === "board-b" ? "B" : "P");
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const readJsonl = (f: string) =>

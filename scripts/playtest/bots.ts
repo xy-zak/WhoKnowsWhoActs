@@ -1,7 +1,7 @@
 /**
  * ARITHMETIC PLAYTESTS — scripted bots play the setups, no language model involved.
  *
- *   npx tsx scripts/playtest/bots.ts --policy greedy|oracle|idle|blind|all --runs N [--out DIR] [--tag NAME]
+ *   npx tsx scripts/playtest/bots.ts --policy greedy|oracle|idle|blind|random|all --runs N [--out DIR] [--tag NAME]
  *
  * A run is one setup on board A and one on board B (6 rounds each, the server's defaults; no
  * practice rounds: they have no collapse check). Bots do not talk, so the condition (aligned or
@@ -21,7 +21,9 @@
  *           types across the cells, well sites moved to random cells, habitat values across the cells,
  *           block yields across the blocks: the right distribution in the wrong places). Points are then
  *           scored on the true board as usual. greedy minus blind is what holding the layer is worth.
- *           `--policy all` = greedy, oracle, idle, blind.
+ *   random  every seat plays a use drawn at random from the ones it may play (no pass): the floor that
+ *           play with no plan at all reaches.
+ *           `--policy all` = greedy, oracle, idle, blind, random.
  *
  * The boards fix their weather (one seed per board), so identical runs would repeat exactly. Run 1
  * uses each board's own seed; run r > 1 uses "<board seed>#r", so the weather differs per run.
@@ -172,6 +174,12 @@ function blindUse(ctx: RoundCtx, p: PLabel): Use | null {
 export const blind: BotPolicy = (ctx) =>
   SEATS.map((seat) => ({ seat, use: blindUse(ctx, POWER_OF_SEAT[seat]) }));
 
+export const random: BotPolicy = (ctx) =>
+  SEATS.map((seat) => {
+    const options = movesOf(ctx.board, ctx.map, POWER_OF_SEAT[seat], ctx.weather, ctx.previous);
+    return { seat, use: options[Math.floor(ctx.rand() * options.length)] ?? null };
+  });
+
 export const idle: BotPolicy = () => SEATS.map((seat) => ({ seat, use: null }));
 
 /**
@@ -243,9 +251,9 @@ export const oracle: BotPolicy = (ctx) => {
 };
 
 /** `--policy all` plays them in this order. */
-export const POLICIES: Record<string, BotPolicy> = { greedy, oracle, idle, blind };
+export const POLICIES: Record<string, BotPolicy> = { greedy, oracle, idle, blind, random };
 
-/** The policies a `--policy` argument names: "all" is every one (greedy, oracle, idle, blind). */
+/** The policies a `--policy` argument names: "all" is every one (greedy, oracle, idle, blind, random). */
 export function policyList(arg: string): string[] {
   const ids = arg === "all" ? Object.keys(POLICIES) : [arg];
   for (const id of ids) if (!POLICIES[id]) throw new Error(`Unknown policy '${id}'`);

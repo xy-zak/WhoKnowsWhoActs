@@ -69,6 +69,11 @@ import type { Weather } from "./weather";
  *                 drier cells −1, except in sheltered provinces. It opens the
  *                 next round, before anyone acts (AR-59); a round without
  *                 weather has an empty forecast (flow.ts decides which)
+ *   7. recharge   every province that a use tended (as in 4) and that no
+ *                 player's use lowered (none of its cells went down in steps
+ *                 1–3) recharges: +1 on its live nature cells (rule set 10).
+ *                 After the points, so it never pays anyone: it rewards
+ *                 keeping the lowering uses together, out of the other provinces
  *
  * Why this order: the block uses are the most local and go first; the
  * province-wide uses follow; wells go last among the uses, so a well pumps
@@ -142,6 +147,12 @@ export const ResolutionSchema = z.object({
     .array(ProvinceSchema)
     .optional()
     .describe("Provinces no use tended this round, which dried out (absent before rule set 6)"),
+  recharged: z
+    .array(ProvinceSchema)
+    .optional()
+    .describe(
+      "Provinces a use tended and no player's use lowered this round, whose live nature recharged (absent before rule set 10)",
+    ),
   losses: z.array(CellIdSchema).describe("Cells that died this round (at 0 once the uses had acted)"),
   map: MapStateSchema.describe("The map after the round"),
   bars: BarsSchema,
@@ -153,6 +164,8 @@ export type Resolution = {
   records: ResolutionRecords;
   /** Provinces no use tended this round, which dried out (absent in rounds recorded before rule set 6). */
   untended?: Province[];
+  /** Provinces a use tended and no player's use lowered, whose live nature recharged (absent before rule set 10). */
+  recharged?: Province[];
   losses: string[];
   map: MapState;
   bars: Bars;
@@ -229,7 +242,7 @@ export function barsOf(map: DeepReadonly<MapState>, numbers: GameNumbers = LET_I
   const nature = cells.filter((c) => c.land === "nature");
   const share = (n: number, of: number) => (of === 0 ? 100 : (100 * n) / of);
   return {
-    groundwater: share(total, cells.length * MAX_LEVEL),
+    groundwater: Math.min(100, share(total, cells.length * numbers.groundwaterFull)),
     food: share(farms.filter((c) => isGood(c, numbers)).length, farms.length),
     nature: share(nature.filter((c) => !c.lost).length, nature.length),
   };
@@ -249,6 +262,9 @@ function cloneMap(map: DeepReadonly<MapState>): MapState {
   for (const [id, c] of Object.entries(map.cells)) cells[id] = { ...c };
   return { cells };
 }
+
+/** The steps in which players' uses act (the others are the map's: drying, loss, weather, recharge). */
+const PLAYER_STEPS: ReadonlySet<string> = new Set(ROLE_LIST.map((r) => r.step));
 
 const bySeatAndSlot = (a: DecidedUse, b: DecidedUse) => a.seat - b.seat || a.slot - b.slot || a.seq - b.seq;
 
@@ -311,6 +327,7 @@ function resolveOnce(
     numbers,
   );
   const untended = PROVINCES.filter((p) => !tended.has(p));
+  const recharged: Province[] = [];
 
   /** Move a cell's water (kept within 0–5) and record it under `step`; no guard applies. */
   const move = (step: CellChange["step"], cell: string, to: number, seqs: number[]): boolean => {
@@ -374,6 +391,23 @@ function resolveOnce(
           move(step, cell, map.cells[cell].water - numbers.weather.step, []);
       continue;
     }
+    if (step === "recharge") {
+      // a tended province that no player's use lowered: its live nature recharges (nobody's use: no guard)
+      const lowered = new Set(
+        changes
+          .filter((c) => c.field === "water" && c.to < c.from && PLAYER_STEPS.has(c.step))
+          .map((c) => provinceOf(board.size, c.cell)),
+      );
+      for (const p of PROVINCES) {
+        if (!tended.has(p) || lowered.has(p)) continue;
+        recharged.push(p);
+        for (const cell of cellsOfProvince(board.size, p)) {
+          const c = map.cells[cell];
+          if (c && !c.lost && c.land === "nature") move(step, cell, c.water + numbers.recharge, []);
+        }
+      }
+      continue;
+    }
     for (const role of ROLE_LIST as readonly unknown[] as GenericRole[]) {
       if (role.step !== step) continue;
       const mine = uses
@@ -388,6 +422,7 @@ function resolveOnce(
     changes,
     records: records as unknown as ResolutionRecords,
     untended,
+    recharged,
     losses: changes.filter((c) => c.field === "lost").map((c) => c.cell),
     map,
     bars,

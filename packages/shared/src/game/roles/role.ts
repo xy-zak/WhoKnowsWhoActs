@@ -37,7 +37,15 @@ import type { Use } from "./index";
  * The steps of a round's resolution, in order (AR-11; resolve.ts says why this order). Each role's use
  * acts in one of the first three; drying, loss and weather are the map's own.
  */
-export const RESOLUTION_STEPS = ["blocks", "provinces", "wells", "drying", "loss", "weather"] as const;
+export const RESOLUTION_STEPS = [
+  "blocks",
+  "provinces",
+  "wells",
+  "drying",
+  "loss",
+  "weather",
+  "recharge",
+] as const;
 export type ResolutionStep = (typeof RESOLUTION_STEPS)[number];
 
 /** A choice a player makes in the action pool before clicking the board (the water board's rule …). */

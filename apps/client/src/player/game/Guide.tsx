@@ -186,6 +186,12 @@ export function guideSteps(view: PlayerView, moment: GuideMoment): GuideStep[] {
       <Icon key="d" name="drying" size={24} />,
       <>A province dries −1 unless one use reaches {n.tendCells} of its cells.</>,
     ],
+    [
+      <Icon key="r" name="water" size={24} />,
+      <>
+        Reached that way and lowered by no use, its {sk.land.nature.toLowerCase()} recharges +{n.recharge}.
+      </>,
+    ],
   ]);
   note(
     "shared",

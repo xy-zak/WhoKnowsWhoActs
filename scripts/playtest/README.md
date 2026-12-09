@@ -5,7 +5,7 @@ Automated playtests of the water game, outside the server. Each one drives the g
 | File | What it does |
 | --- | --- |
 | `engine.ts` | session bookkeeping around the shared rules (seats 1–4 = Pa–Pd): the stage plan, weather, moves and their resolution, stage totals and the final record; the names players see come from `config/skins/water.json` |
-| `bots.ts` | arithmetic runs: `greedy`, `oracle`, `idle`, `blind` (`--policy all` plays all four) |
+| `bots.ts` | arithmetic runs: `greedy`, `oracle`, `idle`, `blind`, `random` (`--policy all` plays all five) |
 | `llm.ts` | one LLM game: four seats answer each step at once (propose, act), then resolve; 14 rounds, 21 steps |
 | `prompts.ts` | rules text (every number read from the shared rules), player types, each seat's view as text, answer schemas |
 | `claude.ts` | one isolated `claude -p` call (no tools, no saved session, safe mode, empty folder, low effort) |
@@ -31,7 +31,7 @@ npx tsc -p scripts/playtest --noEmit && npx biome check scripts/playtest tests/p
 npx tsx scripts/playtest/sweep.ts --batch haiku --fake --out data/playtest/llm/dry   # dry run, no model
 ```
 
-**Bot policies.** `greedy`: each seat plays its own best-scoring use (it knows its layer). `oracle`: one planner picks all four uses for system health, by coordinate ascent (each profile is resolved once without the private passes; a power's points depend only on its own use, so they are remembered per round by power and use). `idle`: nobody acts. `blind`: like greedy but without the knowledge layer; each seat picks the use with the best *expected* own points over 8 seeded guessed boards in which its layer is shuffled (ground types across the cells, well sites moved to random cells, habitat values across the cells, block yields across the blocks), and is scored on the true board. All of them respect the repeat rule (no power on the same target two rounds running).
+**Bot policies.** `greedy`: each seat plays its own best-scoring use (it knows its layer). `oracle`: one planner picks all four uses for system health, by coordinate ascent (each profile is resolved once without the private passes; a power's points depend only on its own use, so they are remembered per round by power and use). `idle`: nobody acts. `blind`: like greedy but without the knowledge layer; each seat picks the use with the best *expected* own points over 8 seeded guessed boards in which its layer is shuffled (ground types across the cells, well sites moved to random cells, habitat values across the cells, block yields across the blocks), and is scored on the true board. `random`: every seat plays a use drawn at random from those it may play (no pass). All of them respect the repeat rule (no power on the same target two rounds running).
 
 **Bot report** (`analyse.ts bots`). The existing per-policy sections, plus:
 - *Value of each layer*: per power and board, mean points per setup of greedy (knows its layer) and blind (guesses it), the difference and the ratio. Needs both `greedy.jsonl` and `blind.jsonl`.

@@ -278,7 +278,7 @@ Columns shared by every event row:
 | [`SeatUnlocked`](#seatunlocked) | The facilitator unlocked a seat before the round resolved (e.g. a misclick): its locked-in uses are undone and it can plan and lock in again. The original events are kept. | facilitator | yes | pseudonymous | rare |
 | [`IntentRejected`](#intentrejected) | A player's propose / plan / lock-in attempt was refused. | player | no | pseudonymous | rare |
 | [`ActionRevoked`](#actionrevoked) | A proposal was withdrawn: the facilitator revoked it (e.g. misclick), or the player replaced it with a new one in Part A (one live proposal per seat). The original event is kept. | facilitator, player | yes | pseudonymous | rare |
-| [`RoundResolved`](#roundresolved) | Every locked-in use of the round took effect at once, in the fixed order (block uses, province uses, wells, the drying of untended provinces, loss, weather). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again. | system | yes | non-personal | 1 per round |
+| [`RoundResolved`](#roundresolved) | Every locked-in use of the round took effect at once, in the fixed order (block uses, province uses, wells, the drying of untended provinces, loss, weather, recharge). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again. | system | yes | non-personal | 1 per round |
 | [`RoundCompleted`](#roundcompleted) | A round ended (right after it resolved, unless the facilitator ended the game first). | system, facilitator | yes | non-personal | roundCount per session |
 | [`StageCompleted`](#stagecompleted) | A stage ended: for a setup the collapse line is checked once (if health ended below it, everyone lost this setup); for a practice nothing is checked. Every private score of the stage is revealed to all players. | system | yes | non-personal | 1 per stage |
 | [`GamePaused`](#gamepaused) | The game was paused; actions are refused until resumed. | facilitator, system | yes | non-personal | 0–n |
@@ -2314,7 +2314,7 @@ A proposal was withdrawn: the facilitator revoked it (e.g. misclick), or the pla
 
 ### `RoundResolved`
 
-Every locked-in use of the round took effect at once, in the fixed order (block uses, province uses, wells, the drying of untended provinces, loss, weather). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again.
+Every locked-in use of the round took effect at once, in the fixed order (block uses, province uses, wells, the drying of untended provinces, loss, weather, recharge). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again.
 
 |  |  |
 | --- | --- |
@@ -2363,10 +2363,11 @@ Every locked-in use of the round took effect at once, in the fixed order (block 
 | `records.intensive[].low` | `array<string (pattern)>` | Of those, the farms at the lowest good level, which score 1 more (absent in rounds recorded before rule set 8) |
 | `records.intensive[].points` | `number` | Their yield: the advisory's points for this use |
 | `untended` | `array<"NW" \| "NE" \| "SW" \| "SE">` | Provinces no use tended this round, which dried out (absent before rule set 6) |
+| `recharged` | `array<"NW" \| "NE" \| "SW" \| "SE">` | Provinces a use tended and no player's use lowered this round, whose live nature recharged (absent before rule set 10) |
 | `losses` | `array<string (pattern)>` | Cells that died this round (at 0 once the uses had acted) |
 | `map` | `MapState` | The map after the round |
 | `bars` | `object` | The three bars of system health (0–100) |
-| `bars.groundwater` | `number` | Total water on the map as a share of the maximum (%) |
+| `bars.groundwater` | `number` | Total water on the map as a share of a full aquifer (every cell at level 4 since rule set 10; 5 before), at most 100 (%) |
 | `bars.food` | `number` | Share of farms at a good water level: 1–3 (%) |
 | `bars.nature` | `number` | Share of nature still alive (%) |
 | `health` | `number` | System health after the round: the lowest bar (%) |
@@ -2488,6 +2489,7 @@ Every locked-in use of the round took effect at once, in the fixed order (block 
       "intensive": []
     },
     "untended": [],
+    "recharged": [],
     "losses": [
       "A2"
     ],
@@ -2628,7 +2630,7 @@ A stage ended: for a setup the collapse line is checked once (if health ended be
 | `stage` | `"practice" \| "setup1" \| "practice2" \| "setup2"` | Part of the session: 'practice', 'setup1', 'practice2' or 'setup2' |
 | `condition` | `"practice" \| "aligned" \| "separated"` | Condition of a stage: 'aligned' or 'separated' (never shown to players); a practice has the condition of the setup it precedes ('practice' only in sessions recorded before that rule) |
 | `bars` | `object` | The three bars of system health (0–100) |
-| `bars.groundwater` | `number` | Total water on the map as a share of the maximum (%) |
+| `bars.groundwater` | `number` | Total water on the map as a share of a full aquifer (every cell at level 4 since rule set 10; 5 before), at most 100 (%) |
 | `bars.food` | `number` | Share of farms at a good water level: 1–3 (%) |
 | `bars.nature` | `number` | Share of nature still alive (%) |
 | `health` | `number` | System health at the end of the stage (%) |
@@ -4092,6 +4094,7 @@ What every round did to the shared map: its weather, the provinces that dried ou
 | `propose_ms` | integer | Active (un-paused) time Part A took, ms: from the round's start to RoundPartChanged; 0 when the round opened in act; empty if the round ended in Part A | RoundPartChanged.msSinceRoundStart |
 | `part_b_by` | string | What moved the round to Part B: all_proposed (every active seat had proposed) \| facilitator (round:act); empty when it opened in act or never left Part A | RoundPartChanged.reason |
 | `untended` | string | Provinces no use tended this round, which dried out, space-separated (empty before rule set 6) | RoundResolved.untended |
+| `recharged` | string | Provinces a use tended and no player's use lowered this round, whose live nature recharged +1 after the weather, space-separated (empty before rule set 10) | RoundResolved.recharged |
 | `losses` | string | Cells that died this round (at 0 once the uses had acted), space-separated | RoundResolved.losses |
 | `protected` | string | Blocks the nature fund protected this round, e.g. 'A1:B2 C3:D4' (empty before rule set 6) | RoundResolved.records.protect |
 | `intensive` | string | Blocks the farm advisory farmed intensely this round, e.g. 'E1:F2' (empty before rule set 6) | RoundResolved.records.intensive |

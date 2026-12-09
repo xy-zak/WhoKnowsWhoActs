@@ -1,7 +1,7 @@
 ---
 title: Game Description
-as-of: AR-110
-updated: 2026-12-07
+as-of: AR-123
+updated: 2026-12-09
 ---
 
 # Who Knows, Who Acts? as it stands
@@ -18,8 +18,9 @@ Four players manage water on a shared map. Each has one power and one piece of k
 - **Good levels:** farms 1–3, nature 3–5. Only 3 suits both (AR-66).
 - **Dying:** a cell at 0 once the uses and the drying have acted dies for good, farm or nature (AR-57, AR-58).
 - **Drying:** a province that no single use reaches on at least 2 of its cells loses 1 on all its cells: an edge block tends both its provinces, the centre block none (AR-86, AR-99).
+- **Recharge:** at the end of a round, a province that a use tended and that no use lowered (no Drain, no well pumping it, no intensive farming lowering it) gains +1 on its live nature. It pays nobody: it rewards a group for keeping the lowering uses together (AR-119).
 - **Weather:** at the start of setup rounds 3 to 6, forecast the round before: a third of the cells get wetter and a third drier (AR-31, AR-98).
-- **Start:** some provinces start wet and others dry (AR-28). No province starts with a rule (AR-82).
+- **Start:** some provinces start wet and others dry (AR-28). No province starts with a rule (AR-82). Boards A and B start at 64.6 % and 63.2 % health (AR-121); on board A the wet nature holds less water so that its farms keep theirs, and three dry farms start at 2, so the two boards play alike (AR-122).
 
 ## The players
 
@@ -44,7 +45,7 @@ Every use acts in its own round only; the levels it leaves are the only thing th
 1. **Propose** (only where knowledge and powers are separated). Everyone proposes one use of the power their knowledge fits, and can replace it; when everyone has, the round moves on by itself (AR-89, AR-90).
 2. **Plan.** Players talk and plan **one use** each, or take a proposal made for them with one click (AR-79, AR-36). One clock of up to **120 s** covers the whole round; if it runs out while proposing, nobody acts (AR-88, AR-89).
 3. **Lock in.** Everyone commits their use (AR-11).
-4. **Resolve.** All uses act at once: blocks, provinces, wells. Untended provinces dry, cells at 0 die, then any weather acts (AR-82, AR-86).
+4. **Resolve.** All uses act at once: blocks, provinces, wells. Untended provinces dry, cells at 0 die, then any weather acts, and last the tended provinces no use lowered recharge their nature (AR-82, AR-86, AR-119).
 
 A session has **14 rounds**: a one-round practice in each condition before its setup of **6 rounds**, one setup aligned and one separated, on matched boards, in counterbalanced order (AR-87).
 
@@ -52,8 +53,8 @@ A session has **14 rounds**: a one-round practice in each condition before its s
 
 - **Private score:** points from your own use only, counted as if the others' uses had not acted, and hidden until the setup ends (AR-12, AR-84).
 - **After a round:** advisers also see what the uses of the power they serve did (AR-73).
-- **System health:** the lowest of three bars, groundwater, farms doing well and nature alive (AR-22).
-- **Collapse:** if health ends a setup below **30 %**, everyone loses (AR-13, AR-14, AR-67). Practices are not checked. The boards start well above the line on purpose: untended land drying takes a passive group below it within a few rounds (AR-67, AR-86).
+- **System health:** the lowest of three bars, groundwater, farms doing well and nature alive (AR-22). Groundwater is the water on the map against every cell at level 4, at most 100 %, so a map with every farm at 3 and all nature at 5 is full and health can reach the top of the scale (AR-118).
+- **Collapse:** if health ends a setup below **33 %**, everyone loses (AR-13, AR-14, AR-123). Practices are not checked. The boards start well above the line on purpose: untended land drying takes a passive group below it within a few rounds (AR-67, AR-86).
 
 ## The screen
 
@@ -83,8 +84,7 @@ These are in the game now, but their steps are still open:
 
 ## Still open
 
-- **Balance:** the v6 agent runs showed the company far ahead and the board last (V1, V2). On rule set v7 (AR-94 to AR-99) the board led and the advisory trailed (board 53, company 51, fund 42, advisory 36 points per setup). Rule set v8 pays the board only for the ideal (AR-106) and the advisory 1 more for a farm at 1 (AR-108): every power is now within −10 % to +8 % of the mean (board 47, company 51, fund 42, advisory 48), and the gap between good and poor play holds (oracle 69 % final health, greedy 52 % of setups collapsing). Every kind of knowledge is worth 1.36× to 1.54× a guess (crop yield 1.36×, ground types 1.48×, well sites 1.52×, habitat 1.54×), so in the separated condition each holder has something to tell. Crop yield is the least valuable layer; neither moving nor widening the yields helped (AR-110), and spreading the habitat values cost more than it gained (AR-109). Board B pays less than board A (mean 44 against 50 points per setup), which the rotation of boards across groups balances out.
+- **Balance:** on rule set v10 (AR-118 to AR-123; bot runs of 2026-12-09, 100 runs per bot) coordinated play ends far above uncoordinated play: the oracle at 86.8 % final health, greedy at 27.8 %, random at 26.2 %, blind at 19.2 % and idle at 0 % (v9: 70.1 %, 25.6 %, 24.6 %, 20.6 % and 0.5 %). Every power's greedy points stay within −11 % to +16 % of the mean (board 46, company 51, fund 49, advisory 60), and each layer is worth 1.28× (crop yield) to 1.73× (ground types) a guess. With the line at 33 %, greedy collapses in 63 % of setups, within the 40–70 % target, random in 70 %, blind in 91 % and idle in all (AR-123). Greedy still does better on board B than on A (29.5 % against 26.2 %) and random the other way (24.8 % against 27.5 %) (AR-122). Earlier: the v6 agent runs showed the company far ahead and the board last (V1, V2). On rule set v7 (AR-94 to AR-99) the board led and the advisory trailed (board 53, company 51, fund 42, advisory 36 points per setup). Rule set v8 pays the board only for the ideal (AR-106) and the advisory 1 more for a farm at 1 (AR-108): every power is now within −10 % to +8 % of the mean (board 47, company 51, fund 42, advisory 48), and the gap between good and poor play holds (oracle 69 % final health, greedy 52 % of setups collapsing). Every kind of knowledge is worth 1.36× to 1.54× a guess (crop yield 1.36×, ground types 1.48×, well sites 1.52×, habitat 1.54×), so in the separated condition each holder has something to tell. Crop yield is the least valuable layer; neither moving nor widening the yields helped (AR-110), and spreading the habitat values cost more than it gained (AR-109). Board B pays less than board A (mean 44 against 50 points per setup), which the rotation of boards across groups balances out.
 - **Shelter:** it pays only for cells already at their ideal (AR-84). Agent players did choose it in weather rounds, and also tried it in rounds without weather, where it is refused.
-- **Starting health:** starting just below the line is dropped for now (AR-29).
 - **Steps about crops:** AR-52 (kept) describes crops, which AR-82 removed; it still needs closing or superseding (AR-49 is superseded by AR-84).
-- **Evidence:** AR-48, AR-58, AR-66 and AR-67 are backed by agent runs (bots and LLM players, 2026-12-06), AR-94 to AR-96, AR-98, AR-99, AR-103, AR-104, AR-106 and AR-108 by bot runs only (2026-12-07; v8 on 100 runs per bot type, not yet the 1000-run batch); no LLM games have been played on v7 or the version 3 boards yet. In the v6 LLM games the condition went with the board and the order (aligned always first, on board A); later LLM batches rotate both, so that the condition effect can be told apart. Whether the forecast is now shared (AR-98) needs those LLM players. The other steps kept on 2026-12-06 rest on the designer's review and have not been piloted.
+- **Evidence:** AR-48, AR-58, AR-66 and AR-67 are backed by agent runs (bots and LLM players, 2026-12-06), AR-94 to AR-96, AR-98, AR-99, AR-103, AR-104, AR-106 and AR-108 by bot runs only (2026-12-07; v8 on 100 runs per bot type, not yet the 1000-run batch), AR-118 to AR-123 by bot runs only (2026-12-09; v10 on 100 runs per bot type); no LLM games have been played on v7 or the version 3 boards yet. In the v6 LLM games the condition went with the board and the order (aligned always first, on board A); later LLM batches rotate both, so that the condition effect can be told apart. Whether the forecast is now shared (AR-98) needs those LLM players. The other steps kept on 2026-12-06 rest on the designer's review and have not been piloted.

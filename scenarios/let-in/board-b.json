@@ -1,8 +1,8 @@
 {
   "id": "board-b",
   "title": "Board B",
-  "version": "3",
-  "description": "Matched board B (the mirror of A): NE and SW start wet or flooded, NW and SE dry, sand bands through the wet provinces; health starts just below the collapse line.",
+  "version": "4",
+  "description": "Matched board B (the mirror of A): NE and SW start wet, NW and SE dry, sand bands through the wet provinces; health starts at 63.2 %, above the collapse line (version 4).",
   "size": {
     "cols": 6,
     "rows": 6
@@ -16,12 +16,12 @@
     "FNNFFN"
   ],
   "water": [
-    "212534",
-    "231543",
-    "123444",
-    "544122",
-    "355121",
-    "343222"
+    "212433",
+    "231433",
+    "123333",
+    "433122",
+    "344121",
+    "333222"
   ],
   "ground": [
     "CSSCSP",

@@ -665,7 +665,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept: the bands leave farms hard to keep; the advisory's low points are a scoring problem, not a band problem.
 
 ### AR-67 · Collapse line level · The collapse line at 30 % instead of 50 %
-> branch: crop-advice · scale: minor · parents: AR-66 · date: 2026-12-02 · evidence: agent run · status: kept
+> branch: crop-advice · scale: minor · parents: AR-66 · date: 2026-12-02 · evidence: agent run · status: superseded by AR-120
 
 - **Plan:** Playtesting showed the 50 % line was too hard to stay above; set the failure line at 30 %.
 - **Act:** Everyone loses a setup that ends with health below 30 % instead of 50 % (AR-13). The boards are kept as they were. Worked out on the boards under the new numbers, board A starts at 58.3 % and board B at 57.8 %, and three rounds of nobody acting end at 50.0 % and 44.4 %, all above the line, so AR-29's "doing nothing loses" no longer holds; the briefing no longer says it.
@@ -1029,3 +1029,50 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Observe:** Bot runs of 2026-12-07 (100 runs each of greedy, oracle, idle and blind, both boards, varied weather): the swap lowered the layer's value to 1.31×, the advisory to 42 points per setup and raised greedy collapse to 63 %; the wider spread left the value at 1.37× (1.36× before, within noise) and raised greedy collapse to 56 % (52 %).
 - **Reflect:** Discarded; neither try improved the layer's value; keep the version 3 yields (AR-104) and look for the advisory's knowledge value elsewhere, e.g. in what the LLM players ask for.
 
+### AR-118 · Groundwater bar · Measured against level 4, at most 100 %, instead of every cell flooded
+> branch: one-round · scale: minor · parents: AR-110 · date: 2026-12-09 · evidence: agent run · status: kept
+
+- **Plan:** Perfect play stalls at about 70 % health. With the farms at their good levels the groundwater bar cannot pass 80 %, so health cannot pass about 83 %; measure the bar against a full aquifer at level 4 so the top of the scale can be reached.
+- **Act:** Groundwater is the total water ÷ (36 cells × 4), at most 100 % (rule set let-in v10); a map with every farm at 3 and all nature at 5 is now full.
+- **Observe:** Bot runs of 2026-12-09 on rule set v9 (60 runs each of oracle, greedy, blind, idle and a new random bot that plays any allowed use, both boards, varied weather): the oracle rose from 70.1 % to 81.5 % mean final health, greedy from 25.6 % to 27.7 % and random from 24.6 % to 26.4 %; the private points did not change (water board 46, company 50, fund 52, advisory 60 per setup).
+- **Reflect:** Kept: it lifts the ceiling, but on its own it also helps uncoordinated play a little, so it is paired with a rule only coordinated play can use (AR-119).
+
+### AR-119 · Recharge · A province one use tends and no use lowers recharges its nature +1
+> branch: one-round · scale: minor · parents: AR-118 · date: 2026-12-09 · evidence: agent run · status: kept
+
+- **Plan:** Too many uses take water away and too few add it; reward a group for keeping the lowering uses (Drain, wells, intensive farming) together, so that a coordinated table can rebuild the water while scattered play cannot.
+- **Act:** After the weather, every province that a use tended (AR-99) and that no player's use lowered this round gains +1 on its live nature cells; farms are not recharged, and it comes after the points, so it pays nobody (rule set let-in v10).
+- **Observe:** The same bot runs (60 runs per bot): on its own the recharge took the oracle to 75.9 %, and with AR-118 to 87.9 % (83–91 % for the middle 80 % of setups), while greedy ended at 26.0 %, blind at 21.9 % and random at 27.2 % (25.6 %, 20.6 % and 24.6 % on v9); recharging the farms too helped greedy more than the oracle (29.2 % against 70.8 %) and was dropped; greedy points per power moved by 1 point at most.
+- **Reflect:** Kept: with AR-118 the gap between coordinated and uncoordinated play grows from about 45 to about 60 points of health; whether players notice and use the recharge needs the LLM players and the pilot.
+
+### AR-120 · Collapse line level · The collapse line at 35 % instead of 30 %
+> branch: one-round · scale: minor · parents: AR-119 · date: 2026-12-09 · evidence: agent run · status: superseded by AR-123
+
+- **Plan:** With AR-118 and AR-119 random play collapsed less often (65 % of setups against 81 % on v9); raise the line so that random and passive play still lose most setups.
+- **Act:** Everyone loses a setup that ends below 35 % health (AR-13, AR-14).
+- **Observe:** Counted on the final health of the same runs, then bot runs of 2026-12-09 on v10 with the final boards (100 runs per bot, both boards): greedy collapses in 79 % of setups, random in 87 %, blind in 96 %, idle in all and the oracle in none; on v9 with the 30 % line these were 73 %, 81 %, 89 %, 100 % and 0 %.
+- **Reflect:** Kept for now: random and passive play lose as before; greedy collapse is above the 40–70 % balance target (it was 73 % on v9 too), so a line nearer 32 % is the next thing to try if selfish play should survive more often.
+
+### AR-121 · Starting health · Boards A and B start at 63–65 %, every wet or flooded cell one level drier
+> branch: one-round · scale: minor · parents: AR-120 · date: 2026-12-09 · evidence: agent run · status: kept
+
+- **Plan:** Measured against level 4 (AR-118) the boards start at 72.9 % and 72.2 %, far above the line; bring them back to 60–65 % so that a setup still starts under pressure.
+- **Act:** Boards version 4: every cell at 4 or 5 starts one level lower (12 cells on A and 13 on B, all in the wet provinces), so A starts at 64.6 % and B at 63.2 %, groundwater the lowest bar; the practice board is unchanged and starts at 50 %.
+- **Observe:** Bot runs of 2026-12-09 on v10 (100 runs per bot): oracle 87.6 %, greedy 26.1 %, random 24.7 %, blind 18.9 %, idle 0 %; but greedy ended at 22.8 % on board A against 29.5 % on board B (26.2 % and 24.9 % on v9), its farms bar at 22.9 % against 30.8 %: on A four of the lowered cells were farms.
+- **Reflect:** Kept for both starting levels and for board B; board A's water is spread differently (AR-122).
+
+### AR-122 · Board matching · Board A's wet nature gives up the water instead of its farms, and three dry farms start at 2
+> branch: one-round · scale: minor · parents: AR-121 · date: 2026-12-09 · evidence: agent run · status: kept
+
+- **Plan:** After AR-121 greedy play lost more farms on board A than on B; take A's lowering off its farms so that the matched boards play alike again (V7), with the same total water.
+- **Act:** On board A the farms keep their version 3 water; the wet provinces' nature gives up the 12 levels instead (A1, C2, F4, D5, D6 and F6 −2; A2, F5 and E6 −1), and the dry SW's farms C4, B5 and C5 start at 2 instead of 1; start health stays 64.6 %.
+- **Observe:** Bot runs of 2026-12-09: greedy on board A reached 24.3 % with only the farms restored, 22.0 % with C4 left at 1 and 26.2 % with all three farms raised (29.5 % on B); then 100 runs of every bot: oracle 86.0 % on A and 87.5 % on B, greedy 26.2 % and 29.5 %, random 27.5 % and 24.8 %, blind 20.0 % and 18.4 %; greedy points per power 46, 51, 49 and 60 per setup (−11 % to +16 % of the mean); each layer is worth 1.28× (crop yield) to 1.73× (ground types) a guess.
+- **Reflect:** Kept: greedy's gap between the boards halves to 3.3 points and random leans 2.7 points the other way, so on average the boards are level; the rotation of boards across groups balances the rest.
+
+### AR-123 · Collapse line level · The collapse line at 33 % instead of 35 %
+> branch: one-round · scale: minor · parents: AR-122 · date: 2026-12-09 · evidence: agent run · status: kept
+
+- **Plan:** At 35 % (AR-120) greedy play collapsed in 79 % of setups, above the 40–70 % balance target; lower the line a little so that selfish play survives more often while random and passive play still lose most setups.
+- **Act:** Everyone loses a setup that ends below 33 % health (AR-13, AR-14); nothing else changes.
+- **Observe:** Bot runs of 2026-12-09 on v10 with the final boards (100 runs per bot, both boards; the bots do not read the line, so the same seeds play the same games): greedy collapses in 63 % of setups (69 % on board A, 57 % on B), random in 70 %, blind in 91 %, idle in all and the oracle in none.
+- **Reflect:** Kept: greedy collapse is within the 40–70 % target for the first time since v8, and random, blind and idle play still lose most setups.

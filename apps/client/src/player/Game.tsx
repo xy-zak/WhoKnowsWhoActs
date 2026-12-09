@@ -327,7 +327,8 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
 
   // the readout of a cell: where its level is heading, from what the player can know: their uses act,
   // a province none of them tends dries unless someone's use does, a cell at 0 then dies, and the
-  // weather forecast (if the player sees it) opens the next round
+  // weather forecast (if the player sees it) opens the next round, and nature recharges where the player's
+  // own use tends the province and lowers nothing (unless another use lowers it)
   const tip = (cell: string) => {
     const f = projection?.[cell] ?? base?.[cell];
     if (!f) return undefined;
@@ -342,9 +343,13 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
     const weather = f.sheltered
       ? "; sheltered from the weather"
       : f.weather
-        ? `; then the weather ${signed(f.weather)}: ${f.next} next round`
+        ? `; then the weather ${signed(f.weather)}`
         : "";
-    return `after the uses ${f.acted}${terms.length ? ` (${terms.join(", ")})` : ""}${dies}${weather}, before the others act`;
+    const recharge = f.recharge
+      ? `; then it recharges ${signed(f.recharge)} unless another use lowers its province`
+      : "";
+    const next = f.weather || f.recharge ? `: ${f.next} next round` : "";
+    return `after the uses ${f.acted}${terms.length ? ` (${terms.join(", ")})` : ""}${dies}${weather}${recharge}${next}, before the others act`;
   };
 
   /** The use under the pointer in words; a well also names the cells it pumps and the water that makes (wellText). */

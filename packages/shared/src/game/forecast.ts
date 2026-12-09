@@ -19,6 +19,9 @@ import type { Weather } from "./weather";
  *     unless someone else acts there)
  *   → dies if at 0 → + the weather forecast (it opens the next round), except
  *     where their own Shelter keeps it off
+ *   → + the recharge of live nature in a province their own use tends and
+ *     lowers nothing in (rule set 10; another player's lowering use there
+ *     would still stop it)
  *
  * It runs the real resolution (resolve.ts) on the public map with only the
  * viewer's own uses, so clamping (0–5), the guards and the order of the steps
@@ -35,8 +38,13 @@ export interface CellForecast {
   mine: number;
   /** Change from the drying: the cell's province is reached by none of the known uses (0 or −1). */
   dry: number;
-  /** Change from the weather forecast, which acts last (after clamping to 0–5; 0 on a sheltered cell). */
+  /** Change from the weather forecast, after the uses (after clamping to 0–5; 0 on a sheltered cell). */
   weather: number;
+  /**
+   * Change from the recharge, which acts last (rule set 10): +1 on live nature in a province the known
+   * uses tend without lowering any of its cells; 0 elsewhere.
+   */
+  recharge: number;
   /** The viewer's own plan reaches this cell (even when it changes nothing). */
   touched: boolean;
   /**
@@ -50,9 +58,9 @@ export interface CellForecast {
   intensive: boolean;
   /** The viewer's own Shelter keeps the weather off the cell at the end of this round. */
   sheltered: boolean;
-  /** The level once the known uses and the drying have acted, before the weather: it decides death and the points. */
+  /** The level once the known uses and the drying have acted, before the weather and the recharge: it decides death and the points. */
   acted: Level;
-  /** The level after the known terms and the weather, before anything the other players do. */
+  /** The level after the known terms, the weather and the recharge, before anything the other players do. */
   next: Level;
   /** The cell would be at 0 once the uses have acted, so it dies (farm or nature), from the known terms alone. */
   lost: boolean;
@@ -134,10 +142,11 @@ export function forecastRound(input: ForecastInput): Record<string, CellForecast
   );
   const untended = new Set(res.untended ?? []);
 
-  // the level each cell had before the weather acted (the weather is the resolution's last step)
+  // the level each cell had before the weather and the recharge acted (the resolution's last two steps)
   const beforeWeather = new Map<string, Level>();
   for (const c of res.changes)
-    if (c.field === "water" && c.step === "weather") beforeWeather.set(c.cell, c.from);
+    if (c.field === "water" && (c.step === "weather" || c.step === "recharge") && !beforeWeather.has(c.cell))
+      beforeWeather.set(c.cell, c.from);
   const out: Record<string, CellForecast> = {};
   for (const id of ids) {
     const acted = beforeWeather.get(id) ?? res.map.cells[id]!.water;
@@ -146,6 +155,7 @@ export function forecastRound(input: ForecastInput): Record<string, CellForecast
       mine: 0,
       dry: 0,
       weather: 0,
+      recharge: 0,
       touched: touched.has(id),
       untended: untended.has(provinceOf(size, id)),
       protected: guards.noLower.has(id),
@@ -162,6 +172,7 @@ export function forecastRound(input: ForecastInput): Record<string, CellForecast
     if (!f || c.field !== "water") continue;
     const d = c.to - c.from;
     if (c.step === "weather") f.weather += d;
+    else if (c.step === "recharge") f.recharge += d;
     else if (c.step === "drying") f.dry += d;
     else f.mine += d;
   }

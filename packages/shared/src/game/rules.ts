@@ -48,14 +48,15 @@ const STEP_TEXT: Record<(typeof RESOLUTION_STEPS)[number], string> = {
   drying: "untended provinces dry out",
   loss: "cells at 0 die (points are counted just before, each power's from its own uses only)",
   weather: "the round's weather, if any (not on sheltered provinces)",
+  recharge: "tended provinces no use lowered recharge their nature",
 };
 
 export const letInRules: GameRules = {
   id: "let-in",
-  version: "9",
+  version: "10",
   name: "Water game, one-round uses",
   summary:
-    "Four seats manage water on a shared 6 × 6 map of farms and nature. Every use acts only in the round it is used; the water levels and dead cells it leaves carry over. The water board drains, wets or shelters one province from the weather, the water company drills wells, the nature fund protects any 2 × 2 block (+1, and no use may lower it) and the farm advisory farms any 2 × 2 block intensely (−1, and no use may raise it); on the same block the two cancel out. A province no use tends dries out. Each round every seat plans and locks in its use, and all uses resolve at once, before the round's weather. System health is the lowest of three bars (groundwater, farms at a good level, nature alive); below the collapse line at the end of a setup, everyone loses.",
+    "Four seats manage water on a shared 6 × 6 map of farms and nature. Every use acts only in the round it is used; the water levels and dead cells it leaves carry over. The water board drains, wets or shelters one province from the weather, the water company drills wells, the nature fund protects any 2 × 2 block (+1, and no use may lower it) and the farm advisory farms any 2 × 2 block intensely (−1, and no use may raise it); on the same block the two cancel out. A province no use tends dries out; a province a use tends and no use lowers recharges its nature. Each round every seat plans and locks in its use, and all uses resolve at once, before the round's weather. System health is the lowest of three bars (groundwater, farms at a good level, nature alive); below the collapse line at the end of a setup, everyone loses.",
   numbers: n,
   params: {
     "water levels": "0 Dried out, 1 Parched … 5 Flooded",
@@ -69,12 +70,13 @@ export const letInRules: GameRules = {
     blocking:
       "on the cells it covers, protection blocks every lowering by players' uses and intensive farming every raising; on one block the two cancel out; the drying and the weather are nobody's use and are not blocked",
     "untended land dries out": `every province no use tended this round (any power, any seat; a use tends a province when it reaches at least ${n.tendCells} of its cells, so a block in the centre of the map, with one cell in each of 4 provinces, tends none): ${n.drying} on all its cells, after the uses`,
+    recharge: `every province a use tended this round (as above) and no player's use lowered (none of its cells went down by a use): +${n.recharge} on its live nature cells, after the weather; it pays no points`,
     weather: `in the rounds that have it: ${Math.round(n.weather.wetterShare * 100)} % of cells +${n.weather.step}, ${Math.round(n.weather.drierShare * 100)} % −${n.weather.step} (seeded per board and round); sheltered provinces are skipped`,
     "resolution order": RESOLUTION_STEPS.map((s) => STEP_TEXT[s]).join(" → "),
-    bars: "groundwater = total water ÷ (cells × 5); farms = farms at a good level ÷ farms; nature = live nature ÷ nature",
+    bars: `groundwater = total water ÷ (cells × ${n.groundwaterFull}), at most 100 %; farms = farms at a good level ÷ farms; nature = live nature ÷ nature`,
     "system health": "the lowest bar",
     "collapse line": `${n.collapseLine} %, checked once at the end of each setup`,
-    "private points per round": `each power scores only on what its own uses reached, on the map as only its own uses would leave it (the other powers' uses left out, so every province its uses do not tend dries), counted before the deaths and the weather; ${ROLE_LIST.map((r) => `${r.name}: ${r.pointsText(n)}`).join("; ")}`,
+    "private points per round": `each power scores only on what its own uses reached, on the map as only its own uses would leave it (the other powers' uses left out, so every province its uses do not tend dries), counted before the deaths, the weather and the recharge; ${ROLE_LIST.map((r) => `${r.name}: ${r.pointsText(n)}`).join("; ")}`,
   },
 };
 

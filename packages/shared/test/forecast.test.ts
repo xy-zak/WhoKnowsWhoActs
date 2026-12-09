@@ -3,6 +3,7 @@ import {
   type BoardFile,
   forecastBars,
   forecastRound,
+  LET_IN,
   parseBoard,
   resolveRound,
   startMap,
@@ -140,7 +141,10 @@ describe("forecast", () => {
     const b = forecastBars({ ...at, mine: { power: "Pb", uses } });
     // the same map the tiles' "next" describes
     const total = board.cells.reduce((s, id) => s + f[id]!.next, 0);
-    expect(b.bars.groundwater).toBeCloseTo((100 * total) / (board.cells.length * 5), 6);
+    expect(b.bars.groundwater).toBeCloseTo(
+      Math.min(100, (100 * total) / (board.cells.length * LET_IN.groundwaterFull)),
+      6,
+    );
     expect(b.health).toBe(Math.min(b.bars.groundwater, b.bars.food, b.bars.nature));
     // a well pumps 5 levels, but it keeps NE from drying (9 levels): the groundwater is higher with it
     const none = forecastBars(at);

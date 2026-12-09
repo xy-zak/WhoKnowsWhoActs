@@ -5,6 +5,7 @@ import {
   DEFAULT_VALIDATORS,
   hasWeather,
   isOnboardingComplete,
+  LET_IN,
   type PLabel,
   pairedK,
   playerView,
@@ -421,7 +422,7 @@ describe("player projection (information asymmetry)", () => {
         expect(json).not.toContain(`"layer":"${other}"`);
       if (seat !== 2) expect(json).not.toContain("wellSites");
       expect(json).not.toMatch(/WK-TEST/);
-      expect(v.health?.collapseLine).toBe(30);
+      expect(v.health?.collapseLine).toBe(LET_IN.collapseLine);
     }
   });
 

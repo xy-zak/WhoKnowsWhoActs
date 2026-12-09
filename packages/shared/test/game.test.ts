@@ -18,6 +18,7 @@ import {
   isArea,
   isGood,
   keyOfUse,
+  LET_IN,
   type MapState,
   NO_WEATHER,
   type Province,
@@ -64,6 +65,8 @@ function decided(seat: number, use: Use, slot = 1): DecidedUse {
   return { seat, seq: ++seq, slot, p, use };
 }
 const water = (map: MapState, cell: string) => map.cells[cell]!.water;
+/** The numbers without the recharge (rule set 10), for the tests of the other steps. */
+const NO_RECHARGE = { ...LET_IN, recharge: 0 } as unknown as typeof LET_IN;
 /** Shelter with no weather: it changes no water, but tends the province (so it does not dry out). */
 const tend = (...provinces: Province[]) =>
   provinces.map((province, i) => decided(1, { power: "rule", province, rule: "shelter" }, 10 + i));
@@ -211,7 +214,7 @@ describe("resolving a round", () => {
       true,
     );
     expect(Object.values(r.map.cells).every((c) => c.water === 2)).toBe(true);
-    expect(r.bars).toEqual({ groundwater: 40, food: 100, nature: 100 }); // nobody died: nothing was at 1
+    expect(r.bars).toEqual({ groundwater: 50, food: 100, nature: 100 }); // 72 of 144: nobody died, nothing was at 1
   });
 
   it("does not change the map it is given", () => {
@@ -229,12 +232,15 @@ describe("resolving a round", () => {
   it("drains or wets a province once, in the round it is used, then the weather last", () => {
     const map = startMap(withWater(["553333", "333333", "333333", "333333", "333333", "333333"]));
     const drain = decided(1, { power: "rule", province: "NW", rule: "drain" });
-    const r1 = resolveRound({
-      board,
-      map,
-      weather: { wetter: ["A1"], drier: ["A2"] },
-      uses: [drain, ...tend("NE", "SW", "SE")],
-    });
+    const r1 = resolveRound(
+      {
+        board,
+        map,
+        weather: { wetter: ["A1"], drier: ["A2"] },
+        uses: [drain, ...tend("NE", "SW", "SE")],
+      },
+      NO_RECHARGE,
+    );
     expect(r1.untended).toEqual([]);
     expect(water(r1.map, "A1")).toBe(5); // 5 → drain 4 → wetter 5
     expect(water(r1.map, "B1")).toBe(4);
@@ -249,12 +255,15 @@ describe("resolving a round", () => {
     expect(r2.changes.find((c) => c.cell === "B1")).toMatchObject({ step: "drying", seqs: [] });
     // Wet raises a province by one, once
     const wet = decided(1, { power: "rule", province: "SE", rule: "wet" });
-    const r3 = resolveRound({
-      board,
-      map: startMap(board),
-      weather: NO_WEATHER,
-      uses: [wet, ...tend("NW", "NE", "SW")],
-    });
+    const r3 = resolveRound(
+      {
+        board,
+        map: startMap(board),
+        weather: NO_WEATHER,
+        uses: [wet, ...tend("NW", "NE", "SW")],
+      },
+      NO_RECHARGE,
+    );
     expect(water(r3.map, "F6")).toBe(4);
     expect(water(r3.map, "C6")).toBe(3);
   });
@@ -277,7 +286,10 @@ describe("resolving a round", () => {
     // C1:D2 crosses NW (C1, C2) and NE (D1, D2)
     const protect = decided(3, { power: "protect", block: "C1:D2" });
     const drain = decided(1, { power: "rule", province: "NW", rule: "drain" });
-    const r = resolveRound({ board, map: startMap(board), weather: NO_WEATHER, uses: [drain, protect] });
+    const r = resolveRound(
+      { board, map: startMap(board), weather: NO_WEATHER, uses: [drain, protect] },
+      NO_RECHARGE,
+    );
     expect(water(r.map, "A1")).toBe(2); // drained
     expect([water(r.map, "C1"), water(r.map, "C2"), water(r.map, "D1"), water(r.map, "D2")]).toEqual([
       4, 4, 4, 4,
@@ -437,12 +449,15 @@ describe("resolving a round", () => {
     const b = withWater(["131133", "333333", "333333", "333333", "333333", "333333"]);
     const drain = decided(1, { power: "rule", province: "NW", rule: "drain" });
     const keep = decided(3, { power: "protect", block: "E1:F2" }); // tends NE without touching D1
-    const r = resolveRound({
-      board: b,
-      map: startMap(b),
-      weather: { wetter: ["C1"], drier: ["D1"] },
-      uses: [drain, keep],
-    });
+    const r = resolveRound(
+      {
+        board: b,
+        map: startMap(b),
+        weather: { wetter: ["C1"], drier: ["D1"] },
+        uses: [drain, keep],
+      },
+      NO_RECHARGE,
+    );
     // drained to 0: dead, and the weather after it (+1) does not save it
     expect(r.map.cells.C1).toMatchObject({ water: 1, lost: true });
     expect(r.map.cells.A1).toMatchObject({ land: "farm", water: 0, lost: true });
@@ -450,12 +465,15 @@ describe("resolving a round", () => {
     expect(r.map.cells.D1).toMatchObject({ water: 0, lost: false });
     expect(r.losses).toEqual(["A1", "C1"]);
     const wet = decided(1, { power: "rule", province: "NE", rule: "wet" });
-    const r2 = resolveRound({
-      board: b,
-      map: r.map,
-      weather: NO_WEATHER,
-      uses: [wet, ...tend("NW", "SW", "SE")],
-    });
+    const r2 = resolveRound(
+      {
+        board: b,
+        map: r.map,
+        weather: NO_WEATHER,
+        uses: [wet, ...tend("NW", "SW", "SE")],
+      },
+      NO_RECHARGE,
+    );
     expect(r2.map.cells.D1).toMatchObject({ water: 1, lost: false });
     // dead for good: a dead farm never counts as doing well again
     expect(isGood({ ...r2.map.cells.A1!, water: 2 })).toBe(false);
@@ -587,12 +605,72 @@ describe("resolving a round", () => {
     expect(r2.points.Pd).toBe(0);
   });
 
+  it("recharges the live nature of a province a use tended and no use lowered, after the weather (rule set 10)", () => {
+    // NW wetted (raised only), NE drained, SW farmed intensely on A5:B6 (lowers its nature), SE untended
+    const wet = decided(1, { power: "rule", province: "NW", rule: "wet" });
+    const drain = decided(1, { power: "rule", province: "NE", rule: "drain" }, 2);
+    const farm = decided(4, { power: "intensive", block: "A5:B6" });
+    const uses = [wet, drain, farm];
+    const r = resolveRound({ board, map: startMap(board), weather: { wetter: [], drier: ["C1"] }, uses });
+    expect(r.untended).toEqual(["SE"]);
+    expect(r.recharged).toEqual(["NW"]);
+    // NW nature (C1, C2, A3, B3): 3 → wet 4 (C1: drier 3) → recharge +1; its farms are not recharged
+    expect([water(r.map, "C1"), water(r.map, "C2"), water(r.map, "A3"), water(r.map, "B3")]).toEqual([
+      4, 5, 5, 5,
+    ]);
+    expect(water(r.map, "A1")).toBe(4);
+    expect(r.changes.filter((c) => c.step === "recharge").map((c) => c.cell)).toEqual([
+      "C1",
+      "C2",
+      "A3",
+      "B3",
+    ]);
+    expect(r.changes.at(-1)).toMatchObject({ step: "recharge" }); // the last step, after the weather
+    expect(water(r.map, "D1")).toBe(2); // NE drained: no recharge
+    // the recharge pays nobody: the points are those without it
+    const without = resolveRound(
+      { board, map: startMap(board), weather: { wetter: [], drier: ["C1"] }, uses },
+      NO_RECHARGE,
+    );
+    expect(r.points).toEqual(without.points);
+    // a well lowers what it pumps, so its province does not recharge; dead nature never does
+    const b = withWater(["333333", "333333", "113333", "333333", "333333", "333333"]);
+    const r2 = resolveRound({
+      board: b,
+      map: startMap(b),
+      weather: NO_WEATHER,
+      uses: [decided(2, { power: "well", cell: "E2" }), decided(3, { power: "protect", block: "A2:B3" })],
+    });
+    expect(r2.recharged).toEqual(["NW"]); // A2:B3 raises A3, B3 from 1 to 2: nothing lowered
+    expect(r2.map.cells.A3).toMatchObject({ water: 3, lost: false });
+    const dead: MapState = startMap(b);
+    dead.cells.A3 = { ...dead.cells.A3!, water: 0, lost: true };
+    const r3 = resolveRound({
+      board: b,
+      map: dead,
+      weather: NO_WEATHER,
+      uses: [decided(1, { power: "rule", province: "NW", rule: "shelter" })],
+    });
+    expect(r3.recharged).toEqual(["NW"]);
+    expect(r3.map.cells.A3).toMatchObject({ water: 0, lost: true });
+  });
+
+  it("measures the groundwater bar against level 4, at most 100 % (rule set 10)", () => {
+    const at = (level: string) => barsOf(startMap(withWater(Array(6).fill(level.repeat(6))))).groundwater;
+    expect(at("2")).toBe(50);
+    expect(at("4")).toBe(100);
+    expect(at("5")).toBe(100);
+  });
+
   it("scores bars and health", () => {
     const b = withWater(["445511", "443311", "333333", "333333", "222222", "444444"]);
     const map = startMap(b);
     const bars = barsOf(map);
     expect(healthOf(bars)).toBe(Math.min(bars.groundwater, bars.food, bars.nature));
-    const r = resolveRound({ board: b, map, weather: NO_WEATHER, uses: tend("NW", "NE", "SW", "SE") });
+    const r = resolveRound(
+      { board: b, map, weather: NO_WEATHER, uses: tend("NW", "NE", "SW", "SE") },
+      NO_RECHARGE,
+    );
     expect(r.bars).toEqual(bars);
     expect(r.points).toEqual({ Pa: r.records.rule.reduce((s, x) => s + x.points, 0), Pb: 0, Pc: 0, Pd: 0 });
   });
