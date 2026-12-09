@@ -16,10 +16,11 @@ import type { PlayerConnection } from "./connection";
 import { Feed } from "./game/Feed";
 import { GuideNote, useGuide } from "./game/Guide";
 import { Hand, type Hint } from "./game/Hand";
-import { Pool } from "./game/Pool";
 import { proposerPower } from "./game/parts";
 import { nextText, untendedOf } from "./game/Results";
+import { RolePanel } from "./game/Role";
 import { SharedCards } from "./game/Shared";
+import { Side } from "./game/Side";
 import { TopBar } from "./game/TopBar";
 import {
   barsWith,
@@ -65,11 +66,13 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
   const me = view.me;
   const [chosen, setTool] = useState<Tool>(NEW_TOOL);
   const [hover, setHover] = useState<string | null>(null);
+  /** Where in the hovered cell the pointer is (by quarter): a 2 × 2 area follows the nearest corner. */
+  const [pointAt, setPointAt] = useState<{ cell: string; x: number; y: number } | null>(null);
+  const within = pointAt && pointAt.cell === hover ? { x: pointAt.x, y: pointAt.y } : null;
   /** A proposal in the feed under the pointer, or one of the player's uses in the hand: its tiles lift. */
   const [pointed, setPointed] = useState<ProposalMark | null>(null);
   const [highlight, setHighlight] = useState<string[] | null>(null);
   const [noticeSeen, setNoticeSeen] = useState<string | null>(null);
-  const [resultsSeen, setResultsSeen] = useState<string | null>(null);
   const [messageSeen, setMessageSeen] = useState(0);
   const [busy, run] = useBusy((e) => conn.showToast(e.message));
   const hoverStart = useRef<{ id: string; t: number } | null>(null);
@@ -90,7 +93,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
   const myProposal = view.proposals.find((p) => p.mine) ?? null;
 
   /* ── the use under the pointer: what it reaches, and why it can't go there ── */
-  const hoverUse = hover && power && can ? toolUseAt(board, power, tool, hover) : null;
+  const hoverUse = hover && power && can ? toolUseAt(board, power, tool, hover, within) : null;
   const problem = hoverUse && power ? problemOf(view, kind, power, hoverUse) : null;
   /* ── what the player's uses do: the plan (filled badges) and the use under the pointer (outlined) ── */
   const myUses = useMemo(() => me.plan.filter((u): u is Use => u !== null), [me.plan]);
@@ -138,6 +141,17 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
 
   // where each tile is heading: the plan, with the player's own use under the pointer added
   const projection = shown?.mine ? shown.withIt : (planned ?? base);
+  // the change of water the player's uses would make, greyed on each gauge: the use under the pointer
+  // (with the plan in Part B; alone, a proposal, in Part A), else the plan
+  const ghost = useMemo(() => {
+    const from = shown ? shown.withIt : planned;
+    if (!from) return null;
+    return Object.fromEntries(
+      Object.entries(from)
+        .filter(([, f]) => f.mine !== 0)
+        .map(([id, f]) => [id, f.mine]),
+    );
+  }, [shown, planned]);
   // the squares of the use under the pointer: what it earns on each cell it reaches, from the player's knowledge
   const hoverPoints = useMemo(
     () => (between || !shownUse ? null : cellPointsOf(view, shownUse, kind === "decide" ? myUses : [])),
@@ -191,7 +205,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
      once and replaces the player's earlier one (Part A), so there is nothing to confirm ── */
   const place = (cell: string) => {
     if (!power || !can) return;
-    const use = toolUseAt(board, power, tool, cell);
+    const use = toolUseAt(board, power, tool, cell, cell === hover ? within : null);
     if (!use) return;
     const bad = problemOf(view, kind, power, use);
     if (bad) return conn.showToast(bad);
@@ -290,6 +304,19 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
                 : [],
             )
           : []),
+        // the use under the pointer, as the piece a click would place (unless it is placed already)
+        ...(shown &&
+        !myUses.some((u) => sameUse(u, shown.use)) &&
+        !(kind === "propose" && myProposal && sameUse(myProposal.use, shown.use))
+          ? [
+              {
+                use: shown.use,
+                power: shown.power,
+                style: kind === "propose" ? ("proposal" as const) : ("plan" as const),
+                standing: kind === "propose" ? ("mine" as const) : undefined,
+              },
+            ]
+          : []),
       ];
   const changes = between ? Object.fromEntries(summary!.cells.map((c) => [c.cell, c])) : null;
   // between rounds: the provinces no use tended last round, which dried out
@@ -380,8 +407,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
     me.layer !== null &&
     noticeSeen !== stageKey &&
     guide.open === null;
-  // the round's results and a new message come down over the board by themselves, until put back
-  const resultsKey = between ? `${view.stage?.stage}-${summary!.round}` : null;
+  // a new message comes down over the board by itself, until put back
   const lastMessage = view.broadcasts.reduce((m, b) => Math.max(m, b.seq), 0);
 
   const readout = hover
@@ -422,16 +448,31 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
           shared={
             <SharedCards
               view={view}
-              resultsPinned={resultsKey !== null && resultsSeen !== resultsKey}
-              onResultsDone={() => setResultsSeen(resultsKey)}
               messagePinned={lastMessage > messageSeen}
               onMessageDone={() => setMessageSeen(lastMessage)}
-              healthForecast={healthForecast}
             />
           }
         />
         <div className="gm-main">
-          <Pool view={view} tool={tool} power={between ? null : power} onTool={setTool} />
+          <RolePanel
+            view={view}
+            tool={tool}
+            power={between ? null : power}
+            onTool={setTool}
+            proposals={
+              between ? null : (
+                <Feed
+                  view={view}
+                  part={part}
+                  canPlan={canPlan}
+                  busy={busy}
+                  worthOf={(p) => worthOf(p.use, [])}
+                  onAdopt={adopt}
+                  onPoint={setPointed}
+                />
+              )
+            }
+          />
           <main className="gm-board">
             <RecordingProblem conn={conn} view={view} />
             <div className="gm-map" data-tour="board">
@@ -445,6 +486,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
                 uses={uses}
                 reach={reach}
                 points={hoverPoints}
+                ghost={ghost}
                 play
                 projection={projection}
                 viewer={me.power}
@@ -456,6 +498,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
                 onCellClick={place}
                 onCellEnter={onEnter}
                 onCellLeave={onLeave}
+                onCellPoint={(cell, w) => setPointAt({ cell, ...w })}
                 onViewChange={(v) => conn.track("map_view_change", v)}
               />
               {view.paused && (
@@ -470,15 +513,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
               )}
             </div>
           </main>
-          <Feed
-            view={view}
-            part={part}
-            canPlan={canPlan}
-            busy={busy}
-            worthOf={(p) => (between ? null : worthOf(p.use, []))}
-            onAdopt={adopt}
-            onPoint={setPointed}
-          />
+          <Side view={view} healthForecast={healthForecast} />
         </div>
         <GuideNote view={view} guide={guide} />
         <Hand

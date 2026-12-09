@@ -613,3 +613,79 @@
   background: color-mix(in srgb, var(--faint) 22%, var(--panel));
   color: var(--muted);
 }
+
+/* ── (ui-game-simplify) a use is its direction in its power's colour; the change a use
+   would make is greyed on the gauge; the land has a texture ── */
+/* the change the viewer's use would make: steps it adds greyed in, steps it takes away greyed out */
+.map-step.ghost.up {
+  fill: color-mix(in srgb, var(--muted) 42%, var(--panel));
+  stroke: color-mix(in srgb, var(--muted) 70%, transparent);
+}
+.map-step.ghost.down {
+  fill: color-mix(in srgb, var(--muted) 30%, var(--panel));
+  stroke: var(--water-drop);
+  stroke-width: 1.5;
+}
+.map-chip .map-for-me {
+  fill: color-mix(in srgb, var(--k) 18%, var(--panel));
+  stroke: var(--k);
+  stroke-width: 1.5;
+}
+/* the land's texture, faint, over its tint: a farm's mowing stripes and crop rows; nature's grass and trees */
+.map-texture {
+  opacity: 1;
+}
+.map-tex-mow {
+  fill: color-mix(in srgb, var(--panel) 22%, transparent);
+}
+.map-tex-row {
+  stroke: color-mix(in srgb, var(--map-stroke) 16%, transparent);
+  stroke-width: 1;
+}
+.map-tex-grass {
+  fill: none;
+  stroke: color-mix(in srgb, var(--map-stroke) 26%, transparent);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+.map-tex-tree circle {
+  fill: color-mix(in srgb, var(--map-stroke) 14%, transparent);
+  stroke: color-mix(in srgb, var(--map-stroke) 24%, transparent);
+  stroke-width: 1;
+}
+.map-tex-tree line {
+  stroke: color-mix(in srgb, var(--map-stroke) 26%, transparent);
+  stroke-width: 1.2;
+}
+.map-sw.land.farm.textured {
+  background-image: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--panel) 22%, transparent) 0 4px,
+    transparent 4px 8px
+  );
+}
+.map-sw.land.nature.textured {
+  background-image:
+    radial-gradient(
+      circle at 30% 35%,
+      color-mix(in srgb, var(--map-stroke) 22%, transparent) 0 2.5px,
+      transparent 3px
+    ),
+    radial-gradient(
+      circle at 70% 70%,
+      color-mix(in srgb, var(--map-stroke) 22%, transparent) 0 2.5px,
+      transparent 3px
+    );
+}
+.play-key {
+  flex-direction: column;
+  align-items: flex-start;
+}
+/* a use's square: its power's colour, a black Allo arrow; the weather's round badge: the arrow in its ink */
+.map-use-arrow {
+  font-weight: var(--fw-strong);
+}
+.map-weather-arrow {
+  fill: var(--weather-ink);
+  font-weight: var(--fw-strong);
+}

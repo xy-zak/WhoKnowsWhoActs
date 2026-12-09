@@ -1,12 +1,9 @@
-import { cellsOfUse, type PLabel, type PlayerView, WEATHER_SETUP_ROUNDS } from "@wkwa/shared";
+import { cellsOfUse, type PlayerView, WEATHER_SETUP_ROUNDS } from "@wkwa/shared";
 import { useEffect, useState } from "react";
-import { layerName, pct, powerName, skinOr, stageName, textOfUse } from "../../map/names";
-import { PointSquare } from "../../map/roleLook";
-import { Button, Icon, kColour, LabelTag } from "../../ui";
+import { layerName, powerName, skinOr, stageName, textOfUse } from "../../map/names";
+import { Button, Icon } from "../../ui";
 import { PullCard } from "./Card";
 import { forecastOf, RoleBadge } from "./parts";
-import { RulesPopup } from "./Rules";
-import { type RoleMode, rolesOf } from "./tool";
 import { type UseValue, ValueChip } from "./Value";
 
 /** The line in the hand: what a click on the board would do, or why it can't. */
@@ -26,9 +23,7 @@ function ForecastPair({ view }: { view: PlayerView }) {
   const { passTo } = forecastOf(view);
   const rounds = WEATHER_SETUP_ROUNDS.join(" and ");
   const tip = `You also see the weather forecast (rounds ${rounds} of a setup)${
-    passTo
-      ? `: tell the ${powerName(view.skin, passTo.power)}${passTo.seat ? ` (seat ${passTo.seat})` : ""}, who can shelter a province from it`
-      : ""
+    passTo ? `: tell the ${powerName(view.skin, passTo.power)}, who can shelter a province from it` : ""
   }`;
   return (
     <span className="gm-holder" role="img" aria-label={tip} data-tip={tip} data-testid="forecast-holder">
@@ -37,7 +32,6 @@ function ForecastPair({ view }: { view: PlayerView }) {
         <>
           <span aria-hidden="true">→</span>
           <RoleBadge power={passTo.power} skin={view.skin} size="sm" />
-          {passTo.seat && <span className="faint small">seat {passTo.seat}</span>}
         </>
       )}
     </span>
@@ -49,11 +43,11 @@ function fitsText(view: PlayerView): string | null {
   const fits = view.me.proposesFor;
   if (!fits) return null;
   if (fits.seat === view.me.seat || fits.power === view.me.power) return "what your own role needs";
-  return `what the ${powerName(view.skin, fits.power)}${fits.seat ? ` (seat ${fits.seat})` : ""} needs: tell them`;
+  return `what the ${powerName(view.skin, fits.power)} needs: tell them`;
 }
 
 /**
- * The player's own side of the table, along the bottom: their cards (role, knowledge, score; each
+ * The player's own side of the table, along the bottom: their cards (role, knowledge; each
  * pulls up over the board), what a click on the board does now (one line, its full text in its tip,
  * so the hand never changes height and the board never moves), their use(s) this round and the
  * lock-in. docs/UI-RULES.md § 20.4.
@@ -95,10 +89,6 @@ export function Hand({
   const waiting = view.others.filter((o) => !o.withdrawn && !o.lockedIn).length;
   const fits = fitsText(view);
   const forecast = forecastOf(view);
-  const roles = rolesOf(view);
-  // the role of this part: the one a click on the board uses
-  const now: RoleMode = view.roundPart === "propose" && view.phase === "round_active" ? "propose" : "act";
-  const [rules, setRules] = useState<{ mode: RoleMode; power: PLabel } | null>(null);
 
   // while the lock-in asks: Enter locks in, Esc goes back
   useEffect(() => {
@@ -121,36 +111,7 @@ export function Hand({
 
   return (
     <section className="gm-hand" aria-label="Your hand">
-      {rules && (
-        <RulesPopup view={view} power={rules.power} mode={rules.mode} onClose={() => setRules(null)} />
-      )}
       <div className="gm-mine" data-tour="mine">
-        {roles.length > 0 && (
-          <nav className="gm-roles" aria-label="Your roles: their rules and points">
-            {roles.map((r) => {
-              const name = powerName(skin, r.power);
-              const cap = r.mode === "propose" ? "You propose for" : "You act as";
-              return (
-                <button
-                  key={r.mode}
-                  type="button"
-                  className={`gm-role${r.mode === now ? " on" : ""}`}
-                  aria-label={`${cap} the ${name}: its rules and points`}
-                  data-tip={`${cap} the ${name}. Click for its rules and what scores points`}
-                  data-testid={`role-${r.mode}`}
-                  onClick={() => setRules(r)}
-                >
-                  <RoleBadge power={r.power} skin={skin} outline={r.mode === "propose"} />
-                  <span className="gm-role-words">
-                    <span className="gm-role-cap">{cap}</span>
-                    <span className="gm-role-name">{name}</span>
-                  </span>
-                  <Icon name="info" size={16} />
-                </button>
-              );
-            })}
-          </nav>
-        )}
         {me.layer && (
           <PullCard
             edge="bottom"
@@ -162,7 +123,7 @@ export function Hand({
             tab={
               <span className="gm-count">
                 <Icon name="knowledge" size={20} />
-                <LabelTag label={me.layer} />
+                <span>{layerName(skin, me.layer)}</span>
                 {forecast.holder && <Icon name="weather" size={20} />}
               </span>
             }
@@ -179,32 +140,11 @@ export function Hand({
               </div>
             )}
             <p className="small m-0">
-              <LabelTag label={me.layer} /> <strong>{layerName(skin, me.layer)}</strong>
+              <strong>{layerName(skin, me.layer)}</strong>
               {fits && <span className="muted">: {fits}</span>}
             </p>
             <p className="small muted gm-know">{sk.layers[me.layer].description}</p>
             {forecast.holder && <ForecastPair view={view} />}
-          </PullCard>
-        )}
-        {me.score && (
-          <PullCard
-            edge="bottom"
-            title="Your score"
-            tabLabel={`Your score: ${pct(me.score.total)}`}
-            tab={
-              <span className="gm-count" data-testid="my-score">
-                <PointSquare colour={me.power ? kColour(me.power) : undefined} />
-                <span>{pct(me.score.total)}</span>
-              </span>
-            }
-          >
-            <p className="small m-0">
-              <strong>{pct(me.score.total)}</strong> in this part of the game
-              {me.score.lastRound !== null && (
-                <span className="muted"> · +{pct(me.score.lastRound)} last round</span>
-              )}
-            </p>
-            <p className="small muted gm-know">Only you see it until the part ends.</p>
           </PullCard>
         )}
       </div>

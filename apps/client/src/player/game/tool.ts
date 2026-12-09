@@ -3,7 +3,6 @@ import {
   type Bars,
   type Board,
   type CellForecast,
-  type CellState,
   cellPointsWith,
   cellsOf,
   cellsOfUse,
@@ -32,7 +31,7 @@ import {
 } from "@wkwa/shared";
 import type { ReachNote } from "../../map/MapView";
 import { skinOr } from "../../map/names";
-import { chipMark, SKIP_LOOK } from "../../map/roleLook";
+import { SKIP_LOOK } from "../../map/roleLook";
 
 /**
  * The tool in the player's hand: the options of the power it uses (each role's `options`,
@@ -94,8 +93,14 @@ export function powerOfTool(view: PlayerView, kind: ActionKind): PLabel | null {
 }
 
 /** The use the tool makes at `cell` with the power's options (its role's `useAt`). */
-export function toolUseAt(board: Board, power: PLabel, tool: Tool, cell: string): Use | null {
-  return roleOf(power).useAt(board, cell, tool.options);
+export function toolUseAt(
+  board: Board,
+  power: PLabel,
+  tool: Tool,
+  cell: string,
+  within?: { x: number; y: number } | null,
+): Use | null {
+  return roleOf(power).useAt(board, cell, tool.options, within ?? null);
 }
 
 /** The public map as the rules' checks take it. */

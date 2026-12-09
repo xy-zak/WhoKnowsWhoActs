@@ -72,7 +72,8 @@ test("full session: setup → one player browser + three bots → both setups �
     await lockIn(p);
     // the bots lock in too: the round resolves and the mat shows its results, with the end of Setup 1
     await expect(p.getByText("Round 1 results")).toBeVisible({ timeout: 30_000 });
-    await expect(p.getByTestId("stage-result")).toContainText("Setup 1 is over");
+    // the part is over: every player's score is revealed in the side panel (no "?" left)
+    await expect(p.getByTestId("scores")).not.toContainText("?");
     await expect(fac.getByText(/Result of Setup 1/)).toBeVisible();
 
     // Setup 2 (separated): a fresh map, and seat 1 now sees another layer
@@ -84,7 +85,7 @@ test("full session: setup → one player browser + three bots → both setups �
     await planUse(p, "C3", { rule: "Wet" });
     await lockIn(p);
     await expect(p.getByText(PARTICIPANT_CODE)).toBeVisible({ timeout: 30_000 });
-    await expect(p.getByTestId("stage-result")).toContainText("Setup 2 is over");
+    await expect(p.getByTestId("scores")).not.toContainText("?");
 
     await wrapUp(fac, true);
 

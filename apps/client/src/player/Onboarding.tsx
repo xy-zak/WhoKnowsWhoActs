@@ -6,7 +6,6 @@ import {
   Button,
   Callout,
   type IconName,
-  LabelTag,
   Panel,
   Segmented,
   StatusTag,
@@ -400,10 +399,9 @@ export function BriefingScreen({ conn, view }: { conn: PlayerConnection; view: P
       {view.me.power && (
         <Callout icon="labels">
           <span className="row gap-1">
-            Your role: <LabelTag label={view.me.power} filled tip="Your power, for the whole session" />
-            <strong>{powerName(view.skin, view.me.power)}</strong> · {powerAction(view.skin, view.me.power)}.
-            Each part of the game also gives you one knowledge layer; you see it on the map when the game
-            starts.
+            Your role: <strong>{powerName(view.skin, view.me.power)}</strong> ·{" "}
+            {powerAction(view.skin, view.me.power)}. Each part of the game also gives you one knowledge layer;
+            you see it on the map when the game starts.
           </span>
         </Callout>
       )}

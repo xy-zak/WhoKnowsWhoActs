@@ -12,8 +12,8 @@
 
 .gm {
   /* fixed sizes round the board: nothing the player does changes them (docs/UI-RULES.md § 20.1) */
-  --pool-w: 4.75rem;
-  --feed-w: 17.5rem;
+  --pool-w: 17rem;
+  --feed-w: 19rem;
   --hand-h: 4.5rem;
   display: grid;
   /* one column the window's width: a long line in the hand or the bar is cut short, never widens it */
@@ -80,36 +80,6 @@
     opacity: 0;
   }
 }
-/* the rounds of the part: a dot each (filled up to the current one), the weather icon on the rounds
-   with weather; a grey ? beside it for those who do not see the forecast, → a badge for its holder
-   who must pass it on */
-.gm-rounds {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.1rem;
-}
-.gm-round {
-  display: inline-flex;
-  align-items: center;
-}
-.gm-round.off .icon {
-  color: var(--faint);
-}
-.gm-round[data-weather] {
-  margin-right: 0.18rem;
-}
-.gm-round-q {
-  font-size: var(--fs-meta);
-  font-weight: var(--fw-strong);
-  color: var(--muted);
-}
-.gm-pass {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s1);
-  margin-left: var(--s1);
-  color: var(--muted);
-}
 .gm-timer {
   display: inline-flex;
   align-items: center;
@@ -120,22 +90,6 @@
   display: flex;
   align-items: center;
   gap: var(--s2);
-}
-.gm-seats {
-  display: inline-flex;
-  gap: var(--s1);
-}
-/* a seat still planning is faded; locked in, it is full; offline, struck through */
-.gm-seat {
-  opacity: 0.45;
-  transition: opacity var(--t-color);
-}
-.gm-seat.in {
-  opacity: 1;
-}
-.gm-seat.off {
-  opacity: 0.25;
-  filter: grayscale(1);
 }
 
 /* ── the middle of the table: the action pool at the left, the feed at the right, both of a fixed
@@ -170,34 +124,146 @@
   animation: fade-in var(--t-fade) var(--ease) both;
 }
 
-/* ── the action pool: a rail of tiles, grouped (plan or propose · the power's options · proposals) ── */
+/* ── the role panel, left of the board, always open (Role.tsx): the role a click plays as (A advise,
+   B act: the one of this part open, the other folded to a line), how it scores, its actions, then the
+   proposals ── */
 .gm-pool {
   position: relative;
   z-index: 3;
   display: flex;
   flex-direction: column;
   gap: var(--s3);
-  padding: var(--s3) var(--s2) var(--s3) var(--gutter);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--s3) var(--s3) var(--s3) var(--gutter);
   background: var(--sunken);
   border-right: 1px solid var(--frame);
+  font-size: var(--fs-small);
 }
-.gm-choices {
+.gm-role-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3) var(--s3);
+  background: var(--panel);
+  border: 1px solid var(--frame);
+  border-radius: 6px;
+}
+/* the role of this part: open, its edge in the role's colour (solid: you act; hollow-dashed: you advise) */
+.gm-role-card.on {
+  border: 2px solid var(--k);
+  box-shadow: 0 0.25rem 0 -0.0625rem var(--frame);
+}
+.gm-role-card.on.propose {
+  border-style: dashed;
+}
+.gm-role-card.off {
+  padding-bottom: var(--s2);
+  background: transparent;
+  opacity: 0.7;
+}
+.gm-role-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.gm-role-step {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--text);
+  border-radius: 50%;
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-strong);
+}
+.gm-role-card.on .gm-role-step {
+  color: var(--panel);
+  background: var(--text);
+}
+.gm-role-title {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.gm-role-cap {
+  font-size: var(--fs-meta);
+  color: var(--muted);
+}
+.gm-role-name {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-strong);
+}
+.gm-role-card.off .gm-role-name {
+  font-size: var(--fs-small);
+}
+.gm-role-note,
+.gm-role-later {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--muted);
+}
+.gm-role-part {
   display: flex;
   flex-direction: column;
   gap: var(--s1);
 }
-.gm-choices + .gm-choices {
+.gm-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gm-action {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  width: 100%;
+  padding: var(--s1);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+button.gm-action {
+  cursor: pointer;
+}
+button.gm-action:hover:not(:disabled) {
+  border-color: var(--frame);
+}
+.gm-action.on {
+  border: 2px solid var(--text);
+  background: var(--sunken);
+}
+.gm-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.gm-action .legend-icon {
+  flex: none;
+}
+.gm-action-says {
+  line-height: 1.3;
+}
+.gm-role-more {
+  align-self: flex-start;
+  padding: 0;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-meta);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.gm-pool .gm-side-sec {
   padding-top: var(--s3);
   border-top: 1px solid var(--frame);
-}
-/* a choice's card only says what it does: the pointer passes through it to the board */
-.gm-choices .gm-card {
-  min-width: 12rem;
-  pointer-events: none;
-}
-.gm-glyph {
-  font-size: var(--fs-title);
-  line-height: 1;
 }
 
 /* ── the player's side of the table, along the bottom: their cards, what a click does, their uses ── */
@@ -380,9 +446,6 @@
 .gm-card p {
   margin: 0;
 }
-.gm-results > .gm-card {
-  width: min(30rem, calc(100vw - 2 * var(--gutter)));
-}
 .gm-key > .gm-card {
   width: min(24rem, calc(100vw - 2 * var(--gutter)));
 }
@@ -431,19 +494,142 @@
   min-width: 0;
 }
 
-/* ── the feed, right of the board: the proposals on the table, always open, of a fixed width ── */
-.gm-feed {
+/* ── the side panel, right of the board, always open, of a fixed width: system health (shared), the
+   scores, the round's results, and in a round with proposals the proposals ── */
+.gm-side {
   position: relative;
   z-index: 3;
   display: flex;
   flex-direction: column;
-  gap: var(--s3);
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--s3) var(--gutter) var(--s3) var(--s3);
   background: var(--sunken);
   border-left: 1px solid var(--frame);
+}
+.gm-side-round {
+  padding-bottom: var(--s2);
+  font-weight: var(--fw-strong);
+}
+.gm-side-sec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--frame);
+}
+.gm-side-sec:first-child,
+.gm-side-round + .gm-side-sec {
+  border-top: 0;
+  padding-top: 0;
+}
+.gm-health {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.gm-health-big {
+  font-size: 2.25rem;
+  line-height: 1;
+  font-weight: var(--fw-strong);
+  font-variant-numeric: tabular-nums;
+}
+/* the three bars: name and value over a bar with the collapse line; the lowest sets health */
+.gm-bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.gm-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.2rem var(--s2);
+  padding: var(--s1) var(--s2);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: var(--fs-meta);
+}
+.gm-bar.lowest {
+  border-color: var(--text);
+  background: var(--panel);
+}
+.gm-bar.lowest .gm-bar-name::after {
+  content: " · lowest";
+  font-weight: var(--fw-strong);
+}
+.gm-bar-value {
+  font-weight: var(--fw-strong);
+  font-variant-numeric: tabular-nums;
+}
+.gm-bar.below .gm-bar-value {
+  color: var(--danger);
+}
+.gm-bar-track {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 0.6rem;
+  overflow: hidden;
+  border: 1px solid var(--map-stroke);
+  border-radius: 999px;
+  background: var(--panel);
+}
+.gm-bar-fill,
+.gm-bar-ghost {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--text);
+  transition: width var(--t-fade) var(--ease);
+}
+.gm-bar.below .gm-bar-fill {
+  background: var(--danger);
+}
+.gm-bar-ghost {
+  background: color-mix(in srgb, var(--muted) 45%, var(--panel));
+}
+.gm-bar-line {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--danger);
+}
+/* the player's own score, then everyone's (the others' revealed at the end of a part) */
+.gm-myscore {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+}
+.gm-myscore-n {
+  font-size: 1.75rem;
+  line-height: 1;
+  font-weight: var(--fw-strong);
+  font-variant-numeric: tabular-nums;
+}
+.gm-scores {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-meta);
+}
+.gm-scores li {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.gm-scores li.me {
+  font-weight: var(--fw-strong);
+}
+.gm-scores-n {
+  min-width: 2.5rem;
+  text-align: right;
+  font-weight: var(--fw-strong);
+  font-variant-numeric: tabular-nums;
 }
 .gm-feed-head {
   display: flex;
@@ -452,10 +638,6 @@
   gap: var(--s2);
   min-height: 1.75rem;
   color: var(--muted);
-}
-/* an aligned round has no proposals: the column stays, quiet */
-.gm-feed.quiet .gm-feed-head {
-  color: var(--faint);
 }
 /* Part A: every seat's badge, filled once it has proposed, hollow until then */
 .gm-proposers {
@@ -542,72 +724,6 @@
   }
 }
 
-/* ── a use on the results card; the ones the player's knowledge served stand out (AR-73) ── */
-.gm-use.advised {
-  padding: var(--s1) var(--s2);
-  margin: 0 calc(-1 * var(--s2));
-  background: color-mix(in srgb, var(--k) 12%, var(--panel));
-  border-left: var(--stroke) solid var(--k);
-}
-.gm-served {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s1);
-  flex: none;
-  color: var(--k);
-}
-
-/* ── the hand's roles: the one you act as and (separated) the one you propose for; each opens its
-   rules. The role of the current part is ruled in ink ── */
-.gm-roles {
-  display: flex;
-  gap: var(--s2);
-}
-.gm-role {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s2);
-  min-height: 2.75rem;
-  padding: var(--s1) var(--s2);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  background: var(--panel);
-  border: 1px solid var(--frame);
-  cursor: pointer;
-  transition:
-    border-color var(--t-color),
-    transform var(--t-press) var(--ease);
-}
-.gm-role:hover {
-  border-color: var(--text);
-}
-.gm-role:active {
-  transform: scale(0.97);
-}
-.gm-role.on {
-  border: var(--stroke) solid var(--text);
-  box-shadow: 0 0.25rem 0 -0.0625rem var(--frame);
-}
-.gm-role > .icon,
-.gm-role > svg {
-  color: var(--muted);
-}
-.gm-role-words {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
-}
-.gm-role-cap {
-  font-size: var(--fs-meta);
-  color: var(--muted);
-}
-.gm-role-name {
-  font-size: var(--fs-small);
-  font-weight: var(--fw-strong);
-  white-space: nowrap;
-}
-
 /* ── a role's rules and points (Rules.tsx): a picture in the board's look, then the words ── */
 .gm-rules {
   display: flex;
@@ -691,8 +807,7 @@
 /* how a power scores: a worked example, "what counts → +1" */
 .gm-sum,
 .gm-holder,
-.gm-sum-eq,
-.gm-dried {
+.gm-sum-eq {
   display: inline-flex;
   align-items: center;
   gap: var(--s1);
@@ -712,19 +827,6 @@
   min-width: 1.25em;
   height: 1.25em;
   padding: 0 0.125em;
-}
-/* the seat that holds the layer you need: a knowledge icon on its tab badge */
-.gm-seat {
-  position: relative;
-}
-.gm-seat-know {
-  position: absolute;
-  right: -0.375rem;
-  bottom: -0.375rem;
-  display: grid;
-  place-items: center;
-  background: var(--panel);
-  border-radius: 50%;
 }
 .gm-notice {
   display: flex;
@@ -812,25 +914,17 @@
     height: auto;
     min-height: var(--hand-h);
   }
-  .gm-feed {
+  .gm-side {
     overflow: visible;
     padding: var(--s3) var(--gutter);
     border-left: 0;
     border-top: 1px solid var(--frame);
   }
   .gm-pool {
-    flex-direction: row;
-    flex-wrap: wrap;
+    overflow: visible;
     padding: var(--s2) var(--gutter);
     border-right: 0;
     border-bottom: 1px solid var(--frame);
-  }
-  .gm-choices {
-    flex-direction: row;
-  }
-  .gm-choices + .gm-choices {
-    padding-top: 0;
-    border-top: 0;
   }
   .gm-pull.from-left > .gm-card {
     top: calc(100% + var(--s2));
@@ -948,4 +1042,13 @@
 .gd-badges {
   display: inline-flex;
   gap: var(--s1);
+}
+
+/* the round's parts read "A: Propose · B: Act · C: Results": no ▶ or · glyph before a part (the
+   current one is set large and underlined) */
+.gm-steps .stepper .glyph {
+  display: none;
+}
+.gm-weather-round {
+  white-space: nowrap;
 }

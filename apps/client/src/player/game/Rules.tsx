@@ -10,7 +10,7 @@ import {
   SCORE_LOOK,
   TileSample,
 } from "../../map/roleLook";
-import { Icon, kColour, Popup } from "../../ui";
+import { kColour, Popup } from "../../ui";
 import { LayerHolderPair, RoleBadge } from "./parts";
 import { hasProposePart, numbersOf, type RoleMode } from "./tool";
 import { ValueChip } from "./Value";
@@ -104,13 +104,13 @@ export function RulesPopup({
 
         <Section title="One use">
           {rules.move ? (
-            <Row pic={<PowerChip p={power} skin={skin} />}>{rules.move}</Row>
+            <Row pic={<PowerChip p={power} />}>{rules.move}</Row>
           ) : (
             role.options.flatMap((o) =>
               o.values.map((v) => {
                 const t = OPTION_LOOK[o.key]?.tile(v, sk, n);
                 return t ? (
-                  <Row key={v} pic={<PowerChip p={power} skin={skin} mark={t} />}>
+                  <Row key={v} pic={<PowerChip p={power} dir={t.dir} />}>
                     <strong>{t.name}</strong>: {t.says}
                   </Row>
                 ) : null;
@@ -158,7 +158,7 @@ export function RulesPopup({
             ) : holder ? (
               <>
                 You do not see it. Seat {holder} does and proposes for you in Part A: ask them{" "}
-                <LayerHolderPair view={view} seat={holder} withSeat={false} />
+                <LayerHolderPair view={view} seat={holder} />
               </>
             ) : (
               "You do not see it: ask the others."
@@ -182,12 +182,10 @@ export function RulesPopup({
               ? `Point at the board: the squares on each tile show what the use would earn there, and the total shows beside the hint${mode === "propose" ? " and on each proposal for this role" : " and on each use you plan"}. Only you see them.`
               : `No squares and no score preview for this role: without ${know.toLowerCase()} your screen cannot count its points.`}
           </Row>
-          {mode === "act" && (
-            <Row pic={<TileSample level={2} end={3} />}>
-              ▶ beside a tile's gauge: the level your use leaves it at, after the drying of untended provinces
-              (red: it dies). The other players' uses can still change it.
-            </Row>
-          )}
+          <Row pic={<TileSample level={2} end={3} />}>
+            Grey steps on a tile's gauge: the change your use would make there (greyed in: it raises; greyed
+            out: it lowers). The other players' uses and the drying can still change it.
+          </Row>
           {mode === "act" && view.me.score && (
             <Row
               pic={

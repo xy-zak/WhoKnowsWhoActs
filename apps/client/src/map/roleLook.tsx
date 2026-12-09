@@ -10,15 +10,14 @@ import {
   PROVINCES,
   type Province,
   type ProvinceRule,
-  parseCell,
+  roleOfUse,
   type Skin,
   targetOfUse,
   type Use,
   WEATHER_ROUNDS_TEXT,
 } from "@wkwa/shared";
 import type { ReactNode } from "react";
-import { Icon, kColour, kOnColour } from "../ui";
-import { SvgIcon } from "../ui/Icon";
+import { kColour, kOnColour } from "../ui";
 import type { IconName } from "../ui/icons";
 import { skinOr } from "./names";
 
@@ -44,33 +43,105 @@ export const ROLE_ICON: Record<PLabel, IconName> = {
 };
 
 /**
- * A mark on a chip, a strip term or an option tile: a glyph (Allo's own symbols only), or a line icon
- * on a themed skin (`icon`, with the glyph standing in on a plain skin).
+ * Every use on the board is told by two things only: its power's COLOUR and the DIRECTION it
+ * moves the water on a cell: up (▲, it raises), down (▼, it lowers), or hold (a bar: it changes no level,
+ * a Shelter keeping the weather off). No icon of its own. `both` is the water board's two moves at
+ * once, for a chip that stands for the power rather than one use (its rules, the key).
  */
-export interface Mark {
-  glyph: string;
-  icon?: IconName;
-}
+export type Dir = "up" | "down" | "hold" | "both";
 
-/** The water board's uses, this round only: ▼ drain, ▲ wet, an umbrella for shelter (□ on a plain skin). */
-export const RULE_MARK: Record<ProvinceRule, Mark> = {
-  drain: { glyph: "▼" },
-  wet: { glyph: "▲" },
-  shelter: { glyph: "□", icon: "shelter" },
+const dirOfChange = (n: number): Dir => (n > 0 ? "up" : n < 0 ? "down" : "hold");
+
+/** The direction of each power's uses (from the numbers, so a changed sign changes the arrow). */
+export const DIR_LOOK: Record<PLabel, (use: Use | null, n: GameNumbers) => Dir> = {
+  Pa: (u, n) =>
+    u?.power === "rule" ? (u.rule === "shelter" ? "hold" : dirOfChange(n.rule[u.rule])) : "both",
+  Pb: (_u, n) => dirOfChange(-n.well.pump),
+  Pc: (_u, n) => dirOfChange(n.protect),
+  Pd: (_u, n) => dirOfChange(n.intensive),
 };
 
-/** The drying of untended land: a half droplet (▼ on a plain skin), in grey like the other unknowns. */
-export const DRY_MARK: Mark = { glyph: "▼", icon: "drying" };
+/** The direction a use moves the water on the cells it reaches. */
+export function dirOf(use: Use, n: GameNumbers = LET_IN): Dir {
+  return DIR_LOOK[roleOfUse(use).p](use, n);
+}
 
-const sign = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0");
+/** The water board's options, by rule: the direction of each. */
+export const RULE_DIR: Record<ProvinceRule, Dir> = { drain: "down", wet: "up", shelter: "hold" };
+
+/** The arrow of each direction, a glyph of Allo's own: ↑ raises, ↓ lowers, = holds, ↕ both. */
+export const DIR_GLYPH: Record<Dir, string> = { up: "↑", down: "↓", hold: "=", both: "↕" };
+
+/**
+ * A use's piece: a square filled in its power's colour with a black arrow (DIR_GLYPH) for the way it
+ * moves the water; (x, y) is its top left. `hollow`: a proposal, the square outlined in the colour;
+ * `locked`: an ink outline; `forMe`: a proposal for the viewer, on a tint of the colour with a thick edge.
+ */
+export function UseSquare({
+  dir,
+  x,
+  y,
+  size,
+  colour,
+  hollow = false,
+  locked = false,
+  forMe = false,
+}: {
+  dir: Dir;
+  x: number;
+  y: number;
+  size: number;
+  colour: string;
+  hollow?: boolean;
+  locked?: boolean;
+  forMe?: boolean;
+}) {
+  const sw = hollow ? (forMe ? size / 8 : size / 11) : locked ? size / 10 : 0;
+  return (
+    <g className={`map-use${hollow ? " hollow" : ""}${locked ? " locked" : ""}`} data-dir={dir}>
+      <rect
+        x={x + sw / 2}
+        y={y + sw / 2}
+        width={size - sw}
+        height={size - sw}
+        rx={size * 0.18}
+        style={{
+          fill: hollow
+            ? forMe
+              ? `color-mix(in srgb, ${colour} 22%, var(--panel))`
+              : "var(--panel)"
+            : colour,
+          stroke: hollow ? colour : locked ? "var(--text)" : "none",
+          strokeWidth: sw,
+        }}
+      />
+      <text
+        className="map-use-arrow"
+        x={x + size / 2}
+        y={y + size / 2}
+        textAnchor="middle"
+        dominantBaseline="central"
+        style={{ fontSize: size * 0.78, fill: hollow ? "var(--text)" : "#111" }}
+      >
+        {DIR_GLYPH[dir]}
+      </text>
+    </g>
+  );
+}
 
 /** One value of an option, as a tile in the action pool. */
-export interface OptionTile extends Mark {
+export interface OptionTile {
+  /** The direction it moves the water (its tile and its pieces on the board). */
+  dir: Dir;
   /** Its name (the tile's accessible name and its card's title). */
   name: string;
   /** What it does, on its card. */
   says: string;
+  /** What it does in one short line (the role panel). */
+  short: string;
 }
+
+const sign = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0");
 
 /** Each option of a role (roles/*.ts `options`), by key: its group's label and its tiles. */
 export const OPTION_LOOK: Record<
@@ -82,54 +153,25 @@ export const OPTION_LOOK: Record<
     tile: (v, skin, n) => {
       const r = v as ProvinceRule;
       return {
-        ...RULE_MARK[r],
+        dir: RULE_DIR[r],
         name: skin.rules[r],
+        short:
+          r === "shelter"
+            ? "the weather skips a province (weather rounds only)"
+            : `${sign(n.rule[r])} on the 9 cells of a province`,
         says:
           r === "shelter"
-            ? `The weather skips the province you click at the end of this round. Only in a round with weather: setup rounds ${WEATHER_ROUNDS_TEXT.forecast} (the cloud on the round counter).`
+            ? `The weather skips the province you click at the end of this round. Only in a round with weather: setup rounds ${WEATHER_ROUNDS_TEXT.forecast}.`
             : `${sign(n.rule[r])} on the 9 cells of the province you click, this round only (not on a cell no use may ${r === "drain" ? "lower" : "raise"}).`,
       };
     },
   },
 };
 
-/**
- * The mark on a use's chip on one tile it reaches: its option's (the water board's rule); on a cell
- * beside a well, an arrow to the well (the water goes there); else null, for the power's icon.
- */
-export function chipMark(use: Use, cell: string): Mark | null {
-  if (use.power === "rule") return RULE_MARK[use.rule];
-  if (use.power === "well" && cell !== use.cell) {
-    const a = parseCell(cell);
-    const b = parseCell(use.cell);
-    if (a && b) return { glyph: b.col > a.col ? "→" : b.col < a.col ? "←" : b.row > a.row ? "↓" : "↑" };
-  }
-  return null;
-}
-
-/** A use's own mark, at its target (a rule's ▼ ▲ or umbrella; null for the power's icon): the feed and the key. */
-export function markOfUse(use: Use): Mark | null {
-  return chipMark(use, targetOfUse(use));
-}
-
 /** Where a use acts, in the skin's words: a province's name, else its cell or block (`C3`, `A1:B2`). */
 export function targetText(skin: Skin | null, use: Use): string {
   const t = targetOfUse(use);
   return (PROVINCES as readonly string[]).includes(t) ? skinOr(skin).provinces[t as Province] : t;
-}
-
-/**
- * A proposal's piece: a speech bubble, a rounded box with a short tail at its bottom left, so a
- * suggestion never looks like a use that will act (a filled chip). `(x, y)` is its top left, `w` × `h`
- * its box; the tail hangs `tail` below it.
- */
-export function bubblePath(x: number, y: number, w: number, h: number, r: number, tail: number): string {
-  const b = y + h;
-  return [
-    `M ${x + r} ${y} H ${x + w - r} A ${r} ${r} 0 0 1 ${x + w} ${y + r} V ${b - r}`,
-    `A ${r} ${r} 0 0 1 ${x + w - r} ${b} H ${x + r + tail * 1.4} L ${x + r - 1} ${b + tail} L ${x + r + 1} ${b}`,
-    `A ${r} ${r} 0 0 1 ${x} ${b - r} V ${y + r} A ${r} ${r} 0 0 1 ${x + r} ${y} Z`,
-  ].join(" ");
 }
 
 /**
@@ -377,9 +419,10 @@ export function PointSquares({
 }
 
 /**
- * A small play tile, drawn like the board's (MapView's gauge): the level as five steps, a target
- * bracketed in `colour` with its ◀, ▶ where a use leaves the cell, and point squares beside it. For the
- * key and a role's rules. `land` tints it.
+ * A small play tile, laid out like the board's (MapView's playTile): the level as five steps across
+ * the top, a target bracketed on them in `colour`, the steps a use would add or take away greyed
+ * (`end`: the level it leaves), a use's square in the middle (`use`), point squares at the bottom.
+ * For the key and a role's rules. `land` tints it.
  */
 export function TileSample({
   level,
@@ -388,6 +431,7 @@ export function TileSample({
   colour = "var(--text)",
   end = null,
   land = null,
+  use = null,
   label,
 }: {
   level: number;
@@ -396,13 +440,15 @@ export function TileSample({
   colour?: string;
   end?: number | null;
   land?: "farm" | "nature" | null;
+  /** A use's square in the middle: its power's colour and direction. */
+  use?: { colour: string; dir: Dir } | null;
   label?: string;
 }) {
+  const w = 7;
   const h = 5;
   const gap = 1.5;
-  const top = 3;
-  const stepY = (l: number) => top + (5 - l) * (h + gap);
-  const sqY = target ? (stepY(target.max) + stepY(target.min) + h) / 2 : 17;
+  const x0 = (54 - (5 * w + 4 * gap)) / 2;
+  const stepX = (l: number) => x0 + (l - 1) * (w + gap);
   return (
     <svg
       width="3.6em"
@@ -425,10 +471,10 @@ export function TileSample({
       {[1, 2, 3, 4, 5].map((l) => (
         <rect
           key={l}
-          className={`map-step${l <= level ? " full" : ""}`}
-          x={9}
-          y={stepY(l)}
-          width={9}
+          className={`map-step${stepClass(l, level, end)}`}
+          x={stepX(l)}
+          y={4}
+          width={w}
           height={h}
           rx={1.2}
         />
@@ -436,31 +482,25 @@ export function TileSample({
       {target && (
         <g className="map-target" style={{ stroke: colour }}>
           <rect
-            x={7}
-            y={stepY(target.max) - 1.5}
-            width={13}
-            height={stepY(target.min) + h - stepY(target.max) + 3}
+            x={stepX(target.min) - 1.5}
+            y={2.5}
+            width={stepX(target.max) + w - stepX(target.min) + 3}
+            height={h + 3}
             rx={2}
             style={{ strokeWidth: 1.5 }}
           />
-          <path d={`M 22 ${sqY} l 4 -3 v 6 z`} style={{ fill: colour, stroke: "none" }} />
         </g>
       )}
-      {end !== null && (
-        <path
-          className={`map-end${end === 0 ? " dies" : ""}`}
-          d={`M 2 ${(end > 0 ? stepY(end) + h / 2 : stepY(1) + h + 2) - 3} l 4 3 l -4 3 z`}
-        />
-      )}
+      {use && <UseSquare dir={use.dir} x={20} y={11.5} size={13} colour={use.colour} />}
       {squares > 0 &&
-        [0, 1, 2]
+        [0, 1, 2, 3]
           .slice(0, squares)
           .map((i) => (
             <rect
               key={`q${i}`}
               className="map-point-edge"
-              x={39 - (squares * 6 + (squares - 1) * 2) / 2 + i * 8}
-              y={sqY - 3}
+              x={27 - (squares * 6 + (squares - 1) * 2) / 2 + i * 8}
+              y={27}
               width={6}
               height={6}
               rx={1}
@@ -469,6 +509,16 @@ export function TileSample({
           ))}
     </svg>
   );
+}
+
+/**
+ * A gauge step's look: full up to the level; with a predicted level (`to`), the steps it would add are
+ * greyed in ("ghost up") and the steps it would take away greyed out ("ghost down").
+ */
+export function stepClass(l: number, level: number, to: number | null = null): string {
+  if (to !== null && to > level && l > level && l <= to) return " ghost up";
+  if (to !== null && to < level && l > to && l <= level) return " ghost down";
+  return l <= level ? " full" : "";
 }
 
 /** One point square set in text (the score, a use's value, the rules): in a colour, with its black outline. */
@@ -498,76 +548,30 @@ function Svg24({ children, label }: { children: ReactNode; label?: string }) {
   );
 }
 
-/** A mark drawn at the centre (cx, cy) of a chip or badge: the line icon on a themed skin, else the glyph. */
-export function MarkIn({
-  mark,
-  cx,
-  cy,
-  size,
-  colour,
-  themed,
-  className = "map-chip-glyph",
-}: {
-  mark: Mark;
-  cx: number;
-  cy: number;
-  size: number;
-  colour: string;
-  themed: boolean;
-  className?: string;
-}) {
-  return mark.icon && themed ? (
-    <SvgIcon
-      name={mark.icon}
-      x={cx - size / 2}
-      y={cy - size / 2}
-      size={size}
-      color={colour}
-      strokeWidth={2}
-    />
-  ) : (
-    <text x={cx} y={cy + size * 0.33} textAnchor="middle" className={className} style={{ fill: colour }}>
-      {mark.glyph}
-    </text>
-  );
-}
-
 /**
- * A use's chip as the key and the score examples draw it: a rounded square filled in the power's
- * colour with its option's mark, or the power's icon (its letter on a plain skin).
+ * A use's piece as the key, the feed and the rules draw it: a square in its power's colour with the
+ * arrow of its direction (UseSquare), filled for a use, hollow for a proposal. Without a direction, the power's own (DIR_LOOK).
  */
 export function PowerChip({
   p,
-  skin,
-  mark = null,
+  dir,
   proposal = false,
 }: {
   p: PLabel;
-  skin: Skin | null;
-  mark?: Mark | null;
-  /** A proposal: a hollow speech bubble in the power's colour (bubblePath), not a filled chip. */
+  dir?: Dir;
+  /** A proposal: hollow. */
   proposal?: boolean;
 }) {
-  const themed = skinOr(skin).mapIcons !== "plain";
-  const on = proposal ? kColour(p) : kOnColour(p);
-  const cy = proposal ? 10.5 : 12;
   return (
     <Svg24>
-      {proposal ? (
-        <path
-          d={bubblePath(1.5, 1.5, 21, 18, 5, 3.5)}
-          style={{ fill: "var(--panel)", stroke: kColour(p), strokeWidth: 1.75 }}
-        />
-      ) : (
-        <rect x={1.5} y={1.5} width={21} height={21} rx={5} style={{ fill: kColour(p) }} />
-      )}
-      {mark ? (
-        <MarkIn mark={mark} cx={12} cy={cy} size={15} colour={on} themed={themed} />
-      ) : themed ? (
-        <SvgIcon name={ROLE_ICON[p]} x={4} y={cy - 8} size={16} color={on} strokeWidth={1.9} />
-      ) : (
-        <MarkIn mark={{ glyph: p.charAt(1) }} cx={12} cy={cy} size={15} colour={on} themed={false} />
-      )}
+      <UseSquare
+        dir={dir ?? DIR_LOOK[p](null, LET_IN)}
+        x={2}
+        y={2}
+        size={20}
+        colour={kColour(p)}
+        hollow={proposal}
+      />
     </Svg24>
   );
 }
@@ -671,9 +675,9 @@ export const SCORE_LOOK: Record<
     examples: (
       [
         {
-          earns: (skin) => (
+          earns: (_skin) => (
             <>
-              <PowerChip p="Pa" skin={skin} />
+              <PowerChip p="Pa" />
               <TileSample
                 level={4}
                 target={{ min: 4, max: 4 }}
@@ -686,9 +690,9 @@ export const SCORE_LOOK: Record<
           says: () => "each live cell of the province left at its ground type's ideal level (in the bracket)",
         },
         {
-          earns: (skin) => (
+          earns: (_skin) => (
             <>
-              <PowerChip p="Pa" skin={skin} />
+              <PowerChip p="Pa" />
               <TileSample
                 level={2}
                 end={3}
@@ -710,9 +714,9 @@ export const SCORE_LOOK: Record<
   Pb: {
     examples: [
       {
-        earns: (skin) => (
+        earns: (_skin) => (
           <>
-            <PowerChip p="Pb" skin={skin} />
+            <PowerChip p="Pb" />
             <TileSample level={3} squares={LET_IN.well.yieldAtSite} colour={kColour("Kb")} />
           </>
         ),
@@ -721,9 +725,9 @@ export const SCORE_LOOK: Record<
           `each level pumped from each cell, when the ${skinOr(skin).terms.well} stands on a ${skinOr(skin).terms.wellSite}`,
       },
       {
-        earns: (skin) => (
+        earns: (_skin) => (
           <>
-            <PowerChip p="Pb" skin={skin} />
+            <PowerChip p="Pb" />
             <TileSample level={3} squares={LET_IN.well.yieldElsewhere} colour={kColour("Kb")} />
           </>
         ),
@@ -741,9 +745,9 @@ export const SCORE_LOOK: Record<
   Pc: {
     examples: [
       {
-        earns: (skin) => (
+        earns: (_skin) => (
           <>
-            <PowerChip p="Pc" skin={skin} />
+            <PowerChip p="Pc" />
             <TileSample
               level={4}
               land="nature"
@@ -767,9 +771,9 @@ export const SCORE_LOOK: Record<
   Pd: {
     examples: [
       {
-        earns: (skin) => (
+        earns: (_skin) => (
           <>
-            <PowerChip p="Pd" skin={skin} />
+            <PowerChip p="Pd" />
             <TileSample level={2} land="farm" target={LET_IN.good.farm} squares={2} colour={kColour("Kd")} />
           </>
         ),
@@ -778,9 +782,9 @@ export const SCORE_LOOK: Record<
           `each live ${skinOr(skin).land.farm.toLowerCase()} in the ${skinOr(skin).terms.block} at a good level (${n.good.farm.min}–${n.good.farm.max}, the bracket): one point per square, the ${skinOr(skin).terms.block}'s yield (1 to 3)`,
       },
       {
-        earns: (skin) => (
+        earns: (_skin) => (
           <>
-            <PowerChip p="Pd" skin={skin} />
+            <PowerChip p="Pd" />
             <TileSample
               level={LET_IN.good.farm.min}
               land="farm"
@@ -821,7 +825,7 @@ export const RULES_LOOK: Record<
       limits: [
         "One rule per province per round.",
         "Not the province your use acted on last round.",
-        `${sk.rules.drain} cannot lower a cell protected this round (▼ struck through); ${sk.rules.wet} cannot raise a cell farmed intensely this round (▲ struck through).`,
+        `${sk.rules.drain} cannot lower a cell protected this round; ${sk.rules.wet} cannot raise a cell farmed intensely this round.`,
       ],
       aim: "ideal",
     };
@@ -841,7 +845,7 @@ export const RULES_LOOK: Record<
   Pc: (skin, n) => {
     const sk = skinOr(skin);
     return {
-      move: `Click a ${sk.terms.block} of 2 × 2 cells: ${sign(n.protect)} on each (not above ${MAX_LEVEL}), and no use may lower them this round (▼ struck through).`,
+      move: `Point at the board: the 2 × 2 ${sk.terms.block} round the corner nearest the pointer lights up (any 2 × 2 cells). Click it: ${sign(n.protect)} on each (not above ${MAX_LEVEL}), and no use may lower them this round.`,
       limits: [
         `Each ${sk.terms.block} can be protected once per round.`,
         "It does not stop the weather or the drying of untended land.",
@@ -854,7 +858,7 @@ export const RULES_LOOK: Record<
   Pd: (skin, n) => {
     const sk = skinOr(skin);
     return {
-      move: `Click a ${sk.terms.block} of 2 × 2 cells: ${sign(n.intensive)} on its ${sk.land.nature.toLowerCase()} cells and on its ${sk.land.farm.toLowerCase()}s above level ${n.good.farm.min}, and no use may raise them this round (▲ struck through).`,
+      move: `Point at the board: the 2 × 2 ${sk.terms.block} round the corner nearest the pointer lights up (any 2 × 2 cells). Click it: ${sign(n.intensive)} on its ${sk.land.nature.toLowerCase()} cells and on its ${sk.land.farm.toLowerCase()}s above level ${n.good.farm.min}, and no use may raise them this round.`,
       limits: [
         `Each ${sk.terms.block} can be farmed intensely once per round.`,
         `Protecting the same ${sk.terms.block} cancels the ${sign(n.intensive)}.`,
@@ -875,7 +879,7 @@ export interface KeyEntry {
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-/** Each power's entries in the key to the board: what its uses leave on a tile, this round only. */
+/** Each power's entry in the key to the board: its colour and the direction of its uses, this round only. */
 export const KEY_LOOK: Record<PLabel, (skin: Skin | null, n: GameNumbers) => KeyEntry[]> = {
   Pa: (skin, n) => {
     const sk = skinOr(skin);
@@ -884,13 +888,13 @@ export const KEY_LOOK: Record<PLabel, (skin: Skin | null, n: GameNumbers) => Key
         key: "rule",
         swatch: (
           <>
-            <PowerChip p="Pa" skin={skin} mark={RULE_MARK.drain} />
-            <PowerChip p="Pa" skin={skin} mark={RULE_MARK.wet} />
-            <PowerChip p="Pa" skin={skin} mark={RULE_MARK.shelter} />
+            <PowerChip p="Pa" dir="down" />
+            <PowerChip p="Pa" dir="up" />
+            <PowerChip p="Pa" dir="hold" />
           </>
         ),
-        text: `${sk.rules.drain} ${sign(n.rule.drain)}, ${sk.rules.wet} ${sign(n.rule.wet)}, ${sk.rules.shelter}`,
-        tip: `The ${sk.powers.Pa.name.toLowerCase()}'s use, on the 9 cells of a province, this round only. ${sk.rules.shelter}: the weather skips them (the forecast struck through)`,
+        text: sk.powers.Pa.name,
+        tip: `The ${sk.powers.Pa.name.toLowerCase()}'s use, on the 9 cells of a province, this round only: ${sk.rules.drain} ${sign(n.rule.drain)} (▼), ${sk.rules.wet} ${sign(n.rule.wet)} (▲), ${sk.rules.shelter} (a bar: the weather skips them)`,
       },
     ];
   },
@@ -899,14 +903,9 @@ export const KEY_LOOK: Record<PLabel, (skin: Skin | null, n: GameNumbers) => Key
     return [
       {
         key: "well",
-        swatch: (
-          <>
-            <PowerChip p="Pb" skin={skin} />
-            <PowerChip p="Pb" skin={skin} mark={{ glyph: "→" }} />
-          </>
-        ),
-        text: `${cap(sk.terms.well)}, → to the ${sk.terms.well}`,
-        tip: `A ${sk.terms.well} pumps ${n.well.pump} level from its cell and from each side neighbour (the arrow points to the ${sk.terms.well}), this round only. Not from a dead cell, a cell at 0 or a cell protected this round. It delivers ${n.well.yieldAtSite} water per level at a ${sk.terms.wellSite}, ${n.well.yieldElsewhere} elsewhere`,
+        swatch: <PowerChip p="Pb" />,
+        text: sk.powers.Pb.name,
+        tip: `A ${sk.terms.well} pumps ${n.well.pump} level (▼) from its cell and from each side neighbour, this round only. Not from a dead cell, a cell at 0 or a cell protected this round`,
       },
     ];
   },
@@ -915,14 +914,9 @@ export const KEY_LOOK: Record<PLabel, (skin: Skin | null, n: GameNumbers) => Key
     return [
       {
         key: "protect",
-        swatch: (
-          <>
-            <PowerChip p="Pc" skin={skin} />
-            <GuardSwatch guard="noLower" p="Pc" />
-          </>
-        ),
-        text: `${cap(sk.terms.protect)} ${sign(n.protect)}, no lowering`,
-        tip: `${cap(sk.terms.protect)} a ${sk.terms.block} of 2 × 2 cells: ${sign(n.protect)} on each (no effect on a cell already at 5), and ${GUARD_LOOK.noLower.says} (▼ struck through)`,
+        swatch: <PowerChip p="Pc" />,
+        text: sk.powers.Pc.name,
+        tip: `${cap(sk.terms.protect)} any 2 × 2 ${sk.terms.block}: ${sign(n.protect)} on each cell (▲), and ${GUARD_LOOK.noLower.says}`,
       },
     ];
   },
@@ -931,15 +925,45 @@ export const KEY_LOOK: Record<PLabel, (skin: Skin | null, n: GameNumbers) => Key
     return [
       {
         key: "intensive",
-        swatch: (
-          <>
-            <PowerChip p="Pd" skin={skin} />
-            <GuardSwatch guard="noRaise" p="Pd" />
-          </>
-        ),
-        text: `${cap(sk.terms.intensive)} ${sign(n.intensive)}, no raising`,
-        tip: `${cap(sk.terms.intensive)} a ${sk.terms.block} of 2 × 2 cells: ${sign(n.intensive)} on each ${sk.land.nature.toLowerCase()} cell and on each ${sk.land.farm.toLowerCase()} cell above level ${n.good.farm.min} (a ${sk.land.farm.toLowerCase()} at ${n.good.farm.min} is not lowered), and ${GUARD_LOOK.noRaise.says} (▲ struck through)`,
+        swatch: <PowerChip p="Pd" />,
+        text: sk.powers.Pd.name,
+        tip: `${cap(sk.terms.intensive)} any 2 × 2 ${sk.terms.block}: ${sign(n.intensive)} on each ${sk.land.nature.toLowerCase()} cell and each ${sk.land.farm.toLowerCase()} above level ${n.good.farm.min} (▼), and ${GUARD_LOOK.noRaise.says}`,
       },
     ];
+  },
+};
+
+/**
+ * Each role in a few words, for the role panel at the left of the board (RolePanel): how it scores
+ * (one or two short lines) and, for a role without options, its one action (with options, each
+ * option's `short`). The full rules stay in RulesPopup.
+ */
+export const ROLE_LINES: Record<
+  PLabel,
+  {
+    score: (skin: Skin | null, n: GameNumbers) => string;
+    action?: (skin: Skin | null, n: GameNumbers) => string;
+  }
+> = {
+  Pa: {
+    score: (_skin, n) =>
+      `+${n.score.atIdeal} for each cell of your province left at its ground type's ideal level${n.score.toward ? ` (+${n.score.toward} if moved closer)` : ""}.`,
+  },
+  Pb: {
+    score: (skin, n) =>
+      `+${n.well.yieldElsewhere} for each level your ${skinOr(skin).terms.well} pumps; +${n.well.yieldAtSite} on a ${skinOr(skin).terms.wellSite}.`,
+    action: (skin, n) =>
+      `click a cell: a ${skinOr(skin).terms.well} pumps ${n.well.pump} from it and each cell beside it`,
+  },
+  Pc: {
+    score: (skin, n) =>
+      `The habitat value of each ${skinOr(skin).land.nature.toLowerCase()} cell in your ${skinOr(skin).terms.block} that ends at ${n.good.nature.min}–${n.good.nature.max}.`,
+    action: (skin, n) => `${sign(n.protect)} on any 2 × 2 ${skinOr(skin).terms.block}; no use may lower it`,
+  },
+  Pd: {
+    score: (skin, n) =>
+      `The yield of each ${skinOr(skin).land.farm.toLowerCase()} in your ${skinOr(skin).terms.block} that ends at ${n.good.farm.min}–${n.good.farm.max}; +${n.lowFarmBonus} more at ${n.good.farm.min}.`,
+    action: (skin, n) =>
+      `${sign(n.intensive)} on any 2 × 2 ${skinOr(skin).terms.block} (not ${skinOr(skin).land.farm.toLowerCase()}s at ${n.good.farm.min}); no use may raise it`,
   },
 };

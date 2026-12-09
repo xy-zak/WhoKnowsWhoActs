@@ -1,8 +1,8 @@
 import type { PlayerView, ProposalMark } from "@wkwa/shared";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { powerName, textOfUse } from "../../map/names";
-import { markOfUse, PowerChip, targetText } from "../../map/roleLook";
-import { Button, Icon, kColour } from "../../ui";
+import { dirOf, PowerChip, targetText } from "../../map/roleLook";
+import { Button, kColour } from "../../ui";
 import { proposerPower, RoleBadge } from "./parts";
 import { fullText } from "./tool";
 import { type UseValue, ValueChip } from "./Value";
@@ -15,7 +15,7 @@ function proposalText(view: PlayerView, p: ProposalMark): string {
     ? "You propose"
     : p.seat === null
       ? "A player proposes"
-      : `${from ? powerName(skin, from) : "Seat"} (seat ${p.seat}) proposes`;
+      : `The ${from ? powerName(skin, from) : "player"} proposes`;
   const forWhom = p.forMe ? "for you" : `for the ${powerName(skin, p.power)}`;
   return `${who} ${forWhom}: ${textOfUse(skin, p.use)}. A proposal changes nothing on the board`;
 }
@@ -32,7 +32,9 @@ function Proposers({ view }: { view: PlayerView }) {
       .map((o) => ({ seat: o.seat, power: o.power, proposed: o.proposed, me: false })),
   ].sort((a, b) => a.seat - b.seat);
   const done = seats.filter((s) => s.proposed);
-  const waiting = seats.filter((s) => !s.proposed).map((s) => (s.me ? "you" : `seat ${s.seat}`));
+  const waiting = seats
+    .filter((s) => !s.proposed)
+    .map((s) => (s.me ? "you" : `the ${s.power ? powerName(view.skin, s.power) : "other player"}`));
   const tip = `Proposed: ${done.length} of ${seats.length}${waiting.length ? `. Waiting for ${waiting.join(", ")}` : ""}. Part B starts when everyone has proposed`;
   return (
     <span className="gm-proposers" role="img" aria-label={tip} data-tip={tip} data-testid="proposers">
@@ -91,7 +93,7 @@ function Entry({
         </span>
         <RoleBadge power={p.power} skin={skin} size="sm" outline />
         <span className="gm-entry-use">
-          <PowerChip p={p.power} skin={skin} mark={markOfUse(p.use)} proposal />
+          <PowerChip p={p.power} dir={dirOf(p.use)} proposal />
           <span className="gm-entry-at">{targetText(skin, p.use)}</span>
         </span>
       </span>
@@ -102,10 +104,9 @@ function Entry({
 }
 
 /**
- * The proposals on the table, in an always-open column right of the board (docs/UI-RULES.md § 20.1).
- * Its head shows, in Part A, who has proposed so far; the proposal for the player is pinned at the
- * top in their colour (in Part B with Plan this, AR-36), then theirs, then the others' by seat. It
- * keeps its width when there are none (an aligned round), so the board never changes size.
+ * The proposals on the table, at the foot of the side panel (Side; docs/UI-RULES.md § 20.1), only in a
+ * round that has them. Its head shows, in Part A, who has proposed so far; the proposal for the player
+ * is pinned at the top in their colour (in Part B with Plan this, AR-36), then theirs, then the others'.
  */
 export function Feed({
   view,
@@ -172,20 +173,16 @@ export function Feed({
     />
   );
 
-  const quiet = all.length === 0 && part !== "propose";
+  // a round with no proposals (an aligned round, or Part B with none made) shows no proposals at all
+  if (all.length === 0 && part !== "propose") return null;
   return (
-    <aside
-      className={`gm-feed${quiet ? " quiet" : ""}`}
-      aria-label="Proposals"
-      data-testid="feed"
-      data-tour="feed"
-    >
+    <section className="gm-side-sec gm-feed" aria-label="Proposals" data-testid="feed" data-tour="feed">
       <header className="gm-feed-head">
         <span
           className="gm-count"
           data-tip="Proposals: a use suggested for another player's power. It changes nothing on the board"
         >
-          <Icon name="propose" size={20} />
+          <span className="label">Proposals</span>
           {part !== "propose" && all.length > 0 && <span>{all.length}</span>}
         </span>
         {part === "propose" && <Proposers view={view} />}
@@ -200,6 +197,6 @@ export function Feed({
           {rest.map(entry)}
         </ol>
       )}
-    </aside>
+    </section>
   );
 }

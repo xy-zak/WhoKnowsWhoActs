@@ -76,28 +76,18 @@ export function ScoreSum({ power, skin }: { power: PLabel; skin: Skin | null }) 
 }
 
 /**
- * Who holds the knowledge a power needs: the knowledge icon, then that seat's role badge and number.
- * Named after the seat in its tip, so it is never colour alone. AR-76.
+ * Who holds the knowledge a power needs: the knowledge icon, then that seat's role badge (no seat
+ * number: players know each other by role). Named after the role in its tip, so it is never colour alone. AR-76.
  */
-export function LayerHolderPair({
-  view,
-  seat,
-  withSeat = true,
-}: {
-  view: PlayerView;
-  seat: number;
-  withSeat?: boolean;
-}) {
+export function LayerHolderPair({ view, seat }: { view: PlayerView; seat: number }) {
   const power =
     seat === view.me.seat ? view.me.power : (view.others.find((o) => o.seat === seat)?.power ?? null);
-  const who =
-    seat === view.me.seat ? "you" : `${power ? powerName(view.skin, power) : "seat"} (seat ${seat})`;
+  const who = seat === view.me.seat ? "you" : `the ${power ? powerName(view.skin, power) : "another player"}`;
   const tip = `Your knowledge comes from ${who}`;
   return (
     <span className="gm-holder" role="img" aria-label={tip} data-tip={tip} data-testid="layer-holder">
       <Icon name="knowledge" size={16} />
       <RoleBadge power={power} skin={view.skin} size="sm" />
-      {withSeat && <span className="faint small">seat {seat}</span>}
     </span>
   );
 }

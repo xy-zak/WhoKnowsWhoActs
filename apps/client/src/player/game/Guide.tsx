@@ -69,8 +69,6 @@ export function guideSteps(view: PlayerView, moment: GuideMoment): GuideStep[] {
   const fitsName = fits ? powerName(skin, fits.power) : "";
   const practice = view.stage ? isPracticeStage(view.stage.stage) : false;
   const timed = (view.roundSpec?.timeLimitSec ?? null) !== null;
-  const holder = me.layerHolder?.seat ?? null;
-  const knower = holder !== null && holder !== me.seat ? holder : null;
   const steps: GuideStep[] = [];
   const note = (
     id: string,
@@ -108,9 +106,9 @@ export function guideSteps(view: PlayerView, moment: GuideMoment): GuideStep[] {
       "Results",
       icon("results"),
       <>
-        Every use, {sk.bars.health.toLowerCase()} and your points; each tile shows its change. ✕ puts it back.
+        At the right: {sk.bars.health.toLowerCase()} and your points this round; at a part's end, everyone's
+        score. Each tile shows its change.
       </>,
-      true,
     );
     note(
       next ? `next-${next}` : "next",
@@ -142,8 +140,8 @@ export function guideSteps(view: PlayerView, moment: GuideMoment): GuideStep[] {
       "Part B",
       badge(own),
       <>
-        Plan your own use, as the {ownName}. {knower !== null ? `Seat ${knower}'s` : "The"} proposal for you
-        is here: <strong>Plan this</strong> takes it, or not.
+        Plan your own use, as the {ownName}. The proposal for you is here: <strong>Plan this</strong> takes
+        it, or not.
       </>,
     );
   }
@@ -195,13 +193,13 @@ export function guideSteps(view: PlayerView, moment: GuideMoment): GuideStep[] {
     "Shared",
     icon("health"),
     <>
-      {sk.bars.health}: below {n.collapseLine} % at a setup's end, everyone loses. Then the other players, and
-      the key.
+      {sk.bars.health}, shared: the lowest of three bars. Below {n.collapseLine} % at a setup's end, everyone
+      loses. Under it, your score; the others' show when a part ends.
     </>,
   );
   if (own && me.layer && fits) {
     const mine = fits.power === own;
-    pair(`mine-${me.layer}`, "mine", "Your hand", [
+    pair(`mine-${me.layer}`, "role", "Your role", [
       [
         separated ? (
           <span key="b" className="gd-badges">
@@ -213,26 +211,25 @@ export function guideSteps(view: PlayerView, moment: GuideMoment): GuideStep[] {
         ),
         separated ? (
           <>
-            You propose for the {fitsName} and act as the {ownName}. Click either for its rules and points.
+            A: you advise the {fitsName}. B: you are the {ownName}. The part now is open here, with how it
+            scores and its actions.
           </>
         ) : (
-          <>You act as the {ownName}. Click for its rules and points.</>
+          <>You are the {ownName}: how you score and your actions, here.</>
         ),
       ],
       [
         SAMPLE[fits.power](kColour(me.layer)),
         <>
           {layerName(skin, me.layer)}: only you see it.{" "}
-          {mine
-            ? "It fits your own role."
-            : `It fits the ${fitsName}${fits.seat ? ` (seat ${fits.seat})` : ""}: tell them.`}
+          {mine ? "It fits your own role." : `It fits the ${fitsName}: tell them.`}
         </>,
       ],
     ]);
   }
 
   const moving = moment === "propose" ? (fits?.power ?? null) : own;
-  const moves = moving && roleOf(moving).options.length > 0 ? "Pick ▼ ▲ □ at the left, then click. " : "";
+  const moves = moving && roleOf(moving).options.length > 0 ? "Pick an action at the left, then click. " : "";
   if (moment === "propose" && fits) {
     const c = kColour(me.layer ?? fits.power);
     note(
@@ -262,7 +259,7 @@ export function guideSteps(view: PlayerView, moment: GuideMoment): GuideStep[] {
       "Point, then click",
       <TileSample level={2} end={3} squares={2} colour={c} />,
       <>
-        {moves}Pointing shows ▶ the level left and <Sq colour={c} /> the points.
+        {moves}Pointing greys in the change on each gauge, and shows <Sq colour={c} /> the points.
       </>,
     );
     note(
