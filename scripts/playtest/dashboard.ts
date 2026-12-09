@@ -195,12 +195,22 @@ const VERSIONS = [
   {
     id: "v10-b4",
     family: "v10",
-    current: true,
     label: "v10 · boards v4",
     date: "2026-12-09",
     notes:
       "Rule set let-in v10 as kept, collapse line 33 % (AR-123); boards v4 as kept: on A the wet nature gives up the water instead of the farms, and C4, B5, C5 start at 2 (AR-122). Oracle 86.8 %, greedy 27.8 % (A 26.2 %, B 29.5 %), random 26.2 %, blind 19.2 %, idle 0 %; greedy points within −11 % to +16 % of the mean; greedy collapse 63 %.",
     bots: "bots/runs100-v10-b4",
+    llm: [],
+  },
+  {
+    id: "v11-b5",
+    family: "v11",
+    current: true,
+    label: "v11 · boards v5",
+    date: "2026-12-09",
+    notes:
+      "Rule set let-in v11: the farm advisory no longer scores 1 more for a farm at 1 (AR-124); boards v5, crop yields 1 or 3, three blocks at 3 per board (AR-125). Crop yield worth 1.56× a guess (1.28× on v10); oracle 86.8 %, greedy 28.5 % (A 28.4 %, B 28.5 %), random 26.2 %; every power within −10 % to +9 % of the mean.",
+    bots: "bots/runs100-v11",
     llm: [],
   },
 ] as const;

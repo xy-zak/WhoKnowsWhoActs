@@ -1,7 +1,7 @@
 {
   "id": "board-a",
   "title": "Board A",
-  "version": "4",
+  "version": "5",
   "description": "Matched board A: NW and SE start wet, NE and SW dry, sand bands through the wet provinces; health starts at 64.6 %, above the collapse line (version 4).",
   "size": {
     "cols": 6,
@@ -46,9 +46,9 @@
     "E4"
   ],
   "yields": [
-    "333",
-    "231",
-    "122"
+    "133",
+    "131",
+    "111"
   ],
   "weatherSeed": "board-a-weather"
 }

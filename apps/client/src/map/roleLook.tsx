@@ -774,34 +774,28 @@ export const SCORE_LOOK: Record<
         earns: (_skin) => (
           <>
             <PowerChip p="Pd" />
-            <TileSample level={2} land="farm" target={LET_IN.good.farm} squares={2} colour={kColour("Kd")} />
+            <TileSample level={2} land="farm" target={LET_IN.good.farm} squares={3} colour={kColour("Kd")} />
           </>
         ),
-        pts: "+2",
+        pts: "+3",
         says: (skin, n) =>
-          `each live ${skinOr(skin).land.farm.toLowerCase()} in the ${skinOr(skin).terms.block} at a good level (${n.good.farm.min}–${n.good.farm.max}, the bracket): one point per square, the ${skinOr(skin).terms.block}'s yield (1 to 3)`,
+          `each live ${skinOr(skin).land.farm.toLowerCase()} in the ${skinOr(skin).terms.block} at a good level (${n.good.farm.min}–${n.good.farm.max}, the bracket): one point per square, the ${skinOr(skin).terms.block}'s yield (3 on a few ${skinOr(skin).terms.block}s, 1 on the rest)`,
       },
       {
         earns: (_skin) => (
           <>
             <PowerChip p="Pd" />
-            <TileSample
-              level={LET_IN.good.farm.min}
-              land="farm"
-              target={LET_IN.good.farm}
-              squares={2 + LET_IN.lowFarmBonus}
-              colour={kColour("Kd")}
-            />
+            <TileSample level={2} land="farm" target={LET_IN.good.farm} squares={1} colour={kColour("Kd")} />
           </>
         ),
-        pts: `+${2 + LET_IN.lowFarmBonus}`,
-        says: (skin, n) =>
-          `a ${skinOr(skin).land.farm.toLowerCase()} at ${n.good.farm.min}, the lowest good level, scores ${pts(n.lowFarmBonus)} more: high risk, since one level less and it dies`,
+        pts: "+1",
+        says: (skin) =>
+          `the same ${skinOr(skin).land.farm.toLowerCase()} on a ${skinOr(skin).terms.block} with yield 1 scores 1: only your layer says which ${skinOr(skin).terms.block}s yield 3`,
       },
     ],
     tip: (skin, n) => {
       const sk = skinOr(skin);
-      return `For every live ${sk.land.farm.toLowerCase()} at a good level, in the ${sk.terms.block} you ${sk.terms.intensive} this round: the ${sk.terms.block}'s yield, and ${pts(n.lowFarmBonus)} more if it is at ${n.good.farm.min}. Your ${sk.terms.intensive} does not lower a ${sk.land.farm.toLowerCase()} already at ${n.good.farm.min}, but it does lower ${sk.land.nature.toLowerCase()}`;
+      return `For every live ${sk.land.farm.toLowerCase()} at a good level, in the ${sk.terms.block} you ${sk.terms.intensive} this round: the ${sk.terms.block}'s yield. Your ${sk.terms.intensive} does not lower a ${sk.land.farm.toLowerCase()} already at ${n.good.farm.min}, but it does lower ${sk.land.nature.toLowerCase()}`;
     },
   },
 };
@@ -962,7 +956,7 @@ export const ROLE_LINES: Record<
   },
   Pd: {
     score: (skin, n) =>
-      `The yield of each ${skinOr(skin).land.farm.toLowerCase()} in your ${skinOr(skin).terms.block} that ends at ${n.good.farm.min}–${n.good.farm.max}; +${n.lowFarmBonus} more at ${n.good.farm.min}.`,
+      `The yield of each ${skinOr(skin).land.farm.toLowerCase()} in your ${skinOr(skin).terms.block} that ends at ${n.good.farm.min}–${n.good.farm.max}.`,
     action: (skin, n) =>
       `${sign(n.intensive)} on any 2 × 2 ${skinOr(skin).terms.block} (not ${skinOr(skin).land.farm.toLowerCase()}s at ${n.good.farm.min}); no use may raise it`,
   },

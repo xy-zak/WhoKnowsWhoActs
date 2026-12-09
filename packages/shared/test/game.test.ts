@@ -341,7 +341,6 @@ describe("resolving a round", () => {
         block: "A1:B2",
         lowered: ["A1", "B1", "A2", "B2"],
         good: ["A1", "B1", "A2", "B2"],
-        low: [],
         points: 12,
       },
     ]);
@@ -528,8 +527,8 @@ describe("resolving a round", () => {
     expect(advisory("E1:F2")).toBe(4);
     expect(advisory("C1:D2")).toBe(0); // nature only
     // farms at 1 are not lowered: they stay alive and good (the advisory does not kill its own farms);
-    // A1, B1 and A2 at 1 score 1 more each (rule set 8), B2 lowered 3 → 2 does not
-    expect(advisory("A1:B2", ["113333", "133333", "333333", "333333", "333333", "333333"])).toBe(15);
+    // they score the yield like any farm doing well (rule set 11; rule sets 8–10 paid 1 more at 1)
+    expect(advisory("A1:B2", ["113333", "133333", "333333", "333333", "333333", "333333"])).toBe(12);
     // a power with no use scores nothing
     const none = resolveRound({ board, map: startMap(board), weather: NO_WEATHER, uses: [] });
     expect(none.points).toEqual({ Pa: 0, Pb: 0, Pc: 0, Pd: 0 });
@@ -570,8 +569,7 @@ describe("resolving a round", () => {
     expect(r.records.intensive[0]).toMatchObject({
       lowered: ["F5", "E6"],
       good: ["E5", "F6"],
-      low: ["E5", "F6"],
-      points: 4, // yield 1 each, and 1 more each at level 1 (rule set 8)
+      points: 2, // yield 1 each, nothing more at level 1 (rule set 11)
     });
     expect([water(r.map, "E5"), water(r.map, "F6")]).toEqual([1, 1]); // farms at 1 stay
     expect(r.map.cells.E5!.lost).toBe(false);

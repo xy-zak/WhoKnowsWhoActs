@@ -195,11 +195,11 @@ gitGraph TB:
   commit id: "AR-101 Reach notes" type: NORMAL tag: "open"
   commit id: "AR-102 Rules briefing" type: NORMAL tag: "open"
   commit id: "AR-103 Habitat layout" type: HIGHLIGHT
-  commit id: "AR-104 Crop yield layout" type: HIGHLIGHT
+  commit id: "AR-104 Crop yield layout" type: NORMAL
   commit id: "AR-105 Water board score" type: REVERSE
   commit id: "AR-106 Water board score" type: HIGHLIGHT
   commit id: "AR-107 Farm advisory score" type: REVERSE
-  commit id: "AR-108 Farm advisory score" type: HIGHLIGHT
+  commit id: "AR-108 Farm advisory score" type: NORMAL
   commit id: "AR-109 Habitat layout" type: REVERSE
   commit id: "AR-110 Crop yield layout" type: REVERSE
   commit id: "AR-118 Groundwater bar" type: HIGHLIGHT
@@ -208,6 +208,8 @@ gitGraph TB:
   commit id: "AR-121 Starting health" type: HIGHLIGHT
   commit id: "AR-122 Board matching" type: HIGHLIGHT
   commit id: "AR-123 Collapse line level" type: HIGHLIGHT
+  commit id: "AR-124 Farm advisory score" type: HIGHLIGHT
+  commit id: "AR-125 Crop yield layout" type: HIGHLIGHT
 ```
 
 ## Current design
@@ -278,8 +280,8 @@ gitGraph TB:
 | Reach notes | *(new, under test)* | — | [[Game Design Changelog#AR-101 · Reach notes · The lifted tiles say what the use does there\|AR-101]] The lifted tiles say what the use does there |
 | Rules briefing | *(new, under test)* | — | [[Game Design Changelog#AR-102 · Rules briefing · The briefing states tending, repeats, weather and proposals exactly\|AR-102]] The briefing states tending, repeats, weather and proposals exactly |
 | Habitat layout | Habitat values on nature cells no longer follow how much nature a block has | [[Game Design Changelog#AR-103 · Habitat layout · Habitat values on nature cells no longer follow how much nature a block has\|AR-103]] | — |
-| Crop yield layout | The farmiest blocks are no longer the best-yielding ones | [[Game Design Changelog#AR-104 · Crop yield layout · The farmiest blocks are no longer the best-yielding ones\|AR-104]] | — |
-| Farm advisory score | A farm at 1 scores 1 more | [[Game Design Changelog#AR-108 · Farm advisory score · A farm at 1 scores 1 more\|AR-108]] | — |
+| Crop yield layout | Yields of 1 or 3 only, three blocks at 3 on every board | [[Game Design Changelog#AR-125 · Crop yield layout · Yields of 1 or 3 only, three blocks at 3 on every board\|AR-125]] | — |
+| Farm advisory score | A farm at 1 no longer scores 1 more | [[Game Design Changelog#AR-124 · Farm advisory score · A farm at 1 no longer scores 1 more\|AR-124]] | — |
 | Groundwater bar | Measured against level 4, at most 100 %, instead of every cell flooded | [[Game Design Changelog#AR-118 · Groundwater bar · Measured against level 4, at most 100 %, instead of every cell flooded\|AR-118]] | — |
 | Recharge | A province one use tends and no use lowers recharges its nature +1 | [[Game Design Changelog#AR-119 · Recharge · A province one use tends and no use lowers recharges its nature +1\|AR-119]] | — |
 | Board matching | Board A's wet nature gives up the water instead of its farms, and three dry farms start at 2 | [[Game Design Changelog#AR-122 · Board matching · Board A's wet nature gives up the water instead of its farms, and three dry farms start at 2\|AR-122]] | — |

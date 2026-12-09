@@ -974,7 +974,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept; the habitat layer now pays to be told, in line with the others (V2); check with the LLM players whether the habitat holder now talks about it in the separated condition.
 
 ### AR-104 · Crop yield layout · The farmiest blocks are no longer the best-yielding ones
-> branch: one-round · scale: minor · parents: AR-103 · date: 2026-12-07 · evidence: agent run · status: kept
+> branch: one-round · scale: minor · parents: AR-103 · date: 2026-12-07 · evidence: agent run · status: superseded by AR-125
 
 - **Plan:** Knowing the crop yields was worth 1.28× guessing them: on both boards the best block, E1:F2, was also one of the farmiest, so "farm the block with most farms" found it; move the yields so the map is a poor guide, while keeping the advisory's points, already the lowest, within the band.
 - **Act:** Boards A and B (version 3), yield still per block, 1–3: the farmiest block gets yield 1 (A5:B6 on A, E1:F2 on B, 4 farms each), two blocks with two farms get yield 3, and the best blocks stay worth 9 (A: E1:F2 and C1:D2; B: C1:D2).
@@ -1006,7 +1006,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Discarded; far too strong; try a flat bonus instead (AR-108).
 
 ### AR-108 · Farm advisory score · A farm at 1 scores 1 more
-> branch: one-round · scale: minor · parents: AR-107 · date: 2026-12-07 · evidence: agent run · status: kept
+> branch: one-round · scale: minor · parents: AR-107 · date: 2026-12-07 · evidence: agent run · status: superseded by AR-124
 
 - **Plan:** Keep the high-risk reward of AR-107 at a size that lifts the advisory to the other powers without passing them.
 - **Act:** Built (rule set let-in v8): a farm doing well at level 1 scores its block's yield + 1 (`lowFarmBonus`; the record lists those farms as `low`); the role card gets a second example (a farm at 1, +3 on a yield-2 block), and the briefing, the agents' rules and GAME-RULES say so.
@@ -1076,3 +1076,19 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Act:** Everyone loses a setup that ends below 33 % health (AR-13, AR-14); nothing else changes.
 - **Observe:** Bot runs of 2026-12-09 on v10 with the final boards (100 runs per bot, both boards; the bots do not read the line, so the same seeds play the same games): greedy collapses in 63 % of setups (69 % on board A, 57 % on B), random in 70 %, blind in 91 %, idle in all and the oracle in none.
 - **Reflect:** Kept: greedy collapse is within the 40–70 % target for the first time since v8, and random, blind and idle play still lose most setups.
+
+### AR-124 · Farm advisory score · A farm at 1 no longer scores 1 more
+> branch: one-round · scale: minor · parents: AR-123 · date: 2026-12-09 · evidence: agent run · status: kept
+
+- **Plan:** Knowing the crop yields was worth only 1.28× a guess (the other layers 1.46–1.73×): a blind advisory finds as many farms doing well (16.6 per setup) and as many at 1 as one who knows the yields, since both are on the public map, so the +1 for a farm at 1 (14 of its 60 points) went to the guess as well; drop it, which also removes a rule, and since v10 made the advisory the strongest power (+16 %) there is room for its points to fall.
+- **Act:** A farm doing well scores its block's yield, whatever its level (rule set let-in v11; AR-108's `lowFarmBonus` removed); the role card's second example now shows a farm on a yield-1 block.
+- **Observe:** Bot runs of 2026-12-09 on v10 rules and boards v4 (100 runs each of greedy and blind): without the bonus the advisory earns 45.5 points per setup (60 with it) and its layer is worth 1.42× a guess; every power within −5 % to +7 % of the mean; greedy collapse 61 %.
+- **Reflect:** Kept, with the 1-or-3 yields (AR-125); the high-risk play of keeping farms at 1 is no longer rewarded, so check in the LLM games whether the advisory's choices become dull.
+
+### AR-125 · Crop yield layout · Yields of 1 or 3 only, three blocks at 3 on every board
+> branch: one-round · scale: minor · parents: AR-124 · date: 2026-12-09 · evidence: agent run · status: kept
+
+- **Plan:** With three blocks each at 1, 2 and 3 a guess averages 2, so knowing the yields can add at most 1.5× (3 ÷ 2); with only 1 or 3 and three blocks at 3 a guess averages 1.67 and the cap rises to 1.8×, without any block worth nothing.
+- **Act:** Boards version 5: yields 1 or 3, the 3s on blocks with two or three farms (A: C1:D2, E1:F2, C3:D4; B: C1:D2, A3:B4, C5:D6); the practice board keeps its three 3s and its other blocks become 1.
+- **Observe:** Bot runs of 2026-12-09 (100 runs per bot, both boards): with the +1 still paid, three blocks at 3 gave 1.34× and two blocks 1.24× (the bots could not stay on two small high-yield blocks); with AR-124, three blocks at 3 give 1.56× and 42.6 advisory points per setup (−9 % of the mean); the full run on v11 gives oracle 86.8 %, greedy 28.5 % (28.4 % on A, 28.5 % on B; 60 % collapse), random 26.2 % (70 %), blind 18.4 % (91 %), idle 0 %, and layers worth 1.49× (habitat) to 1.72× (ground types).
+- **Reflect:** Kept: crop yield is now in the range of the other layers, every power is within −10 % to +9 % of the mean, and greedy plays both boards alike; check in the LLM games whether the advisory asks for the yields more often in the separated condition.

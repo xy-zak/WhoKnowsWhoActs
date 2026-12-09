@@ -2360,7 +2360,7 @@ Every locked-in use of the round took effect at once, in the fixed order (block 
 | `records.intensive[].block` | `string (pattern)` | 2 × 2 block, named by its corners, e.g. 'A1:B2' |
 | `records.intensive[].lowered` | `array<string (pattern)>` | The block's cells the −1 lowered (not protected, not at 0, and not a farm already at the lowest good farm level) |
 | `records.intensive[].good` | `array<string (pattern)>` | The block's live farms at a good level once the uses had acted |
-| `records.intensive[].low` | `array<string (pattern)>` | Of those, the farms at the lowest good level, which score 1 more (absent in rounds recorded before rule set 8) |
+| `records.intensive[].low` | `array<string (pattern)>` | Of those, the farms at the lowest good level, which scored 1 more under rule sets 8–10 (absent in rounds recorded before rule set 8 or since rule set 11) |
 | `records.intensive[].points` | `number` | Their yield: the advisory's points for this use |
 | `untended` | `array<"NW" \| "NE" \| "SW" \| "SE">` | Provinces no use tended this round, which dried out (absent before rule set 6) |
 | `recharged` | `array<"NW" \| "NE" \| "SW" \| "SE">` | Provinces a use tended and no player's use lowered this round, whose live nature recharged (absent before rule set 10) |

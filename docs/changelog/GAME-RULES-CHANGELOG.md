@@ -4,7 +4,13 @@ History of [GAME-RULES.md](../GAME-RULES.md). Newest first. How entries are writ
 
 ## Unreleased
 
-### 2026-12-09 · uncommitted · Rule set let-in v10: groundwater against level 4, recharge, collapse line 33 %, boards v4
+### 2026-12-09 · uncommitted · Rule set let-in v11: the farm advisory's bonus for a farm at 1 is dropped; crop yields 1 or 3 (boards v5)
+
+- **Type:** Feature
+- **Change:** § 4 and § 6: the farm advisory scores its block's yield for each live farm doing well, nothing more for a farm at 1 (`lowFarmBonus` removed; `records.intensive[].low` only in rounds of rule sets 8–10). § 7: the v11 bot results. § 10: boards version 5, crop yields 1 or 3 with three blocks at 3 on each board (practice board too). Generated: rule set `let-in` v11, the advisory's points.
+- **Reason:** The crop-yield layer was worth only 1.28× a guess (the others 1.46–1.73×): the farms doing well and those at 1 are on the public map, so a guess found as many and earned the bonus too, and yields of 1–3 cap what knowing them adds at 1.5×. Bot runs of 2026-12-09: 1.56× now, every power within −10 % to +9 % of the mean, and greedy plays the two boards alike (game design steps AR-124, AR-125).
+
+### 2026-12-09 · `5a53d96` · Rule set let-in v10: groundwater against level 4, recharge, collapse line 33 %, boards v4
 
 - **Type:** Feature
 - **Change:** § 4: a province a use tended and no player's use lowered recharges +1 on its live nature, after the weather. § 6: step 7, recharge. § 7: the groundwater bar is total water ÷ (cells × 4), at most 100 %; the collapse line is 33 %; boards A and B v4 start at 64.6 % and 63.2 %, with the bot results. § 10: boards v4, the start water set by hand. Generated: rule set `let-in` v10, the bars, the recharge, the resolution order, the collapse line.
