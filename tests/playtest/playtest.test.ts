@@ -50,6 +50,9 @@ import {
   POLICIES,
   playRun,
   policyList,
+  proSocial,
+  SELFISH_SETS,
+  selfishSeats,
 } from "../../scripts/playtest/bots";
 import {
   checkMove,
@@ -290,7 +293,27 @@ describe("bots", () => {
     expect(g).toEqual(greedyUse({ ...ctx, rand: rng("g") }, "Pb"));
     const run = playRun("odd-random-Pd", 2, boards);
     expect(run.weatherSeeds).toEqual(playRun("oracle", 2, boards).weatherSeeds);
-    expect(run.stages.flatMap((s) => s.rounds).every((r) => r.moves.find((m) => m.p === "Pd")?.use !== null)).toBe(true);
+    expect(
+      run.stages.flatMap((s) => s.rounds).every((r) => r.moves.find((m) => m.p === "Pd")?.use !== null),
+    ).toBe(true);
+  });
+
+  it("gradients: 14 selfish-seat tables and 9 weights; selfish seats play greedy; w = 0 plays greedy", () => {
+    expect(SELFISH_SETS).toHaveLength(14);
+    expect(new Set(SELFISH_SETS.map((s) => s.join(""))).size).toBe(14);
+    expect(SELFISH_SETS.map((s) => s.length)).toEqual([1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3]);
+    expect(policyList("grad")).toHaveLength(23);
+    expect(policyList("sel")).toContain("sel-PaPc");
+    const ctx = { board, map, weather, rand: rng("t") };
+    const seatOf = (p: string) => SEATS.find((s) => POWER_OF_SEAT[s] === p)!;
+    const moves = selfishSeats(["Pa", "Pd"])({ ...ctx, rand: rng("s") });
+    expect(moves.find((m) => m.seat === seatOf("Pa"))?.use).toEqual(
+      greedyUse({ ...ctx, rand: rng("s") }, "Pa"),
+    );
+    // with no weight on health, every seat keeps its greedy use
+    const g = proSocial(0)({ ...ctx, rand: rng("p") }).map((m) => m.use);
+    expect(g).toEqual(greedy({ ...ctx, rand: rng("p") }).map((m) => m.use));
+    expect(playRun("pro-1", 2, boards).weatherSeeds).toEqual(playRun("oracle", 2, boards).weatherSeeds);
   });
 
   it("idle never acts", () => {

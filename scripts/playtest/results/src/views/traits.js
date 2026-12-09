@@ -3,7 +3,7 @@ import { D } from "../data.js";
 import { h, swatch } from "../dom.js";
 import { sections } from "../section.js";
 import { esc } from "../stats.js";
-import { ARCHS, BOT_INTRO, CONDS, INK, LLM_INTRO, ODD_KINDS, POLICIES } from "../traits.js";
+import { ARCHS, BOT_INTRO, CONDS, GRADIENTS, INK, LLM_INTRO, ODD_KINDS, POLICIES } from "../traits.js";
 
 const entry = (host, name, mark, rows) =>
   h(
@@ -39,6 +39,18 @@ export function traitsView(main) {
         entry(body, k.label, swatch(k.color), [
           ["On the board", esc(k.does)],
           ["Stands for", esc(k.stands)],
+        ]);
+    },
+  });
+  add({
+    id: "gradients",
+    title: "From cooperative to selfish",
+    sub: "Two ways to walk from the oracle (everyone plays for the group) to greedy (everyone plays for themselves).",
+    draw: (body) => {
+      for (const g of GRADIENTS)
+        entry(body, g.label, swatch(g.color), [
+          ["On the board", esc(g.does)],
+          ["Stands for", esc(g.stands)],
         ]);
     },
   });

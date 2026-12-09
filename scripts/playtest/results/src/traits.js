@@ -105,6 +105,29 @@ export const ODD_KINDS = [
   },
 ];
 
+/**
+ * Two gradients from cooperative (the oracle) to selfish (greedy): how many seats are selfish, and how
+ * much every seat cares about system health. Selfish seats wear greedy's violet, cooperative ones ink.
+ */
+export const GRADIENTS = [
+  {
+    key: "sel",
+    label: "Selfish seats, 0 to 4",
+    color: "#8a3ffc",
+    does: "Some seats play greedy (their own best-scoring use) and the others plan around them for system health, as the oracle does. Every set of 1, 2 or 3 selfish seats is its own table (14 tables); no selfish seat is the oracle, all four is greedy.",
+    stands:
+      "A group in which cooperation breaks down one player at a time: does the game fall off a cliff or wear down smoothly, and which roles can the others least afford to lose?",
+  },
+  {
+    key: "pro",
+    label: "Pro-social weight",
+    color: INK,
+    does: "Every seat wants its own points plus w × system health after the round, seeing the whole board. At w = 1 a seat gives up 1 point for 1 % of health. From everyone's greedy use, the seats reply to each other in turn until none wants to switch. w = 0 is greedy; w = 0.01 only breaks a seat's ties in favour of health.",
+    stands:
+      "Players who are neither saints nor purely selfish: how much concern for the group does a table need before it stops collapsing?",
+  },
+];
+
 export const CONDS = [
   {
     key: "aligned",
@@ -187,5 +210,6 @@ const byKey = (list) => Object.fromEntries(list.map((x) => [x.key, x]));
 export const POW = byKey(POWERS);
 export const POL = byKey(POLICIES);
 export const ODD_KIND = byKey(ODD_KINDS);
+export const GRADIENT = byKey(GRADIENTS);
 export const COND = byKey(CONDS);
 export const ARCH = byKey(ARCHS);

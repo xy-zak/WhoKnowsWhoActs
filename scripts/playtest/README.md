@@ -5,7 +5,7 @@ Automated playtests of the water game, outside the server. Each one drives the g
 | File | What it does |
 | --- | --- |
 | `engine.ts` | session bookkeeping around the shared rules (seats 1–4 = Pa–Pd): the stage plan, weather, moves and their resolution, stage totals and the final record; the names players see come from `config/skins/water.json` |
-| `bots.ts` | arithmetic runs: `greedy`, `oracle`, `idle`, `blind`, `random` (`--policy all` plays all five), and the 16 mixed tables `odd-<kind>-<power>` (`--policy odd`) |
+| `bots.ts` | arithmetic runs: `greedy`, `oracle`, `idle`, `blind`, `random` (`--policy all` plays all five), the 16 mixed tables `odd-<kind>-<power>` (`--policy odd`), and the two gradients from cooperative to selfish, `sel-<powers>` and `pro-<w>` (`--policy grad`) |
 | `llm.ts` | one LLM game: four seats answer each step at once (propose, act), then resolve; 14 rounds, 21 steps |
 | `prompts.ts` | rules text (every number read from the shared rules), player types, each seat's view as text, answer schemas |
 | `claude.ts` | one isolated `claude -p` call (no tools, no saved session, safe mode, empty folder, low effort) |
@@ -23,6 +23,8 @@ npx tsx scripts/playtest/analyse.ts bots data/playtest/bots/runs100
 
 # mixed tables: one odd seat out in each role, the other three cooperative (same weather as the oracle's runs)
 npx tsx scripts/playtest/bots.ts --policy odd --runs 100 --tag runs100-v11-odd
+# from cooperative to selfish: 1–3 selfish seats (14 tables) and 9 pro-social weights
+npx tsx scripts/playtest/bots.ts --policy grad --runs 100 --tag runs100-v11-grad
 
 # the results page
 npx tsx scripts/playtest/dashboard.ts
@@ -41,6 +43,8 @@ npx tsx scripts/playtest/sweep.ts --batch haiku --fake --out data/playtest/llm/d
 **Bot policies.** `greedy`: each seat plays its own best-scoring use (it knows its layer). `oracle`: one planner picks all four uses for system health, by coordinate ascent (each profile is resolved once without the private passes; a power's points depend only on its own use, so they are remembered per round by power and use). `idle`: nobody acts. `blind`: like greedy but without the knowledge layer; each seat picks the use with the best *expected* own points over 8 seeded guessed boards in which its layer is shuffled (ground types across the cells, well sites moved to random cells, habitat values across the cells, block yields across the blocks), and is scored on the true board. `random`: every seat plays a use drawn at random from those it may play (no pass). All of them respect the repeat rule (no power on the same target two rounds running).
 
 **Mixed tables** (`--policy odd`). Three seats are the oracle's planner, which plans around the fourth, and one odd seat out takes each of the four roles in turn: `odd-greedy-Px` (one selfish player), `odd-unshared-Px` (all four cooperate but Px's layer is never shared: the planner scores that power on guessed boards, as blind does, and without the water board's layer it does not see the forecast), `odd-idle-Px` (a disengaged player) and `odd-random-Px` (a player with no plan). Run r has the weather of run r of every other policy, so each mixed table is read against the oracle's run on the same weather. They answer three questions: is a role too strong or too weak alone (greedy), which knowledge the group cannot do without (unshared), and whether a player who does nothing or one who does the wrong thing hurts the table more (idle against random).
+
+**From cooperative to selfish** (`--policy grad`): two gradients between the oracle and greedy. `sel-<powers>` makes those powers' seats greedy while the others plan around them for health (every set of 1 to 3 selfish seats, 14 tables; none is the oracle, all four is greedy): it shows whether the game wears down smoothly or falls off a cliff as players defect, and whether two selfish seats cost more than their single-seat losses added up. `pro-<w>` gives every seat the same mixed motive, its own points plus w × system health (%), with the whole board in view; from everyone's greedy use the seats reply to each other in turn until none wants to switch (a seat's points depend only on its own use, so this always ends). w runs from 0.01 (health only breaks ties) to 8; w = 0 is greedy. It asks how much concern for the group a table needs before it stops collapsing. The page reads both against the version's oracle and greedy runs; a batch needs a `grad:` folder on its VERSIONS entry in `dashboard.ts`.
 
 **Bot report** (`analyse.ts bots`). The existing per-policy sections, plus:
 - *Value of each layer*: per power and board, mean points per setup of greedy (knows its layer) and blind (guesses it), the difference and the ratio. Needs both `greedy.jsonl` and `blind.jsonl`.

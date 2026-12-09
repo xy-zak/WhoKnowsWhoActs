@@ -6,7 +6,7 @@ import { passCell, table, tiles } from "../charts/figures.js";
 import { roundsChart } from "../charts/rounds.js";
 import { barRows, dotRows } from "../charts/rows.js";
 import { niceMax } from "../charts/svg.js";
-import { BOT_VERSIONS, boardText, D, ODD, ofVersion, onBoard, VERS } from "../data.js";
+import { BOT_VERSIONS, boardText, D, GRAD, ODD, ofVersion, onBoard, VERS } from "../data.js";
 import { keys, legend, tipRow } from "../dom.js";
 import { openSetup, setupTip } from "../drawer.js";
 import {
@@ -25,6 +25,7 @@ import { sections } from "../section.js";
 import { S } from "../state.js";
 import { esc, f0, f1, f2, mean, signed } from "../stats.js";
 import { BARS, INK, ODD_KINDS, POL, POLICIES, POWERS } from "../traits.js";
+import { gradientSections } from "./gradients.js";
 
 const collapseLabel = (line) => `collapse ${line} %`;
 const policyOptions = (pols) =>
@@ -205,6 +206,8 @@ export function botsOne(main) {
         });
       },
     });
+
+  gradientSections(add, { ver, rows, grad: onBoard(ofVersion(GRAD, ver.key), S.board.bot) });
 
   add({
     id: "points",

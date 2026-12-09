@@ -36,6 +36,16 @@ for (const r of ODD) {
   r.total = sum(r.pts);
 }
 
+/**
+ * The two gradients from cooperative to selfish: bot rows with `sel` (the selfish seats' powers, the
+ * others planning for health) or `w` (every seat wants its points + w × health).
+ */
+export const GRAD = D.grad ?? [];
+for (const r of GRAD) {
+  r.src = "bot";
+  r.total = sum(r.pts);
+}
+
 /** The LLM parts that count: the two setups (practice rounds left out). */
 export const LLM_PLAY = D.llm.filter((r) => r.st > 0);
 

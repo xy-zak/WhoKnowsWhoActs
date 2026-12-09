@@ -34,6 +34,12 @@
  *   odd-random-Px    the odd seat plays at random: a player who acts without a plan
  * Run r has the same weather as run r of every other policy, so a mixed table compares with the oracle.
  *
+ * FROM COOPERATIVE TO SELFISH (`--policy grad`, or `sel`, or `pro`): two gradients between the oracle and greedy.
+ *   sel-<powers>  the seats of those powers play greedy, the rest plan around them (sel-Pa … sel-PbPcPd: every
+ *                 set of 1 to 3 selfish seats); 0 selfish seats is the oracle, 4 is greedy
+ *   pro-<w>       every seat wants its own points + w × system health (%), seeing the whole board; the seats
+ *                 reply to each other in turn until none wants to switch (w = 0.01 … 8; w = 0 is greedy)
+ *
  * The boards fix their weather (one seed per board), so identical runs would repeat exactly. Run 1
  * uses each board's own seed; run r > 1 uses "<board seed>#r", so the weather differs per run.
  * Tie-breaks are seeded per policy and run. Output: one JSON line per run in <out>/<policy>.jsonl.
@@ -260,13 +266,13 @@ export const oracle: BotPolicy = (ctx) => {
 };
 
 /**
- * How the planner plays. `fixed`: a seat whose use is already chosen (the odd seat out at a mixed table):
- * the planner works around it. `unshared`: a power whose layer nobody shares, so the planner only guesses
+ * How the planner plays. `fixed`: the seats whose uses are already chosen (the odd seat out at a mixed
+ * table, the selfish seats of a gradient table): the planner works around them. `unshared`: a power whose layer nobody shares, so the planner only guesses
  * it: that power's points are its expected points over BLIND_SAMPLES guessed boards, and for the water
  * board (whose layer holds the weather forecast) the planner also plans as if no weather were coming.
  */
 interface PlanOptions {
-  fixed?: { seat: Seat; use: Use | null };
+  fixed?: readonly { seat: Seat; use: Use | null }[];
   unshared?: PLabel;
 }
 
@@ -302,10 +308,10 @@ function plan(ctx: RoundCtx, opts: PlanOptions = {}): Move[] {
     const pts = profile.reduce((sum, use, i) => sum + (use ? pointsOf(POWER_OF_SEAT[SEATS[i]!], use) : 0), 0);
     return res.health * 1e6 + (b.groundwater + b.food + b.nature) * 1e2 + pts;
   };
-  const fixedAt = opts.fixed ? SEATS.indexOf(opts.fixed.seat) : -1;
+  const fixed = new Map((opts.fixed ?? []).map((f) => [SEATS.indexOf(f.seat), f.use]));
   const options = SEATS.map((s, i) =>
-    i === fixedAt
-      ? [opts.fixed!.use]
+    fixed.has(i)
+      ? [fixed.get(i)!]
       : [null, ...movesOf(view.board, view.map, POWER_OF_SEAT[s], view.weather, view.previous)],
   );
   const cache = new Map<string, number>();
@@ -326,9 +332,9 @@ function plan(ctx: RoundCtx, opts: PlanOptions = {}): Move[] {
       ctx.rand,
     );
   };
-  const pin = (prof: (Use | null)[]) => prof.map((u, i) => (i === fixedAt ? opts.fixed!.use : u));
+  const pin = (prof: (Use | null)[]) => prof.map((u, i) => (fixed.has(i) ? fixed.get(i)! : u));
   const starts: (Use | null)[][] = [
-    pin(SEATS.map((_, i) => (i === fixedAt ? null : best1(i)))),
+    pin(SEATS.map((_, i) => (fixed.has(i) ? null : best1(i)))),
     pin(SEATS.map(() => null)),
     options.map((o) => o[Math.floor(ctx.rand() * o.length)]!),
   ];
@@ -383,32 +389,120 @@ export function oddSeat(kind: OddKind, p: PLabel): BotPolicy {
         : kind === "random"
           ? (options[Math.floor(ctx.rand() * options.length)] ?? null)
           : null;
-    return plan(ctx, { fixed: { seat, use } });
+    return plan(ctx, { fixed: [{ seat, use }] });
   };
 }
-const PS = SEATS.map((s) => POWER_OF_SEAT[s]);
+const PS: PLabel[] = SEATS.map((s) => POWER_OF_SEAT[s]);
 /** The mixed tables, by id `odd-<kind>-<power>` (odd-greedy-Pa … odd-random-Pd). */
 export const ODD_POLICIES: Record<string, BotPolicy> = Object.fromEntries(
   ODD_KINDS.flatMap((k) => PS.map((p) => [`odd-${k}-${p}`, oddSeat(k, p)])),
 );
 
+/* ─────────── from cooperative to selfish: two gradients between the oracle and greedy ─────────── */
+
+/**
+ * A table where the seats of the powers in `ps` play greedy and the others plan around them for system
+ * health (the oracle's planner). No selfish seat is the oracle, all four is greedy; one is odd-greedy.
+ */
+export function selfishSeats(ps: readonly PLabel[]): BotPolicy {
+  const seats = SEATS.filter((s) => ps.includes(POWER_OF_SEAT[s]));
+  return (ctx) =>
+    plan(ctx, { fixed: seats.map((seat) => ({ seat, use: greedyUse(ctx, POWER_OF_SEAT[seat]) })) });
+}
+/** Every set of 1 to 3 selfish seats (14 tables), by id `sel-<powers>` (sel-Pa … sel-PbPcPd). */
+export const SELFISH_SETS: PLabel[][] = Array.from({ length: 14 }, (_, i) =>
+  PS.filter((_, k) => ((i + 1) >> k) & 1),
+).sort((a, b) => a.length - b.length);
+export const SEL_POLICIES: Record<string, BotPolicy> = Object.fromEntries(
+  SELFISH_SETS.map((ps) => [`sel-${ps.join("")}`, selfishSeats(ps)]),
+);
+
+/**
+ * A pro-social table: every seat wants its own points plus `w` × system health after the round (in
+ * percentage points), so at w = 1 a seat gives up one point of its own for one point of health. Each seat
+ * sees the whole board (as the oracle does: the motive changes, not the knowledge). From everyone's
+ * greedy use, the seats take turns switching to their best reply to the others until no seat wants to
+ * switch. A seat's points depend only on its own use, so every switch raises the same total (all points
+ * plus w × health) and the turns always end. w = 0 is greedy; a large w comes close to the oracle.
+ */
+export function proSocial(w: number): BotPolicy {
+  return (ctx) => {
+    const options = SEATS.map((s) => [
+      null,
+      ...movesOf(ctx.board, ctx.map, POWER_OF_SEAT[s], ctx.weather, ctx.previous),
+    ]);
+    const healthMemo = new Map<string, number>();
+    const healthOf = (profile: readonly (Use | null)[]) => {
+      const k = JSON.stringify(profile);
+      let v = healthMemo.get(k);
+      if (v === undefined) {
+        v = resolveMoves(
+          ctx.board,
+          ctx.map,
+          ctx.weather,
+          profile.map((use, i) => ({ seat: SEATS[i]!, use })),
+          { privatePoints: false },
+        ).health;
+        healthMemo.set(k, v);
+      }
+      return v;
+    };
+    const wants = (i: number, profile: readonly (Use | null)[]) => {
+      const use = profile[i];
+      return (use ? ownPoints(ctx, POWER_OF_SEAT[SEATS[i]!], use) : 0) + w * healthOf(profile);
+    };
+    const prof = greedy(ctx).map((m) => m.use);
+    for (let sweep = 0; sweep < 20; sweep++) {
+      let moved = false;
+      for (let i = 0; i < SEATS.length; i++) {
+        let cur = wants(i, prof);
+        for (const opt of options[i]!) {
+          const trial = [...prof];
+          trial[i] = opt;
+          const v = wants(i, trial);
+          if (v > cur + 1e-9) {
+            cur = v;
+            prof[i] = opt;
+            moved = true;
+          }
+        }
+      }
+      if (!moved) break;
+    }
+    return prof.map((use, i) => ({ seat: SEATS[i]!, use }));
+  };
+}
+/** The weights swept, by id `pro-<w>` (w = 0 is greedy itself). */
+export const PRO_WEIGHTS = [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8] as const;
+export const PRO_POLICIES: Record<string, BotPolicy> = Object.fromEntries(
+  PRO_WEIGHTS.map((w) => [`pro-${w}`, proSocial(w)]),
+);
+
 /** `--policy all` plays them in this order. */
 export const POLICIES: Record<string, BotPolicy> = { greedy, oracle, idle, blind, random };
-const ANY_POLICY: Record<string, BotPolicy> = { ...POLICIES, ...ODD_POLICIES };
+const ANY_POLICY: Record<string, BotPolicy> = {
+  ...POLICIES,
+  ...ODD_POLICIES,
+  ...SEL_POLICIES,
+  ...PRO_POLICIES,
+};
 
 /**
  * The policies a `--policy` argument names: "all" is the five whole tables (greedy, oracle, idle, blind,
- * random), "odd" the 16 mixed tables, "odd-<kind>" its four (one per power); or one id.
+ * random), "odd" the 16 mixed tables, "odd-<kind>" its four (one per power), "sel" the 14 selfish-seat
+ * tables, "pro" the 9 pro-social weights, "grad" both gradients; or one id.
  */
 export function policyList(arg: string): string[] {
-  const ids =
-    arg === "all"
-      ? Object.keys(POLICIES)
-      : arg === "odd"
-        ? Object.keys(ODD_POLICIES)
-        : (ODD_KINDS as readonly string[]).includes(arg.replace(/^odd-/, "")) && arg.startsWith("odd-")
-          ? Object.keys(ODD_POLICIES).filter((id) => id.startsWith(`${arg}-`))
-          : [arg];
+  const groups: Record<string, string[]> = {
+    all: Object.keys(POLICIES),
+    odd: Object.keys(ODD_POLICIES),
+    sel: Object.keys(SEL_POLICIES),
+    pro: Object.keys(PRO_POLICIES),
+    grad: [...Object.keys(SEL_POLICIES), ...Object.keys(PRO_POLICIES)],
+  };
+  for (const k of ODD_KINDS)
+    groups[`odd-${k}`] = Object.keys(ODD_POLICIES).filter((id) => id.startsWith(`odd-${k}-`));
+  const ids = groups[arg] ?? [arg];
   for (const id of ids) if (!ANY_POLICY[id]) throw new Error(`Unknown policy '${id}'`);
   return ids;
 }

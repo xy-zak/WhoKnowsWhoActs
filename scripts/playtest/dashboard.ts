@@ -24,7 +24,8 @@ const DATA = path.join(ROOT, "data/playtest");
  * `family` is the rule set it belongs to (the page groups versions by it), `isTry` marks a draft or
  * a discarded try (folded away under its rule set), `current` the version in force (exactly one;
  * the page highlights it and opens on it), `line` the collapse line its runs were scored against
- * (30 % when absent), `odd` the folder of its mixed-table runs (bots.ts --policy odd), `short` the one line the page shows for it (the notes open on request).
+ * (30 % when absent), `odd` the folder of its mixed-table runs (bots.ts --policy odd), `grad` the folder of its two gradients
+ * from cooperative to selfish (bots.ts --policy grad), `short` the one line the page shows for it (the notes open on request).
  */
 const VERSIONS = [
   {
@@ -235,6 +236,7 @@ const VERSIONS = [
       "Rule set let-in v11: the farm advisory no longer scores 1 more for a farm at 1 (AR-124); boards v5, crop yields 1 or 3, three blocks at 3 per board (AR-125). Crop yield worth 1.56× a guess (1.28× on v10); oracle 86.8 %, greedy 28.5 % (A 28.4 %, B 28.5 %), random 26.2 %; every power within −10 % to +9 % of the mean.",
     bots: "bots/runs100-v11",
     odd: "bots/runs100-v11-odd",
+    grad: "bots/runs100-v11-grad",
     line: 33,
     llm: [],
   },
@@ -262,6 +264,11 @@ type Row = Record<string, unknown>;
 const bots: Row[] = [];
 /** Mixed tables, one row per run and setup, as `bots` plus the odd seat's `kind` and power `p`. */
 const odd: Row[] = [];
+/**
+ * The two gradients from cooperative to selfish, as `bots` plus either `sel` (the selfish seats' powers;
+ * the others plan for health) or `w` (every seat wants its points + w × health).
+ */
+const grad: Row[] = [];
 const llm: Row[] = [];
 const games: Row[] = [];
 const balance: Record<string, unknown> = {};
@@ -314,6 +321,16 @@ for (const [vi, v] of VERSIONS.entries()) {
       for (const run of readJsonl(path.join(oddDir, f)))
         for (const st of run.stages)
           odd.push({ ...botRow(vi, `odd-${m[1]}-${m[2]}`, run, st), kind: m[1], p: m[2] });
+    }
+  /* the gradients (bots.ts sel-<powers>, pro-<w>) */
+  const gradDir = "grad" in v ? path.join(DATA, v.grad) : null;
+  if (gradDir && existsSync(gradDir))
+    for (const f of readdirSync(gradDir).sort()) {
+      const m = /^(sel-((?:P[a-d])+)|pro-([\d.]+))\.jsonl$/.exec(f);
+      if (!m) continue;
+      const tag = m[2] ? { sel: m[2].match(/P[a-d]/g) } : { w: Number(m[3]) };
+      for (const run of readJsonl(path.join(gradDir, f)))
+        for (const st of run.stages) grad.push({ ...botRow(vi, m[1]!, run, st), ...tag });
     }
 }
 
@@ -441,6 +458,7 @@ const data = {
   uses: [...useIds.keys()],
   bots,
   odd,
+  grad,
   llm,
   games,
   balance,
@@ -469,5 +487,5 @@ const html = readFileSync(path.join(APP, "index.html"), "utf8")
   .replace("__SCRIPT__", () => script.replace(/<\/script/gi, "<\\/script"));
 writeFileSync(out, html);
 console.log(
-  `${out}: ${bots.length} bot setups, ${odd.length} mixed-table setups, ${llm.length} LLM parts of ${games.length} games, ${useIds.size} uses (${Math.round(html.length / 1024)} KB)`,
+  `${out}: ${bots.length} bot setups, ${odd.length} mixed-table setups, ${grad.length} gradient setups, ${llm.length} LLM parts of ${games.length} games, ${useIds.size} uses (${Math.round(html.length / 1024)} KB)`,
 );
