@@ -2,14 +2,15 @@ import { z } from "zod";
 import { SeatSchema } from "../../labels";
 import type { DeepReadonly } from "../../state";
 import type { GameBoard } from "../boardFile";
-import { BlockIdSchema, blockOf, blocksOf, CellIdSchema, cellsOfBlock, onBoard } from "../geometry";
+import { areaFrom, areasOf, BlockIdSchema, CellIdSchema, cellsOfBlock, isArea, onBoard } from "../geometry";
 import { Rows, readGrid } from "../grid";
 import { defineRole, sumPoints } from "./role";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * Pc · NATURE FUND — protects a 2 × 2 block, this round    ↔  Kc · HABITAT VALUE
  *
- * Power (rule set 6): protect a 2 × 2 block (the nine blocks A1:B2 … E5:F6).
+ * Power (rule set 6): protect a 2 × 2 block: since rule set 9 any 2 × 2 area
+ * of the map (25 on 6 × 6; before, only the nine blocks A1:B2 … E5:F6).
  * In the round it is used, and no other: +1 water on its 4 cells, and no
  * player's use may lower those cells (the water board's Drain, a well pumping
  * them, the farm advisory's intensive farming). The drying of untended land
@@ -68,18 +69,21 @@ export const natureFund = defineRole<
   numbers: NATURE_FUND_NUMBERS,
 
   options: [],
-  useAt: (size, cell) => (onBoard(size, cell) ? { power: "protect", block: blockOf(cell) } : null),
+  useAt: (size, cell, _options, within) => {
+    const block = onBoard(size, cell) ? areaFrom(size, cell, within) : null;
+    return block ? { power: "protect", block } : null;
+  },
   normalise: (u) => ({ ...u }),
   target: (u) => u.block,
   option: () => null,
   reach: (size, u) => blockCells(size, u.block),
   check(size, _map, u, others) {
-    if (!blocksOf(size).includes(u.block)) return "That block is not on the map";
+    if (!isArea(size, u.block)) return "That block is not on the map";
     if (others.some((o) => o?.power === "protect" && o.block === u.block))
       return "Each block can be protected only once per round";
     return null;
   },
-  candidates: (size) => blocksOf(size).map((block) => ({ power: "protect" as const, block })),
+  candidates: (size) => areasOf(size).map((block) => ({ power: "protect" as const, block })),
   describe: (skin, u) =>
     `${skin.terms.protect.charAt(0).toUpperCase()}${skin.terms.protect.slice(1)} ${skin.terms.block} ${u.block}`,
 
@@ -115,7 +119,7 @@ export const natureFund = defineRole<
   },
 
   params: (n) => ({
-    "nature fund: protect a block, this round": `+${n.protect} on the 4 cells of one 2 × 2 block, and no player's use may lower them that round (drain, wells, intensive farming); the drying and the weather still act`,
+    "nature fund: protect a block, this round": `+${n.protect} on the 4 cells of any 2 × 2 area, and no player's use may lower them that round (drain, wells, intensive farming); the drying and the weather still act`,
   }),
   pointsText: () => "habitat value of the protected block's live nature at a good level",
 

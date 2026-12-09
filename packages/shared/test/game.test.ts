@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  areaFrom,
+  areasOf,
   type BoardFile,
   barsOf,
   blockOf,
@@ -13,6 +15,7 @@ import {
   effectOf,
   type GameBoard,
   healthOf,
+  isArea,
   isGood,
   keyOfUse,
   type MapState,
@@ -80,6 +83,16 @@ describe("geometry", () => {
     expect(blockOf("D4")).toBe("C3:D4");
     expect(blocksOf(board.size)).toHaveLength(9);
     expect(cellsOfBlock("E5:F6")).toEqual(["E5", "F5", "E6", "F6"]);
+    // any 2 × 2 area (rule set 9): 25 on 6 × 6; a click picks the one round the nearest corner
+    expect(areasOf(board.size)).toHaveLength(25);
+    expect(isArea(board.size, "B3:C4")).toBe(true);
+    expect(isArea(board.size, "F1:G2")).toBe(false);
+    expect(areaFrom(board.size, "C3")).toBe("C3:D4");
+    expect(areaFrom(board.size, "C3", { x: 0.25, y: 0.25 })).toBe("B2:C3");
+    expect(areaFrom(board.size, "C3", { x: 0.75, y: 0.25 })).toBe("C2:D3");
+    expect(areaFrom(board.size, "A1", { x: 0.25, y: 0.25 })).toBe("A1:B2");
+    expect(areaFrom(board.size, "F6", { x: 0.75, y: 0.75 })).toBe("E5:F6");
+    expect(areaFrom(board.size, "G1")).toBeNull();
   });
 
   it("finds side neighbours on the board only", () => {
@@ -141,7 +154,9 @@ describe("uses", () => {
       /only one rule/,
     );
     expect(checkUse(board.size, map, "Pb", { power: "well", cell: "G1" })).toMatch(/not on the map/);
-    expect(checkUse(board.size, map, "Pc", { power: "protect", block: "B1:C2" })).toMatch(/not on the map/);
+    // any 2 × 2 area may be protected (rule set 9), but not one that runs off the board
+    expect(checkUse(board.size, map, "Pc", { power: "protect", block: "B1:C2" })).toBeNull();
+    expect(checkUse(board.size, map, "Pc", { power: "protect", block: "F1:G2" })).toMatch(/not on the map/);
     const protect: Use = { power: "protect", block: "A1:B2" };
     expect(checkUse(board.size, map, "Pc", protect, [protect])).toMatch(/only once per round/);
     expect(checkUse(board.size, map, "Pc", { power: "protect", block: "C3:D4" }, [protect])).toBeNull();
@@ -168,8 +183,9 @@ describe("uses", () => {
     ).toBeNull();
     expect(possibleUses(board.size, map, "Pa", [], { weather: NO_WEATHER })).toHaveLength(8);
     expect(possibleUses(board.size, map, "Pa", [], { weather: drawWeather(board, 1) })).toHaveLength(12);
-    expect(possibleUses(board.size, map, "Pc")).toHaveLength(9);
-    expect(possibleUses(board.size, map, "Pd")).toHaveLength(9);
+    // any 2 × 2 area: 5 × 5 positions on a 6 × 6 map
+    expect(possibleUses(board.size, map, "Pc")).toHaveLength(25);
+    expect(possibleUses(board.size, map, "Pd")).toHaveLength(25);
   });
 });
 

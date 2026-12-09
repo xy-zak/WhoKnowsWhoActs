@@ -199,7 +199,7 @@ The server builds each player's view (`playerView`, `packages/shared/src/project
 
 | Rules (`rules`) | Version | Name | What it does |
 | --- | --- | --- | --- |
-| `let-in` (default) | 8 | Water game, one-round uses | Four seats manage water on a shared 6 × 6 map of farms and nature. Every use acts only in the round it is used; the water levels and dead cells it leaves carry over. The water board drains, wets or shelters one province from the weather, the water company drills wells, the nature fund protects a 2 × 2 block (+1, and no use may lower it) and the farm advisory farms a 2 × 2 block intensely (−1, and no use may raise it); on the same block the two cancel out. A province no use tends dries out. Each round every seat plans and locks in its use, and all uses resolve at once, before the round's weather. System health is the lowest of three bars (groundwater, farms at a good level, nature alive); below the collapse line at the end of a setup, everyone loses. |
+| `let-in` (default) | 9 | Water game, one-round uses | Four seats manage water on a shared 6 × 6 map of farms and nature. Every use acts only in the round it is used; the water levels and dead cells it leaves carry over. The water board drains, wets or shelters one province from the weather, the water company drills wells, the nature fund protects any 2 × 2 block (+1, and no use may lower it) and the farm advisory farms any 2 × 2 block intensely (−1, and no use may raise it); on the same block the two cancel out. A province no use tends dries out. Each round every seat plans and locks in its use, and all uses resolve at once, before the round's weather. System health is the lowest of three bars (groundwater, farms at a good level, nature alive); below the collapse line at the end of a setup, everyone loses. |
 
 **`let-in` numbers** (`packages/shared/src/game/model.ts`, `LET_IN`):
 
@@ -215,8 +215,8 @@ The server builds each player's view (`playerView`, `packages/shared/src/project
 | water board: one province, this round | drain -1 / wet +1 on its 9 cells (not protected cells for drain, not intensely farmed cells for wet), or shelter: the weather skips its cells (only in a round with weather) |
 | well: pumped per cell | 1 level from the well cell and each side neighbour, the round it is drilled (not dried-out (0) cells, nor cells protected this round) |
 | well: water delivered per level | 2 at a well site, 1 elsewhere |
-| nature fund: protect a block, this round | +1 on the 4 cells of one 2 × 2 block, and no player's use may lower them that round (drain, wells, intensive farming); the drying and the weather still act |
-| farm advisory: farm a block intensely, this round | -1 on the nature cells and the farm cells above level 1 of one 2 × 2 block (a farm at 1 is not lowered), and no player's use may raise any of its 4 cells that round (wet, protection); the weather still acts |
+| nature fund: protect a block, this round | +1 on the 4 cells of any 2 × 2 area, and no player's use may lower them that round (drain, wells, intensive farming); the drying and the weather still act |
+| farm advisory: farm a block intensely, this round | -1 on the nature cells and the farm cells above level 1 of any 2 × 2 area (a farm at 1 is not lowered), and no player's use may raise any of its 4 cells that round (wet, protection); the weather still acts |
 | blocking | on the cells it covers, protection blocks every lowering by players' uses and intensive farming every raising; on one block the two cancel out; the drying and the weather are nobody's use and are not blocked |
 | untended land dries out | every province no use tended this round (any power, any seat; a use tends a province when it reaches at least 2 of its cells, so a block in the centre of the map, with one cell in each of 4 provinces, tends none): -1 on all its cells, after the uses |
 | weather | in the rounds that have it: 33 % of cells +1, 33 % −1 (seeded per board and round); sheltered provinces are skipped |
@@ -224,7 +224,7 @@ The server builds each player's view (`playerView`, `packages/shared/src/project
 | bars | groundwater = total water ÷ (cells × 5); farms = farms at a good level ÷ farms; nature = live nature ÷ nature |
 | system health | the lowest bar |
 | collapse line | 30 %, checked once at the end of each setup |
-| private points per round | each power scores only on what its own uses reached, on the map as only its own uses would leave it (the other powers' uses left out, so every province its uses do not tend dries), counted before the deaths and the weather; water board: per live cell of the province it acted on: 2 at its ground's ideal; water company: water delivered; nature fund: habitat value of the protected block's live nature at a good level; farm advisory: the block's yield for each of its live farms at a good level (+1 for a farm at level 1) |
+| private points per round | each power scores only on what its own uses reached, on the map as only its own uses would leave it (the other powers' uses left out, so every province its uses do not tend dries), counted before the deaths and the weather; water board: per live cell of the province it acted on: 2 at its ground's ideal; water company: water delivered; nature fund: habitat value of the protected block's live nature at a good level; farm advisory: the yield of each of its live farms at a good level (+1 for a farm at level 1) |
 
 <!-- END GENERATED: game-rules -->
 

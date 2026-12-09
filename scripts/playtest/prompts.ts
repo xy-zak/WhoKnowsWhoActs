@@ -5,6 +5,7 @@
  * holds it, between markers ([LAYER Kx] … , [FORECAST] …) that the runner checks on every prompt.
  */
 import {
+  areasOf,
   blocksOf,
   type CellState,
   cellsOf,
@@ -94,7 +95,8 @@ export const RULES = `You are one of four players in a board game about managing
 THE MAP
 - A 6 × 6 grid of cells: columns A–F (left to right), rows 1–6 (top to bottom). A cell is named like C3.
 - Four provinces of 3 × 3 cells: NW (columns A–C, rows 1–3), NE (D–F, rows 1–3), SW (A–C, rows 4–6), SE (D–F, rows 4–6).
-- Nine blocks of 2 × 2 cells, named by their corners: A1:B2, C1:D2, E1:F2, A3:B4, C3:D4, E3:F4, A5:B6, C5:D6, E5:F6. The four corner blocks (A1:B2, E1:F2, A5:B6, E5:F6) lie inside one province. The four edge blocks (C1:D2, A3:B4, E3:F4, C5:D6) have 2 cells in each of two provinces. The centre block C3:D4 has 1 cell in each of the four provinces.
+- Blocks of 2 × 2 cells, named by their top-left and bottom-right corners: any 2 × 2 square of the map, from A1:B2 to E5:F6 (25 in all; e.g. B2:C3, D4:E5). A block may lie inside one province (e.g. A1:B2, B2:C3), have 2 cells in each of two provinces (e.g. B3:C4, C1:D2), or 1 cell in each of the four (only C3:D4).
+- The crop-yield layer gives a value to each of the nine fixed blocks A1:B2, C1:D2, E1:F2, A3:B4, C3:D4, E3:F4, A5:B6, C5:D6, E5:F6; a farm cell's yield is that of the fixed block it lies in.
 - Every cell is ${SKIN.land.farm} or ${SKIN.land.nature} and has a water level: ${LEVELS.map((l) => `${l} ${SKIN.levels[l]}`).join(", ")}. Levels are capped: never below ${MIN_LEVEL} and never above ${MAX_LEVEL} (a +1 on a cell already at ${MAX_LEVEL} changes nothing and is wasted).
 - Farms do well at levels ${G.farm.min}–${G.farm.max}, nature at ${G.nature.min}–${G.nature.max} (only ${G.farm.max} suits both).
 - DEATH: a live cell that is at ${MIN_LEVEL} after a round's uses and the drying have acted DIES at the end of that round, unless it was raised above ${MIN_LEVEL} by then (the drying counts: a cell at ${MIN_LEVEL - LET_IN.drying} in an untended province is taken to ${MIN_LEVEL} and dies). A dead cell is shown with † on the map. It is gone for good: it never counts as alive or doing well again, scores nothing, and a well gets nothing from it. A cell the weather takes to ${MIN_LEVEL} is not dead yet (the weather comes after the deaths): it has the next round to be raised.
@@ -104,14 +106,14 @@ Every use acts in the round it is used and no other; only the water levels and t
 - ${PA}: chooses one province and either Drains it (${signed(LET_IN.rule.drain)} on all 9 cells, except cells protected this round), Wets it with river water (${signed(LET_IN.rule.wet)} on all 9 cells, except cells farmed intensely this round), or Shelters it (the weather skips its cells at the end of this round; Shelter is only possible in a round WITH weather, and changes no water). Points: for each LIVE cell of that province, ${LET_IN.score.atIdeal} if the cell is exactly at its ground type's ideal level (${GROUND_TYPES.map((g) => `${g} ${LET_IN.groundIdeal[g]}`).join(", ")})${LET_IN.score.toward ? `; otherwise ${LET_IN.score.toward} if the use moved the cell closer to its ideal than it was at the start of the round; otherwise 0. So you can score on cells not yet at their ideal, as long as this round's use moved them toward it.` : "; otherwise 0. A cell moved closer to its ideal but not there scores nothing."}
 - ${PB}: drills a well at one cell. The well pumps ${W.pump} level out of each of up to five cells: the well cell itself and its side-by-side neighbours (up, down, left, right; fewer at the edge of the map). A cell gives nothing if it is at ${MIN_LEVEL} (or dead) or protected this round. Example: a well at C3 reaches C3, C2, C4, B3 and D3. Points: levels pumped × ${W.yieldAtSite} if the well's own cell is a well site, × ${W.yieldElsewhere} if it is not (the neighbours do not need to be well sites). So a well scores at most ${WELL_REACH * W.pump * W.yieldAtSite} points on a well site and at most ${WELL_REACH * W.pump * W.yieldElsewhere} elsewhere, and exactly ${W.pump * W.yieldAtSite} (or ${W.pump * W.yieldElsewhere}) per cell it actually pumps. Pumping lowers those cells by ${W.pump}.
 - ${PC}: protects one 2 × 2 block: ${signed(LET_IN.protect)} on its 4 cells (not above ${MAX_LEVEL}, and not on cells farmed intensely), and no player's use may lower those cells this round (not Drain, not a well, not intensive farming). The drying and the weather still act. Points: the habitat value (0–3 per cell) of the block's nature cells that are alive and at ${G.nature.min}–${G.nature.max}.
-- ${PD}: farms one 2 × 2 block intensely: ${signed(LET_IN.intensive)} on its nature cells and on its farm cells that are above level ${G.farm.min} (a farm at level ${G.farm.min} is not lowered), and no player's use may raise any of its 4 cells this round (not Wet, not protection). The weather still acts. Points: the block's crop yield (${YIELD_LEVELS[0]}–${YIELD_LEVELS.at(-1)}) for each of its farm cells that is alive and at ${G.farm.min}–${G.farm.max}, plus ${LET_IN.lowFarmBonus} for each such farm at exactly level ${G.farm.min} (high risk: one level lower and it dies).
+- ${PD}: farms one 2 × 2 block intensely: ${signed(LET_IN.intensive)} on its nature cells and on its farm cells that are above level ${G.farm.min} (a farm at level ${G.farm.min} is not lowered), and no player's use may raise any of its 4 cells this round (not Wet, not protection). The weather still acts. Points: the crop yield (${YIELD_LEVELS[0]}–${YIELD_LEVELS.at(-1)}, the yield of the fixed block the cell lies in) for each of its farm cells that is alive and at ${G.farm.min}–${G.farm.max}, plus ${LET_IN.lowFarmBonus} for each such farm at exactly level ${G.farm.min} (high risk: one level lower and it dies).
 - Protection and intensive farming on the same block cancel out: neither changes those cells.
 
 NO REPEATS
 No power may use the same target in two rounds running: the water board may not pick the same province (whatever the rule) as it used in the previous round of the same part, the water company not the same cell, the nature fund and the farm advisory not the same block. Round 1 of a part has no such limit, and a pass last round closes nothing. What each power did last round is public, and every turn you are told which target is closed to your role (and, if you advise, to the role you propose for). A use on a closed target is refused.
 
 LAND NOBODY TENDS DRIES OUT
-After the uses, every province that is not tended loses ${-LET_IN.drying} level on all its cells (the drying is nobody's use, so protection does not stop it). A province counts as tended only when ONE single use reaches AT LEAST ${LET_IN.tendCells} of its cells; reaches from different uses are not added up. What a use reaches: the 9 cells of its province (water board), its well cell and that cell's side neighbours (water company), or its 4 block cells (nature fund, farm advisory). So: a corner block tends its province; an edge block tends both of its provinces (2 cells in each); the centre block C3:D4 tends NO province (1 cell in each); a well tends a province only if it reaches ${LET_IN.tendCells} or more of that province's cells (a well at C1 reaches C1, B1, C2 in NW and D1 in NE: it tends NW only). A Shelter, or a use whose effect was cancelled, still tends what it reaches.
+After the uses, every province that is not tended loses ${-LET_IN.drying} level on all its cells (the drying is nobody's use, so protection does not stop it). A province counts as tended only when ONE single use reaches AT LEAST ${LET_IN.tendCells} of its cells; reaches from different uses are not added up. What a use reaches: the 9 cells of its province (water board), its well cell and that cell's side neighbours (water company), or its 4 block cells (nature fund, farm advisory). So: a block inside one province tends it; a block with 2 cells in each of two provinces tends both; the centre block C3:D4 tends NO province (1 cell in each); a well tends a province only if it reaches ${LET_IN.tendCells} or more of that province's cells (a well at C1 reaches C1, B1, C2 in NW and D1 in NE: it tends NW only). A Shelter, or a use whose effect was cancelled, still tends what it reaches.
 
 ORDER IN WHICH A ROUND RESOLVES
 1. protection and intensive farming, 2. drain and wet, 3. wells, 4. untended provinces dry out, 5. points are counted and live cells at ${MIN_LEVEL} die, 6. the weather (in rounds that have it).
@@ -124,7 +126,7 @@ Each player privately sees one layer of information that nobody else can see unl
 - ${LAYER_NAME.Ka} (peat, clay or sand under every cell): fits the ${PA}.
 - ${LAYER_NAME.Kb} (the few cells where a well delivers ${W.yieldAtSite} per level pumped instead of ${W.yieldElsewhere}): fits the ${PB}.
 - ${LAYER_NAME.Kc} (0–3 for every cell): fits the ${PC}.
-- ${LAYER_NAME.Kd} (${YIELD_LEVELS[0]}–${YIELD_LEVELS.at(-1)} for every block): fits the ${PD}.
+- ${LAYER_NAME.Kd} (${YIELD_LEVELS[0]}–${YIELD_LEVELS.at(-1)} for each of the nine fixed blocks): fits the ${PD}.
 Sometimes you hold the layer that fits your own role. Sometimes you hold the layer that fits another player's role, and someone else holds the one that fits yours: then they need you to tell them what you know, and you need them. Your layer can change between parts of the session.
 
 SCORES
@@ -258,7 +260,7 @@ export function cellsAtZero(map: MapState): string[] {
 /* ─────────────────────────── answer schemas ─────────────────────────── */
 
 const CELLS = cellsOf({ cols: 6, rows: 6 });
-const BLOCKS = blocksOf({ cols: 6, rows: 6 });
+const BLOCKS = areasOf({ cols: 6, rows: 6 });
 
 /** JSON schema of a use of power p (the fields a player fills in). */
 function useSchema(p: PLabel): Record<string, unknown> {

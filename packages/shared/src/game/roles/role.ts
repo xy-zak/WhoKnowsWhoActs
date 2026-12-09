@@ -147,8 +147,12 @@ export interface Role<U extends { power: string }, R, L extends string, V extend
   /* ── the use ── */
   /** Options chosen in the action pool before a click, in the order they are shown. */
   options: readonly RoleOption[];
-  /** The use a click on `cell` makes with these options (null: none there). */
-  useAt(size: Board, cell: string, options: OptionValues): U | null;
+  /**
+   * The use a click on `cell` makes with these options (null: none there). `within` is where in the
+   * cell the pointer is (0–1 from its top-left), for a power that picks by it (a 2 × 2 area: the corner
+   * nearest the pointer); absent, the cell is the area's top-left.
+   */
+  useAt(size: Board, cell: string, options: OptionValues, within?: { x: number; y: number } | null): U | null;
   /** The same use in a canonical form, so equal uses compare equal. */
   normalise(use: DeepReadonly<U>): U;
   /** Its target, the same in every skin: "NW", "C3", "C3+C4", "A1:B2". */

@@ -132,12 +132,55 @@ export const BlockIdSchema = z
   .regex(/^[A-Z][1-9]\d?:[A-Z][1-9]\d?$/)
   .describe("2 × 2 block, named by its corners, e.g. 'A1:B2'");
 
-/** Every block id, row by row from the top-left. */
+/**
+ * Every block id of the fixed tiling (A1:B2, C1:D2 … E5:F6), row by row from the top-left: the blocks
+ * of the crop-yield layer. The nature fund and the farm advisory may use any 2 × 2 area instead
+ * (areasOf, rule set 9).
+ */
 export function blocksOf(board: Board): string[] {
   const out: string[] = [];
   for (let row = 0; row + 1 < board.rows; row += 2)
     for (let col = 0; col + 1 < board.cols; col += 2) out.push(blockOf(cellAt(col, row)));
   return out;
+}
+
+/** The 2 × 2 area whose top-left cell is (col, row), named by its corners: "B2:C3". */
+export function areaAt(col: number, row: number): string {
+  return `${cellAt(col, row)}:${cellAt(col + 1, row + 1)}`;
+}
+
+/**
+ * Every 2 × 2 area on the board (any position, 25 on a 6 × 6 map), row by row from the top-left: what
+ * the nature fund and the farm advisory may use (rule set 9; before it, only the nine blocks of blocksOf).
+ */
+export function areasOf(board: Board): string[] {
+  const out: string[] = [];
+  for (let row = 0; row + 1 < board.rows; row++)
+    for (let col = 0; col + 1 < board.cols; col++) out.push(areaAt(col, row));
+  return out;
+}
+
+/** Whether a block id names a 2 × 2 area that lies on the board. */
+export function isArea(board: Board, block: string): boolean {
+  return areasOf(board).includes(block);
+}
+
+/**
+ * The 2 × 2 area a click on `cell` picks: the one round the corner of the cell nearest the pointer
+ * (`within`: where in the cell, 0–1 from its top-left; absent: the cell is the area's top-left), kept
+ * on the board. Null when the cell is not on the board.
+ */
+export function areaFrom(
+  board: Board,
+  cell: string,
+  within?: { x: number; y: number } | null,
+): string | null {
+  const c = parseCell(cell);
+  if (!c || c.col >= board.cols || c.row >= board.rows) return null;
+  const col = within ? c.col - (within.x < 0.5 ? 1 : 0) : c.col;
+  const row = within ? c.row - (within.y < 0.5 ? 1 : 0) : c.row;
+  const clamp = (v: number, n: number) => Math.max(0, Math.min(n - 2, v));
+  return areaAt(clamp(col, board.cols), clamp(row, board.rows));
 }
 
 /** The four cells of a block ("A1:B2" → A1, B1, A2, B2). */

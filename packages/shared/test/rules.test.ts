@@ -220,7 +220,7 @@ describe("rounds: plan, lock in, resolve", () => {
     expect(plan(log, 1, 2, { power: "rule", province: "NW", rule: "wet" })).toMatchObject({
       reason: "rule",
     });
-    expect(plan(log, 3, 1, { power: "protect", block: "B1:C2" })).toMatchObject({ reason: "rule" });
+    expect(plan(log, 3, 1, { power: "protect", block: "F1:G2" })).toMatchObject({ reason: "rule" });
     // the practice round has no weather: nothing to shelter from
     expect(plan(log, 1, 2, { power: "rule", province: "SE", rule: "shelter" })).toMatchObject({
       reason: "rule",

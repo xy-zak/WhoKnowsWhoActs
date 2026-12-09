@@ -2,7 +2,16 @@ import { z } from "zod";
 import { SeatSchema } from "../../labels";
 import type { DeepReadonly } from "../../state";
 import type { GameBoard } from "../boardFile";
-import { BlockIdSchema, blockOf, blocksOf, CellIdSchema, cellsOfBlock, onBoard } from "../geometry";
+import {
+  areaFrom,
+  areasOf,
+  BlockIdSchema,
+  blockOf,
+  CellIdSchema,
+  cellsOfBlock,
+  isArea,
+  onBoard,
+} from "../geometry";
 import { Rows, readBlockGrid } from "../grid";
 import type { GameNumbers } from "../numbers";
 import { defineRole, sumPoints } from "./role";
@@ -10,7 +19,8 @@ import { defineRole, sumPoints } from "./role";
 /* ═══════════════════════════════════════════════════════════════════════════
  * Pd · FARM ADVISORY — farms a 2 × 2 block intensely, this round  ↔  Kd · CROP YIELD
  *
- * Power (rule set 6): farm a 2 × 2 block intensely (the nine blocks A1:B2 …
+ * Power (rule set 6): farm a 2 × 2 block intensely: since rule set 9 any
+ * 2 × 2 area of the map (25 on 6 × 6; before, only the nine blocks A1:B2 …
  * E5:F6). In the round it is used, and no other: −1 water on its nature
  * cells, and on its farm cells that are above the lowest good farm level (a
  * farm at 1 is not lowered: the advisory does not kill its own farms), and no
@@ -19,9 +29,10 @@ import { defineRole, sumPoints } from "./role";
  * Protecting the same block blocks the −1 in turn, so the two cancel out
  * there. Its uses in a round must be for different blocks.
  * Farms do well at the usual good levels (1–3, AR-66); there are no crops.
- * Layer (AR-48): the yield of each block, 1–3: how much a farm there that
- * does well is worth.
- * Points: the block's yield for each of its farms that is alive and at a good
+ * Layer (AR-48): the yield of each of the nine fixed blocks, 1–3: how much
+ * a farm there that does well is worth (an area spanning several blocks
+ * counts each farm at its own block's yield).
+ * Points: the yield for each of its farms that is alive and at a good
  * farm level once the uses have acted; a farm at the lowest good level (1)
  * scores 1 more (rule set 8: high risk, high reward).
  * ═══════════════════════════════════════════════════════════════════════════ */
@@ -68,17 +79,22 @@ const blockCells = (size: { cols: number; rows: number }, block: string) =>
   cellsOfBlock(block).filter((c) => onBoard(size, c));
 
 /**
- * The advisory's points for one use, by cell: the block's yield for each live farm doing well,
- * plus `lowFarmBonus` for a farm at the lowest good level.
+ * The advisory's points for one use, by cell: the yield of each live farm doing well (the yield of the
+ * layer's block it lies in: an area may span several), plus `lowFarmBonus` for a farm at the lowest
+ * good level.
  */
 function cellPoints(
   board: DeepReadonly<GameBoard>,
   r: DeepReadonly<IntensiveRecord>,
   n: GameNumbers,
 ): Record<string, number> {
-  const y = Number(board.yields[r.block] ?? "1");
   const low = new Set(r.low ?? []);
-  return Object.fromEntries(r.good.map((id) => [id, low.has(id) ? y + n.lowFarmBonus : y]));
+  return Object.fromEntries(
+    r.good.map((id) => {
+      const y = Number(board.yields[blockOf(id)] ?? "1");
+      return [id, low.has(id) ? y + n.lowFarmBonus : y];
+    }),
+  );
 }
 
 export const farmAdvisory = defineRole<
@@ -95,18 +111,21 @@ export const farmAdvisory = defineRole<
   numbers: FARM_ADVISORY_NUMBERS,
 
   options: [],
-  useAt: (size, cell) => (onBoard(size, cell) ? { power: "intensive", block: blockOf(cell) } : null),
+  useAt: (size, cell, _options, within) => {
+    const block = onBoard(size, cell) ? areaFrom(size, cell, within) : null;
+    return block ? { power: "intensive", block } : null;
+  },
   normalise: (u) => ({ ...u }),
   target: (u) => u.block,
   option: () => null,
   reach: (size, u) => blockCells(size, u.block),
   check(size, _map, u, others) {
-    if (!blocksOf(size).includes(u.block)) return "That block is not on the map";
+    if (!isArea(size, u.block)) return "That block is not on the map";
     if (others.some((o) => o?.power === "intensive" && o.block === u.block))
       return "Each block can be farmed intensely only once per round";
     return null;
   },
-  candidates: (size) => blocksOf(size).map((block) => ({ power: "intensive" as const, block })),
+  candidates: (size) => areasOf(size).map((block) => ({ power: "intensive" as const, block })),
   describe: (skin, u) =>
     `${skin.terms.intensive.charAt(0).toUpperCase()}${skin.terms.intensive.slice(1)} ${skin.terms.block} ${u.block}`,
 
@@ -142,10 +161,10 @@ export const farmAdvisory = defineRole<
   },
 
   params: (n) => ({
-    "farm advisory: farm a block intensely, this round": `${n.intensive} on the nature cells and the farm cells above level ${n.good.farm.min} of one 2 × 2 block (a farm at ${n.good.farm.min} is not lowered), and no player's use may raise any of its 4 cells that round (wet, protection); the weather still acts`,
+    "farm advisory: farm a block intensely, this round": `${n.intensive} on the nature cells and the farm cells above level ${n.good.farm.min} of any 2 × 2 area (a farm at ${n.good.farm.min} is not lowered), and no player's use may raise any of its 4 cells that round (wet, protection); the weather still acts`,
   }),
   pointsText: (n) =>
-    `the block's yield for each of its live farms at a good level (+${n.lowFarmBonus} for a farm at level ${n.good.farm.min})`,
+    `the yield of each of its live farms at a good level (+${n.lowFarmBonus} for a farm at level ${n.good.farm.min})`,
 
   layer: {
     id: "yield",
