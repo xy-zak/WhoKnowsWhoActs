@@ -4,6 +4,12 @@ History of [UI-RULES.md](../UI-RULES.md). Newest first. How entries are written:
 
 ## Unreleased
 
+### Not yet committed · Part A in aligned rounds; proposals live in the feed, off the board
+
+- **Type:** Feature
+- **Change:** § 20: the round has two parts in both conditions; aligned, Part A announces your own plan (the stepper's *A Announce*, the hand's *Click to announce*); the feed shows an announced plan with the proposer's badge only. The board no longer shows every proposal as a ring on its tiles: a proposal shows on the board only while its feed entry is pointed at (and your own while you place it in Part A), so the map stays clear.
+- **Reason:** So that the aligned and separated conditions differ only in who holds which knowledge: up to rule set 13 a separated round had an extra part (more time, a fixed moment to talk, four public statements), and the proposal measures (deference, topology) existed in one condition only (game design step AR-130).
+
 ### 2026-12-07 · `8c47121` · Docs: rule set v7, boards v3, the repeat rule, the play screen's notes, the playtests
 
 - **Type:** Feature

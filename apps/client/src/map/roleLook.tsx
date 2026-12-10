@@ -710,7 +710,7 @@ export const SCORE_LOOK: Record<
     tip: (skin, n) =>
       `For every live cell of the province you acted on, after all the uses of the round: ${pts(n.score.atIdeal)} if it is at the ideal ${skinOr(skin).terms.water} level of its ground type, ${n.score.toward ? `${pts(n.score.toward)} if your use moved it closer to that ideal but it is not there yet, ` : ""}else 0`,
   },
-  // water delivered: every level the well pumps; at a well site each counts twice
+  // water delivered: every level the well pumps; at a well site each counts twice; less the running cost
   Pb: {
     examples: [
       {
@@ -735,10 +735,15 @@ export const SCORE_LOOK: Record<
         says: (skin) =>
           `each level pumped from each cell, when the ${skinOr(skin).terms.well} stands anywhere else`,
       },
+      {
+        earns: (_skin) => <PowerChip p="Pb" />,
+        pts: `−${LET_IN.well.cost}`,
+        says: (skin) => `for each ${skinOr(skin).terms.well} you drill: its running cost`,
+      },
     ],
     tip: (skin, n) => {
       const sk = skinOr(skin);
-      return `Your ${sk.terms.well} pumps ${n.well.pump} level from its own cell and from each side neighbour that is alive, above 0 and not protected this round. Points: the ${sk.terms.water} it delivers, ${n.well.yieldAtSite} for every level pumped when it stands on a ${sk.terms.wellSite}, ${n.well.yieldElsewhere} elsewhere`;
+      return `Your ${sk.terms.well} pumps ${n.well.pump} level from its own cell and from each side neighbour that is alive, above 0 and not protected this round. Points: the ${sk.terms.water} it delivers, ${n.well.yieldAtSite} for every level pumped when it stands on a ${sk.terms.wellSite}, ${n.well.yieldElsewhere} elsewhere${n.well.cost ? `, less ${n.well.cost} for running the ${sk.terms.well} (a ${sk.terms.well} that delivers less loses points)` : ""}`;
     },
   },
   // habitat value of the block's live nature at a good level
@@ -945,7 +950,7 @@ export const ROLE_LINES: Record<
   },
   Pb: {
     score: (skin, n) =>
-      `+${n.well.yieldElsewhere} for each level your ${skinOr(skin).terms.well} pumps; +${n.well.yieldAtSite} on a ${skinOr(skin).terms.wellSite}.`,
+      `+${n.well.yieldElsewhere} for each level your ${skinOr(skin).terms.well} pumps; +${n.well.yieldAtSite} on a ${skinOr(skin).terms.wellSite}${n.well.cost ? `; −${n.well.cost} for each ${skinOr(skin).terms.well}` : ""}.`,
     action: (skin, n) =>
       `click a cell: a ${skinOr(skin).terms.well} pumps ${n.well.pump} from it and each cell beside it`,
   },

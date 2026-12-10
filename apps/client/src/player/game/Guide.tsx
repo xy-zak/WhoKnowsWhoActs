@@ -7,7 +7,7 @@ import { Button, Icon, kColour } from "../../ui";
 import type { PlayerConnection } from "../connection";
 import { forecastOf, RoleBadge } from "./parts";
 import { SAMPLE } from "./Rules";
-import { hasProposePart, numbersOf } from "./tool";
+import { hasProposePart, isSeparated, numbersOf } from "./tool";
 
 /**
  * The guide: short notes, one at a time, that go once round the play screen in the practice rounds
@@ -65,7 +65,8 @@ export function guideSteps(view: PlayerView, moment: GuideMoment): GuideStep[] {
   const own = me.power;
   const ownName = powerName(skin, own);
   const fits = me.proposesFor;
-  const separated = hasProposePart(view);
+  const separated = isSeparated(view);
+  const announces = !separated && hasProposePart(view);
   const fitsName = fits ? powerName(skin, fits.power) : "";
   const practice = view.stage ? isPracticeStage(view.stage.stage) : false;
   const timed = (view.roundSpec?.timeLimitSec ?? null) !== null;
@@ -172,8 +173,22 @@ export function guideSteps(view: PlayerView, moment: GuideMoment): GuideStep[] {
           </>,
         ],
       ]);
-  } else
-    note("round", "steps", "The round", badge(own), <>Where the round is, and whose use a click makes.</>);
+  } else if (announces && moment === "propose")
+    pair("round-ab", "steps", "Two parts", [
+      [
+        badge(own),
+        <>
+          <strong>A</strong>: announce the use you plan. Everyone sees it; it binds nobody.
+        </>,
+      ],
+      [
+        badge(own),
+        <>
+          <strong>B</strong>: plan your use, as the {ownName}, and lock it in.
+        </>,
+      ],
+    ]);
+  else note("round", "steps", "The round", badge(own), <>Where the round is, and whose use a click makes.</>);
   pair("board", "board", "The board", [
     [
       <TileSample key="t" level={3} land="farm" />,

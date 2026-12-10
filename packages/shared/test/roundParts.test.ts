@@ -29,7 +29,7 @@ const parts = (log: { events: StoredEvent[] }) =>
   log.events.filter((e) => e.type === "RoundStarted" || e.type === "RoundPartChanged");
 
 describe("two-part rounds: which part a round opens in", () => {
-  it("aligned rounds (practice and setup) open in act; separated ones (practice and setup) in propose", () => {
+  it("every round opens in propose, aligned or separated, practice or setup (rule set 14)", () => {
     // aligned-first with practices: 1 practice (aligned), 2–7 Setup 1, 8 practice (separated), 9–14 Setup 2
     const log = readySession();
     const opened: Record<number, string> = {};
@@ -43,7 +43,7 @@ describe("two-part rounds: which part a round opens in", () => {
       endRound(log);
       expect(log.state.roundPart).toBeNull();
     }
-    expect([1, 2, 7].map((r) => opened[r])).toEqual(["act", "act", "act"]);
+    expect([1, 2, 7].map((r) => opened[r])).toEqual(["propose", "propose", "propose"]);
     expect([8, 9, 14].map((r) => opened[r])).toEqual(["propose", "propose", "propose"]);
     expect(log.state.phase).toBe("game_complete");
   });
@@ -52,11 +52,15 @@ describe("two-part rounds: which part a round opens in", () => {
     const log = separatedSession();
     startRound(log);
     expect(openingPartOf(log.state)).toBe("propose");
-    // with every seat's layer fitting its own power, the same round would open in act
+    // with every seat's layer fitting its own power (aligned) it opens in propose as well; only a
+    // round where no seat holds a layer opens in act
     const aligned = structuredClone(log.state) as GameState;
     for (const s of Object.values(aligned.seats))
       s.k = ({ Pa: "Ka", Pb: "Kb", Pc: "Kc", Pd: "Kd" } as const)[s.p!];
-    expect(openingPartOf(aligned)).toBe("act");
+    expect(openingPartOf(aligned)).toBe("propose");
+    const none = structuredClone(log.state) as GameState;
+    for (const s of Object.values(none.seats)) s.k = null;
+    expect(openingPartOf(none)).toBe("act");
     expect(log.events.find((e) => e.type === "RoundStarted")!.payload).toMatchObject({ part: "propose" });
   });
 });
@@ -155,9 +159,19 @@ describe("two-part rounds: Part A (propose)", () => {
     expect(lock(log, 1).ok).toBe(true);
   });
 
-  it("aligned rounds have no proposals: proposals are closed from the start", () => {
-    const log = readySession();
+  it("aligned rounds: each seat announces a use of its own power, public to all, then plans", () => {
+    const log = readySession({ game: { practice: false } });
     startRound(log);
+    expect(log.state.roundPart).toBe("propose");
+    // a proposal must be a use of the power the layer fits: aligned, the seat's own
+    expect(propose(log, 1, useOf("Pb"))).toMatchObject({ ok: false, reason: "rule" });
+    expect(propose(log, 1, useOf("Pa")).ok).toBe(true);
+    const others = playerView(log.state, 2, null, 0).proposals;
+    expect(others).toHaveLength(1);
+    expect(others[0]).toMatchObject({ power: "Pa", mine: false, forMe: false });
+    const own = playerView(log.state, 1, null, 0).proposals[0];
+    expect(own).toMatchObject({ mine: true, forMe: true });
+    proposeAll(log);
     expect(log.state.roundPart).toBe("act");
     expect(propose(log, 1, useOf("Pa"))).toMatchObject({ reason: "proposals_closed" });
   });

@@ -4,6 +4,12 @@ History of [SESSION-RUNBOOK.md](../SESSION-RUNBOOK.md). Newest first. How entrie
 
 ## Unreleased
 
+### Not yet committed · Every round opens in Part A
+
+- **Type:** Docs
+- **Change:** The round status line: every round opens in Part A and moves to Part B once all four have proposed; aligned, each player announces their own plan.
+- **Reason:** So that the aligned and separated conditions differ only in who holds which knowledge: up to rule set 13 a separated round had an extra part (more time, a fixed moment to talk, four public statements), and the proposal measures (deference, topology) existed in one condition only (game design step AR-130).
+
 ### 2026-12-07 · `e9e8db2` · Onboarding: the consent form after the institution's template, answered Yes or No; the session plan on the waiting screens
 
 - **Type:** Feature

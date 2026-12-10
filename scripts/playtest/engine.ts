@@ -143,8 +143,17 @@ export function advisorOf(plan: StagePlan, seat: Seat): Seat {
   return SEATS.find((s) => servedSeat(plan, s) === seat)!;
 }
 
-/** Does a round of this stage have Part A (propose)? Only when some seat's layer fits another seat's power. */
-export function hasProposals(plan: StagePlan): boolean {
+/**
+ * Does a round of this stage have Part A (propose)? Every round does since rule set 14 (AR-130), in both
+ * conditions: separated, a seat proposes for the seat its layer fits; aligned, it announces the use it
+ * plans for itself (servedSeat is itself). `plan` is kept for the callers.
+ */
+export function hasProposals(_plan: StagePlan): boolean {
+  return true;
+}
+
+/** Is this stage separated: does some seat's layer fit another seat's power? */
+export function isSeparated(plan: StagePlan): boolean {
   return SEATS.some((s) => servedSeat(plan, s) !== s);
 }
 

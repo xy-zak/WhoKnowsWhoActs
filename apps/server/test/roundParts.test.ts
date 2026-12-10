@@ -68,10 +68,10 @@ describe("two-part rounds on the server", () => {
       openedIn: "propose",
       actBy: "all_proposed",
     });
-    // round 2 is aligned: it opens in Part B
+    // round 2 is aligned: it opens in Part A too (rule set 14), where each seat announces its own plan
     m.startRound();
-    expect(m.state.roundPart).toBe("act");
-    expect(propose(1)).toMatchObject({ ok: false, reason: "proposals_closed" });
+    expect(m.state.roundPart).toBe("propose");
+    expect(propose(1)).toMatchObject({ ok: true });
   });
 
   it("the facilitator moves a stalled Part A on (round:act), with the reason; not outside Part A", () => {

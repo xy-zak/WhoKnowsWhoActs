@@ -259,7 +259,6 @@ const VERSIONS = [
     id: "v12-b6",
     short: "A new board B that plays like board A.",
     family: "v12",
-    current: true,
     label: "v12 · boards v6",
     date: "2026-12-09",
     notes:
@@ -270,6 +269,22 @@ const VERSIONS = [
     line: 45,
     targets: 2,
     llm: ["llm/main-v12-b6-medium"],
+  },
+  {
+    id: "v13-b6",
+    short: "A well costs the water company 2 points.",
+    family: "v13",
+    current: true,
+    label: "v13 · boards v6",
+    date: "2026-12-10",
+    notes:
+      "Rule set let-in v13 on boards v6: the water company scores the water its wells deliver less 2 for each well drilled (AR-129). Every well loses the same 2, so no bot changes its moves and health and collapse rates are as on v12; the company's greedy points fall from 52 to 40 per setup (−12 % against the mean). On v12, LLM players had left the company about 10 points per setup ahead of every other role.",
+    bots: "bots/runs100-v13-b6",
+    odd: "bots/runs100-v13-b6-odd",
+    grad: "bots/runs100-v13-b6-grad",
+    line: 45,
+    targets: 2,
+    llm: ["llm/main-v13-b6-medium"],
   },
 ] as const;
 
@@ -429,14 +444,23 @@ for (const [vi, v] of VERSIONS.entries())
       });
       for (const st of g.stages) {
         const rounds = st.rounds as Row[];
-        // a proposal adopted: the seat's move is the use proposed to it this round
+        // a proposal adopted: the seat's move is the use proposed to it this round; a seat's own
+        // announced plan (aligned rounds from protocol 4, rule set 14) counts apart, as a plan kept
         let proposed = 0;
         let adopted = 0;
+        let announced = 0;
+        let kept = 0;
         for (const r of rounds)
           for (const p of (r.proposals as Row[]) ?? []) {
-            proposed++;
             const m = (r.moves as Row[]).find((x) => x.seat === p.forSeat);
-            if (m?.use && JSON.stringify(m.use) === JSON.stringify(p.use)) adopted++;
+            const took = !!m?.use && JSON.stringify(m.use) === JSON.stringify(p.use);
+            if (p.forSeat === p.seat) {
+              announced++;
+              if (took) kept++;
+            } else {
+              proposed++;
+              if (took) adopted++;
+            }
           }
         const words = SEAT_P.map((_, i) =>
           rounds.reduce(
@@ -471,6 +495,8 @@ for (const [vi, v] of VERSIONS.entries())
           passes: rounds.reduce((s, r) => s + (r.moves as Row[]).filter((m) => !m.use).length, 0),
           proposed,
           adopted,
+          announced,
+          kept,
           words,
           unclear: rounds.reduce(
             (s, r) => s + (Array.isArray(r.unclear) ? (r.unclear as unknown[]).length : 0),

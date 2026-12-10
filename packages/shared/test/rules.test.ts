@@ -25,6 +25,7 @@ import {
 import {
   endRound,
   lock,
+  moveToAct,
   plan,
   playRound,
   proposalOf,
@@ -195,7 +196,9 @@ describe("stages: a practice before each setup, then the two conditions", () => 
     const st = log.state.stages[0]!;
     expect(st.result).not.toBeNull();
     expect(st.result!.collapsed).toBe(st.result!.health < st.result!.collapseLine);
-    expect(st.result!.totals[2]).toBe(log.state.resolutions[0]!.records.well[0]!.delivered);
+    expect(st.result!.totals[2]).toBe(
+      log.state.resolutions[0]!.records.well[0]!.delivered - LET_IN.well.cost,
+    );
     const v = playerView(log.state, 1, null, 0);
     expect(v.stageResult?.totals).toEqual(st.result!.totals);
     playRound(log);
@@ -215,6 +218,7 @@ describe("rounds: plan, lock in, resolve", () => {
   it("only allows uses of one's own power, in one of the round's slots", () => {
     const log = readySession({ defaultRound: { quota: { decide: 2 } } });
     startRound(log);
+    moveToAct(log); // Part A (every round has one since rule set 14) is not what this test is about
     expect(plan(log, 1, 1, wellB2)).toMatchObject({ ok: false, reason: "rule" });
     expect(plan(log, 1, 3, drainNW)).toMatchObject({ ok: false, reason: "quota_exhausted" });
     expect(plan(log, 1, 1, drainNW).ok).toBe(true);
@@ -237,6 +241,7 @@ describe("rounds: plan, lock in, resolve", () => {
   it("completes the round once every active seat has locked in; locked seats cannot plan again", () => {
     const log = readySession({ defaultRound: { quota: { decide: 2 } } });
     startRound(log);
+    moveToAct(log); // Part A (every round has one since rule set 14) is not what this test is about
     plan(log, 1, 1, drainNW);
     for (const seat of [1, 2, 3]) expect(lock(log, seat).ok).toBe(true);
     expect(roundIsComplete(log.state)).toBe(false);
@@ -278,6 +283,7 @@ describe("rounds: plan, lock in, resolve", () => {
   it("the time limit / facilitator lock in what each seat planned", () => {
     const log = readySession();
     startRound(log);
+    moveToAct(log); // Part A (every round has one since rule set 14) is not what this test is about
     plan(log, 2, 1, wellB2);
     endRound(log, "time_limit");
     const locked = log.events.filter((e) => e.type === "SeatLockedIn");
@@ -293,6 +299,7 @@ describe("rounds: plan, lock in, resolve", () => {
   it("unlocking a seat undoes its locked-in uses", () => {
     const log = readySession();
     startRound(log);
+    moveToAct(log); // Part A (every round has one since rule set 14) is not what this test is about
     plan(log, 1, 1, drainNW);
     lock(log, 1);
     const seqs = log.state.actions.filter((a) => a.kind === "decide").map((a) => a.seq);
@@ -359,6 +366,7 @@ describe("rounds: plan, lock in, resolve", () => {
   it("withdrawn seats are left out of completion and cannot act", () => {
     const log = readySession();
     startRound(log);
+    moveToAct(log); // Part A (every round has one since rule set 14) is not what this test is about
     log.push("ParticipantWithdrawn", { seat: 4, by: "facilitator", phase: "round_active" }, { seat: 4 });
     for (const seat of [1, 2, 3]) lock(log, seat);
     expect(roundIsComplete(log.state)).toBe(true);
@@ -368,6 +376,7 @@ describe("rounds: plan, lock in, resolve", () => {
   it("custom validators can be added (game-design hook)", () => {
     const log = readySession();
     startRound(log);
+    moveToAct(log); // Part A (every round has one since rule set 14) is not what this test is about
     const onlyProposed: Validator = (state, _seat, intent) =>
       intent.kind === "plan" && intent.use && !state.actions.some((a) => a.kind === "propose" && !a.revoked)
         ? { ok: false, reason: "rule", detail: "Plan only proposed uses" }
@@ -503,6 +512,7 @@ describe("player projection (information asymmetry)", () => {
   it("hides the other seats' plans and shows only that they locked in", () => {
     const log = readySession();
     startRound(log);
+    moveToAct(log); // Part A (every round has one since rule set 14) is not what this test is about
     plan(log, 2, 1, wellB2);
     lock(log, 2);
     const v1 = playerView(log.state, 1, null, 0);
@@ -524,8 +534,10 @@ describe("player projection (information asymmetry)", () => {
     // private scores: only one's own until the stage ends
     const delivered = log.state.resolutions[0]!.records.well[0]!.delivered; // C2 is protected: no water from it
     expect(delivered).toBe(8);
-    // … but the company is paid for what its well would have done alone (AR-77): C2 not protected, 10
-    expect(v2.me.score).toEqual({ total: 10, lastRound: 10 });
+    // … but the company is paid for what its well would have done alone (AR-77): C2 not protected, 10,
+    // less the well's running cost (rule set 13)
+    const paid = 10 - LET_IN.well.cost;
+    expect(v2.me.score).toEqual({ total: paid, lastRound: paid });
     expect(v1.me.score).toEqual({ total: v1.me.score!.total, lastRound: v1.me.score!.total });
     expect(JSON.stringify(v1.others)).not.toContain("score");
   });

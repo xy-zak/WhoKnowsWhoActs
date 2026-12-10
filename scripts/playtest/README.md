@@ -19,18 +19,18 @@ Automated playtests of the water game, outside the server. Each one drives the g
 ```sh
 # bots: one run each, then 100 (run r > 1 uses weather seed "<board seed>#r")
 npx tsx scripts/playtest/bots.ts --policy all --runs 1 --tag single
-npx tsx scripts/playtest/bots.ts --policy all --runs 100 --tag runs100-v12-b6
+npx tsx scripts/playtest/bots.ts --policy all --runs 100 --tag runs100-v13-b6
 # the caring-a-little table, which the balance targets read from the same folder
-npx tsx scripts/playtest/bots.ts --policy pro-0.25 --runs 100 --tag runs100-v12-b6
-npx tsx scripts/playtest/analyse.ts bots data/playtest/bots/runs100-v12-b6
+npx tsx scripts/playtest/bots.ts --policy pro-0.25 --runs 100 --tag runs100-v13-b6
+npx tsx scripts/playtest/analyse.ts bots data/playtest/bots/runs100-v13-b6
 
 # mixed tables: one odd seat out in each role, the other three cooperative (same weather as the oracle's runs),
 # and tables that cooperate but share no layer, or only the forecast
-npx tsx scripts/playtest/bots.ts --policy odd --runs 100 --tag runs100-v12-b6-odd
-npx tsx scripts/playtest/bots.ts --policy share --runs 100 --tag runs100-v12-b6-odd
+npx tsx scripts/playtest/bots.ts --policy odd --runs 100 --tag runs100-v13-b6-odd
+npx tsx scripts/playtest/bots.ts --policy share --runs 100 --tag runs100-v13-b6-odd
 # from cooperative to selfish: 1–3 selfish seats (14 tables), and 9 weights on health with each seat
 # choosing alone (pro-<w>) and with one planner choosing for the team (team-<w>); `--policy team` alone
-npx tsx scripts/playtest/bots.ts --policy grad --runs 100 --tag runs100-v12-b6-grad
+npx tsx scripts/playtest/bots.ts --policy grad --runs 100 --tag runs100-v13-b6-grad
 
 # matching a board by play (how board B version 6 was found; see the script's header)
 npx tsx scripts/playtest/boardSearch.ts screen --from 0 --count 215 --runs 50 --out search.jsonl
@@ -40,9 +40,9 @@ npx tsx scripts/playtest/dashboard.ts
 
 # LLM: the pilot, then the main batches, then the judge and the report
 npx tsx scripts/playtest/sweep.ts --batch pilot
-npx tsx scripts/playtest/sweep.ts --batch haiku --concurrency 3
-npx tsx scripts/playtest/sweep.ts --judge main
-npx tsx scripts/playtest/analyse.ts llm data/playtest/llm/main
+npx tsx scripts/playtest/sweep.ts --batch haiku --per 12 --concurrency 4 --effort medium --out data/playtest/llm/main-v13-b6-medium
+npx tsx scripts/playtest/sweep.ts --judge main-v13-b6-medium
+npx tsx scripts/playtest/analyse.ts llm data/playtest/llm/main-v13-b6-medium
 
 # checks
 npx tsc -p scripts/playtest --noEmit && npx biome check scripts/playtest tests/playtest && npx vitest run tests/playtest

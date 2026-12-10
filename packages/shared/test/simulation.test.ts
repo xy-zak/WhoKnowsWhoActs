@@ -18,7 +18,7 @@ import {
   seededRandom,
   type Use,
 } from "../src";
-import { lock, newSession, plan, propose, startRound } from "./helpers";
+import { lock, moveToAct, newSession, plan, propose, startRound } from "./helpers";
 
 /** A simulated session with agents in every seat, labelled, at round 1. */
 const simulatedSession = (seatCount = 2, game: SessionConfigInput["game"] = {}) =>
@@ -120,9 +120,19 @@ describe("random policy", () => {
     expect(randomPolicy.act(view(log.state, 1), ctx())).toBeNull();
   });
 
-  it("aligned round (no Part A): plans a valid use of its own power, never proposes; reproducible from its seed", () => {
+  it("aligned round, Part A: announces a use of its own power (rule set 14)", () => {
     const log = simulatedSession();
     startRound(log);
+    expect(log.state.roundPart).toBe("propose");
+    const a = randomPolicy.act(view(log.state, 1), ctx("seed-1"));
+    expect(a).toMatchObject({ kind: "propose" });
+    expect((a as { use: { power: string } }).use.power).toBe("rule"); // its own power: seat 1 holds the water board
+  });
+
+  it("aligned round, Part B: plans a valid use of its own power, never proposes; reproducible from its seed", () => {
+    const log = simulatedSession();
+    startRound(log);
+    moveToAct(log);
     expect(log.state.roundPart).toBe("act");
     const v = view(log.state, 1);
     const c = ctx("seed-1", { proposeBias: 1 });
@@ -171,6 +181,7 @@ describe("random policy", () => {
   it("locks in once every slot is planned, and stops after locking in", () => {
     const log = simulatedSession();
     startRound(log);
+    moveToAct(log);
     plan(log, 1, 1, { power: "rule", province: "NW", rule: "drain" });
     plan(log, 1, 2, { power: "rule", province: "SE", rule: "wet" });
     expect(randomPolicy.act(view(log.state, 1), ctx("x", { proposeBias: 0 }))).toEqual({ kind: "lock" });
@@ -181,6 +192,7 @@ describe("random policy", () => {
   it("passes a slot with passBias", () => {
     const log = simulatedSession();
     startRound(log);
+    moveToAct(log);
     const c = ctx("x", { proposeBias: 0, passBias: 1 });
     expect(randomPolicy.act(view(log.state, 1), c)).toBeNull(); // the one use is passed
     expect(randomPolicy.act(view(log.state, 1), c)).toEqual({ kind: "lock" });

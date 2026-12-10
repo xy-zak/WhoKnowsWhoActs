@@ -418,7 +418,8 @@ describe("resolving a round", () => {
     expect(r.records.well[0]).toMatchObject({ site: true, pumped: 4, delivered: 8 });
     expect(water(r.map, "B2")).toBe(0);
     expect(water(r.map, "C2")).toBe(1);
-    expect(r.points.Pb).toBe(8);
+    // points: the water delivered less the running cost of a well (rule set 13)
+    expect(r.points.Pb).toBe(8 - LET_IN.well.cost);
     // away from a site the yield is 1 per level
     const off = resolveRound({
       board: b,
@@ -427,6 +428,19 @@ describe("resolving a round", () => {
       uses: [decided(2, { power: "well", cell: "E5" })],
     });
     expect(off.records.well[0]).toMatchObject({ site: false, pumped: 5, delivered: 5 });
+    expect(off.points.Pb).toBe(5 - LET_IN.well.cost);
+  });
+
+  it("charges a well its running cost even when it pumps nothing (rule set 13)", () => {
+    const b = withWater(["000000", "000000", "000000", "000000", "000000", "000000"]);
+    const r = resolveRound({
+      board: b,
+      map: startMap(b),
+      weather: NO_WEATHER,
+      uses: [decided(2, { power: "well", cell: "B2" })],
+    });
+    expect(r.records.well[0]).toMatchObject({ pumped: 0, delivered: 0 });
+    expect(r.points.Pb).toBe(-LET_IN.well.cost);
   });
 
   it("shares a cell's last level equally between wells", () => {
@@ -597,7 +611,7 @@ describe("resolving a round", () => {
     const well = decided(2, { power: "well", cell: "A3" });
     const r2 = resolveRound({ board, map: startMap(board), weather: NO_WEATHER, uses: [protect, well] });
     expect(r2.records.well[0]!.delivered).toBe(3);
-    expect(r2.points.Pb).toBe(4);
+    expect(r2.points.Pb).toBe(4 - LET_IN.well.cost);
     // a power with no uses is paid nothing, whatever the others did
     expect(r2.points.Pa).toBe(0);
     expect(r2.points.Pd).toBe(0);

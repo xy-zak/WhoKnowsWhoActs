@@ -206,7 +206,7 @@ describe("playtest engine fidelity", () => {
       }
     }
     expect(rounds).toBe(14);
-    expect(proposalsChecked).toBe(7 * 4);
+    expect(proposalsChecked).toBe(14 * 4); // every round has Part A since rule set 14, aligned ones too
     expect(log.events.at(-1)!.type).toBe("GameCompleted");
   });
 });

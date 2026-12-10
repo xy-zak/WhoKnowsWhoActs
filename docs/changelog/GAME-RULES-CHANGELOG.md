@@ -4,7 +4,19 @@ History of [GAME-RULES.md](../GAME-RULES.md). Newest first. How entries are writ
 
 ## Unreleased
 
-### Not yet committed · Bot runs: a team gradient beside the pro-social one
+### Not yet committed · Rule set let-in v14: every round has Part A; aligned players announce their plan
+
+- **Type:** Feature
+- **Change:** § 1, § 4 and § 5 (and the round diagram): every round opens in Part A, in both conditions; separated, a proposal passes knowledge on to the seat it serves; aligned, it is the seat's own planned use, announced to everyone, binding nobody. Proposals are public in both. Generated: rule set `let-in` v14.
+- **Reason:** So that the aligned and separated conditions differ only in who holds which knowledge: up to rule set 13 a separated round had an extra part (more time, a fixed moment to talk, four public statements), and the proposal measures (deference, topology) existed in one condition only (game design step AR-130).
+
+### Not yet committed · Rule set let-in v13: a well costs the water company 2 points
+
+- **Type:** Feature
+- **Change:** § 4 and § 6: the water company scores the water its wells deliver less 2 for each well drilled (`well.cost`), so a well that delivers less than 2 loses points. § 7: the v13 bot results (no bot changes its moves; the company's greedy points fall from 52 to 40 per setup). Generated: rule set `let-in` v13, the well's running cost, the company's points.
+- **Reason:** In 60 Haiku games on v12 the water company scored about 10 points per setup more than every other role (47–49 against 29–39): its best move is easy to find and pays steadily, and LLM players gave up points for health in the other roles but not in this one. A fixed cost per well closes most of the gap without changing what any well does to the map (game design step AR-129).
+
+### 2026-12-10 · `0f8463b` · Bot runs: a team gradient beside the pro-social one
 
 - **Type:** Docs
 - **Change:** § 10: the bot runs measure three gradients from cooperative to selfish; the new one, `team-<w>`, gives the seats the same motive as `pro-<w>` but lets one planner choose for all four, with its v12 results on boards v6.

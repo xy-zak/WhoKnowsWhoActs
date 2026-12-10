@@ -13,7 +13,8 @@ import { defineRole } from "./role";
  * A cell that cannot give every well that reaches it a level shares what it
  * has equally (fractions of a level are allowed in the delivery).
  * Layer: a few cells where a well delivers 2 water per level pumped instead of 1.
- * Points: water delivered.
+ * Points: water delivered, less a running cost of 2 per well drilled (rule set 13), so a well
+ * that delivers less than 2 loses points; passing scores 0.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
 export const WATER_COMPANY_NUMBERS = {
@@ -23,6 +24,8 @@ export const WATER_COMPANY_NUMBERS = {
     /** Water delivered per level pumped, at a well site and elsewhere. */
     yieldAtSite: 2,
     yieldElsewhere: 1,
+    /** Points each well drilled costs its company: it scores water delivered − cost (rule set 13; 0 before). */
+    cost: 2,
   },
 };
 
@@ -111,11 +114,12 @@ export const waterCompany = defineRole<WellUse, Delivery, "sites", { sites: stri
       };
     });
   },
+  // the water by cell; the running cost belongs to no cell, so these add up to the points + the cost
   cellPoints: (_board, d, n) => {
     const per = d.site ? n.well.yieldAtSite : n.well.yieldElsewhere;
     return Object.fromEntries(Object.entries(d.from ?? {}).map(([id, v]) => [id, v * per]));
   },
-  points: (_board, _map, records) => records.reduce((s, d) => s + d.delivered, 0),
+  points: (_board, _map, records, n) => records.reduce((s, d) => s + d.delivered - n.well.cost, 0),
   effect(records, _changes, seq) {
     const w = records.find((d) => d.seq === seq);
     if (!w) return "no effect";
@@ -125,8 +129,9 @@ export const waterCompany = defineRole<WellUse, Delivery, "sites", { sites: stri
   params: (n) => ({
     "well: pumped per cell": `${n.well.pump} level from the well cell and each side neighbour, the round it is drilled (not dried-out (0) cells, nor cells protected this round)`,
     "well: water delivered per level": `${n.well.yieldAtSite} at a well site, ${n.well.yieldElsewhere} elsewhere`,
+    "well: running cost": `${n.well.cost} points per well drilled, taken from the water it delivers (so a well delivering less loses points)`,
   }),
-  pointsText: () => "water delivered",
+  pointsText: (n) => `water delivered, less ${n.well.cost} per well`,
 
   layer: {
     id: "sites",

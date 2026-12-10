@@ -27,6 +27,7 @@ import {
   cellPointsOf,
   forecastWith,
   fullText,
+  isSeparated,
   kindOf,
   mapOf,
   NEW_TOOL,
@@ -286,17 +287,21 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
         label: u.mine ? String(u.slot) : u.seat ? `S${u.seat}` : undefined,
       }))
     : [
-        ...view.proposals.map(
-          (p): MapUse => ({
-            use: p.use,
-            power: p.power,
-            style: "proposal",
-            label: p.mine ? "you" : p.seat ? `S${p.seat}` : "?",
-            seat: p.seat,
-            from: proposerPower(view, p),
-            standing: p.mine ? "mine" : p.forMe ? "forViewer" : undefined,
-          }),
-        ),
+        // proposals stay off the board (they live in the feed): only the player's own while they place it
+        // in Part A, and the one pointed at in the feed
+        ...view.proposals
+          .filter((p) => (p.mine && part === "propose") || (pointed !== null && p.seq === pointed.seq))
+          .map(
+            (p): MapUse => ({
+              use: p.use,
+              power: p.power,
+              style: "proposal",
+              label: p.mine ? "you" : p.seat ? `S${p.seat}` : "?",
+              seat: p.seat,
+              from: proposerPower(view, p),
+              standing: p.mine ? "mine" : p.forMe ? "forViewer" : undefined,
+            }),
+          ),
         ...(me.power
           ? me.plan.flatMap((u, i): MapUse[] =>
               u
@@ -368,21 +373,30 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
       const fits = me.proposesFor ? powerName(skin, me.proposesFor.power) : null;
       if (!power || !can || !fits)
         return { text: "Part A: the others propose. Wait for Part B", tone: "muted" };
+      // aligned (rule set 14): the proposal is the player's own plan, announced to the table
+      const own = !isSeparated(view);
+      const verb = own ? "announce" : "propose";
       if (problem) return { text: problem, tone: "danger" };
       if (hoverUse && myProposal && sameUse(hoverUse, myProposal.use))
-        return { value: hoverValue, text: `Your proposal: ${wordsOf(hoverUse)}`, tone: "muted" };
+        return {
+          value: hoverValue,
+          text: `${own ? "Your announced plan" : "Your proposal"}: ${wordsOf(hoverUse)}`,
+          tone: "muted",
+        };
       if (hoverUse)
         return {
           value: hoverValue,
-          text: `${myProposal ? "Click to propose this instead" : "Click to propose"}: ${wordsOf(hoverUse)}`,
+          text: `${myProposal ? `Click to ${verb} this instead` : `Click to ${verb}`}: ${wordsOf(hoverUse)}`,
         };
       const waiting = [me.proposed, ...view.others.filter((o) => !o.withdrawn).map((o) => o.proposed)].filter(
         (x) => !x,
       ).length;
       return {
         text: myProposal
-          ? `You propose ${textOfUse(skin, myProposal.use)}. ${waiting ? `Waiting for ${waiting} more` : "Part B is next"}; click the board to change it`
-          : `Part A: propose a use for the ${fits}. A proposal is always a use: you cannot propose a pass. Point at the board, click to propose`,
+          ? `You ${verb} ${textOfUse(skin, myProposal.use)}. ${waiting ? `Waiting for ${waiting} more` : "Part B is next"}; click the board to change it`
+          : own
+            ? "Part A: announce the use you plan. Everyone sees it and it binds nobody; you choose in Part B. Point at the board, click to announce"
+            : `Part A: propose a use for the ${fits}. A proposal is always a use: you cannot propose a pass. Point at the board, click to propose`,
         tone: "muted",
       };
     }

@@ -4,6 +4,12 @@ History of [ARCHITECTURE.md](../ARCHITECTURE.md). Newest first. How entries are 
 
 ## Unreleased
 
+### Not yet committed · Every round opens in Part A (rule set 14)
+
+- **Type:** Feature
+- **Change:** Round part, `round_active` and the two parts of a round: `openingPartOf` opens Part A whenever a seat holds a layer, aligned rounds too (their proposals are the seats' own announced plans); only a round where no seat holds a layer opens in Part B.
+- **Reason:** So that the aligned and separated conditions differ only in who holds which knowledge: up to rule set 13 a separated round had an extra part (more time, a fixed moment to talk, four public statements), and the proposal measures (deference, topology) existed in one condition only (game design step AR-130).
+
 ### 2026-12-07 · `8c47121` · Docs: rule set v7, boards v3, the repeat rule, the play screen's notes, the playtests
 
 - **Type:** Feature

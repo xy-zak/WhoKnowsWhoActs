@@ -6,10 +6,12 @@ import { Icon, StatusTag, type StepDef, Stepper, useNow } from "../../ui";
 import type { PlayerConnection } from "../connection";
 import { RecordingTag } from "../RecordingIndicator";
 import { RoleBadge } from "./parts";
-import { hasProposePart, partOf, type RoleMode, rolesOf } from "./tool";
+import { hasProposePart, isSeparated, partOf, type RoleMode, rolesOf } from "./tool";
 
 /**
- * The steps of a round, as the top bar shows them: Part A (separated rounds only), Part B, the results.
+ * The steps of a round, as the top bar shows them: Part A (every round since rule set 14: separated,
+ * "Propose for" the power the player's knowledge fits; aligned, "Announce" their own plan), Part B, the
+ * results.
  * Each part carries the badge of the role it is played as (rolesOf): hollow, the power the player
  * proposes for; filled, their own. The current part also names it ("Propose for … Farm advisory"), so
  * the player always knows whose use a click makes.
@@ -32,9 +34,23 @@ function stepsOf(view: PlayerView): StepDef[] {
       ) : undefined,
     };
   };
-  // the letters stay the same in both setups (an aligned round has no Part A, so it starts at B)
+  // the letters stay the same in both setups (an aligned round of an older rule set has no Part A, so it
+  // starts at B)
+  const own = view.me.power;
+  const announce: StepDef = {
+    key: "propose",
+    num: "A:",
+    label: part === "propose" ? "Announce your plan" : "Announce",
+    extra: own ? (
+      <span className="gm-step-role">
+        <RoleBadge power={own} skin={view.skin} size="sm" />
+      </span>
+    ) : undefined,
+  };
   return [
-    ...(hasProposePart(view) ? [roleStep("propose", "A:", "Propose", "for")] : []),
+    ...(hasProposePart(view)
+      ? [isSeparated(view) ? roleStep("propose", "A:", "Propose", "for") : announce]
+      : []),
     roleStep("act", "B:", "Act", "as"),
     { key: "results", num: "C:", label: "Results" },
   ];

@@ -102,9 +102,9 @@ describe("GDPR tooling", () => {
     const actions = readCsv(r.dir, "actions.csv");
     const decisions = actions.filter((a) => a.kind === "decide");
     expect(decisions).toHaveLength(16); // 2 rounds × 4 seats × 2 uses
-    // the aligned round has no proposals; in the separated one every seat proposes once (Part A)
+    // every seat proposes once in Part A of both rounds (rule set 14): the aligned round's are announced plans
     const proposals = actions.filter((a) => a.kind === "propose");
-    expect(proposals.map((a) => a.round)).toEqual(["2", "2", "2", "2"]);
+    expect(proposals.map((a) => a.round)).toEqual(["1", "1", "1", "1", "2", "2", "2", "2"]);
     expect(proposals.every((a) => a.revoked === "0" && a.revoke_kind === "" && a.quota_limit === "1")).toBe(
       true,
     );
@@ -144,13 +144,14 @@ describe("GDPR tooling", () => {
     expect(rounds).toHaveLength(2);
     // one round per setup: each is its setup's last round, so no weather acts (AR-59)
     expect(rounds.every((x) => x.wetter === "" && x.uses === "8")).toBe(true);
-    // Part B: the aligned round opened in it; the separated one moved to it once every seat had proposed
-    expect(rounds[0]).toMatchObject({ opened_in: "act", propose_ms: "0", part_b_by: "" });
-    expect(rounds[1]).toMatchObject({ opened_in: "propose", part_b_by: "all_proposed" });
-    expect(Number(rounds[1]!.propose_ms)).toBeGreaterThan(0);
+    // both rounds open in Part A (rule set 14) and move to Part B once every seat has proposed
+    for (const r of rounds) {
+      expect(r).toMatchObject({ opened_in: "propose", part_b_by: "all_proposed" });
+      expect(Number(r.propose_ms)).toBeGreaterThan(0);
+    }
     const roundStarts = srv.ctx.store.listEvents(sessionId).filter((e) => e.type === "RoundStarted");
-    expect(Number(rounds[0]!.part_b_ts)).toBe(roundStarts[0]!.serverTs);
-    expect(Number(rounds[1]!.part_b_ts)).toBeGreaterThan(roundStarts[1]!.serverTs);
+    for (const [i, r] of rounds.entries())
+      expect(Number(r.part_b_ts)).toBeGreaterThan(roundStarts[i]!.serverTs);
     const scores = readCsv(r.dir, "scores.csv");
     expect(scores).toHaveLength(8); // 4 seats × 2 rounds
     expect(scores.every((x) => x.final === "1" && x.points === x.total)).toBe(true);

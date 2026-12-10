@@ -206,7 +206,8 @@ export interface Role<U extends { power: string }, R, L extends string, V extend
   ): R[];
   /**
    * The points one use's record brings, cell by cell (its points spread over the cells that earned
-   * them; they add up to the record's points). The play screen draws them as squares on the tiles.
+   * them; they add up to the record's points, before a fixed cost per use that belongs to no cell: the
+   * water company's running cost). The play screen draws them as squares on the tiles.
    */
   cellPoints(
     board: DeepReadonly<GameBoard>,

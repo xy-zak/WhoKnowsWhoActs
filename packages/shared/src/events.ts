@@ -675,7 +675,7 @@ export const EVENT_DEFS = {
 
   RoundStarted: defineRecord({
     summary:
-      "A round began, with the weather forecast for the start of the next round (empty except in setup rounds 2 to 5) and the part it opens in: Part A (propose: every seat proposes one use) when separated, Part B (act: plan and lock in) when aligned. Players may talk throughout. Only the seat holding the ground-types layer (Ka) is shown the forecast.",
+      "A round began, with the weather forecast for the start of the next round (empty except in setup rounds 2 to 5) and the part it opens in: Part A (propose: every seat proposes one use, in both conditions since rule set 14; aligned, the use of its own power it plans) or, in older logs of aligned rounds, Part B (act: plan and lock in). Players may talk throughout. Only the seat holding the ground-types layer (Ka) is shown the forecast.",
     trigger: "Facilitator clicks 'Start round' (or auto-advance timer fires).",
     actors: ["facilitator", "system"],
     changesState: true,
@@ -697,7 +697,7 @@ export const EVENT_DEFS = {
         .enum(ROUND_PARTS)
         .default("act")
         .describe(
-          "The part the round opens in: 'propose' (Part A: every seat proposes one use, no plans or lock-in) when some seat's layer fits another seat's power (separated); 'act' (Part B: plan and lock in, proposals closed) when every seat's layer fits its own power (aligned). Absent in older logs = 'act'",
+          "The part the round opens in: 'propose' (Part A: every seat proposes one use of the power its layer fits, no plans or lock-in), in both conditions since rule set 14 (aligned, that is its own power: it announces the use it plans); 'act' (Part B: plan and lock in, proposals closed) only for aligned rounds up to rule set 13, or a round where no seat holds a layer. Absent in older logs = 'act'",
         ),
     }),
     example: {

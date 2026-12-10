@@ -7,6 +7,7 @@ import {
   type PlayerView,
   registerPolicy,
   type StoredEvent,
+  seatsYetToPropose,
 } from "@wkwa/shared";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -150,6 +151,16 @@ describe("simulated players", () => {
 
   it("uses per-seat policies; idle seats never act and the facilitator ends the round", async () => {
     const id = await startSimulation(fac, { simulation: { ...FAST, seatPolicies: { "2": "idle" } } });
+    // Part A (every round has one since rule set 14): the idle seat never proposes, so once the three
+    // random agents have, the facilitator moves the round on to Part B
+    await fac.waitForDashboard(
+      (d) =>
+        d.state !== null &&
+        d.state.roundPart === "propose" &&
+        JSON.stringify(seatsYetToPropose(d.state)) === JSON.stringify([2]),
+      10_000,
+    );
+    await fac.cmd("round:act", { reason: "seat 2 is idle" });
     // the three random agents lock in; the idle one keeps the round open
     await fac.waitForDashboard(
       (d) => d.state !== null && [1, 3, 4].every((seat) => d.state!.seats[seat]!.lockedIn),

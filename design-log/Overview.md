@@ -213,6 +213,10 @@ gitGraph TB:
   commit id: "AR-126 Collapse line level" type: HIGHLIGHT
   commit id: "AR-127 Board matching" type: HIGHLIGHT
   commit id: "AR-128 Habitat layout" type: HIGHLIGHT
+  commit id: "AR-129 Water company score" type: HIGHLIGHT
+  branch matched-parts
+  commit id: "AR-130 Round sequence" type: NORMAL tag: "MAJOR · open"
+  commit id: "AR-131 Proposal display" type: NORMAL tag: "open"
 ```
 
 ## Current design
@@ -229,7 +233,7 @@ gitGraph TB:
 | Power set | Every power acts only in the round it is used | [[Game Design Changelog#AR-82 · Power set · Every power acts only in the round it is used\|AR-82]] | — |
 | Private score basis | Only the effectiveness of one's own power | [[Game Design Changelog#AR-12 · Private score basis · Only the effectiveness of one's own power\|AR-12]] | — |
 | Uses per round | One use per player per round | [[Game Design Changelog#AR-79 · Uses per round · One use per player per round\|AR-79]] | — |
-| Round sequence | Separated rounds open with a proposal part before the action part | [[Game Design Changelog#AR-89 · Round sequence · Separated rounds open with a proposal part before the action part\|AR-89]] | — |
+| Round sequence | Separated rounds open with a proposal part before the action part | [[Game Design Changelog#AR-89 · Round sequence · Separated rounds open with a proposal part before the action part\|AR-89]] | [[Game Design Changelog#AR-130 · Round sequence · Every round opens with a proposal part, aligned ones too, where each player announces their own plan\|AR-130]] Every round opens with a proposal part, aligned ones too, where each player announces their own plan |
 | Loss condition | Collapse line on the shared score | [[Game Design Changelog#AR-13 · Loss condition · Collapse line on the shared score\|AR-13]] | — |
 | Collapse check | Once, at the end of the condition | [[Game Design Changelog#AR-14 · Collapse check · Once, at the end of the condition\|AR-14]] | — |
 | Action modes | One action per power, effect set by context | [[Game Design Changelog#AR-18 · Action modes · One action per power, effect set by context\|AR-18]] | — |
@@ -274,7 +278,7 @@ gitGraph TB:
 | Round time limit | 120 seconds instead of 240 | [[Game Design Changelog#AR-88 · Round time limit · 120 seconds instead of 240\|AR-88]] | — |
 | Weather forecast holder | Only the holder of ground types sees the weather forecast | [[Game Design Changelog#AR-83 · Weather forecast holder · Only the holder of ground types sees the weather forecast\|AR-83]] | — |
 | Proposal quota | One proposal per seat per round, replaceable, no pass | [[Game Design Changelog#AR-90 · Proposal quota · One proposal per seat per round, replaceable, no pass\|AR-90]] | — |
-| Proposal display | A feed beside the board, the one for you pinned and highlighted | [[Game Design Changelog#AR-92 · Proposal display · A feed beside the board, the one for you pinned and highlighted\|AR-92]] | — |
+| Proposal display | A feed beside the board, the one for you pinned and highlighted | [[Game Design Changelog#AR-92 · Proposal display · A feed beside the board, the one for you pinned and highlighted\|AR-92]] | [[Game Design Changelog#AR-131 · Proposal display · Proposals stay in the feed and show on the board only when pointed at\|AR-131]] Proposals stay in the feed and show on the board only when pointed at |
 | Well yield | A well site delivers 2 per level pumped instead of 3 | [[Game Design Changelog#AR-94 · Well yield · A well site delivers 2 per level pumped instead of 3\|AR-94]] | — |
 | Water board score | 2 for each cell at its ground's ideal, nothing for moved closer | [[Game Design Changelog#AR-106 · Water board score · 2 for each cell at its ground's ideal, nothing for moved closer\|AR-106]] | — |
 | Intensive farming | The −1 spares farms already at 1 | [[Game Design Changelog#AR-96 · Intensive farming · The −1 spares farms already at 1\|AR-96]] | — |
@@ -288,3 +292,4 @@ gitGraph TB:
 | Groundwater bar | Measured against level 4, at most 100 %, instead of every cell flooded | [[Game Design Changelog#AR-118 · Groundwater bar · Measured against level 4, at most 100 %, instead of every cell flooded\|AR-118]] | — |
 | Recharge | A province one use tends and no use lowers recharges its nature +1 | [[Game Design Changelog#AR-119 · Recharge · A province one use tends and no use lowers recharges its nature +1\|AR-119]] | — |
 | Board matching | Board B is a new map, matched to board A by bot play instead of by its starting bars | [[Game Design Changelog#AR-127 · Board matching · Board B is a new map, matched to board A by bot play instead of by its starting bars\|AR-127]] | — |
+| Water company score | A well costs its company 2 points | [[Game Design Changelog#AR-129 · Water company score · A well costs its company 2 points\|AR-129]] | — |

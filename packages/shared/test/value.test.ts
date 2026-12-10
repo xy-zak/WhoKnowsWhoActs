@@ -46,8 +46,10 @@ describe("a use's points, cell by cell", () => {
   it("add up to the use's value, for every power", () => {
     for (const use of USES) {
       const k = ROLE_LIST.find((r) => r.power === use.power)!.layer.k;
+      // the water company's running cost belongs to no cell (rule set 13)
+      const cost = use.power === "well" ? LET_IN.well.cost : 0;
       expect(sum(cellPointsWith(input, view(k), use)), JSON.stringify(use)).toBeCloseTo(
-        valueOfUse(input, view(k), use)!,
+        valueOfUse(input, view(k), use)! + cost,
       );
     }
   });
@@ -81,12 +83,12 @@ describe("value of a use to the layer's holder", () => {
     }
   });
 
-  it("water company: a well on a site is worth two per level, elsewhere one", () => {
+  it("water company: a well on a site is worth two per level, elsewhere one, less its running cost", () => {
     const site: Use = { power: "well", cell: "B1" };
     const plain: Use = { power: "well", cell: "B3" };
     // B1 on the edge row: itself, A1, C1, B2 give one level each
-    expect(valueOfUse(input, view("Kb"), site)).toBe(8);
-    expect(valueOfUse(input, view("Kb"), plain)).toBe(5);
+    expect(valueOfUse(input, view("Kb"), site)).toBe(8 - LET_IN.well.cost);
+    expect(valueOfUse(input, view("Kb"), plain)).toBe(5 - LET_IN.well.cost);
     expect(layerFits(view("Kb"))).toBe("Pb");
   });
 

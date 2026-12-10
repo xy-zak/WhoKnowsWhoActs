@@ -1,4 +1,3 @@
-import { powerForLayer } from "../game/roles";
 import type { ActionKind } from "../labels";
 import { actionsOf, activeSeats, type ReadonlyGameState, type RoundPart, seatsYetToPropose } from "../state";
 
@@ -9,12 +8,13 @@ import { actionsOf, activeSeats, type ReadonlyGameState, type RoundPart, seatsYe
  * In both, the time limit locks in every seat that has not locked in yet, with what it planned.
  * `quota.decide` is the number of uses each seat plans and locks in per round.
  *
- * The two parts of a round (state.roundPart): a round where some seat's layer fits another seat's
- * power (separated) opens in Part A, "propose": every active seat makes exactly one proposal (a new
- * one replaces its earlier one; no plans, no lock-in). The moment every active seat has a live
- * proposal, the round moves to Part B, "act" (RoundPartChanged): plan, lock in; proposals closed.
- * A round where every seat's layer fits its own power (aligned) opens in Part B. One time limit
- * covers both parts. Proposals no longer have a quota: a seat holds PROPOSALS_PER_SEAT live
+ * The two parts of a round (state.roundPart): every round opens in Part A, "propose", in both
+ * conditions (rule set 14, AR-130): every active seat makes exactly one public proposal, a use of the
+ * power its layer fits (a new one replaces its earlier one; no plans, no lock-in). When separated
+ * that is another seat's power: the proposal passes knowledge on. When aligned it is the seat's own:
+ * the proposal announces the use it plans. The moment every active seat has a live proposal, the
+ * round moves to Part B, "act" (RoundPartChanged): plan, lock in; proposals closed. Up to rule set 13
+ * an aligned round opened in Part B. One time limit covers both parts. Proposals no longer have a quota: a seat holds PROPOSALS_PER_SEAT live
  * proposal (`quota.propose` in older configs is ignored).
  */
 
@@ -32,13 +32,12 @@ export function quotaUsed(state: ReadonlyGameState, seat: number, kind: ActionKi
 }
 
 /**
- * The part a round opens in, from the seats' pairing (call after the stage's LabelsAssigned):
- * "act" when every active seat's layer fits its own power (aligned, also in a practice), else
- * "propose". Decided by the pairing, never by the condition's name.
+ * The part a round opens in (call after the stage's LabelsAssigned): "propose" whenever an active seat
+ * holds a layer and a power, aligned or separated, practice or setup (rule set 14, AR-130), so both
+ * conditions have the same two parts and the same clock; "act" only when no seat holds a layer.
  */
 export function openingPartOf(state: ReadonlyGameState): RoundPart {
-  const seats = activeSeats(state).filter((s) => s.k && s.p);
-  return seats.some((s) => powerForLayer(s.k!) !== s.p) ? "propose" : "act";
+  return activeSeats(state).some((s) => s.k && s.p) ? "propose" : "act";
 }
 
 /** Is Part A of the current round done: every active seat holding a layer has a live proposal? */

@@ -34,7 +34,7 @@ import { drawWeather, NO_WEATHER } from "./weather";
  * tests build sessions with the same functions, so both agree:
  *
  *   start of a round   [StageStarted + LabelsAssigned when a stage begins] → RoundStarted (with the weather
- *                      and the part it opens in: "propose" when separated, "act" when aligned)
+ *                      and the part it opens in: "propose", in both conditions since rule set 14)
  *   Part A (propose)   [ActionRevoked (by = replaced)] → ProposalMade, per proposal; once every active
  *                      seat has one (or the facilitator moves on): RoundPartChanged (part = act)
  *   Part B (act)       UsePlanned · DecisionMade × uses + SeatLockedIn

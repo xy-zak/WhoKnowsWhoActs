@@ -4,6 +4,12 @@ History of [DATA-TYPES.md](../DATA-TYPES.md). Newest first. How entries are writ
 
 ## Unreleased
 
+### Not yet committed · RoundStarted.part: Part A in both conditions (rule set 14)
+
+- **Type:** Docs
+- **Change:** Generated: `RoundStarted` and its `part` field: every round opens in `propose` since rule set 14 (aligned, a seat's proposal is its announced plan); `act` only for aligned rounds up to rule set 13.
+- **Reason:** So that the aligned and separated conditions differ only in who holds which knowledge: up to rule set 13 a separated round had an extra part (more time, a fixed moment to talk, four public statements), and the proposal measures (deference, topology) existed in one condition only (game design step AR-130).
+
 ### 2026-12-07 · `c8bb045` · Rule set let-in v8: the water board scores 2 only at the ideal; a farm at 1 scores 1 more
 
 - **Type:** Feature
