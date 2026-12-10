@@ -55,7 +55,7 @@ export function traitsView(main) {
   add({
     id: "gradients",
     title: "From cooperative to selfish",
-    sub: "Two ways to walk from the oracle (everyone plays for the group) to greedy (everyone plays for themselves).",
+    sub: "Three ways to walk from the oracle (everyone plays for the group) to greedy (everyone plays for themselves).",
     draw: (body) => {
       for (const g of GRADIENTS)
         entry(body, g.label, swatch(g.color), [

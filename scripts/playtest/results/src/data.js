@@ -37,8 +37,9 @@ for (const r of ODD) {
 }
 
 /**
- * The two gradients from cooperative to selfish: bot rows with `sel` (the selfish seats' powers, the
- * others planning for health) or `w` (every seat wants its points + w × health).
+ * The gradients from cooperative to selfish: bot rows with `sel` (the selfish seats' powers, the
+ * others planning for health) or `w` (every seat wants its points + w × health), with `team` when one
+ * planner chooses all four uses for them (team-<w>) rather than each seat on its own (pro-<w>).
  */
 export const GRAD = D.grad ?? [];
 for (const r of GRAD) {
@@ -49,7 +50,7 @@ for (const r of GRAD) {
 /** A table caring a little about system health (pro-0.25), the balance target of rule set 12 on. */
 export const caringRows = (vk, b) =>
   onBoard(
-    GRAD.filter((r) => r.v === vk && r.w === 0.25),
+    GRAD.filter((r) => r.v === vk && r.w === 0.25 && !r.team),
     b,
   );
 

@@ -39,11 +39,13 @@
  *   share-forecast   aligned, and only the forecast is shared (`--policy share` runs all three)
  * Run r has the same weather as run r of every other policy, so a mixed table compares with the oracle.
  *
- * FROM COOPERATIVE TO SELFISH (`--policy grad`, or `sel`, or `pro`): two gradients between the oracle and greedy.
+ * FROM COOPERATIVE TO SELFISH (`--policy grad`, or `sel`, `pro` or `team`): three gradients between the oracle and greedy.
  *   sel-<powers>  the seats of those powers play greedy, the rest plan around them (sel-Pa … sel-PbPcPd: every
  *                 set of 1 to 3 selfish seats); 0 selfish seats is the oracle, 4 is greedy
  *   pro-<w>       every seat wants its own points + w × system health (%), seeing the whole board; the seats
  *                 reply to each other in turn until none wants to switch (w = 0.01 … 8; w = 0 is greedy)
+ *   team-<w>      the same seats, but one planner chooses all four uses for what they want together (all points
+ *                 + 4 × w × health), searching as the oracle does: caring and planning together
  *
  * The boards fix their weather (one seed per board), so identical runs would repeat exactly. Run 1
  * uses each board's own seed; run r > 1 uses "<board seed>#r", so the weather differs per run.
@@ -220,28 +222,27 @@ function oracleScore(ctx: RoundCtx, profile: readonly (Use | null)[]): number {
   return res.health * 1e6 + (b.groundwater + b.food + b.nature) * 1e2 + pts;
 }
 
-export const oracle: BotPolicy = (ctx) => {
-  const options = SEATS.map((s) => [
-    null,
-    ...movesOf(ctx.board, ctx.map, POWER_OF_SEAT[s], ctx.weather, ctx.previous),
-  ]);
+/**
+ * Coordinate ascent over the four seats' uses: from each start, every seat in turn switches to the option
+ * that raises `score` most, until no seat can raise it (at most 10 sweeps); the best end wins (the first
+ * on a tie). Scores are cached per profile.
+ */
+function climb(
+  options: readonly (Use | null)[][],
+  starts: readonly (Use | null)[][],
+  scoreOf: (p: readonly (Use | null)[]) => number,
+): (Use | null)[] {
   const cache = new Map<string, number>();
-  const key = (p: readonly (Use | null)[]) => JSON.stringify(p);
   const score = (p: readonly (Use | null)[]) => {
-    const k = key(p);
+    const k = JSON.stringify(p);
     let v = cache.get(k);
     if (v === undefined) {
-      v = oracleScore(ctx, p);
+      v = scoreOf(p);
       cache.set(k, v);
     }
     return v;
   };
-  const starts: (Use | null)[][] = [
-    greedy(ctx).map((m) => m.use),
-    SEATS.map(() => null),
-    options.map((o) => o[Math.floor(ctx.rand() * o.length)]!),
-  ];
-  let best: (Use | null)[] = starts[0]!;
+  let best: (Use | null)[] = [...starts[0]!];
   let bestScore = -Infinity;
   for (const start of starts) {
     const prof = [...start];
@@ -267,6 +268,23 @@ export const oracle: BotPolicy = (ctx) => {
       best = prof;
     }
   }
+  return best;
+}
+
+/** Each seat's options: passing, or any use it may play this round. */
+const optionsOf = (ctx: RoundCtx) =>
+  SEATS.map((s) => [null, ...movesOf(ctx.board, ctx.map, POWER_OF_SEAT[s], ctx.weather, ctx.previous)]);
+
+/** The planner's three starts: everyone's greedy use, everyone passing, a random profile. */
+const startsOf = (ctx: RoundCtx, options: readonly (Use | null)[][]): (Use | null)[][] => [
+  greedy(ctx).map((m) => m.use),
+  SEATS.map(() => null),
+  options.map((o) => o[Math.floor(ctx.rand() * o.length)]!),
+];
+
+export const oracle: BotPolicy = (ctx) => {
+  const options = optionsOf(ctx);
+  const best = climb(options, startsOf(ctx, options), (p) => oracleScore(ctx, p));
   return best.map((use, i) => ({ seat: SEATS[i]!, use }));
 };
 
@@ -543,6 +561,40 @@ export const PRO_POLICIES: Record<string, BotPolicy> = Object.fromEntries(
   PRO_WEIGHTS.map((w) => [`pro-${w}`, proSocial(w)]),
 );
 
+/**
+ * A team: the same four seats as `pro-<w>` (each wants its own points plus `w` × system health after the
+ * round), but one planner chooses all four uses together for the sum of what they want: all four seats'
+ * points plus 4 × w × health. It searches as the oracle does (coordinate ascent from the same three starts).
+ * Beside `pro-<w>` at the same w it shows what planning together adds to caring: chiefly that a seat's
+ * health counts for all four, as well as the planner's wider search. w = 0 plays greedy's uses; as w grows
+ * it comes close to the oracle, which counts health before anything else.
+ */
+export function team(w: number): BotPolicy {
+  return (ctx) => {
+    const options = optionsOf(ctx);
+    const score = (profile: readonly (Use | null)[]) => {
+      const health = resolveMoves(
+        ctx.board,
+        ctx.map,
+        ctx.weather,
+        profile.map((use, i) => ({ seat: SEATS[i]!, use })),
+        { privatePoints: false },
+      ).health;
+      const pts = profile.reduce(
+        (sum, use, i) => sum + (use ? ownPoints(ctx, POWER_OF_SEAT[SEATS[i]!], use) : 0),
+        0,
+      );
+      return pts + SEATS.length * w * health;
+    };
+    const best = climb(options, startsOf(ctx, options), score);
+    return best.map((use, i) => ({ seat: SEATS[i]!, use }));
+  };
+}
+/** The team weights, by id `team-<w>`: the same as the pro-social sweep, so the two compare at every w. */
+export const TEAM_POLICIES: Record<string, BotPolicy> = Object.fromEntries(
+  PRO_WEIGHTS.map((w) => [`team-${w}`, team(w)]),
+);
+
 /** `--policy all` plays them in this order. */
 export const POLICIES: Record<string, BotPolicy> = { greedy, oracle, idle, blind, random };
 export const ANY_POLICY: Record<string, BotPolicy> = {
@@ -551,12 +603,13 @@ export const ANY_POLICY: Record<string, BotPolicy> = {
   ...SHARE_POLICIES,
   ...SEL_POLICIES,
   ...PRO_POLICIES,
+  ...TEAM_POLICIES,
 };
 
 /**
  * The policies a `--policy` argument names: "all" is the five whole tables (greedy, oracle, idle, blind,
  * random), "odd" the 16 mixed tables, "share" the two cooperative tables that share no layer, "odd-<kind>" its four (one per power), "sel" the 14 selfish-seat
- * tables, "pro" the 9 pro-social weights, "grad" both gradients; or one id.
+ * tables, "pro" the 9 pro-social weights, "team" the 9 team weights, "grad" all three; or one id.
  */
 export function policyList(arg: string): string[] {
   const groups: Record<string, string[]> = {
@@ -565,7 +618,8 @@ export function policyList(arg: string): string[] {
     share: Object.keys(SHARE_POLICIES),
     sel: Object.keys(SEL_POLICIES),
     pro: Object.keys(PRO_POLICIES),
-    grad: [...Object.keys(SEL_POLICIES), ...Object.keys(PRO_POLICIES)],
+    team: Object.keys(TEAM_POLICIES),
+    grad: [...Object.keys(SEL_POLICIES), ...Object.keys(PRO_POLICIES), ...Object.keys(TEAM_POLICIES)],
   };
   for (const k of ODD_KINDS)
     groups[`odd-${k}`] = Object.keys(ODD_POLICIES).filter((id) => id.startsWith(`odd-${k}-`));

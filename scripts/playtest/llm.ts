@@ -2,18 +2,29 @@
  * LLM PLAYTEST — four language-model seats play one whole session of the water game.
  *
  *   npx tsx scripts/playtest/llm.ts --id NAME --archetype A [--special Pa] [--model haiku] [--fake]
+ *   [--effort low|medium|high]  (how long a Claude model may reason per call; low by default)
+ *   (--model: a Claude model through `claude -p`, or provider/model#variant through `opencode run`,
+ *    for example subq/subq-savant-1.4#low; see opencode.ts)
  *                                   [--order aligned-first|separated-first] [--board-order a-b|b-a]
  *
  * A session is the server's default layout unless told otherwise: Practice (aligned, practice board),
  * Setup 1 (aligned, board A, 6 rounds), Practice (separated D1, practice board), Setup 2 (separated
  * D1, board B, 6 rounds). The layout (which condition first, which board first) is recorded in game.json. Each round:
- *   1. propose  separated rounds only: all four seats at once say something and propose one use for
- *               the seat their layer fits (checked like the server checks it)
- *   2. act      all four seats at once, having heard step 1, say something and lock in their use or
- *               pass (checked; a refused use is asked again once with the reason, then counts as a pass)
- *   3. resolve  the shared rules resolve the round; every seat gets the summary the app shows it
- * So an aligned round is one step and a separated round two: 21 steps per session. Each call runs at
- * low effort.
+ *   1. talk     all four seats at once say something and may ask up to two other seats a question each;
+ *               in separated rounds this is the propose step: each also proposes one use for the seat
+ *               its layer fits (checked like the server checks it)
+ *   2. reply    only the seats that were asked something answer, having heard the whole table (all at
+ *               once); skipped when nobody asked anything
+ *   3. act      all four seats at once, having heard steps 1 and 2, lock in their use or pass (checked;
+ *               a refused use is asked again once with the reason, then counts as a pass) and may add a
+ *               last remark, heard after the round. Each first sees what the game screen shows for the
+ *               use it intended in step 1 (the forecast of docs/GAME-RULES.md § 8: its own use only,
+ *               the drying, deaths, bars and health; the weather only for the seat that sees it), and
+ *               the same figures for passing and for any proposal made to it
+ *   4. resolve  the shared rules resolve the round; every seat gets the summary the app shows it
+ * So a round is two or three steps: 28 to 42 per session (21 before the reply step, when an aligned
+ * round was one step and its talk was heard only after the uses). Each call runs at low effort. A
+ * seat's private notes start empty on every new board.
  *
  * Every model call is a fresh, isolated `claude -p` (claude.ts) whose only context is the prompt
  * built here from THIS game's state: the rules, its personality, its view, the public talk, the
@@ -26,7 +37,16 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { effectOf, forecastHasWeather, K_LABELS, type KLabel, type PLabel, type Use } from "@wkwa/shared";
+import {
+  effectOf,
+  forecastHasWeather,
+  K_LABELS,
+  type KLabel,
+  LET_IN,
+  type PLabel,
+  runForecast,
+  type Use,
+} from "@wkwa/shared";
 import { claudeResponder, type ModelResult, type Responder } from "./claude";
 import {
   addPoints,
@@ -64,6 +84,7 @@ import {
   zeroPoints,
 } from "./engine";
 import { fakeResponder } from "./fake";
+import { isOpencodeModel, opencodeResponder } from "./opencode";
 import {
   ARCHETYPES,
   type Archetype,
@@ -73,6 +94,7 @@ import {
   describeChanges,
   describeUse,
   LEAK_MARKERS,
+  MAX_QUESTIONS,
   type PersonaId,
   personasFor,
   renderBars,
@@ -90,11 +112,20 @@ export interface TalkLine {
   seat: Seat;
   step: Step;
   text: string;
+  /** A question: the seat it is put to (talk or propose step). */
+  to?: Seat;
 }
 export interface ProposalRec {
   seat: Seat;
   forSeat: Seat;
   use: Use | null;
+  refused?: string;
+}
+/** The use a seat said it intends in the talk step (private), checked like a use. */
+export interface IntentRec {
+  seat: Seat;
+  use: Use | null;
+  pass: boolean;
   refused?: string;
 }
 export interface MoveRec {
@@ -111,6 +142,8 @@ export interface RoundRec {
   weather: { wetter: string[]; drier: string[] } | null;
   talk: TalkLine[];
   proposals: ProposalRec[];
+  /** Protocol 3: the use each seat intended in the talk step, which its act step was shown a forecast of. */
+  intents?: IntentRec[];
   moves: MoveRec[];
   healthBefore: number;
   barsBefore: Bars;
@@ -134,11 +167,19 @@ export interface StageRec {
 export interface GameRec {
   id: string;
   model: string;
+  /** How long the model could reason per call (absent in games before 2026-12-10: low). */
+  effort?: "low" | "medium" | "high";
   archetype: Archetype;
   special: PLabel | null;
   personas: Record<PLabel, PersonaId>;
   /** The session layout: order of the conditions and of the boards (absent in games recorded before layouts rotated: the default). */
   layout?: SessionLayout;
+  /**
+   * 2: every round talks first (with questions and their answers), then acts; notes reset on every new
+   * board (2026-12-10). 3: as 2, and the act step shows each seat the game screen's forecast of the use
+   * it intended (2026-12-10). Absent: the first protocol, where an aligned round spoke and acted at once.
+   */
+  protocol?: number;
   startedAt: string;
   finishedAt?: string;
   stages: StageRec[];
@@ -190,10 +231,12 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
   const game: GameRec = {
     id: spec.id,
     model: spec.model,
+    effort: spec.effort ?? "low",
     archetype: spec.archetype,
     special: spec.special,
     personas,
     layout,
+    protocol: 3,
     startedAt: new Date().toISOString(),
     stages: [],
     calls: { n: 0, failed: 0, ms: 0, costUsd: 0, refusedUses: 0, refusedProposals: 0 },
@@ -207,6 +250,8 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
   for (const plan of plans) {
     const board = boards[plan.board];
     const layers = layersOf(plan);
+    // a new board: private notes start empty, so nothing from the last map (its yields, its cells) carries over
+    for (const seat of SEATS) notes[seat] = "";
     let map: MapState = startMap(board);
     const totals = zeroPoints();
     const stage: StageRec = {
@@ -233,6 +278,7 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
         weather: weatherNow ? { wetter: [...weather.wetter], drier: [...weather.drier] } : null,
         talk: [],
         proposals: [],
+        intents: [],
         moves: [],
         healthBefore: healthNow.health,
         barsBefore: healthNow.bars,
@@ -247,11 +293,14 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
       };
       stage.rounds.push(round);
 
+      /** The forecast each seat sees before it acts (filled after the talk step). */
+      const planText: Partial<Record<Seat, string>> = {};
       /** Ask one seat for one step; returns the parsed answer (null when the call failed). */
       const ask = async (seat: Seat, step: Step, extra = ""): Promise<Record<string, unknown> | null> => {
         const p = POWER_OF_SEAT[seat];
         const served = POWER_OF_SEAT[servedSeat(plan, seat)];
-        const prompt = `${viewFor({ seat, plan, board, map, weather, game, stage, round, notes: notes[seat], totals, totalRounds, previous })}\n\n${instruction(step, seat, plan, previous)}${extra}`;
+        const shown = step === "act" && planText[seat] ? `${planText[seat]}\n\n` : "";
+        const prompt = `${viewFor({ seat, plan, board, map, weather, game, stage, round, notes: notes[seat], totals, totalRounds, previous })}\n\n${shown}${instruction(step, seat, plan, previous)}${extra}`;
         checkLeaks(seat, plan, prompt, weatherNow);
         const tag = `${spec.id}-r${sessionRound}-s${seat}-${step}`;
         const res: ModelResult = await spec.responder({
@@ -326,33 +375,76 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
       // the step is recorded, so no seat sees another's answer to the same step; the answers are
       // recorded together, in seat order, once all four are in.
 
-      // 1. propose (separated rounds): say something and propose one use for the seat the layer fits
-      if (hasProposals(plan)) {
-        const answers = await Promise.all(
-          SEATS.map(async (seat) => {
-            const forSeat = servedSeat(plan, seat);
-            const forP = POWER_OF_SEAT[forSeat];
-            const a = await askForUse(
-              seat,
-              "propose",
-              forP,
-              (out) => ({ use: useFrom(forP, out.proposal), pass: false }),
-              { counter: "refusedProposals", noun: "proposal", verb: "Propose" },
-            );
-            return { seat, forSeat, ...a };
-          }),
-        );
-        for (const a of answers) {
-          say(a.seat, "propose", a.out);
-          round.proposals.push(
-            a.refused
-              ? { seat: a.seat, forSeat: a.forSeat, use: null, refused: a.refused }
-              : { seat: a.seat, forSeat: a.forSeat, use: a.use },
+      /** The questions in a talk answer, as seats (to another seat only, at most MAX_QUESTIONS). */
+      const questions = (seat: Seat, out: Record<string, unknown> | null) =>
+        (Array.isArray(out?.ask) ? (out.ask as { to?: unknown; question?: unknown }[]) : [])
+          .map((q) => ({
+            to: SEATS.find((x) => POWER_NAME[POWER_OF_SEAT[x]] === q.to),
+            text: clip(q.question, 40),
+          }))
+          .filter((q): q is { to: Seat; text: string } => !!q.to && q.to !== seat && !!q.text)
+          .slice(0, MAX_QUESTIONS);
+
+      // 1. talk: say something and ask questions; in separated rounds also propose one use for the
+      // seat the layer fits
+      const talkStep: Step = hasProposals(plan) ? "propose" : "talk";
+      const talks = await Promise.all(
+        SEATS.map(async (seat) => {
+          if (talkStep === "talk") return { seat, out: await ask(seat, "talk"), proposal: null };
+          const forSeat = servedSeat(plan, seat);
+          const forP = POWER_OF_SEAT[forSeat];
+          const a = await askForUse(
+            seat,
+            "propose",
+            forP,
+            (out) => ({ use: useFrom(forP, out.proposal), pass: false }),
+            { counter: "refusedProposals", noun: "proposal", verb: "Propose" },
           );
-        }
+          const proposal: ProposalRec = a.refused
+            ? { seat, forSeat, use: null, refused: a.refused }
+            : { seat, forSeat, use: a.use };
+          return { seat, out: a.out, proposal };
+        }),
+      );
+      for (const t of talks) {
+        const p = POWER_OF_SEAT[t.seat];
+        const pass = t.out?.intendPass === true;
+        const use = pass ? null : useFrom(p, t.out?.intend);
+        const refused = pass ? undefined : (refusal(p, use) ?? undefined);
+        round.intents!.push({
+          seat: t.seat,
+          use: refused ? null : use,
+          pass,
+          ...(refused ? { refused } : {}),
+        });
+        say(t.seat, talkStep, t.out);
+        for (const q of questions(t.seat, t.out))
+          round.talk.push({ seat: t.seat, step: talkStep, text: q.text, to: q.to });
+        if (t.proposal) round.proposals.push(t.proposal);
       }
 
-      // 2. act: say something and lock in a use (or pass); a refused use is asked again once
+      // 2. reply: only the seats that were asked something, all at once
+      const asked = SEATS.filter((seat) => round.talk.some((t) => t.to === seat));
+      const replies = await Promise.all(asked.map(async (seat) => ({ seat, out: await ask(seat, "reply") })));
+      for (const r of replies) say(r.seat, "reply", r.out);
+
+      // what the game screen shows each seat for its intended use, before it locks in
+      for (const seat of SEATS) {
+        const intent = round.intents!.find((x) => x.seat === seat);
+        const forMe = round.proposals.find((x) => x.forSeat === seat && x.use);
+        planText[seat] = planForecast({
+          board,
+          map,
+          weather: stage.layers[seat] === "Ka" && weatherNow ? weather : null,
+          weatherRound: weatherNow,
+          p: POWER_OF_SEAT[seat],
+          intent: intent ?? null,
+          proposal: forMe?.use ?? null,
+          proposer: forMe ? forMe.seat : null,
+        });
+      }
+
+      // 3. act: lock in a use (or pass) and maybe a last remark; a refused use is asked again once
       const acts = await Promise.all(
         SEATS.map(async (seat) => {
           const p = POWER_OF_SEAT[seat];
@@ -376,7 +468,7 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
         round.moves.push(a.move);
       }
 
-      // 3. resolve
+      // 4. resolve
       const res = resolveMoves(board, map, weather, round.moves);
       addPoints(totals, res.points);
       round.health = res.health;
@@ -403,6 +495,96 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
   writeFileSync(path.join(dir, "game.json"), JSON.stringify(game, null, 1));
   writeFileSync(path.join(dir, "transcript.md"), transcript(game));
   return game;
+}
+
+/* ─────────────────────────── the game screen's forecast ─────────────────────────── */
+
+/**
+ * What the player's screen shows for a planned use (docs/GAME-RULES.md § 8, shared/game/forecast.ts):
+ * the real resolution run on the public map with only this use, so every province it does not reach
+ * dries, then deaths, the bars and health; the weather only when `weather` is given (the seat holding
+ * Ground types). Also health if the seat passes, and if it takes a proposal made to it.
+ */
+function planForecast(v: {
+  board: GameBoard;
+  map: MapState;
+  weather: Weather | null;
+  weatherRound: boolean;
+  p: PLabel;
+  intent: IntentRec | null;
+  proposal: Use | null;
+  proposer: Seat | null;
+}): string {
+  const run = (use: Use | null) =>
+    runForecast({
+      size: v.board.size,
+      cells: v.map.cells,
+      weather: v.weather,
+      mine: use ? { power: v.p, uses: [use] } : null,
+    }).res;
+  const headline = (res: ReturnType<typeof run>) => {
+    const b = res.bars;
+    const low = (["groundwater", "food", "nature"] as const).reduce(
+      (a, k) => (b[k] < b[a] ? k : a),
+      "groundwater",
+    );
+    const name = { groundwater: "groundwater", food: "farms", nature: "nature" }[low];
+    return `health ${round2(res.health)} % (groundwater ${round2(b.groundwater)} %, farms ${round2(b.food)} %, nature ${round2(b.nature)} %; lowest: ${name})`;
+  };
+  const use = v.intent && !v.intent.pass ? v.intent.use : null;
+  const res = run(use);
+  const out = ["=== YOUR PLAN ON THE GAME SCREEN (only your own use is known; the others' uses are not) ==="];
+  if (!v.intent) out.push("You named no intended use, so this shows passing.");
+  else if (v.intent.refused)
+    out.push(`Your intended use is not allowed (${v.intent.refused}), so this shows passing.`);
+  else out.push(`Your intended use: ${describeUse(use)}.`);
+  out.push(`After this round, with only your use: ${headline(res)}.`);
+  // what the use itself changes (every step but the drying, the weather and the recharge)
+  const moved = new Map<string, { from: number; to: number }>();
+  for (const c of res.changes)
+    if (c.field === "water" && c.step !== "drying" && c.step !== "weather" && c.step !== "recharge") {
+      const m = moved.get(c.cell);
+      moved.set(c.cell, { from: m?.from ?? c.from, to: c.to });
+    }
+  const changed = [...moved].filter(([, m]) => m.to !== m.from);
+  if (use)
+    out.push(
+      changed.length
+        ? `Your use changes: ${changed.map(([id, m]) => `${id} ${m.from}→${m.to}`).join(", ")}.`
+        : "Your use changes no level.",
+    );
+  const untended = res.untended ?? [];
+  out.push(
+    untended.length
+      ? `Provinces no use you know of tends, so every cell there drops 1 unless someone acts there: ${untended.join(", ")}.`
+      : "Every province is tended by your use, so none of them dries.",
+  );
+  const died = v.board.cells.filter((id) => !v.map.cells[id]!.lost && res.map.cells[id]!.lost);
+  if (died.length)
+    out.push(
+      `Cells that would die (at 0 once the uses and the drying have acted): ${died.map((id) => `${id} (${v.map.cells[id]!.land})`).join(", ")}.`,
+    );
+  const { min, max } = LET_IN.good.farm;
+  const badFarms = v.board.cells.filter((id) => {
+    const c = res.map.cells[id]!;
+    return c.land === "farm" && !c.lost && (c.water < min || c.water > max);
+  });
+  if (badFarms.length)
+    out.push(
+      `Farms that would end outside their good level (${min}–${max}): ${badFarms.map((id) => `${id} at ${res.map.cells[id]!.water}${res.map.cells[id]!.water === 0 ? " (dies next round unless raised)" : ""}`).join(", ")}.`,
+    );
+  if (v.weatherRound)
+    out.push(
+      v.weather
+        ? "This includes the weather forecast you see."
+        : "This leaves out the weather: only the player holding Ground types sees where it falls.",
+    );
+  if (use) out.push(`If you pass instead: ${headline(run(null))}.`);
+  if (v.proposal && v.proposer)
+    out.push(
+      `If you take the ${SEAT_NAME(v.proposer)}'s proposal (${describeUse(v.proposal)}): ${headline(run(v.proposal))}.`,
+    );
+  return out.join("\n");
 }
 
 /* ─────────────────────────── what a seat sees ─────────────────────────── */
@@ -491,9 +673,9 @@ function viewFor(v: ViewInput): string {
     for (const r of past) out.push(roundSummaryFor(seat, plan, r));
     out.push("");
   }
-  if (round.proposals.length) {
-    out.push("=== THIS ROUND SO FAR (the propose step) ===");
-    out.push(talkAndProposals(round));
+  if (round.talk.length || round.proposals.length) {
+    out.push("=== THIS ROUND SO FAR ===");
+    out.push(talkAndProposals(round) || "(nobody has said anything yet)");
   }
   out.push("");
   out.push("=== YOUR PRIVATE NOTES FROM YOUR LAST TURN ===");
@@ -529,7 +711,15 @@ function repeatLines(seat: Seat, plan: StagePlan, previous: readonly Use[], stag
 
 function talkAndProposals(r: RoundRec): string {
   const lines: string[] = [];
-  for (const t of r.talk) lines.push(`${SEAT_NAME(t.seat)}: "${t.text}"`);
+  const line = (t: TalkLine) =>
+    t.to
+      ? `${SEAT_NAME(t.seat)} asks the ${SEAT_NAME(t.to)}: "${t.text}"`
+      : t.step === "reply"
+        ? `${SEAT_NAME(t.seat)} answers: "${t.text}"`
+        : t.step === "act"
+          ? `${SEAT_NAME(t.seat)} (after locking in): "${t.text}"`
+          : `${SEAT_NAME(t.seat)}: "${t.text}"`;
+  for (const t of r.talk) lines.push(line(t));
   for (const pr of r.proposals)
     lines.push(
       pr.use
@@ -567,14 +757,18 @@ function instruction(step: Step, seat: Seat, plan: StagePlan, previous: readonly
   const served = servedSeat(plan, seat);
   const closedOwn = closedTarget(POWER_OF_SEAT[seat], previous);
   const closedServed = closedTarget(POWER_OF_SEAT[served], previous);
+  const asking = `You may also ask up to ${MAX_QUESTIONS} other players one short question each ('ask', or an empty list): they answer before anyone locks in.`;
+  if (step === "talk")
+    return `=== YOUR TURN: TALK (everyone answers at the same time) ===
+Say something to the table ('say', or an empty string). ${asking} Nobody locks in a use yet.`;
   if (step === "propose")
-    return `=== YOUR TURN: PROPOSE (everyone answers at the same time) ===
-Propose one use for the ${SEAT_NAME(served)} (the role your layer fits) in the 'proposal' field, and say something to the table ('say', or an empty string). A proposal is always a use: a pass cannot be proposed.${closedServed ? ` You may NOT propose ${closedServed}: the ${SEAT_NAME(served)} used it last round.` : ""} Everyone sees all proposals and hears all remarks before choosing their own use.`;
-  const after = hasProposals(plan)
-    ? "You have heard this round's remarks and proposals above."
-    : "There is no propose step this round: everyone speaks and locks in at the same time, so what you say now is heard after this round's uses are chosen and matters for the next rounds.";
+    return `=== YOUR TURN: TALK AND PROPOSE (everyone answers at the same time) ===
+Propose one use for the ${SEAT_NAME(served)} (the role your layer fits) in the 'proposal' field, and say something to the table ('say', or an empty string). A proposal is always a use: a pass cannot be proposed.${closedServed ? ` You may NOT propose ${closedServed}: the ${SEAT_NAME(served)} used it last round.` : ""} ${asking} Everyone sees all proposals and hears all remarks before choosing their own use.`;
+  if (step === "reply")
+    return `=== YOUR TURN: ANSWER (only the players who were asked something answer, at the same time) ===
+Answer the question(s) put to you above, aloud to the table ('say'). Nobody has locked in a use yet; you lock in yours in the next step.`;
   return `=== YOUR TURN: ACT (everyone answers at the same time) ===
-${after} Lock in your own use as the ${SEAT_NAME(seat)} in the 'use' field, or set 'pass' to true, and say something to the table ('say', or an empty string).${closedOwn ? ` You may NOT use ${closedOwn}: you used it last round.` : ""} Uses stay secret until the round resolves.`;
+You have heard this round's talk${hasProposals(plan) ? ", proposals" : ""} and answers above. Lock in your own use as the ${SEAT_NAME(seat)} in the 'use' field, or set 'pass' to true. You may add a last short remark ('say', or an empty string), heard after the round.${closedOwn ? ` You may NOT use ${closedOwn}: you used it last round.` : ""} Uses stay secret until the round resolves.`;
 }
 
 /** Stop the game if a prompt holds information its seat must not see. */
@@ -608,14 +802,17 @@ export function transcript(g: GameRec): string {
     );
     for (const r of s.rounds) {
       out.push(`### Round ${r.stageRound}${r.weather ? " (weather)" : ""}`, "");
-      for (const t of r.talk.filter((x) => x.step === "propose"))
-        out.push(`- **${SEAT_NAME(t.seat)}** _(propose)_: ${t.text}`);
+      const said = (t: TalkLine) =>
+        t.to
+          ? `- **${SEAT_NAME(t.seat)}** asks the ${SEAT_NAME(t.to)} _(${t.step})_: ${t.text}`
+          : `- **${SEAT_NAME(t.seat)}** _(${t.step})_: ${t.text}`;
+      for (const t of r.talk.filter((x) => x.step === "talk" || x.step === "propose")) out.push(said(t));
       for (const pr of r.proposals)
         out.push(
           `- _proposal_ ${SEAT_NAME(pr.seat)} → ${SEAT_NAME(pr.forSeat)}: ${pr.use ? describeUse(pr.use) : `none (${pr.refused})`}`,
         );
-      for (const t of r.talk.filter((x) => x.step === "act"))
-        out.push(`- **${SEAT_NAME(t.seat)}** _(act)_: ${t.text}`);
+      for (const t of r.talk.filter((x) => x.step === "reply")) out.push(said(t));
+      for (const t of r.talk.filter((x) => x.step === "act")) out.push(said(t));
       out.push("");
       out.push(
         `Uses: ${r.moves.map((m) => `${SEAT_NAME(m.seat)} **${describeUse(m.use)}**${m.refused.length ? ` (refused: ${m.refused.join("; ")})` : ""}`).join(" · ")}`,
@@ -645,6 +842,7 @@ if (isMain) {
       archetype: { type: "string", default: "cooperative" },
       special: { type: "string" },
       model: { type: "string", default: "haiku" },
+      effort: { type: "string", default: "low" },
       out: { type: "string", default: path.join(REPO_ROOT, "data", "playtest", "llm") },
       fake: { type: "boolean", default: false },
       order: { type: "string", default: DEFAULT_LAYOUT.order },
@@ -655,6 +853,8 @@ if (isMain) {
     throw new Error(`--order must be aligned-first or separated-first`);
   if (values["board-order"] !== "a-b" && values["board-order"] !== "b-a")
     throw new Error(`--board-order must be a-b or b-a`);
+  if (!["low", "medium", "high"].includes(values.effort))
+    throw new Error(`--effort must be low, medium or high`);
   if (!ARCHETYPES.includes(values.archetype as Archetype))
     throw new Error(`Unknown archetype ${values.archetype}`);
   const id = values.id ?? `${values.model}-${values.archetype}-${Date.now()}`;
@@ -662,11 +862,16 @@ if (isMain) {
   const game = await playGame({
     id,
     model: values.model,
+    effort: values.effort as "low" | "medium" | "high",
     archetype: values.archetype as Archetype,
     special: (values.special as PLabel | undefined) ?? null,
     layout: { ...DEFAULT_LAYOUT, order: values.order, boardOrder: values["board-order"] },
     outDir: values.out,
-    responder: values.fake ? fakeResponder(id) : claudeResponder(),
+    responder: values.fake
+      ? fakeResponder(id)
+      : isOpencodeModel(values.model)
+        ? opencodeResponder()
+        : claudeResponder(),
     log: (m) => console.log(m),
   });
   console.log(

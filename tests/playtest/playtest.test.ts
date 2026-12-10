@@ -55,6 +55,7 @@ import {
   SEPARATED_HOLDER,
   SHARE_POLICIES,
   selfishSeats,
+  team,
 } from "../../scripts/playtest/bots";
 import {
   checkMove,
@@ -300,11 +301,12 @@ describe("bots", () => {
     ).toBe(true);
   });
 
-  it("gradients: 14 selfish-seat tables and 9 weights; selfish seats play greedy; w = 0 plays greedy", () => {
+  it("gradients: 14 selfish-seat tables and 9 weights, alone and as a team; selfish seats play greedy; w = 0 plays greedy", () => {
     expect(SELFISH_SETS).toHaveLength(14);
     expect(new Set(SELFISH_SETS.map((s) => s.join(""))).size).toBe(14);
     expect(SELFISH_SETS.map((s) => s.length)).toEqual([1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3]);
-    expect(policyList("grad")).toHaveLength(23);
+    expect(policyList("grad")).toHaveLength(32);
+    expect(policyList("team")).toEqual(policyList("pro").map((id) => id.replace("pro-", "team-")));
     expect(policyList("sel")).toContain("sel-PaPc");
     const ctx = { board, map, weather, rand: rng("t") };
     const seatOf = (p: string) => SEATS.find((s) => POWER_OF_SEAT[s] === p)!;
@@ -315,6 +317,13 @@ describe("bots", () => {
     // with no weight on health, every seat keeps its greedy use
     const g = proSocial(0)({ ...ctx, rand: rng("p") }).map((m) => m.use);
     expect(g).toEqual(greedy({ ...ctx, rand: rng("p") }).map((m) => m.use));
+    // nor does the team planner; with a large weight it leaves at least the health greedy leaves
+    expect(team(0)({ ...ctx, rand: rng("p") }).map((m) => m.use)).toEqual(g);
+    const healthAfter = (moves: Parameters<typeof resolveMoves>[3]) =>
+      resolveMoves(board, map, weather, moves).health;
+    expect(healthAfter(team(8)({ ...ctx, rand: rng("q") }))).toBeGreaterThanOrEqual(
+      healthAfter(greedy({ ...ctx, rand: rng("q") })),
+    );
     expect(playRun("pro-1", 2, boards).weatherSeeds).toEqual(playRun("oracle", 2, boards).weatherSeeds);
   });
 
@@ -363,13 +372,32 @@ describe("LLM game dry run (fake model)", () => {
         .split("\n")
         .filter(Boolean)
         .map((l) => JSON.parse(l) as { seat: number; round: number; step: string; prompt: string });
-      // aligned 7 rounds × 1 step × 4 seats + separated 7 × 2 × 4, plus retries
-      expect(calls.length).toBeGreaterThanOrEqual(7 * 4 + 7 * 2 * 4);
-      // no seat sees another seat's answer to the same step: an act prompt in a separated round shows
-      // the propose step, and a propose prompt shows nothing of the round yet
-      for (const c of calls)
-        if (c.step === "propose" && !c.prompt.includes("was refused"))
+      // 14 rounds × (a talk or propose step + an act step) × 4 seats, plus the replies and retries
+      expect(calls.length).toBeGreaterThanOrEqual(14 * 2 * 4);
+      // the fake asks a question in every talk answer, so seats are asked and answer before acting
+      expect(calls.some((c) => c.step === "reply")).toBe(true);
+      expect(game.stages.flatMap((s) => s.rounds).some((r) => r.talk.some((t) => t.to))).toBe(true);
+      // no seat sees another seat's answer to the same step: a talk or propose prompt shows nothing of
+      // the round yet; an answer prompt shows the question put to it; an act prompt shows the talk
+      for (const c of calls) {
+        if ((c.step === "propose" || c.step === "talk") && !c.prompt.includes("was refused"))
           expect(c.prompt).not.toContain("=== THIS ROUND SO FAR");
+        if (c.step === "reply") expect(c.prompt).toMatch(/asks the /);
+      }
+      // before locking in, every seat sees the game screen's forecast of its intended use; the weather
+      // in it only for the seat holding Ground types
+      for (const c of calls.filter((x) => x.step === "act")) {
+        expect(c.prompt).toContain("=== YOUR PLAN ON THE GAME SCREEN");
+        const plan = stagesOf().find((pl) => c.round >= pl.firstRound && c.round <= pl.lastRound)!;
+        if (layersOf(plan)[c.seat as 1 | 2 | 3 | 4] !== "Ka")
+          expect(c.prompt).not.toContain("This includes the weather forecast you see");
+      }
+      expect(game.stages.flatMap((s) => s.rounds).every((r) => r.intents?.length === 4)).toBe(true);
+      // a seat's private notes start empty on every new board
+      for (const plan of stagesOf())
+        for (const c of calls.filter((x) => x.round === plan.firstRound && x.step !== "reply"))
+          if (c.step !== "act" && !c.prompt.includes("was refused"))
+            expect(c.prompt).toContain("=== YOUR PRIVATE NOTES FROM YOUR LAST TURN ===\n(none)");
       const plans = stagesOf();
       for (const c of calls) {
         const plan = plans.find((p) => c.round >= p.firstRound && c.round <= p.lastRound)!;

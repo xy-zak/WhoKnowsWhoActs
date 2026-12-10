@@ -14,7 +14,7 @@ const botName = (r) =>
       : r.sel
         ? `Selfish: ${r.sel.map((p) => POW[p].label).join(" + ")}`
         : Number.isFinite(r.w)
-          ? `Pro-social, w = ${r.w}`
+          ? `${r.team ? "Team" : "Pro-social"}, w = ${r.w}`
           : POL[r.pol].label;
 
 /** A setup in a tooltip: who played it, where, and how it ended. */

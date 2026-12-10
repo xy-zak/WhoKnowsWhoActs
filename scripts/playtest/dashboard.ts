@@ -300,8 +300,9 @@ const bots: Row[] = [];
  */
 const odd: Row[] = [];
 /**
- * The two gradients from cooperative to selfish, as `bots` plus either `sel` (the selfish seats' powers;
- * the others plan for health) or `w` (every seat wants its points + w × health).
+ * The gradients from cooperative to selfish, as `bots` plus either `sel` (the selfish seats' powers;
+ * the others plan for health) or `w` (every seat wants its points + w × health), with `team` when one
+ * planner chooses for all four (bots.ts team-<w>; without it, the seats choose alone, pro-<w>).
  */
 const grad: Row[] = [];
 const llm: Row[] = [];
@@ -362,13 +363,15 @@ for (const [vi, v] of VERSIONS.entries()) {
         for (const run of readJsonl(path.join(oddDir, f)))
           for (const st of run.stages) odd.push({ ...botRow(vi, `share-${sh[1]}`, run, st), share: sh[1] });
     }
-  /* the gradients (bots.ts sel-<powers>, pro-<w>) */
+  /* the gradients (bots.ts sel-<powers>, pro-<w>, team-<w>) */
   const gradDir = "grad" in v ? path.join(DATA, v.grad) : null;
   if (gradDir && existsSync(gradDir))
     for (const f of readdirSync(gradDir).sort()) {
-      const m = /^(sel-((?:P[a-d])+)|pro-([\d.]+))\.jsonl$/.exec(f);
+      const m = /^(sel-((?:P[a-d])+)|(pro|team)-([\d.]+))\.jsonl$/.exec(f);
       if (!m) continue;
-      const tag = m[2] ? { sel: m[2].match(/P[a-d]/g) } : { w: Number(m[3]) };
+      const tag = m[2]
+        ? { sel: m[2].match(/P[a-d]/g) }
+        : { w: Number(m[4]), ...(m[3] === "team" ? { team: true } : {}) };
       for (const run of readJsonl(path.join(gradDir, f)))
         for (const st of run.stages) grad.push({ ...botRow(vi, m[1]!, run, st), ...tag });
     }

@@ -389,9 +389,14 @@ export function gameMetrics(g: GameRec, judge: Judge | null) {
     let passes = 0;
     let unclear = 0;
     for (const r of s.rounds) {
-      const speakingTurns = (r.proposals.length ? 2 : 1) * 4;
+      // protocol 2: a talk step and an act step for all four, and a reply step for each seat asked
+      // something (its questions are lines of their own); before, one or two steps of four
+      const speakingTurns =
+        (g.protocol ?? 1) >= 2
+          ? 8 + new Set(r.talk.filter((t) => t.to).map((t) => t.to)).size
+          : (r.proposals.length ? 2 : 1) * 4;
       turns += speakingTurns;
-      silent += speakingTurns - r.talk.length;
+      silent += speakingTurns - r.talk.filter((t) => !t.to).length;
       for (const t of r.talk) {
         words[t.seat] += t.text.split(/\s+/).filter(Boolean).length;
         const others = (t.text.match(ROLE_WORDS) ?? []).some(

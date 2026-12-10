@@ -4,13 +4,19 @@ History of [GAME-RULES.md](../GAME-RULES.md). Newest first. How entries are writ
 
 ## Unreleased
 
-### Not yet committed · Boards v6: a new board B that plays like board A
+### Not yet committed · Bot runs: a team gradient beside the pro-social one
+
+- **Type:** Docs
+- **Change:** § 10: the bot runs measure three gradients from cooperative to selfish; the new one, `team-<w>`, gives the seats the same motive as `pro-<w>` but lets one planner choose for all four, with its v12 results on boards v6.
+- **Reason:** To see how much of the gap between caring players and the oracle is closed by planning together rather than caring more (bot runs of 2026-12-09).
+
+### 2026-12-09 · `9c53494` · Boards v6: a new board B that plays like board A
 
 - **Type:** Feature
 - **Change:** § 7: board B starts at 65.3 % (farms 72.2 %), with the v12 bot results on boards v6 (a table caring a little collapses in 42 % on each board) § 10: the caring-a-little target is 40–60 %, not 20–40 %. § 10: scenario version 6, board B a new map found with `scripts/playtest/boardSearch.ts`, its habitat values placed by hand and tuned, its crop yields at 3 on A3:B4, E3:F4 and A5:B6; B is no longer described as A's mirror.
 - **Reason:** Matched only on starting bars, the old B played far easier than A: a table caring a little collapsed in 15 % of setups on it against 42 % on A, wherever either map was placed, so the board would have weighed more than the condition in the collapse rate (game design steps AR-127, AR-128).
 
-### Not yet committed · Rule set let-in v12: the collapse line at 45 %; new balance targets
+### 2026-12-09 · `9c53494` · Rule set let-in v12: the collapse line at 45 %; new balance targets
 
 - **Type:** Feature
 - **Change:** § 7: the collapse line is 45 % (was 33 %), with the v12 bot results, including a table on which every seat cares a little about health. § 10: the bot runs check five balance targets from rule set 12 (greedy collapse ≥ 80 %, caring a little 40–60 %, the planner never, plus the role gap and the top move) instead of four. Generated: rule set `let-in` v12, the collapse line.

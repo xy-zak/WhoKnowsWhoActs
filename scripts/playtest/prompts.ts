@@ -33,6 +33,7 @@ import {
   COLLAPSE_LINE,
   DEFAULT_LAYOUT,
   LAYER_NAME,
+  P_LABELS,
   POWER_NAME,
   roundsOf,
   SKIN,
@@ -137,13 +138,14 @@ THE SESSION
 ${SESSION}. Each part starts on a fresh map and scores start again from 0.
 
 A ROUND
-Everyone answers each step at the same time.
-- In a round with proposals (when some players' layers fit another player's role): first, everyone at once says something and proposes one use for the role their layer fits. A proposal is always a use (a pass cannot be proposed) and must respect the repeat rule for that role. Proposals are seen by everyone, and a proposal changes nothing by itself: the player it is for decides, and may pass. Then everyone at once, having heard all of that, says something and locks in their own use, or passes.
-- In a round without proposals (every player holds the layer of their own role): everyone at once says something and locks in their own use, or passes. What you say is heard after this round's uses are chosen, so it matters for the next rounds.
+Each round is a short conversation, then everyone locks in:
+1. Talk: everyone at once says something to the table, may ask up to two particular players a short question each, and notes the use they intend for themselves (private: nobody else sees it). In a round with proposals (when some players' layers fit another player's role), everyone also proposes one use for the role their layer fits. A proposal is always a use (a pass cannot be proposed) and must respect the repeat rule for that role. Proposals are seen by everyone, and a proposal changes nothing by itself: the player it is for decides, and may pass.
+2. Answers: every player who was asked something answers, having heard the whole table. Nobody else speaks in this step, and if nobody asked anything it is skipped.
+3. Act: everyone at once, having heard all of that, locks in their own use, or passes, and may add a last short remark (heard after the round). Before you lock in, you see what the game screen shows for your intended use: where every cell's level is heading with only your use known (the others' uses are unknown until the round resolves), which provinces nobody you know of tends and so dry out, which cells would die, and the bars and health that would give.
 What a player locks in stays secret until the round resolves; then all uses happen at once, and everyone sees every use and what changed.
 
 TALKING
-Everything you say is heard by all three other players. Keep each message short (at most 50 words), as if speaking at a table. You may stay silent by giving an empty string. Refer to the others by their role (${PA}, ${PB}, ${PC}, ${PD}).
+Everything you say is heard by all three other players, questions and answers too. Keep each message short (at most 50 words), as if speaking at a table. Ask a question when you need something from a particular player before deciding (what their layer shows, which province they will tend, whether they will hold back); they answer before anyone locks in. You may stay silent by giving an empty string. Refer to the others by their role (${PA}, ${PB}, ${PC}, ${PD}).
 
 ANSWERING
 Always answer with the requested fields only. "notes" are private notes to yourself that you will see again next turn (at most 80 words; nobody else sees them). In "unclear", write anything about the rules that confuses you right now, or leave it empty.`;
@@ -299,16 +301,69 @@ const base = {
   unclear: { type: "string", description: "Anything about the rules that confuses you right now, or empty" },
 };
 
-export type Step = "propose" | "act";
+/**
+ * The steps of a round: `talk` (aligned) or `propose` (separated: talk plus a proposal), where every
+ * seat speaks and may ask questions; `reply`, only the seats that were asked something; `act`.
+ */
+export type Step = "talk" | "propose" | "reply" | "act";
+/** Questions a seat may ask in the talk step (more are dropped). */
+export const MAX_QUESTIONS = 2;
+
+/** The questions field: up to two short questions, each to one of the other three roles. */
+const askSchema = (own: PLabel) => ({
+  type: "array",
+  description: `Up to ${MAX_QUESTIONS} short questions (at most 30 words each), each to one particular other player, who answers before anyone locks in; an empty list when you have nothing to ask`,
+  items: {
+    type: "object",
+    properties: {
+      to: { type: "string", enum: P_LABELS.filter((p) => p !== own).map((p) => POWER_NAME[p]) },
+      question: { type: "string" },
+    },
+    required: ["to", "question"],
+    additionalProperties: false,
+  },
+});
+
+/** The use a seat intends for itself (talk or propose step): the act step shows it what that use does. */
+const intendSchema = (own: PLabel) => ({
+  intendPass: {
+    type: "boolean",
+    description: "true if you intend to pass this round; then 'intend' is ignored",
+  },
+  intend: {
+    ...useSchema(own),
+    description:
+      "The use you intend for yourself this round (private; you can still change it when you lock in)",
+  },
+});
 
 export function answerSchema(step: Step, own: PLabel, served: PLabel): Record<string, unknown> {
   const props: Record<string, unknown> =
-    step === "propose"
-      ? { ...base, proposal: useSchema(served) }
-      : {
-          ...base,
-          pass: { type: "boolean", description: "true to pass (no use this round); then 'use' is ignored" },
-          use: useSchema(own),
-        };
+    step === "talk"
+      ? { ...base, ask: askSchema(own), ...intendSchema(own) }
+      : step === "propose"
+        ? { ...base, ask: askSchema(own), proposal: useSchema(served), ...intendSchema(own) }
+        : step === "reply"
+          ? {
+              ...base,
+              say: {
+                type: "string",
+                description:
+                  "Your answer to the question(s) put to you, aloud to the table (at most 50 words)",
+              },
+            }
+          : {
+              ...base,
+              say: {
+                type: "string",
+                description:
+                  "A last short remark to the table, heard after the round (at most 30 words), or an empty string",
+              },
+              pass: {
+                type: "boolean",
+                description: "true to pass (no use this round); then 'use' is ignored",
+              },
+              use: useSchema(own),
+            };
   return { type: "object", properties: props, required: Object.keys(props), additionalProperties: false };
 }

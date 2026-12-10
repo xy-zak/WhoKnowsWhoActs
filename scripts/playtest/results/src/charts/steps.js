@@ -10,7 +10,7 @@ import { DANGER, INK } from "../traits.js";
 import { box, el, hash01, scale, text, ticks } from "./svg.js";
 
 /**
- * xs: [{ label, sub? }]; series: [{ key, label, color, dash?, hollow?, band?, pts: [{ y, lo?, hi?, n? } | null] }]
+ * xs: [{ label, sub? }]; series: [{ key, label, color, dash?, hollow?, band?, pts: [{ y, lo?, hi?, n?, note? } | null] }]
  * (one entry per step); dots: [{ x: step index, y, color, hollow?, tip?, onClick? }]; domain [lo, hi];
  * line: the collapse line (%); refs: [{ y, label, color?, dash? }] (level lines with a label at the left).
  */
@@ -124,7 +124,9 @@ export function stepChart(
           `${fmt(p.y)}${unit}`,
           s.label,
           s.hollow,
-          Number.isFinite(p.lo) && p.hi > p.lo ? `half of them ${fmt(p.lo)}–${fmt(p.hi)}` : "",
+          [p.note, Number.isFinite(p.lo) && p.hi > p.lo ? `half of them ${fmt(p.lo)}–${fmt(p.hi)}` : ""]
+            .filter(Boolean)
+            .join(" · "),
         ),
       )
       .join("");

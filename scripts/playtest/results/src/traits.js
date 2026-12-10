@@ -106,8 +106,9 @@ export const ODD_KINDS = [
 ];
 
 /**
- * Two gradients from cooperative (the oracle) to selfish (greedy): how many seats are selfish, and how
- * much every seat cares about system health. Selfish seats wear greedy's violet, cooperative ones ink.
+ * Three gradients from cooperative (the oracle) to selfish (greedy): how many seats are selfish, how much
+ * every seat cares about system health when it chooses alone, and when one planner chooses for all four.
+ * Selfish seats wear greedy's violet, seats caring alone ink, the team teal.
  */
 export const GRADIENTS = [
   {
@@ -125,6 +126,14 @@ export const GRADIENTS = [
     does: "Every seat wants its own points plus w × system health after the round, seeing the whole board. At w = 1 a seat gives up 1 point for 1 % of health. From everyone's greedy use, the seats reply to each other in turn until none wants to switch. w = 0 is greedy; w = 0.01 only breaks a seat's ties in favour of health.",
     stands:
       "Players who are neither saints nor purely selfish: how much concern for the group does a table need before it stops collapsing?",
+  },
+  {
+    key: "team",
+    label: "Team weight",
+    color: "#007d79",
+    does: "The same seats as the pro-social weight (each wants its own points plus w × system health), but one planner chooses all four uses together for the sum of what they want: all four seats' points plus 4 × w × health. It searches as the oracle does. w = 0 plays greedy's uses; at w = 8 it is close to the oracle.",
+    stands:
+      "The same players planning together: the gap to the pro-social weight at the same w is what coordinating adds to caring. Most of it is that a seat's concern for health now counts for all four seats, not only for itself.",
   },
 ];
 

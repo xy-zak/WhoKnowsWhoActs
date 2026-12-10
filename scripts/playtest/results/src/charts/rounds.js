@@ -11,9 +11,10 @@ import { box, el, hash01, scale, text } from "./svg.js";
 const CAP = 250; // dots per series at most (a fixed sample beyond it; the lines use every setup)
 
 /**
- * series: [{ key, label, color, hollow?, dash?, pts? }] (pts: the values at start, round 1, … when
+ * series: [{ key, label, end?, tag?, color, hollow?, dash?, pts? }] (pts: the values at start, round 1, … when
  * the caller has them); rows and keyOf: the setups and the series each belongs to; line: the
- * collapse line (%).
+ * collapse line (%). Without dots the lines are not spread apart within a round; on a narrow chart a
+ * line's end label is its `tag` (else its value) instead of its label (or `end`) and value.
  */
 export function roundsChart(
   host,
@@ -52,7 +53,9 @@ export function roundsChart(
     text(grid, L - 6, y(t) + 4, t, { "text-anchor": "end" });
   }
   for (let i = 0; i <= nR; i++)
-    text(svg, x(i), H - B + 17, i === 0 ? "start" : i === 1 ? "round 1" : i, { "text-anchor": "middle" });
+    text(svg, x(i), H - B + 17, i === 0 ? "start" : i === 1 && !narrow ? "round 1" : i, {
+      "text-anchor": "middle",
+    });
   if (Number.isFinite(line)) {
     el("line", { x1: L, x2: W - R, y1: y(line), y2: y(line), stroke: DANGER, "stroke-width": 1.5 }, svg);
     text(svg, L + 4, y(line) - 5, `collapse ${line} %`, { class: "ref" });
@@ -62,7 +65,7 @@ export function roundsChart(
   const n = stats.length;
   const step = x(1) - x(0);
   const colW = (step * 0.72) / n;
-  const off = (k) => (n > 1 ? (k - (n - 1) / 2) * colW : 0);
+  const off = (k) => (dots && n > 1 ? (k - (n - 1) / 2) * colW : 0);
   const at = (p, k) => (p.x === 0 ? x(0) : x(p.x) + off(k));
 
   const cross = el("line", { y1: T, y2: H - B, stroke: INK, "stroke-width": 1, opacity: 0 }, svg);
@@ -173,7 +176,7 @@ export function roundsChart(
       y0: y(last.y),
       y: y(last.y),
       x0: at(last, k),
-      text: narrow ? f1(last.y) : `${s.label} ${f1(last.y)}`,
+      text: narrow ? (s.tag ?? f1(last.y)) : `${s.end ?? s.label} · ${f1(last.y)} %`,
     });
   });
   // end labels, spread apart; a leader line joins a label that had to move to its line

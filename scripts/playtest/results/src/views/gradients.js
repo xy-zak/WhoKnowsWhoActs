@@ -1,16 +1,18 @@
 /*
- * Bots, one version: the two gradients from cooperative to selfish (bots.ts --policy grad). How many
+ * Bots, one version: the gradients from cooperative to selfish (bots.ts --policy grad). How many
  * selfish seats a table survives, whether their losses add up or compound, and how much concern for
- * system health every seat needs. Zero selfish seats is the oracle's table, four is greedy's.
+ * system health every seat needs, choosing alone or planning together. Zero selfish seats is the oracle's table, four is greedy's.
  */
+import { roundsChart } from "../charts/rounds.js";
 import { dotRows } from "../charts/rows.js";
 import { stepChart } from "../charts/steps.js";
-import { keys } from "../dom.js";
+import { keys, legend } from "../dom.js";
 import { collapse, withPol } from "../measures.js";
 import { esc, f0, f1, mean, quant, signed } from "../stats.js";
 import { GRADIENT, INK, POW, POWERS } from "../traits.js";
 
 const SELFISH = GRADIENT.sel.color;
+const TEAM = GRADIENT.team.color;
 const PS = POWERS.map((p) => p.key);
 /** A seat's points in a setup as the rules count them: a setup that collapses scores nothing for anyone. */
 const kept = (r, i) => (r.col ? 0 : r.pts[i]);
@@ -18,6 +20,28 @@ const names = (ps) => ps.map((p) => POW[p].label).join(" + ");
 const band = (rs, val) => {
   const vs = rs.map(val);
   return { y: mean(vs), lo: quant(vs, 0.25), hi: quant(vs, 0.75), n: vs.length };
+};
+/** One hue from light to dark over the weights: little care light, much care dark (sequential, by w). */
+function ramp(from, to, n) {
+  const c = (hex) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+  const [a, b] = [c(from), c(to)];
+  return Array.from({ length: n }, (_, k) => {
+    const t = n > 1 ? k / (n - 1) : 1;
+    return `#${a
+      .map((v, i) =>
+        Math.round(v + (b[i] - v) * t)
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")}`;
+  });
+}
+/** Mean health at the start and after each round, over these setups. */
+const byRound = (rs) => {
+  const n = Math.max(0, ...rs.map((r) => r.hr.length));
+  return Array.from({ length: n + 1 }, (_, i) =>
+    mean(rs.map((r) => (i === 0 ? r.h0 : r.hr[i - 1])).filter(Number.isFinite)),
+  );
 };
 const zoomed = (xs) => Math.max(0, Math.min(60, Math.floor((Math.min(...xs) - 5) / 10) * 10));
 
@@ -47,7 +71,8 @@ function selfishTables(rows, grad) {
 export function gradientSections(add, { ver, rows, grad }) {
   const tables = selfishTables(rows, grad);
   const hasSel = tables.some((t) => t.sel.length > 0 && t.sel.length < 4);
-  const pro = grad.filter((r) => Number.isFinite(r.w));
+  const pro = grad.filter((r) => Number.isFinite(r.w) && !r.team);
+  const team = grad.filter((r) => Number.isFinite(r.w) && r.team);
 
   if (hasSel)
     add({
@@ -194,42 +219,61 @@ export function gradientSections(add, { ver, rows, grad }) {
       },
     });
 
-  if (pro.length)
+  if (pro.length || team.length)
     add({
       id: "pro",
       title: "How much should a seat care?",
-      sub: "Every seat wants its own points plus w × system health (see Traits): at w = 1 it gives up a point for 1 % of health; w = 0 is greedy. The line is the mean final health and the band the middle half of the setups; dashed, the oracle. “Points kept”: each role's points per setup, a setup that collapses scoring nothing.",
+      sub: "Every seat wants its own points plus w × system health (see Traits): at w = 1 it gives up a point for 1 % of health; w = 0 is greedy. Ink: each seat chooses alone. Teal: the same seats, but one planner chooses for all four (the team), so a seat's concern for health counts for the whole table. Lines are the mean final health, bands the middle half of the setups, dashed the oracle; pointing at a w shows how many setups collapse. “Points kept”: each role's points per setup, a setup that collapses scoring nothing.",
       controls: [
         {
           name: "m",
           options: [
             { key: "h", label: "System health" },
-            { key: "pts", label: "Points kept" },
+            ...(pro.length ? [{ key: "pts", label: "Points kept · alone" }] : []),
+            ...(team.length ? [{ key: "tpts", label: "Points kept · together" }] : []),
           ],
           def: "h",
         },
       ],
       draw: (body, c) => {
-        const ws = [...new Set(pro.map((r) => r.w))].sort((a, b) => a - b);
+        const ws = [...new Set([...pro, ...team].map((r) => r.w))].sort((a, b) => a - b);
         const greedy = withPol(rows, "greedy");
-        const steps = [
+        const stepsOf = (rs) => [
           ...(greedy.length ? [{ w: 0, rows: greedy }] : []),
-          ...ws.map((w) => ({ w, rows: pro.filter((r) => r.w === w) })),
+          ...ws.map((w) => ({ w, rows: rs.filter((r) => r.w === w) })),
         ];
-        const xs = steps.map((s) => ({ label: String(s.w), sub: `${f0(collapse(s.rows)?.m)} %` }));
-        const xLabel = "Weight on system health, w · under each: setups that collapse";
+        const alone = stepsOf(pro);
+        const together = stepsOf(team);
+        const both = pro.length > 0 && team.length > 0;
+        const only = pro.length ? alone : together;
+        const xs = only.map((s) => ({
+          label: String(s.w),
+          sub: both ? "" : s.rows.length ? `${f0(collapse(s.rows)?.m)} %` : "",
+        }));
+        const xLabel = both
+          ? "Weight on system health, w"
+          : "Weight on system health, w · under each: setups that collapse";
+        const healthPts = (steps) =>
+          steps.map((s) =>
+            s.rows.length
+              ? { ...band(s.rows, (r) => r.h), note: `collapse ${f0(collapse(s.rows)?.m)} %` }
+              : null,
+          );
         if (c.m === "h") {
           const oracle = mean(withPol(rows, "oracle").map((r) => r.h));
+          keys(body, [
+            ...(pro.length ? [{ label: "Each seat alone", color: INK }] : []),
+            ...(team.length ? [{ label: "Planning together", color: TEAM }] : []),
+          ]);
           stepChart(body, {
             xs,
             series: [
-              {
-                key: "h",
-                label: "Mean",
-                color: INK,
-                band: true,
-                pts: steps.map((s) => band(s.rows, (r) => r.h)),
-              },
+              ...(pro.length
+                ? [{ key: "alone", label: "Alone", color: INK, band: true, pts: healthPts(alone) }]
+                : []),
+              ...(team.length
+                ? [{ key: "team", label: "Together", color: TEAM, band: true, pts: healthPts(together) }]
+                : []),
             ],
             refs: Number.isFinite(oracle) ? [{ y: oracle, label: `oracle ${f1(oracle)} %` }] : [],
             line: ver.line,
@@ -239,14 +283,17 @@ export function gradientSections(add, { ver, rows, grad }) {
           });
           return;
         }
+        const steps = c.m === "tpts" ? together : alone;
         keys(body, POWERS);
         const series = POWERS.map((pw, i) => ({
           key: pw.key,
           label: pw.label,
           color: pw.color,
-          pts: steps.map((s) => ({ y: mean(s.rows.map((r) => kept(r, i))), n: s.rows.length })),
+          pts: steps.map((s) =>
+            s.rows.length ? { y: mean(s.rows.map((r) => kept(r, i))), n: s.rows.length } : null,
+          ),
         }));
-        const top = Math.max(10, ...series.flatMap((s) => s.pts.map((p) => p.y)));
+        const top = Math.max(10, ...series.flatMap((s) => s.pts.map((p) => p?.y ?? 0)));
         stepChart(body, {
           xs,
           series,
@@ -254,6 +301,60 @@ export function gradientSections(add, { ver, rows, grad }) {
           fmt: f0,
           xLabel,
           yLabel: "Points kept per setup",
+        });
+      },
+    });
+
+  if (pro.length || team.length)
+    add({
+      id: "proRounds",
+      title: "Round by round, by weight on health",
+      sub: "The same tables as above, followed through the six rounds: each line is the mean system health of one weight w, light for little care (w = 0 is greedy) and dark for much, labelled at its end; dashed, the oracle. Click a key to show only that line, shift-click to hide or show one. Point at a round to read every line.",
+      controls: [
+        {
+          name: "t",
+          options: [
+            ...(team.length ? [{ key: "team", label: "Planning together" }] : []),
+            ...(pro.length ? [{ key: "pro", label: "Each seat alone" }] : []),
+          ],
+          def: team.length ? "team" : "pro",
+        },
+      ],
+      draw: (body, c, redraw) => {
+        const src = c.t === "pro" ? pro : team;
+        const ws = [...new Set(src.map((r) => r.w))].sort((a, b) => a - b);
+        const greedy = withPol(rows, "greedy");
+        const steps = [
+          ...(greedy.length ? [{ w: 0, rows: greedy }] : []),
+          ...ws.map((w) => ({ w, rows: src.filter((r) => r.w === w) })),
+        ];
+        const colors =
+          c.t === "pro" ? ramp("#a8a8a8", INK, steps.length) : ramp("#6fbab3", "#003d3a", steps.length);
+        const items = steps.map((st, k) => ({
+          key: String(st.w),
+          label: st.w === 0 ? "w = 0 (greedy)" : `w = ${st.w}`,
+          end: `w = ${st.w}`,
+          tag: String(st.w),
+          color: colors[k],
+          pts: byRound(st.rows),
+        }));
+        const oracle = withPol(rows, "oracle");
+        if (oracle.length)
+          items.push({
+            key: "oracle",
+            label: "oracle",
+            tag: "oracle",
+            color: INK,
+            dash: "5 4",
+            hollow: true,
+            pts: byRound(oracle),
+          });
+        const shown = legend(body, `bot-one-proRounds-${c.t}`, items, redraw);
+        roundsChart(body, {
+          series: items.filter((it) => shown(it.key)),
+          line: ver.line,
+          dots: false,
+          height: 400,
         });
       },
     });
