@@ -1,7 +1,8 @@
 /**
  * Runs a batch of LLM games (and the judge), a few at a time, resuming where a batch stopped.
  *
- *   npx tsx scripts/playtest/sweep.ts --batch pilot|haiku [--per N] [--concurrency 3] [--fake] [--out DIR]
+ *   npx tsx scripts/playtest/sweep.ts --batch pilot|haiku [--per N] [--concurrency 3] [--effort low|medium|high]
+ *                                     [--fake] [--out DIR]
  *   npx tsx scripts/playtest/sweep.ts --judge <batch dir name> [--concurrency 3]
  *
  *   pilot   1 Haiku game: archetype quarterback, special seat the water company (data/playtest/llm/pilot)
@@ -85,9 +86,13 @@ if (isMain) {
       fake: { type: "boolean", default: false },
       out: { type: "string" },
       per: { type: "string", default: "4" },
+      effort: { type: "string", default: "low" },
     },
   });
   const n = Number(values.concurrency);
+  if (!["low", "medium", "high"].includes(values.effort))
+    throw new Error(`--effort must be low, medium or high`);
+  const effort = values.effort as "low" | "medium" | "high";
   const stamp = () => new Date().toLocaleTimeString("en-GB");
   if (values.judge) {
     const root = path.join(LLM_ROOT, values.judge);
@@ -107,12 +112,15 @@ if (isMain) {
     const batch = values.batch ?? "pilot";
     const outDir = values.out ?? path.join(LLM_ROOT, batch === "pilot" ? "pilot" : "main");
     const games = batchGames(batch, Number(values.per)).filter((g) => !finished(path.join(outDir, g.id)));
-    console.log(`${stamp()} ${batch}: ${games.length} game(s) to play, ${n} at a time → ${outDir}`);
+    console.log(
+      `${stamp()} ${batch}: ${games.length} game(s) to play at ${effort} effort, ${n} at a time → ${outDir}`,
+    );
     const t0 = Date.now();
     await pool(games, n, async (g) => {
       const spec: GameSpec = {
         ...g,
         outDir,
+        effort,
         responder: values.fake ? fakeResponder(g.id) : claudeResponder(),
         log: (m) => console.log(`${stamp()} ${m}`),
       };

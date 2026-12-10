@@ -77,7 +77,9 @@ export function llmOne(main) {
   add({
     id: "glance",
     title: "At a glance",
-    sub: `${esc(ver.label)} on ${boardText(S.board.llm)}: how the games went in each condition.`,
+    sub: `${esc(ver.label)} on ${boardText(S.board.llm)}: how the games went in each condition. Players: ${esc(
+      [...new Set(gameIds.map((g) => `${D.games[g].model} at ${D.games[g].effort} effort`))].join(", "),
+    )}.`,
     draw: (body) => {
       const cost = sum(gameIds.map((g) => D.games[g].costUsd ?? 0));
       const by = (k) => withCond(rows, k);

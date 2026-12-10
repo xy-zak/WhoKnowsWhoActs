@@ -269,7 +269,7 @@ const VERSIONS = [
     grad: "bots/runs100-v12-b6-grad",
     line: 45,
     targets: 2,
-    llm: [],
+    llm: ["llm/main-v12-b6-medium"],
   },
 ] as const;
 
@@ -387,6 +387,7 @@ for (const [vi, v] of VERSIONS.entries())
       const gf = path.join(dir, id, "game.json");
       if (!existsSync(gf)) continue;
       const g = JSON.parse(readFileSync(gf, "utf8"));
+      if (!g.finishedAt) continue; // still being played (or stopped): left out until it finishes
       const jf = path.join(dir, id, "judge.json");
       const j = existsSync(jf) ? JSON.parse(readFileSync(jf, "utf8")) : null;
       const gi = games.length;
@@ -397,6 +398,7 @@ for (const [vi, v] of VERSIONS.entries())
         arch: g.archetype,
         special: g.special,
         model: g.model,
+        effort: g.effort ?? "low",
         calls: g.calls?.n ?? null,
         costUsd: r1((g.calls?.costUsd ?? 0) * 100) / 100,
         refusedUses: g.calls?.refusedUses ?? 0,
