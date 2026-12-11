@@ -2,8 +2,11 @@
  * The playtest results as one interactive page (data/playtest/results.html): every bot run and LLM
  * game in data/playtest, set by setup, tagged with the rule set and boards they were played on.
  *
- *   npx tsx scripts/playtest/dashboard.ts              → data/playtest/results.html
- *   npx tsx scripts/playtest/dashboard.ts --out <file>
+ *   npx tsx scripts/playtest/dashboard.ts              → data/playtest/results.html and results-latest.html
+ *   npx tsx scripts/playtest/dashboard.ts --out <file> → <file> and <file>-latest.html
+ *
+ * The -latest page holds only the version marked current (its bot runs and LLM games), the same app on
+ * a smaller file; every build overwrites it, so it always shows the newest results.
  *
  * The page is a small app in scripts/playtest/results/ (index.html, style.css, src/: the charts and
  * one module per view), bundled here with esbuild into one self-contained file (data, the Allo font,
@@ -568,10 +571,37 @@ const data = {
   layerValue,
 };
 
+/** The same data cut to the current version: rows renumbered to version 0, the games to their new order. */
+const latest = (() => {
+  const cv = data.versions.findIndex((v) => v.current);
+  const cur = data.versions[cv]!;
+  const keep = (rows: Row[]): Row[] => rows.filter((r) => r.v === cv).map((r) => ({ ...r, v: 0 }));
+  const gameIx = new Map<number, number>();
+  const keptGames = games.flatMap((g, i) => {
+    if (g.v !== cv) return [];
+    gameIx.set(i, gameIx.size);
+    return [{ ...g, v: 0 }];
+  });
+  const pick = (o: Record<string, unknown>) => (cur.id in o ? { [cur.id]: o[cur.id] } : {});
+  return {
+    ...data,
+    scope: "latest",
+    versions: [cur],
+    bots: keep(bots),
+    odd: keep(odd),
+    grad: keep(grad),
+    llm: keep(llm).map((r) => ({ ...r, g: gameIx.get(r.g as number) })),
+    games: keptGames,
+    balance: pick(balance),
+    layerValue: pick(layerValue),
+  };
+})();
+
 const out = (() => {
   const i = process.argv.indexOf("--out");
   return i > 0 ? path.resolve(process.argv[i + 1]!) : path.join(DATA, "results.html");
 })();
+const outLatest = out.replace(/(\.html)?$/, "-latest.html");
 const APP = path.join(import.meta.dirname, "results");
 const font = readFileSync(path.join(ROOT, "apps/client/src/ui/fonts/AlloVariable.woff2")).toString("base64");
 const script = buildSync({
@@ -583,12 +613,16 @@ const script = buildSync({
   legalComments: "none",
 }).outputFiles[0]!.text;
 const style = readFileSync(path.join(APP, "style.css"), "utf8").replace("__FONT__", font);
-// replacer functions, so a "$" in the data or the script is never read as a pattern
-const html = readFileSync(path.join(APP, "index.html"), "utf8")
-  .replace("/* __STYLE__ */", () => style)
-  .replace("__DATA__", () => JSON.stringify(data).replace(/</g, "\\u003c"))
-  .replace("__SCRIPT__", () => script.replace(/<\/script/gi, "<\\/script"));
-writeFileSync(out, html);
-console.log(
-  `${out}: ${bots.length} bot setups, ${odd.length} mixed-table setups, ${grad.length} gradient setups, ${llm.length} LLM parts of ${games.length} games, ${useIds.size} uses (${Math.round(html.length / 1024)} KB)`,
-);
+const page = (d: typeof data | typeof latest, file: string) => {
+  // replacer functions, so a "$" in the data or the script is never read as a pattern
+  const html = readFileSync(path.join(APP, "index.html"), "utf8")
+    .replace("/* __STYLE__ */", () => style)
+    .replace("__DATA__", () => JSON.stringify(d).replace(/</g, "\\u003c"))
+    .replace("__SCRIPT__", () => script.replace(/<\/script/gi, "<\\/script"));
+  writeFileSync(file, html);
+  console.log(
+    `${file}: ${d.bots.length} bot setups, ${d.odd.length} mixed-table setups, ${d.grad.length} gradient setups, ${d.llm.length} LLM parts of ${d.games.length} games, ${useIds.size} uses (${Math.round(html.length / 1024)} KB)`,
+  );
+};
+page(data, out);
+page(latest, outLatest);

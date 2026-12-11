@@ -12,7 +12,7 @@ Automated playtests of the water game, outside the server. Each one drives the g
 | `fake.ts` | a fake model for dry runs |
 | `sweep.ts` | batches of games (`pilot`, `haiku`) and the judge, run in parallel, resumable; the `haiku` batch rotates the session layout |
 | `judge.ts` | one fresh Sonnet review per game: quarterbacking, information flow, confusion, dull rounds |
-| `dashboard.ts` | the results page `data/playtest/results.html`: bundles the small app in `results/` (charts, one module per view) with the data into one self-contained file |
+| `dashboard.ts` | the results page `data/playtest/results.html`: bundles the small app in `results/` (charts, one module per view) with the data into one self-contained file; also `results-latest.html`, the same app with only the current version's bot runs and LLM games, overwritten by every build |
 | `analyse.ts` | aggregates into `summary.json` and `report.md` (bots: layer value and balance targets; LLM: by condition, board, order and layout) |
 | `boardSearch.ts` | draws maps for board B's layout and plays bots on them to find one that plays like board A (how board B version 6 was found) |
 
