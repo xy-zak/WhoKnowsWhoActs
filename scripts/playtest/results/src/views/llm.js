@@ -119,13 +119,21 @@ export function llmOne(main) {
   add({
     id: "health",
     title: "System health, round by round",
-    sub: "Each dot is one setup after a round (filled aligned, hollow separated); the line is the mean. Point at a round to read both; click a dot to open its setup.",
-    draw: (body, _c, redraw) => {
-      const conds = CONDS.filter((c) => rows.some((r) => r.cond === c.key));
+    sub: "Each dot is one setup after a round (filled aligned, hollow separated); the line is the mean. All player types pooled (each plays both conditions equally often), or one type alone. Point at a round to read both; click a dot to open its setup.",
+    controls: [
+      {
+        name: "arch",
+        options: [{ key: "all", label: "All types" }, ...archs.map((a) => ({ key: a.key, label: a.label }))],
+        def: "all",
+      },
+    ],
+    draw: (body, c, redraw) => {
+      const rs = c.arch === "all" ? rows : rows.filter((r) => r.arch === c.arch);
+      const conds = CONDS.filter((k) => rs.some((r) => r.cond === k.key));
       const shown = legend(body, "llm-one-health", conds, redraw);
       roundsChart(body, {
-        series: conds.filter((c) => shown(c.key)),
-        rows,
+        series: conds.filter((k) => shown(k.key)),
+        rows: rs,
         keyOf: (r) => r.cond,
         line: ver.line,
         onDot: openSetup,
