@@ -163,7 +163,8 @@ export function rerender() {
   scrollTo(0, y);
 }
 
-$("built").textContent = `built ${D.built} · ${D.scope === "latest" ? `latest only (${D.versions[0].label}) · ` : ""}${D.bots.length} bot setups · ${D.games.length} LLM games`;
+$("built").textContent =
+  `built ${D.built} · ${D.scope === "latest" ? `latest only (${D.versions[0].label}) · ` : ""}${D.bots.length} bot setups · ${D.games.length} LLM games`;
 if (D.scope === "latest") document.title = "Latest playtest results";
 let lastW = innerWidth;
 let rt;

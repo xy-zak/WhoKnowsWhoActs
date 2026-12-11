@@ -22,8 +22,8 @@ import {
 } from "../measures.js";
 import { sections } from "../section.js";
 import { S } from "../state.js";
-import { esc, f0, f2, signed, sum } from "../stats.js";
-import { ARCH, ARCHS, COND, CONDS, INK, POWERS } from "../traits.js";
+import { esc, f0, f2, mean, signed, sum } from "../stats.js";
+import { ARCH, ARCHS, COND, CONDS, INK, POWERS, SEAT_KINDS } from "../traits.js";
 
 const condLegend = (host) =>
   keys(
@@ -123,7 +123,10 @@ export function llmOne(main) {
     controls: [
       {
         name: "arch",
-        options: [{ key: "all", label: "All types" }, ...archs.map((a) => ({ key: a.key, label: a.label }))],
+        options: [
+          { key: "all", label: "All types" },
+          ...archs.map((a) => ({ key: a.key, label: a.short ?? a.label })),
+        ],
         def: "all",
       },
     ],
@@ -164,6 +167,146 @@ export function llmOne(main) {
       });
     },
   });
+
+  /* ── the gradient from cooperative to competitive (0 to 4 competitive seats) ── */
+  const steps = archs.filter((a) => a.ncomp !== undefined);
+  const mixed = rows.filter((r) => r.ncomp > 0 && r.ncomp < 4);
+  const control = archs.find((a) => a.key === "ordinary");
+  const condCtl = {
+    name: "cond",
+    options: [{ key: "both", label: "Both" }, ...CONDS.map((c) => ({ key: c.key, label: c.label }))],
+    def: "both",
+  };
+  const condText = (k) => (k === "both" ? "both conditions" : COND[k].label.toLowerCase());
+  /** Mean private points of the seats of one kind (competitive or not), per setup and seat. */
+  const seatPoints = (rs, comp) => mean(rs.flatMap((r) => r.pts.filter((_, i) => r.comp[i] === comp)));
+  const seatMarks = (rs) =>
+    SEAT_KINDS.map((k) => ({
+      x: seatPoints(rs, k.key === "competitive"),
+      color: k.color,
+      name: k.label,
+    }));
+  const seatGap = (rs) => {
+    const d = seatPoints(rs, true) - seatPoints(rs, false);
+    return Number.isFinite(d) ? `competitive ${signed(d, f0)}` : "";
+  };
+
+  if (mixed.length) {
+    add({
+      id: "gradient",
+      title: "From cooperative to competitive",
+      sub: `System health as competitive seats replace cooperative ones, 0 to 4, in each condition (filled aligned, hollow separated); the tables between the ends mix the two personalities.${
+        control ? " The last row, in bold, is the ordinary control." : ""
+      } At the right, aligned minus separated.`,
+      controls: [
+        {
+          name: "m",
+          options: [
+            { key: "health", label: "Final health" },
+            { key: "collapse", label: "Collapse" },
+          ],
+          def: "health",
+        },
+      ],
+      draw: (body, c) => {
+        const of = c.m === "health" ? health : collapse;
+        const marks = (rs) =>
+          CONDS.map((k) => ({ x: of(withCond(rs, k.key))?.m, color: INK, hollow: k.hollow, name: k.label }));
+        const right = (rs) => {
+          const d = of(withCond(rs, "aligned"))?.m - of(withCond(rs, "separated"))?.m;
+          return Number.isFinite(d) ? `gap ${signed(d, f0)}` : "";
+        };
+        const row = (a, strong) => {
+          const rs = rows.filter((r) => r.arch === a.key);
+          return { label: a.label, strong, marks: marks(rs), right: right(rs) };
+        };
+        condLegend(body);
+        dotRows(body, {
+          rows: [...steps.map((a) => row(a)), ...(control ? [row(control, true)] : [])],
+          domain: [0, 100],
+          unit: " %",
+          ref: c.m === "health" ? ver.line : undefined,
+          refLabel: c.m === "health" ? `collapse ${ver.line} %` : undefined,
+          xLabel: c.m === "health" ? "Mean final health (%)" : "Setups that collapsed (%)",
+        });
+      },
+    });
+
+    add({
+      id: "gradseats",
+      title: "Points per seat, competitive or cooperative",
+      sub: "Mean private points per setup of a competitive seat and of a cooperative seat, at each step of the gradient. At the right, how many more points a competitive seat takes than a cooperative one at the same table.",
+      controls: [condCtl],
+      draw: (body, c) => {
+        keys(body, SEAT_KINDS);
+        const rs = withCond(rows, c.cond);
+        const rws = steps.map((a) => {
+          const sub = rs.filter((r) => r.arch === a.key);
+          return { label: a.label, marks: seatMarks(sub), right: seatGap(sub) };
+        });
+        const xs = rws.flatMap((r) => r.marks.map((m) => m.x)).filter(Number.isFinite);
+        dotRows(body, {
+          rows: rws,
+          domain: [0, niceMax(Math.max(1, ...xs) * 1.08)],
+          xLabel: `Points per seat and setup · ${condText(c.cond)}`,
+        });
+      },
+    });
+
+    add({
+      id: "gradroles",
+      title: "Each role, competitive or cooperative",
+      sub: "In the mixed tables (1 to 3 competitive seats), each role's mean points per setup when its seat is competitive and when it is cooperative. Every role is each kind of seat in 18 of the 36 mixed games. At the right, competitive minus cooperative.",
+      controls: [condCtl],
+      draw: (body, c) => {
+        keys(body, SEAT_KINDS);
+        const rs = withCond(mixed, c.cond);
+        const rws = POWERS.map((pw, i) => {
+          const m = (comp) => mean(rs.filter((r) => r.comp[i] === comp).map((r) => r.pts[i]));
+          const d = m(true) - m(false);
+          return {
+            label: pw.label,
+            marks: SEAT_KINDS.map((k) => ({ x: m(k.key === "competitive"), color: k.color, name: k.label })),
+            right: Number.isFinite(d) ? signed(d, f0) : "",
+          };
+        });
+        const xs = rws.flatMap((r) => r.marks.map((m) => m.x)).filter(Number.isFinite);
+        dotRows(body, {
+          rows: rws,
+          domain: [0, niceMax(Math.max(1, ...xs) * 1.08)],
+          xLabel: `Points per setup · ${condText(c.cond)}`,
+        });
+      },
+    });
+
+    add({
+      id: "gradhealth",
+      title: "Which seat turns",
+      sub: "Final health by the role that is the odd one out: the lone competitive seat at an otherwise cooperative table (1 competitive), and the lone cooperative seat at an otherwise competitive one (3 competitive). Both conditions; 6 setups per mark, so read it as a lead, not a result.",
+      draw: (body) => {
+        keys(body, [
+          { label: "Lone competitive seat (1 competitive)", color: SEAT_KINDS[0].color },
+          { label: "Lone cooperative seat (3 competitive)", color: SEAT_KINDS[1].color },
+        ]);
+        const odd = (arch, i, comp) => health(rows.filter((r) => r.arch === arch && r.comp[i] === comp))?.m;
+        dotRows(body, {
+          rows: POWERS.map((pw, i) => ({
+            label: pw.label,
+            marks: [
+              { x: odd("mix1", i, true), color: SEAT_KINDS[0].color, name: "Lone competitive seat" },
+              { x: odd("mix3", i, false), color: SEAT_KINDS[1].color, name: "Lone cooperative seat" },
+            ],
+          })),
+          domain: [0, 100],
+          unit: " %",
+          ref: ver.line,
+          refLabel: `collapse ${ver.line} %`,
+          xLabel: "Mean final health (%)",
+          right: false,
+        });
+      },
+    });
+  }
 
   add({
     id: "points",

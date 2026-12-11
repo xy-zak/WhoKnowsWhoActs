@@ -153,7 +153,13 @@ export function tableFilters(bar, rerender) {
     );
   else {
     chipGroup(row, "Condition", CONDS, "cond", rerender);
-    chipGroup(row, "Player type", ARCHS, "arch", rerender);
+    chipGroup(
+      row,
+      "Player type",
+      ARCHS.map((a) => ({ ...a, label: a.short ?? a.label })),
+      "arch",
+      rerender,
+    );
   }
   const rs = h("button", "quiet", "Reset filters", row);
   rs.type = "button";
@@ -191,7 +197,7 @@ const COLS = {
     ["Version", (r) => VERS[r.v].label],
     ["Game", (r) => r.game],
     ["Player type", (r) => ARCH[r.arch]?.label ?? r.arch],
-    ["Odd seat", (r) => (r.special === "none" ? "" : r.special)],
+    ["Special seats", (r) => (r.special === "none" ? "" : r.special)],
     ["Part", (r) => (r.st === 0 ? "practice" : `setup ${r.st}`)],
     ["Condition", (r) => COND[r.cond]?.label],
     ["Board", (r) => r.b],

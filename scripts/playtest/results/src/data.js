@@ -3,6 +3,9 @@
  * bot setup (D.bots) or per part of an LLM game (D.llm), the versions, and what the page picks from.
  */
 import { sum } from "./stats.js";
+import { ARCH } from "./traits.js";
+
+const SEATS = ["Pa", "Pb", "Pc", "Pd"];
 
 export const D = window.__RESULTS__;
 
@@ -27,6 +30,13 @@ for (const r of D.llm) {
   r.special = g.special ?? "none";
   r.layout = g.layout;
   r.qb = g.judge?.qb ?? null;
+  // on the gradient from cooperative to competitive: which seats are competitive (mix games name them)
+  const n = ARCH[g.arch]?.ncomp;
+  if (n !== undefined) {
+    const named = g.special?.match(/P[a-d]/g) ?? [];
+    r.comp = SEATS.map((p) => n === 4 || (n > 0 && named.includes(p)));
+    r.ncomp = n;
+  }
 }
 
 /** Mixed tables (three cooperative seats, one odd seat out): bot rows with the odd seat's kind and power. */

@@ -182,22 +182,77 @@ export const CONDS = [
   },
 ];
 
-/** `seats`: who gets which personality in a game of this type (prompts.ts personasFor); `stands`: what it tests. */
+/**
+ * `seats`: who gets which personality in a game of this type (prompts.ts personasFor); `stands`: what it
+ * tests; `ncomp`: on the gradient from cooperative to competitive, how many seats are competitive.
+ * The gradient tables and the control use only the existing personalities: a mixed table is cooperative
+ * and competitive seats side by side, not a new type of player.
+ */
 export const ARCHS = [
-  {
-    key: "competitive",
-    label: "Competitive",
-    seats: "All four seats are competitive.",
-    personas: ["competitive"],
-    stands: "Players out to win their own score: does knowledge still flow when sharing it does not pay?",
-  },
   {
     key: "cooperative",
     label: "Cooperative",
+    ncomp: 0,
     seats: "All four seats are cooperative.",
     personas: ["cooperative"],
     stands:
-      "A pro-social group that puts the shared score first: the best case for sharing what each player knows.",
+      "A pro-social group that puts the shared score first: the best case for sharing what each player knows. The cooperative end of the gradient.",
+  },
+  {
+    key: "mix1",
+    label: "1 competitive, 3 cooperative",
+    short: "1 competitive",
+    ncomp: 1,
+    seats:
+      "One seat is competitive, the other three cooperative. The competitive seat moves round the four roles (3 games each).",
+    personas: ["competitive", "cooperative"],
+    stands:
+      "One player out for their own score at a cooperative table: can the others carry the system, and does the lone competitor gain?",
+  },
+  {
+    key: "mix2",
+    label: "2 competitive, 2 cooperative",
+    short: "2 competitive",
+    ncomp: 2,
+    seats: "Two seats are competitive, two cooperative. Every pair of roles is the competitive pair twice.",
+    personas: ["competitive", "cooperative"],
+    stands: "A table split down the middle: the midpoint of the gradient.",
+  },
+  {
+    key: "mix3",
+    label: "3 competitive, 1 cooperative",
+    short: "3 competitive",
+    ncomp: 3,
+    seats:
+      "Three seats are competitive, one cooperative. The cooperative seat moves round the four roles (3 games each).",
+    personas: ["competitive", "cooperative"],
+    stands: "One player left caring for the system: can one role hold it up, and what does it cost them?",
+  },
+  {
+    key: "competitive",
+    label: "Competitive",
+    ncomp: 4,
+    seats: "All four seats are competitive.",
+    personas: ["competitive"],
+    stands:
+      "Players out to win their own score: does knowledge still flow when sharing it does not pay? The competitive end of the gradient.",
+  },
+  {
+    key: "ordinary",
+    label: "Ordinary (control)",
+    short: "Ordinary",
+    seats: "All four seats are ordinary.",
+    personas: ["ordinary"],
+    stands:
+      "The control: a table with no personality pushed either way. Withholding, newcomer and quarterback each change one of its seats.",
+  },
+  {
+    key: "withholding",
+    label: "Withholding",
+    seats: "One seat is withholding; the other three are ordinary.",
+    personas: ["withholding", "ordinary"],
+    stands:
+      "One quiet, guarded player: what happens when the holder of a layer someone needs does not share it?",
   },
   {
     key: "newcomer",
@@ -215,14 +270,12 @@ export const ARCHS = [
     stands:
       "One dominant player who directs the whole table, a known problem of cooperative games: can one person stand in for the conversation the study measures?",
   },
-  {
-    key: "withholding",
-    label: "Withholding",
-    seats: "One seat is withholding; the other three are ordinary.",
-    personas: ["withholding", "ordinary"],
-    stands:
-      "One quiet, guarded player: what happens when the holder of a layer someone needs does not share it?",
-  },
+];
+
+/** On the gradient, competitive seats wear greedy's violet and cooperative ones ink (as the bots' selfish and caring seats). */
+export const SEAT_KINDS = [
+  { key: "competitive", label: "Competitive seat", color: "#8a3ffc" },
+  { key: "cooperative", label: "Cooperative seat", color: INK },
 ];
 
 export const BARS = [
@@ -240,7 +293,7 @@ export const BOARDS = [
 export const BOT_INTRO =
   "Scripted players, no language model. Every bot plays one use per seat per round under the same rules as the players, the repeat rule included, and none of them talks. So the aligned or separated condition makes no difference to them: a bot that needs its layer simply has it (greedy, oracle) or never does (blind). Each run plays a setup on board A and one on board B, with its own weather.";
 export const LLM_INTRO =
-  "Each seat is played by its own call to Claude Haiku, which gets the rules, its own view (the map, the bars, its own layer, the weather forecast only if it holds the ground types), the public talk and proposals, and its own notes from its last turn. Every seat answers each step at once (propose, then act), at low effort and with no clock. The rules and the moves are the same for every player type: only a short personality line in each seat's prompt differs, so a type changes the board only through what its players say, share and choose. Where one seat is special, that seat moves round the four roles from game to game. “Ordinary” is the default personality of the other seats.";
+  "Each seat is played by its own call to Claude Haiku, which gets the rules, its own view (the map, the bars, its own layer, the weather forecast only if it holds the ground types), the public talk and proposals, and its own notes from its last turn. Every seat answers each step at once (propose, then act), at the effort shown on each version (low until v11, medium from v12 on) and with no clock. The rules and the moves are the same for every player type: only a short personality line in each seat's prompt differs, so a type changes the board only through what its players say, share and choose. Where some seats differ from the rest, those seats move round the four roles from game to game. Cooperative, the three mixed tables and competitive form one gradient (0 to 4 competitive seats); four ordinary seats are the control the single-seat types change.";
 
 const byKey = (list) => Object.fromEntries(list.map((x) => [x.key, x]));
 export const POW = byKey(POWERS);

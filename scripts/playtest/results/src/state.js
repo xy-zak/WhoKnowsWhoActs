@@ -31,6 +31,8 @@ function base() {
     pol: POLICIES.map((p) => p.key),
     cond: CONDS.map((c) => c.key),
     arch: ARCHS.map((a) => a.key),
+    /** the player types the page knew when the filters were saved: a type added since starts shown */
+    archSeen: ARCHS.map((a) => a.key),
     table: { src: "bot", sort: null, desc: false, page: 0 },
     vOpen: false,
     tOpen: {},
@@ -51,6 +53,9 @@ function load() {
   // a version that is no longer in the data falls back to the default
   out.one.bot = firstOr(BOT_VERSIONS, out.one.bot);
   out.one.llm = firstOr(LLM_VERSIONS, out.one.llm);
+  const seen = s.archSeen ?? ["competitive", "cooperative", "newcomer", "quarterback", "withholding"];
+  out.arch = [...new Set([...(s.arch ?? []), ...b.arch.filter((k) => !seen.includes(k))])];
+  out.archSeen = b.archSeen;
   out.across.bot = out.across.bot.filter((k) => BOT_VERSIONS.some((v) => v.key === k));
   out.across.llm = out.across.llm.filter((k) => LLM_VERSIONS.some((v) => v.key === k));
   return out;
