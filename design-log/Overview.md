@@ -208,10 +208,10 @@ gitGraph TB:
   commit id: "AR-121 Starting health" type: HIGHLIGHT
   commit id: "AR-122 Board matching" type: NORMAL
   commit id: "AR-123 Collapse line level" type: NORMAL
-  commit id: "AR-124 Farm advisory score" type: HIGHLIGHT
+  commit id: "AR-124 Farm advisory score" type: NORMAL
   commit id: "AR-125 Crop yield layout" type: HIGHLIGHT
   commit id: "AR-126 Collapse line level" type: NORMAL
-  commit id: "AR-127 Board matching" type: HIGHLIGHT
+  commit id: "AR-127 Board matching" type: NORMAL
   commit id: "AR-128 Habitat layout" type: HIGHLIGHT
   commit id: "AR-129 Water company score" type: HIGHLIGHT
   branch matched-parts
@@ -224,6 +224,9 @@ gitGraph TB:
   commit id: "AR-135 Collapse line level" type: HIGHLIGHT
   commit id: "AR-136 Water board score" type: HIGHLIGHT
   commit id: "AR-137 Well yield" type: HIGHLIGHT
+  commit id: "AR-138 Nature fund score" type: HIGHLIGHT
+  commit id: "AR-139 Farm advisory score" type: HIGHLIGHT
+  commit id: "AR-140 Board matching" type: HIGHLIGHT
 ```
 
 ## Current design
@@ -295,10 +298,11 @@ gitGraph TB:
 | Rules briefing | *(new, under test)* | — | [[Game Design Changelog#AR-102 · Rules briefing · The briefing states tending, repeats, weather and proposals exactly\|AR-102]] The briefing states tending, repeats, weather and proposals exactly |
 | Habitat layout | Board B's habitat values placed so a guess no longer finds the best blocks | [[Game Design Changelog#AR-128 · Habitat layout · Board B's habitat values placed so a guess no longer finds the best blocks\|AR-128]] | — |
 | Crop yield layout | Yields of 1 or 3 only, three blocks at 3 on every board | [[Game Design Changelog#AR-125 · Crop yield layout · Yields of 1 or 3 only, three blocks at 3 on every board\|AR-125]] | — |
-| Farm advisory score | A farm at 1 no longer scores 1 more | [[Game Design Changelog#AR-124 · Farm advisory score · A farm at 1 no longer scores 1 more\|AR-124]] | — |
+| Farm advisory score | 1 plus the yield for each farm doing well, instead of the yield alone | [[Game Design Changelog#AR-139 · Farm advisory score · 1 plus the yield for each farm doing well, instead of the yield alone\|AR-139]] | — |
 | Groundwater bar | Measured against level 4, at most 100 %, instead of every cell flooded | [[Game Design Changelog#AR-118 · Groundwater bar · Measured against level 4, at most 100 %, instead of every cell flooded\|AR-118]] | — |
 | Recharge | A province one use tends and no use lowers recharges its nature +1 | [[Game Design Changelog#AR-119 · Recharge · A province one use tends and no use lowers recharges its nature +1\|AR-119]] | — |
-| Board matching | Board B is a new map, matched to board A by bot play instead of by its starting bars | [[Game Design Changelog#AR-127 · Board matching · Board B is a new map, matched to board A by bot play instead of by its starting bars\|AR-127]] | — |
+| Board matching | Board B moves one level from the flooded farm B5 to the dry farm D5 | [[Game Design Changelog#AR-140 · Board matching · Board B moves one level from the flooded farm B5 to the dry farm D5\|AR-140]] | — |
 | Water company score | A well costs its company 2 points | [[Game Design Changelog#AR-129 · Water company score · A well costs its company 2 points\|AR-129]] | — |
 | Farms bar | Weighted by each farm's crop yield | [[Game Design Changelog#AR-132 · Farms bar · Weighted by each farm's crop yield\|AR-132]] | — |
 | Nature bar | Weighted by each nature cell's habitat value | [[Game Design Changelog#AR-133 · Nature bar · Weighted by each nature cell's habitat value\|AR-133]] | — |
+| Nature fund score | 1 plus the habitat value for each cell doing well, instead of the habitat value alone | [[Game Design Changelog#AR-138 · Nature fund score · 1 plus the habitat value for each cell doing well, instead of the habitat value alone\|AR-138]] | — |

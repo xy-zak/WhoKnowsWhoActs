@@ -289,7 +289,6 @@ const VERSIONS = [
     id: "v15-b6",
     short: "Layers weigh health; line 50 %, board 3 per cell, site well 12.",
     family: "v15",
-    current: true,
     label: "v15 · boards v6",
     date: "2026-12-11",
     notes:
@@ -300,6 +299,22 @@ const VERSIONS = [
     line: 50,
     targets: 2,
     llm: ["llm/main-v15-b6-medium"],
+  },
+  {
+    id: "v15-b7",
+    short: "The fund and the advisory score 1 more per cell doing well; board B v7.",
+    family: "v15",
+    current: true,
+    label: "v15 · board B v7",
+    date: "2026-12-11",
+    notes:
+      "Rule set let-in v15 as tuned overnight, retuned for LLM players: in 20 Haiku games on v15-b6 the water company earned 25 % more than the mean and the nature fund 24 % less. The fund now scores 1 plus the habitat value for each nature cell of its block doing well, and the farm advisory 1 plus the yield for each farm doing well (the user's pick of three, from bot screens and the LLM games re-scored). That made a table caring a little collapse in 68 % of setups on board B against 50 % on A, so board B version 7 moves one level from the flooded farm B5 to the dry farm D5. Greedy points +5 / −9 / +10 / −6 % of the mean (was +22 / +4 / −8 / −19); caring a little collapses in 53.5 % (50 % A, 57 % B); greedy 96 %, the oracle never (88.9 %). Separated tables that share no layer end 7.2 points below the oracle (share-none 4.9, sharing the forecast 1.9).",
+    bots: "bots/runs100-v15-b7",
+    odd: "bots/runs100-v15-b7-odd",
+    grad: "bots/runs100-v15-b7-grad",
+    line: 50,
+    targets: 2,
+    llm: ["llm/main-v15-b7-medium"],
   },
 ] as const;
 

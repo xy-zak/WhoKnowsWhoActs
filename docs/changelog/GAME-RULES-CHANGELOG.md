@@ -4,6 +4,12 @@ History of [GAME-RULES.md](../GAME-RULES.md). Newest first. How entries are writ
 
 ## Unreleased
 
+### Not yet committed · Rule set let-in v15 tuned for LLM players: the fund and the advisory score 1 more per cell doing well; board B version 7
+
+- **Type:** Feature
+- **Change:** § 4 (the powers table) and § 6: the nature fund scores 1 plus the habitat value for each live nature cell of its block at a good level, and the farm advisory 1 plus the yield for each of its live farms at a good level (`perNature`, `perFarm`). The § 4 table also gets last night's board 3 per cell and site well 12, which it had missed. § 10: board B version 7 moves one level from farm B5 to farm D5. § 9 (generated): the points row. No rule set number changes: still no session played on v15.
+- **Reason:** In 20 LLM games on the tuned v15, players earned 25 % more than the mean with the company and 24 % less with the fund. Re-scoring those games' moves and bot screens picked this change (the user's choice of three): bots +5/−10/+9/−5 % and the estimated LLM gaps −8/+7/−6/+8 %. It made a table caring a little collapse in 68 % of setups on B against 50 % on A; the one-level move on B brings B to 57 %. Log: `data/playtest/v15-tune/LOG.md`.
+
 ### Not yet committed · Rule set let-in v15 tuned by bot play: collapse line 50 %, the water board 3 per cell, a site well 12
 
 - **Type:** Feature
