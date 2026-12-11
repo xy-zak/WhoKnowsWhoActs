@@ -263,7 +263,7 @@ const CARING = "pro-0.25";
 
 /**
  * The five balance targets for a set of setups (null verdict: the policy was not run). Since rule set 12
- * (collapse line 45 %) selfish play should almost always lose, caring a little should often lose and the
+ * (collapse line 45 %, 51 % since v15's tuning) selfish play should almost always lose, caring a little should often lose and the
  * oracle never; until rule set 11 the targets were greedy collapse 40–70 % and oracle health ≥ 60 %.
  */
 function evalTargets(
