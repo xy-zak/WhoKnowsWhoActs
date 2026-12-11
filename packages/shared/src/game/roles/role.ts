@@ -3,7 +3,7 @@ import type { Board } from "../../board";
 import type { KLabel, PLabel } from "../../labels";
 import type { DeepReadonly } from "../../state";
 import type { GameBoard, KnownBoard } from "../boardFile";
-import type { CellState, MapState } from "../model";
+import type { MapState } from "../model";
 import type { GameNumbers } from "../numbers";
 import type { CellChange } from "../resolve";
 import type { Skin } from "../skin";
@@ -35,7 +35,7 @@ import type { Use } from "./index";
 
 /**
  * The steps of a round's resolution, in order (AR-11; resolve.ts says why this order). Each role's use
- * acts in one of the first three; drying, loss and weather are the map's own.
+ * acts in one of the first three; drying, loss, weather and recharge are the map's own.
  */
 export const RESOLUTION_STEPS = [
   "blocks",
@@ -135,7 +135,7 @@ export interface RoleLayer<L extends string, V extends object> {
   /** What the seat holding the layer is sent: the layer, whole (never sent to anyone else). */
   view(board: DeepReadonly<GameBoard>, numbers: GameNumbers): V;
   /** The inverse of `view`: the board field(s) this layer fills, from the view (the points of the power it fits depend on them). */
-  toBoard(view: DeepReadonly<V>): Partial<GameBoard>;
+  toBoard(view: DeepReadonly<V>): KnownBoard;
   /** What the layer says about one cell, in the skin's words (null: nothing). */
   textAt(skin: Skin, view: DeepReadonly<V>, cell: string): string | null;
 }
@@ -168,17 +168,11 @@ export interface Role<U extends { power: string }, R, L extends string, V extend
   /** The option chosen with the target (null: none). */
   option(use: DeepReadonly<U>): string | null;
   /**
-   * The cells it reaches (`cells`: the public map, when known, narrows it to the cells it acts on).
-   * `known` is what the caller knows of the board's layers (KnownBoard): the whole board on the server,
-   * only the viewer's own layer in a browser, so a reach that a layer changes (a well on a well site,
-   * rule set 15) is drawn from what the viewer knows; left out, no layer is known.
+   * The cells it reaches. `known` is what the caller knows of the board's layers (KnownBoard): the whole
+   * board on the server, only the viewer's own layer in a browser, so a reach that a layer changes (a
+   * well on a well site, rule set 15) is drawn from what the viewer knows; left out, no layer is known.
    */
-  reach(
-    size: Board,
-    use: DeepReadonly<U>,
-    cells?: Readonly<Record<string, CellState>> | null,
-    known?: DeepReadonly<KnownBoard> | null,
-  ): string[];
+  reach(size: Board, use: DeepReadonly<U>, known?: DeepReadonly<KnownBoard> | null): string[];
   /**
    * Why it is not allowed (null: it is). `others` are the seat's other uses this round; `round` what
    * is known of the round (its weather), when the caller knows it.
@@ -263,3 +257,6 @@ export function defaultOptions(role: { options: readonly RoleOption[] }): Record
 /** The total of a use's points, cell by cell (Role.cellPoints). */
 export const sumPoints = (cells: Readonly<Record<string, number>>): number =>
   Object.values(cells).reduce((s, v) => s + v, 0);
+
+/** A term with its first letter in capitals, to start a sentence: "well" → "Well". */
+export const capitalised = (term: string): string => `${term.charAt(0).toUpperCase()}${term.slice(1)}`;

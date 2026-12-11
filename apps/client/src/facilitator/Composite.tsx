@@ -70,7 +70,7 @@ function CellDetail({
   const c = map.cells[cell];
   const numbers = rulesFor(state).numbers;
   const province = provinceOf(board.size, cell);
-  const touches = (use: Use) => cellsOfUse(board.size, use, null, board).includes(cell);
+  const touches = (use: Use) => cellsOfUse(board.size, use, board).includes(cell);
   const proposals = state.actions.filter(
     (a) => a.kind === "propose" && a.round === state.round && touches(a.use as Use),
   );

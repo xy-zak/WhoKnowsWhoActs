@@ -83,7 +83,7 @@ export const letInRules: GameRules = {
 /* ─────────────────────────── Versions ─────────────────────────── */
 
 /**
- * Rule set 15 weights the farms bar by crop yield and the nature bar by habitat value (BarWeights): true
+ * Rule set 15 weights the farms bar by crop yield and the nature bar by habitat value (barsOf): true
  * for a session recorded with let-in 15 or later. A session recorded with an earlier version keeps bars
  * that count cells wherever bars are worked out again from a map (the round summary's "before", the
  * health now, the forecast), so its recorded rounds read as they were played. Unknown: the current rules.

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { DeepReadonly } from "../state";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * THE MAP MODEL — water management on a shared map (docs/GAME-RULES.md § 3).
@@ -44,27 +45,12 @@ export interface MapState {
 export interface Bars {
   /** Total water on the map as a share of a full aquifer (every cell at `groundwaterFull`), at most 100. */
   groundwater: number;
-  /** Share of farms at a good level (1–3); weighted by crop yield since rule set 15 (BarWeights). */
+  /** Share of farms at a good level (1–3); weighted by crop yield since rule set 15 (barsOf). */
   food: number;
-  /** Share of nature that is still alive; weighted by habitat value since rule set 15 (BarWeights). */
+  /** Share of nature that is still alive; weighted by habitat value since rule set 15 (barsOf). */
   nature: number;
 }
 
-/**
- * What each cell weighs in the farms and nature bars (rule set 15): the farms bar is the weight of the
- * farms doing well over the weight of all farms (dead ones included), the nature bar the weight of the
- * live nature over the weight of all nature. `farm`: a farm's weight, its 2 × 2 block's crop yield (Kd);
- * `nature`: a nature cell's, its habitat value (Kc). null: every cell weighs 1 (the bar counts cells, as
- * before rule set 15, or for a reader who does not hold that layer). An empty or weightless total counts
- * as 100 %.
- */
-export interface BarWeights {
-  farm: ((cell: string) => number) | null;
-  nature: ((cell: string) => number) | null;
-}
-
-/** Every cell weighs 1: the bars count cells (rule sets before 15). */
-export const EQUAL_WEIGHTS: BarWeights = { farm: null, nature: null };
 export const BAR_IDS = ["groundwater", "food", "nature"] as const satisfies readonly (keyof Bars)[];
 
 export const BarsSchema = z
@@ -111,3 +97,26 @@ export const MAP_NUMBERS = {
    */
   groundwaterFull: 4,
 } as const;
+
+/** The good water levels of a cell: its land use's. */
+export function goodRange(
+  c: DeepReadonly<CellState>,
+  numbers: Pick<typeof MAP_NUMBERS, "good"> = MAP_NUMBERS,
+) {
+  return c.land === "farm" ? numbers.good.farm : numbers.good.nature;
+}
+
+/** The cell is alive and at a good level for its land use. */
+export function isGood(
+  c: DeepReadonly<CellState>,
+  numbers: Pick<typeof MAP_NUMBERS, "good"> = MAP_NUMBERS,
+): boolean {
+  if (c.lost) return false;
+  const r = goodRange(c, numbers);
+  return c.water >= r.min && c.water <= r.max;
+}
+
+/** Round to 3 decimals (shares of a level can be fractions). */
+export function round3(v: number): number {
+  return Math.round(v * 1000) / 1000;
+}

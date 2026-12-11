@@ -4,8 +4,8 @@ import { SeatSchema } from "../../labels";
 import type { DeepReadonly } from "../../state";
 import type { KnownBoard } from "../boardFile";
 import { CellIdSchema, cellsOf, onBoard, sideNeighbours } from "../geometry";
-import { MIN_LEVEL } from "../model";
-import { defineRole } from "./role";
+import { MIN_LEVEL, round3 } from "../model";
+import { capitalised, defineRole } from "./role";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * Pb · WATER COMPANY — a well with spill-over              ↔  Kb · WELL SITES
@@ -62,9 +62,6 @@ const DeliverySchema = z.object({
   delivered: z.number().describe("Water delivered: levels pumped × the yield (well site or not)"),
 });
 
-/** Round to 3 decimals (shares of a level can be fractions). */
-const round3 = (v: number) => Math.round(v * 1000) / 1000;
-
 export type Delivery = z.infer<typeof DeliverySchema>;
 
 /**
@@ -89,10 +86,10 @@ export const waterCompany = defineRole<WellUse, Delivery, "sites", { sites: stri
   normalise: (u) => ({ ...u }),
   target: (u) => u.cell,
   option: () => null,
-  reach: (size, u, _cells, known) => wellCells(size, u.cell, known),
+  reach: (size, u, known) => wellCells(size, u.cell, known),
   check: (size, _map, u) => (onBoard(size, u.cell) ? null : `Cell ${u.cell} is not on the map`),
   candidates: (size) => cellsOf(size).map((cell) => ({ power: "well" as const, cell })),
-  describe: (skin, u) => `${skin.terms.well.charAt(0).toUpperCase()}${skin.terms.well.slice(1)} at ${u.cell}`,
+  describe: (skin, u) => `${capitalised(skin.terms.well)} at ${u.cell}`,
 
   step: "wells",
   record: DeliverySchema,

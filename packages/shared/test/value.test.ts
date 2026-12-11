@@ -3,7 +3,6 @@ import {
   type BoardFile,
   cellPointsWith,
   LET_IN,
-  layerFits,
   layerView,
   parseBoard,
   pointsWith,
@@ -86,7 +85,6 @@ describe("value of a use to the layer's holder", () => {
     // B1 is a site: only its own cell gives a level (rule set 15)
     expect(valueOfUse(input, view("Kb"), site)).toBe(LET_IN.well.yieldAtSite - LET_IN.well.cost);
     expect(valueOfUse(input, view("Kb"), plain)).toBe(5 - LET_IN.well.cost);
-    expect(layerFits(view("Kb"))).toBe("Pb");
   });
 
   it("nature fund: the habitat of the protected block's nature at a good level", () => {

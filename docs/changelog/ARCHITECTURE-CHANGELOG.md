@@ -4,6 +4,12 @@ History of [ARCHITECTURE.md](../ARCHITECTURE.md). Newest first. How entries are 
 
 ## Unreleased
 
+### Not yet committed · Game rules code simplified; the playtests call the shared rules
+
+- **Type:** Risk mitigation
+- **Change:** § 4, the code layout table: the registry is at `let-in` v15 (it still said v7). § 6, the weather schedule: `roundStartFor` draws a round's weather through `weatherOfRound`, which the playtests call too. No behaviour changed.
+- **Reason:** Keeps the docs in line with the code after a refactor of the game rules, and records that the simulations now use the same weather function as the server.
+
 ### Not yet committed · Layers weigh the shared bars; the browser works with the player's own layer only (rule set 15)
 
 - **Type:** Feature

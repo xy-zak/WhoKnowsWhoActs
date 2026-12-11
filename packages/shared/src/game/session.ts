@@ -7,8 +7,8 @@ import {
   type ReadonlyGameState,
 } from "../state";
 import type { GameBoard } from "./boardFile";
-import { type Bars, type BarWeights, EQUAL_WEIGHTS, type MapState } from "./model";
-import { barsOf, barWeightsOf, type DecidedUse, healthOf, type Resolution, resolveRound } from "./resolve";
+import type { Bars, MapState } from "./model";
+import { barsOf, type DecidedUse, healthOf, type Resolution, resolveRound } from "./resolve";
 import { powerForLayer, type RoundInfo } from "./roles";
 import { DEFAULT_GAME_RULES, type GameRules, getGameRules, weightsBars } from "./rules";
 import type { Use } from "./uses";
@@ -30,25 +30,17 @@ export function rulesFor(state: ReadonlyGameState): GameRules {
 }
 
 /**
- * What each cell weighs in the bars of this session on `board` (BarWeights): the board's crop yield and
- * habitat value under rule set 15 and later, every cell 1 for a session recorded with an earlier version
+ * The bars and system health of `map` in this session: weighted by `board`'s crop yields and habitat
+ * values under rule set 15 and later, counting cells for a session recorded with an earlier version
  * (weightsBars). Only the server and the facilitator use it: they hold every layer.
  */
-export function barWeightsFor(
-  state: ReadonlyGameState,
-  board: DeepReadonly<GameBoard> | null = currentBoard(state),
-): BarWeights {
-  // a session not created yet (no recorded rule set) plays the current rules
-  return board && weightsBars(state.rules) ? barWeightsOf(board) : EQUAL_WEIGHTS;
-}
-
-/** The bars and system health of `map` in this session (its board's weights, barWeightsFor). */
 export function barsIn(
   state: ReadonlyGameState,
   map: DeepReadonly<MapState>,
   board: DeepReadonly<GameBoard> | null = currentBoard(state),
 ): { bars: Bars; health: number } {
-  const bars = barsOf(map, rulesFor(state).numbers, barWeightsFor(state, board));
+  // a session not created yet (no recorded rule set) plays the current rules
+  const bars = barsOf(map, rulesFor(state).numbers, weightsBars(state.rules) ? board : null);
   return { bars, health: healthOf(bars) };
 }
 
@@ -114,7 +106,7 @@ export function resolveCurrentRound(state: ReadonlyGameState): Resolution | null
       map: state.map,
       weather: state.weather ?? NO_WEATHER,
       uses: decidedUses(state),
-      weights: barWeightsFor(state, board),
+      weighted: weightsBars(state.rules),
     },
     rulesFor(state).numbers,
   );

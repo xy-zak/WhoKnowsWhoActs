@@ -1,8 +1,6 @@
-import type { PLabel } from "../labels";
 import type { DeepReadonly } from "../state";
-import type { GameBoard } from "./boardFile";
 import { type ForecastInput, runForecast } from "./forecast";
-import type { GameNumbers } from "./numbers";
+import { round3 } from "./model";
 import { type LayerView, roleOfLayer, type Use } from "./roles";
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -19,9 +17,10 @@ import { type LayerView, roleOfLayer, type Use } from "./roles";
  * other players', and skips the weather: points are counted before it acts.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
-/** The power a layer fits, as a P label (the power whose points it counts). */
-export function layerFits(layer: Pick<LayerView, "k">): PLabel {
-  return roleOfLayer(layer.k).p;
+/** The forecast with these uses of the power `layer` fits (and no others), on a board that holds `layer`. */
+function runWith(input: ForecastInput, layer: DeepReadonly<LayerView>, uses: readonly Use[]) {
+  const role = roleOfLayer(layer.k);
+  return { role, ...runForecast({ ...input, layer, mine: { power: role.p, uses } }) };
 }
 
 /** The private points of the power `layer` fits, if these uses of it acted (and no others). */
@@ -30,9 +29,7 @@ export function pointsWith(
   layer: DeepReadonly<LayerView>,
   uses: readonly Use[],
 ): number {
-  const role = roleOfLayer(layer.k);
-  const board = role.layer.toBoard(layer as never);
-  const { res } = runForecast({ ...input, mine: { power: role.p, uses } }, board);
+  const { role, res } = runWith(input, layer, uses);
   return res.points[role.p];
 }
 
@@ -48,8 +45,7 @@ export function valueOfUse(
 ): number | null {
   if (roleOfLayer(layer.k).power !== use.power) return null;
   const others = alongside.filter((u) => u.power === use.power);
-  const v = pointsWith(input, layer, [...others, use as Use]) - pointsWith(input, layer, others);
-  return Math.round(v * 1000) / 1000;
+  return round3(pointsWith(input, layer, [...others, use as Use]) - pointsWith(input, layer, others));
 }
 
 /**
@@ -63,15 +59,11 @@ export function cellPointsWith(
   use: DeepReadonly<Use>,
   alongside: readonly Use[] = [],
 ): Record<string, number> | null {
-  const role = roleOfLayer(layer.k);
-  if (role.power !== use.power) return null;
+  if (roleOfLayer(layer.k).power !== use.power) return null;
   const uses = [...alongside.filter((u) => u.power === use.power), use as Use];
-  const run = runForecast({ ...input, mine: { power: role.p, uses } }, role.layer.toBoard(layer as never));
+  const { role, res, board, numbers } = runWith(input, layer, uses);
   // the viewer's uses carry seqs −1, −2, … in order (runForecast): the use is the last
-  const records =
-    (run.res.records as unknown as Record<string, readonly { seq: number }[]>)[role.power] ?? [];
+  const records = (res.records as unknown as Record<string, readonly { seq: number }[]>)[role.power] ?? [];
   const record = records.find((r) => r.seq === -uses.length);
-  return record ? (role.cellPoints as CellPoints)(run.board, record, run.numbers) : {};
+  return record ? role.cellPoints(board, record, numbers) : {};
 }
-
-type CellPoints = (board: GameBoard, record: unknown, numbers: GameNumbers) => Record<string, number>;

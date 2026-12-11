@@ -129,6 +129,3 @@ export function startMap(board: DeepReadonly<GameBoard>): MapState {
     cells[id] = { land: board.land[id]!, water: board.water[id]!, lost: false, bought: false };
   return { cells };
 }
-
-/** Characters of the board file format (the inverse of the tables at the top). */
-export const LAND_CHAR: Record<LandUse, string> = { farm: "F", nature: "N" };

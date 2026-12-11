@@ -3,8 +3,6 @@ import {
   BAR_IDS,
   type BoardFile,
   barsOf,
-  barWeightsOf,
-  EQUAL_WEIGHTS,
   forecastBars,
   forecastRound,
   LET_IN,
@@ -176,7 +174,7 @@ describe("forecast with the viewer's own layer only (rule set 15)", () => {
   const base = { size: layered.size, cells: now, weather: null };
   const view = (k: "Ka" | "Kb" | "Kc" | "Kd") => layerView(layered, k, LET_IN);
   const well: Use = { power: "well", cell: "E2" };
-  const real = barsOf(startMap(layered), LET_IN, barWeightsOf(layered));
+  const real = barsOf(startMap(layered), LET_IN, layered);
 
   it("a well on a site pumps only its cell for a viewer who holds the well sites, and its neighbours too for anyone else", () => {
     const holder = forecastRound({ ...base, layer: view("Kb"), mine: { power: "Pb", uses: [well] } });
@@ -204,23 +202,22 @@ describe("forecast with the viewer's own layer only (rule set 15)", () => {
     const uses: Use[] = [{ power: "intensive", block: "A1:B2" }];
     const run = (layer: ReturnType<typeof view> | null) =>
       forecastBars({ ...base, layer, now: real, mine: { power: "Pd", uses } });
-    // the forecast's own bars, before and after, with these weights (no `now`)
+    // the forecast's own bars, before and after, weighed by these layers (no `now`)
     const raw = (layer: ReturnType<typeof view> | null) =>
       forecastBars({ ...base, layer, mine: { power: "Pd", uses } }).bars;
     const before = (w: Parameters<typeof barsOf>[2]) => barsOf({ cells: now }, LET_IN, w);
     // the Kd holder: the farms bar weighed by crop yield, the nature bar by cells
     const kd = run(view("Kd"));
-    const kdW = { farm: barWeightsOf(layered).farm, nature: null };
+    const kdW = { yields: layered.yields };
     for (const b of BAR_IDS)
       expect(kd.bars[b], b).toBeCloseTo(real[b] + raw(view("Kd"))[b] - before(kdW)[b], 9);
     // the Kc holder: the other way round; a viewer with neither: both by cells
     const kc = run(view("Kc"));
-    const kcW = { farm: null, nature: barWeightsOf(layered).nature };
+    const kcW = { habitat: layered.habitat };
     for (const b of BAR_IDS)
       expect(kc.bars[b], b).toBeCloseTo(real[b] + raw(view("Kc"))[b] - before(kcW)[b], 9);
     const none = run(view("Kb"));
-    for (const b of BAR_IDS)
-      expect(none.bars[b], b).toBeCloseTo(real[b] + raw(null)[b] - before(EQUAL_WEIGHTS)[b], 9);
+    for (const b of BAR_IDS) expect(none.bars[b], b).toBeCloseTo(real[b] + raw(null)[b] - before(null)[b], 9);
     expect(none.health).toBe(Math.min(none.bars.groundwater, none.bars.food, none.bars.nature));
     // the groundwater bar is never weighed: its change on the real bar is the forecast's own bar
     expect(none.bars.groundwater).toBeCloseTo(raw(null).groundwater, 9);

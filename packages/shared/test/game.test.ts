@@ -4,7 +4,6 @@ import {
   areasOf,
   type BoardFile,
   barsOf,
-  barWeightsOf,
   blockOf,
   blocksOf,
   cellsOfBlock,
@@ -13,7 +12,6 @@ import {
   checkUse,
   type DecidedUse,
   drawWeather,
-  EQUAL_WEIGHTS,
   effectOf,
   type GameBoard,
   healthOf,
@@ -395,7 +393,7 @@ describe("resolving a round", () => {
     // who does not know the sites sees it reach its side neighbours too, and tend NW
     expect([...tendedProvinces(board.size, [{ power: "well", cell: "B2" }], LET_IN, board)]).toEqual([]);
     expect(tendedBy({ power: "well", cell: "B2" })).toEqual(["NW"]);
-    expect(cellsOfUse(board.size, { power: "well", cell: "B2" }, null, board)).toEqual(["B2"]);
+    expect(cellsOfUse(board.size, { power: "well", cell: "B2" }, board)).toEqual(["B2"]);
     expect(cellsOfUse(board.size, { power: "well", cell: "B2" }).sort()).toEqual([
       "A2",
       "B1",
@@ -539,7 +537,7 @@ describe("resolving a round", () => {
     // dead for good: a dead farm never counts as doing well again
     expect(isGood({ ...r2.map.cells.A1!, water: 2 })).toBe(false);
     // counted by cells (rule sets before 15): 17 of the 18 nature cells live
-    expect(barsOf(r2.map, LET_IN, EQUAL_WEIGHTS).nature).toBeCloseTo((100 * 17) / 18);
+    expect(barsOf(r2.map, LET_IN, null).nature).toBeCloseTo((100 * 17) / 18);
     // weighed by habitat value (rule set 15): C1 is worth 0, so the nature bar loses nothing
     expect(r2.bars.nature).toBe(100);
   });
@@ -729,30 +727,29 @@ describe("resolving a round", () => {
     // yields: A1:B2 3, C1:D2 2, E1:F2 1, the rest 1. Farms: A1 B1 A2 B2 (3 each), E1 F1 E2 F2 (1 each),
     // C3 D3 C4 D4 (1), A5 C5 E5 (1), B6 D6 F6 (1): weight 4 × 3 + 14 × 1 = 26
     const b = withWater(["445511", "443311", "333333", "333333", "333333", "333333"]);
-    const w = barWeightsOf(b);
     // A1 B1 A2 B2 at 4 or 5: not doing well (good is 1–3); every other farm is
-    expect(barsOf(startMap(b), LET_IN, w).food).toBeCloseTo((100 * 14) / 26);
-    expect(barsOf(startMap(b), LET_IN, EQUAL_WEIGHTS).food).toBeCloseTo((100 * 14) / 18);
+    expect(barsOf(startMap(b), LET_IN, b).food).toBeCloseTo((100 * 14) / 26);
+    expect(barsOf(startMap(b), LET_IN, null).food).toBeCloseTo((100 * 14) / 18);
     // a dead farm stays in the total: E1 (yield 1) dead takes 1 of 26 off
     const map = startMap(b);
     map.cells.E1 = { ...map.cells.E1!, lost: true };
-    expect(barsOf(map, LET_IN, w).food).toBeCloseTo((100 * 13) / 26);
+    expect(barsOf(map, LET_IN, b).food).toBeCloseTo((100 * 13) / 26);
     // nature: only C2 and D2 carry habitat value (1 each); C1 (value 0) dead changes nothing
     map.cells.C1 = { ...map.cells.C1!, lost: true };
-    expect(barsOf(map, LET_IN, w).nature).toBe(100);
+    expect(barsOf(map, LET_IN, b).nature).toBe(100);
     map.cells.C2 = { ...map.cells.C2!, lost: true };
-    expect(barsOf(map, LET_IN, w).nature).toBe(50);
-    expect(barsOf(map, LET_IN, EQUAL_WEIGHTS).nature).toBeCloseTo((100 * 16) / 18);
+    expect(barsOf(map, LET_IN, b).nature).toBe(50);
+    expect(barsOf(map, LET_IN, null).nature).toBeCloseTo((100 * 16) / 18);
     // a total of 0 counts as 100 %: a map whose nature is all worth 0
     const none = parseBoard({ ...FILE, habitat: Array(6).fill("000000") });
     const lost = startMap(none);
     lost.cells.C1 = { ...lost.cells.C1!, lost: true };
-    expect(barsOf(lost, LET_IN, barWeightsOf(none)).nature).toBe(100);
+    expect(barsOf(lost, LET_IN, none).nature).toBe(100);
     // groundwater is never weighted
-    expect(barsOf(startMap(b), LET_IN, w).groundwater).toBe(barsOf(startMap(b)).groundwater);
+    expect(barsOf(startMap(b), LET_IN, b).groundwater).toBe(barsOf(startMap(b)).groundwater);
     // a layer that is not known leaves its bar counting cells
-    expect(barWeightsOf({ yields: b.yields })).toMatchObject({ nature: null });
-    expect(barWeightsOf({})).toEqual(EQUAL_WEIGHTS);
+    expect(barsOf(map, LET_IN, { yields: b.yields }).nature).toBe(barsOf(map).nature);
+    expect(barsOf(map, LET_IN, {})).toEqual(barsOf(map));
     // the resolution weighs by the board unless told otherwise (a session of an earlier rule set)
     const r = resolveRound(
       { board: b, map: startMap(b), weather: NO_WEATHER, uses: tend("NW", "NE", "SW", "SE") },
@@ -765,7 +762,7 @@ describe("resolving a round", () => {
         map: startMap(b),
         weather: NO_WEATHER,
         uses: tend("NW", "NE", "SW", "SE"),
-        weights: EQUAL_WEIGHTS,
+        weighted: false,
       },
       NO_RECHARGE,
     );
@@ -775,7 +772,7 @@ describe("resolving a round", () => {
   it("scores bars and health", () => {
     const b = withWater(["445511", "443311", "333333", "333333", "222222", "444444"]);
     const map = startMap(b);
-    const bars = barsOf(map, LET_IN, barWeightsOf(b));
+    const bars = barsOf(map, LET_IN, b);
     expect(healthOf(bars)).toBe(Math.min(bars.groundwater, bars.food, bars.nature));
     const r = resolveRound(
       { board: b, map, weather: NO_WEATHER, uses: tend("NW", "NE", "SW", "SE") },

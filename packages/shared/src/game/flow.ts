@@ -2,7 +2,7 @@ import { roundSpecFor } from "../config";
 import type { PayloadOf } from "../events";
 import { pairedK } from "../labels";
 import { openingPartOf, PROPOSALS_PER_SEAT } from "../rules/roundRules";
-import { hasWeather, isPracticeStage, stageOfRound, stageRound } from "../stages";
+import { isPracticeStage, stageOfRound, stageRound } from "../stages";
 import {
   actionsOf,
   currentBoard,
@@ -13,6 +13,7 @@ import {
   seatsYetToPropose,
 } from "../state";
 import { startMap } from "./boardFile";
+import { belowCollapseLine } from "./resolve";
 import {
   barsIn,
   planOf,
@@ -26,7 +27,7 @@ import {
   usesPerRound,
 } from "./session";
 import { checkUse, normaliseUse, sameUse, targetOfUse, type Use } from "./uses";
-import { drawWeather, NO_WEATHER } from "./weather";
+import { weatherOfRound } from "./weather";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * THE FLOW OF A SESSION — the payloads of the game's events, built from the
@@ -92,7 +93,7 @@ export function roundStartFor(
     stage: plan.stage,
     stageRound: sr,
     spec: roundSpecFor(state.config, round, plan.stage),
-    weather: hasWeather(plan.stage, sr) ? drawWeather(board, sr, rulesFor(state).numbers) : NO_WEATHER,
+    weather: weatherOfRound(board, plan.stage, sr, rulesFor(state).numbers),
     startedBy,
     part: openingPartOf(state),
   };
@@ -245,18 +246,17 @@ export function stageCompletionFor(state: ReadonlyGameState): PayloadOf<"StageCo
   const start = !last && board ? barsIn(state, startMap(board), board) : null;
   const bars = last ? { ...last.bars } : (start?.bars ?? { groundwater: 0, food: 0, nature: 0 });
   const health = last ? last.health : (start?.health ?? 0);
-  const line = rulesFor(state).numbers.collapseLine;
+  const numbers = rulesFor(state).numbers;
   const checked = !isPracticeStage(st.stage);
-  const totals = stageTotals(state);
   return {
     stage: st.stage,
     condition: st.condition,
     bars,
     health,
-    collapseLine: line,
+    collapseLine: numbers.collapseLine,
     checked,
-    collapsed: checked && health < line,
-    totals: Object.fromEntries(Object.entries(totals).map(([k, v]) => [String(k), v])),
+    collapsed: checked && belowCollapseLine(health, numbers),
+    totals: Object.fromEntries(Object.entries(stageTotals(state)).map(([k, v]) => [String(k), v])),
     roundsPlayed: state.resolutions.filter((r) => r.stage === st.stage).length,
   };
 }

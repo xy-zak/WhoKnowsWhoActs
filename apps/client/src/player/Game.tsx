@@ -17,7 +17,7 @@ import { Feed } from "./game/Feed";
 import { GuideNote, useGuide } from "./game/Guide";
 import { Hand, type Hint } from "./game/Hand";
 import { proposerPower } from "./game/parts";
-import { nextText, untendedOf } from "./game/Results";
+import { nextText } from "./game/Results";
 import { RolePanel } from "./game/Role";
 import { SharedCards } from "./game/Shared";
 import { Side } from "./game/Side";
@@ -124,7 +124,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
   const reach: MapReach | null =
     hoverUse && power
       ? {
-          cells: cellsOfUse(board, hoverUse, view.map.cells, knownOf(view)),
+          cells: cellsOfUse(board, hoverUse, knownOf(view)),
           power,
           proposal: kind === "propose",
           blocked: problem !== null,
@@ -132,7 +132,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
         }
       : pointed
         ? {
-            cells: cellsOfUse(board, pointed.use, view.map.cells, knownOf(view)),
+            cells: cellsOfUse(board, pointed.use, knownOf(view)),
             power: pointed.power,
             proposal: true,
             blocked: false,
@@ -325,11 +325,9 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
           : []),
       ];
   const changes = between ? Object.fromEntries(summary!.cells.map((c) => [c.cell, c])) : null;
-  // between rounds: the provinces no use tended last round, which dried out
-  const dried = useMemo(
-    () => (between && summary ? untendedOf(view, summary) : null),
-    [between, summary, view],
-  );
+  // between rounds: the provinces no use tended last round, which dried out, as the server resolved
+  // the round (absent before rule set 6, when nothing dried)
+  const dried = between ? (summary?.untended ?? null) : null;
 
   // the readout of a cell: where its level is heading, from what the player can know: their uses act,
   // a province none of them tends dries unless someone's use does, a cell at 0 then dies, and the

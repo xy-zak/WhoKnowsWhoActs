@@ -1,7 +1,6 @@
 import type { Board } from "./board";
 import type { OnboardingContent, RoundSpec, StudyConfig } from "./config";
 import { roundCountOf } from "./config";
-import type { GameBoard } from "./game/boardFile";
 import { startMap } from "./game/boardFile";
 import type { Province } from "./game/geometry";
 import type { Bars, CellState, MapState } from "./game/model";
@@ -69,11 +68,6 @@ import {
 export interface QuotaStatus {
   used: number;
   limit: number | null;
-}
-
-/** Actions still allowed by a quota (Infinity when unlimited). */
-export function quotaLeft(q: QuotaStatus): number {
-  return q.limit === null ? Number.POSITIVE_INFINITY : Math.max(0, q.limit - q.used);
 }
 
 /** A proposal on the map, as a player sees it. */

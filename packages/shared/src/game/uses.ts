@@ -2,7 +2,7 @@ import type { Board } from "../board";
 import type { PLabel } from "../labels";
 import type { DeepReadonly } from "../state";
 import type { KnownBoard } from "./boardFile";
-import type { CellState, MapState } from "./model";
+import type { MapState } from "./model";
 import { POWER_OF, type PowerId, type RoundInfo, roleOf, roleOfUse, type Use } from "./roles";
 
 export { type PowerId, type Use, type UseOf, UseSchema } from "./roles";
@@ -55,19 +55,17 @@ export function sameUse(
 }
 
 /**
- * Cells a use reaches (for its reach on the map, and the land it tends this round). `cells`, the
- * public map's, may narrow it to the cells it acts on (no role does so now). `known`, what the caller
- * knows of the board's layers (KnownBoard): a well on a well site reaches only its own cell (rule set
- * 15), which only a reader who knows the well sites can tell; without them a well reaches its cell and
- * its side neighbours.
+ * Cells a use reaches (for its reach on the map, and the land it tends this round). `known`, what the
+ * caller knows of the board's layers (KnownBoard): a well on a well site reaches only its own cell (rule
+ * set 15), which only a reader who knows the well sites can tell; without them a well reaches its cell
+ * and its side neighbours.
  */
 export function cellsOfUse(
   board: Board,
   use: DeepReadonly<Use>,
-  cells?: Readonly<Record<string, CellState>> | null,
   known?: DeepReadonly<KnownBoard> | null,
 ): string[] {
-  return roleOfUse(use).reach(board, use, cells, known);
+  return roleOfUse(use).reach(board, use, known);
 }
 
 /** The cell a use is anchored on, for markers (its reach's first cell). */

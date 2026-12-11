@@ -24,16 +24,13 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  type BarWeights,
   type BoardFile,
   barsOf,
-  barWeightsOf,
   blockOf,
   cellAt,
   cellsOf,
   cellsOfProvince,
   drawWeather,
-  EQUAL_WEIGHTS,
   type GameBoard,
   type GameNumbers,
   healthOf,
@@ -208,20 +205,19 @@ function candidate(spec: Spec, seed: string): BoardFile {
 
 /**
  * Health after `n` rounds of nobody acting (the board's own weather every round; with the current rules,
- * every province dries). `weights`: what each farm and nature cell weighs in the bars; the boards were
- * built with bars that count cells (EQUAL_WEIGHTS), the current rules (15) weigh them by the board's crop
- * yields and habitat values (barWeightsOf).
+ * every province dries). `weighted`: the bars weigh farms by the board's crop yields and nature by its
+ * habitat values, as the current rules (15) do; the boards were built with bars that count cells.
  */
 function idleHealth(
   board: GameBoard,
   n: number,
   numbers: GameNumbers = BUILT_WITH,
-  weights: BarWeights = EQUAL_WEIGHTS,
+  weighted = false,
 ): number {
   let map: MapState = startMap(board);
   for (let round = 1; round <= n; round++)
-    map = resolveRound({ board, map, weather: drawWeather(board, round), uses: [], weights }, numbers).map;
-  return healthOf(barsOf(map, numbers, weights));
+    map = resolveRound({ board, map, weather: drawWeather(board, round), uses: [], weighted }, numbers).map;
+  return healthOf(barsOf(map, numbers, weighted ? board : null));
 }
 
 /** Does the candidate meet its spec? */
@@ -359,13 +355,12 @@ for (const [name, file] of Object.entries({ practice: practiceTuned, a: tuned(a,
   const board = parseBoard(file);
   // now: the current rules (15), farms weighted by crop yield and nature by habitat value; counted: the
   // same bars counting cells (rule sets up to 14); built with: the numbers the boards were searched with
-  const weights = barWeightsOf(board);
-  const bars = barsOf(startMap(board), LET_IN, weights);
+  const bars = barsOf(startMap(board), LET_IN, board);
   const counted = barsOf(startMap(board), LET_IN);
   const f = (b: { groundwater: number; food: number; nature: number }) =>
     `health ${healthOf(b).toFixed(1)} (groundwater ${b.groundwater.toFixed(1)}, farms ${b.food.toFixed(1)}, nature ${b.nature.toFixed(1)})`;
   console.log(
-    `${name.padEnd(8)} now: ${f(bars)}, idle after 3 rounds ${idleHealth(board, 3, LET_IN, weights).toFixed(1)}, line ${LET_IN.collapseLine}; counting cells (≤ v14): ${f(counted)}, idle ${idleHealth(board, 3, LET_IN).toFixed(1)}; built with: health ${healthOf(barsOf(startMap(board), BUILT_WITH)).toFixed(1)}, line ${LINE}; ${JSON.stringify(totals(board))}`,
+    `${name.padEnd(8)} now: ${f(bars)}, idle after 3 rounds ${idleHealth(board, 3, LET_IN, true).toFixed(1)}, line ${LET_IN.collapseLine}; counting cells (≤ v14): ${f(counted)}, idle ${idleHealth(board, 3, LET_IN).toFixed(1)}; built with: health ${healthOf(barsOf(startMap(board), BUILT_WITH)).toFixed(1)}, line ${LINE}; ${JSON.stringify(totals(board))}`,
   );
 }
 if (stale) process.exit(1);

@@ -19,7 +19,6 @@ import os from "node:os";
 import path from "node:path";
 import {
   barsOf,
-  barWeightsOf,
   cellsOf,
   EXAMPLE_SKIN,
   healthOf,
@@ -68,7 +67,6 @@ import {
   checkMove,
   DEFAULT_LAYOUT,
   type GameBoard,
-  hasProposals,
   LAYOUT_ROTATION,
   layersOf,
   layoutTag,
@@ -179,16 +177,14 @@ describe("playtest engine fidelity", () => {
         const rand = rng(`fidelity:${plan.stage}:${sr}`);
         const ctx = { board, map, weather, rand, previous };
         // Part A: every seat proposes a use of the power its layer fits; the server must accept each
-        expect(st.roundPart).toBe(hasProposals(plan) ? "propose" : "act");
-        if (hasProposals(plan)) {
-          for (const seat of SEATS) {
-            const use = greedyUse(ctx, POWER_OF_SEAT[servedSeat(plan, seat)])!;
-            const v = propose(log, seat, use);
-            expect(v.ok, `proposal of seat ${seat}: ${v.ok ? "" : v.detail}`).toBe(true);
-            proposalsChecked++;
-          }
-          expect(log.state.roundPart).toBe("act");
+        expect(st.roundPart).toBe("propose");
+        for (const seat of SEATS) {
+          const use = greedyUse(ctx, POWER_OF_SEAT[servedSeat(plan, seat)])!;
+          const v = propose(log, seat, use);
+          expect(v.ok, `proposal of seat ${seat}: ${v.ok ? "" : v.detail}`).toBe(true);
+          proposalsChecked++;
         }
+        expect(log.state.roundPart).toBe("act");
         // Part B: greedy uses, with one seat passing per round (rotating)
         const moves = greedy(ctx).map((m) => (m.seat === (rounds % 4) + 1 ? { ...m, use: null } : m));
         for (const m of moves)
@@ -386,7 +382,7 @@ describe("bots", () => {
     expect(table.board.wellSites).toEqual([]);
     expect(pumped(table.board).length).toBeGreaterThan(1);
     // and counts every farm and nature cell 1 in the bars
-    expect(barWeightsOf(table.board)).toEqual({ farm: null, nature: null });
+    expect(barsOf(map, LET_IN, table.board)).toEqual(barsOf(map));
     // aligned, the water company's seat holds Kb and plans the true footprint
     expect(pumped(planView(ctx, none, "Pb").board)).toEqual([site]);
     // separated, the seat holding Kb knows it and the water company's seat does not
@@ -410,14 +406,14 @@ describe("bots", () => {
     // on board A the farms bar weighted by crop yield is not the share of farms doing well
     const start = mapHealth(map, board);
     expect(start.bars.food).not.toBeCloseTo(barsOf(map).food, 3);
-    expect(start.bars).toEqual(barsOf(map, LET_IN, barWeightsOf(board)));
+    expect(start.bars).toEqual(barsOf(map, LET_IN, board));
     const run = playRun("oracle", 1, boards);
     const truth = replay(run);
     run.stages.forEach((st, i) => {
       const b = truth[i]![0]!.board;
       expect(st.startHealth).toBe(mapHealth(startMap(b), b).health);
       st.rounds.forEach((r, j) => {
-        const weighted = barsOf(truth[i]![j]!.res.map, LET_IN, barWeightsOf(b));
+        const weighted = barsOf(truth[i]![j]!.res.map, LET_IN, b);
         expect(r.bars).toEqual(weighted);
         expect(r.health).toBe(healthOf(weighted));
       });

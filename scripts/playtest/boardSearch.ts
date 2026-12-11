@@ -28,7 +28,7 @@
  * rounds ending below the collapse line.
  *
  * Since rule set 15 the checks and the start bars weigh the farms by crop yield and nature by habitat value
- * (barWeightsOf), as the game does; board B version 6 was screened with bars that counted cells, so a
+ * (barsOf), as the game does; board B version 6 was screened with bars that counted cells, so a
  * screen run today does not keep exactly the same candidates.
  *
  * Board B version 6 is candidate 95 of the screen (179 candidates, 50 runs each), the closest to A of
@@ -42,7 +42,7 @@ import { parseArgs } from "node:util";
 import {
   type BoardKey,
   barsOf,
-  barWeightsOf,
+  belowCollapseLine,
   blockOf,
   cellAt,
   cellsOf,
@@ -66,6 +66,7 @@ import {
   resolveMoves,
   rng,
   roundsOf,
+  runWeatherSeed,
   stagesOf,
   usesOf,
   weatherOf,
@@ -175,9 +176,8 @@ export function candidate(seed: string) {
   };
 }
 
-/** The bars of a map on this board as the current rules count them (rule set 15: weighted, barWeightsOf). */
-const barsOn = (board: GameBoard, map: ReturnType<typeof startMap>) =>
-  barsOf(map, LET_IN, barWeightsOf(board));
+/** The bars of a map on this board as the current rules count them (rule set 15: weighted by its layers). */
+const barsOn = (board: GameBoard, map: ReturnType<typeof startMap>) => barsOf(map, LET_IN, board);
 
 function idleHealth(board: GameBoard, n: number) {
   let map = startMap(board);
@@ -199,7 +199,7 @@ export function fits(file: unknown): GameBoard | null {
   if (bars.groundwater > bars.food || bars.groundwater > bars.nature) return null;
   if (board.cells.some((id) => board.land[id] === "nature" && board.water[id]! <= 1)) return null;
   if (Math.abs(sandOf(board) - sandOf(A)) > 3) return null;
-  if (idleHealth(board, 3) >= LET_IN.collapseLine) return null;
+  if (!belowCollapseLine(idleHealth(board, 3))) return null;
   return board;
 }
 
@@ -211,7 +211,7 @@ export function play(board: GameBoard, policyId: string, runs: number, off = 0, 
   const points = [0, 0, 0, 0];
   for (let run = 1 + off; run <= runs + off; run++) {
     const rand = rng(`${policyId}:run${run}`);
-    const seed = run === 1 ? board.weatherSeed : `${board.weatherSeed}#${run}`;
+    const seed = runWeatherSeed(board, run);
     let map = startMap(board);
     let previous: ReturnType<typeof usesOf> = [];
     let h = 0;
@@ -230,7 +230,7 @@ export function play(board: GameBoard, policyId: string, runs: number, off = 0, 
   }
   return {
     health: health.reduce((a, b) => a + b, 0) / runs,
-    collapse: (100 * health.filter((h) => h < LET_IN.collapseLine).length) / runs,
+    collapse: (100 * health.filter((h) => belowCollapseLine(h)).length) / runs,
     points: points.map((p) => p / runs),
   };
 }

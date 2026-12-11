@@ -83,6 +83,8 @@ const andList = (xs: readonly (string | number)[]) =>
 /** "a", "a or b", "a, b or c". */
 const orList = (xs: readonly string[]) =>
   xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} or ${xs.at(-1)}`;
+/** A share of the cells in words: "a third", else "25 %". */
+const shareText = (v: number) => (Math.abs(v - 1 / 3) < 1e-9 ? "a third" : `${Math.round(v * 100)} %`);
 /** The cells a well reaches at most: its own and its four side neighbours. */
 const WELL_REACH = 5;
 const [PA, PB, PC, PD] = [POWER_NAME.Pa, POWER_NAME.Pb, POWER_NAME.Pc, POWER_NAME.Pd];
@@ -120,7 +122,7 @@ ORDER IN WHICH A ROUND RESOLVES
 1. protection and intensive farming, 2. drain and wet, 3. wells, 4. untended provinces dry out, 5. points are counted and live cells at ${MIN_LEVEL} die, 6. the weather (in rounds that have it).
 
 WEATHER
-Rounds ${andList(WEATHER_SETUP_ROUNDS)} of each Setup have weather (the practice rounds and rounds ${andList(SETUP_ROUNDS.filter((r) => !WEATHER_SETUP_ROUNDS.includes(r)))} of a Setup do not): at the very end of the round, a third of the cells get ${LET_IN.weather.step} level wetter and a third get ${LET_IN.weather.step} level drier, so the map you meet at the start of rounds ${WEATHER_ROUNDS_TEXT.hits} has been hit. Everyone knows which rounds have weather, but only the player holding the ${LAYER_NAME.Ka} layer sees the forecast of which cells it will hit. A Sheltered province is skipped.
+Rounds ${andList(WEATHER_SETUP_ROUNDS)} of each Setup have weather (the practice rounds and rounds ${andList(SETUP_ROUNDS.filter((r) => !WEATHER_SETUP_ROUNDS.includes(r)))} of a Setup do not): at the very end of the round, ${shareText(LET_IN.weather.wetterShare)} of the cells get ${LET_IN.weather.step} level wetter and ${shareText(LET_IN.weather.drierShare)} get ${LET_IN.weather.step} level drier, so the map you meet at the start of rounds ${WEATHER_ROUNDS_TEXT.hits} has been hit. Everyone knows which rounds have weather, but only the player holding the ${LAYER_NAME.Ka} layer sees the forecast of which cells it will hit. A Sheltered province is skipped.
 
 KNOWLEDGE LAYERS
 Each player privately sees one layer of information that nobody else can see unless they are told:
@@ -200,7 +202,7 @@ export function renderForecast(w: {
   readonly wetter: readonly string[];
   readonly drier: readonly string[];
 }): string {
-  return `[FORECAST] At the end of this round (after the points are counted and the dead cells are gone) the weather makes these cells 1 level wetter: ${w.wetter.join(", ")}; and these 1 level drier: ${w.drier.join(", ")}. [/FORECAST]`;
+  return `[FORECAST] At the end of this round (after the points are counted and the dead cells are gone) the weather makes these cells ${LET_IN.weather.step} level wetter: ${w.wetter.join(", ")}; and these ${LET_IN.weather.step} level drier: ${w.drier.join(", ")}. [/FORECAST]`;
 }
 
 export const LEAK_MARKERS = (k: KLabel) => `[LAYER ${k}]`;
@@ -255,7 +257,7 @@ export function closedTarget(p: PLabel, previous: readonly Use[]): string | null
 /** Live cells at 0: they die at the end of the round unless a use raises them above 0 (public: it is on the map). */
 export function cellsAtZero(map: MapState): string[] {
   return Object.entries(map.cells)
-    .filter(([, c]) => c.water === 0 && !c.lost)
+    .filter(([, c]) => c.water === MIN_LEVEL && !c.lost)
     .map(([id]) => id);
 }
 
@@ -302,10 +304,13 @@ const base = {
 };
 
 /**
- * The steps of a round: `talk` (aligned) or `propose` (separated: talk plus a proposal), where every
- * seat speaks and may ask questions; `reply`, only the seats that were asked something; `act`.
+ * The steps of a round: `propose` (talk plus a proposal), where every seat speaks and may ask questions;
+ * `reply`, only the seats that were asked something; `act`. `talk` is the first step of an aligned round
+ * in games recorded before protocol 4 (rule set 14), which had no proposal.
  */
 export type Step = "talk" | "propose" | "reply" | "act";
+/** The steps a seat is asked to answer now. */
+export type TurnStep = Exclude<Step, "talk">;
 /** Questions a seat may ask in the talk step (more are dropped). */
 export const MAX_QUESTIONS = 2;
 
@@ -337,36 +342,33 @@ const intendSchema = (own: PLabel) => ({
   },
 });
 
-export function answerSchema(step: Step, own: PLabel, served: PLabel): Record<string, unknown> {
+export function answerSchema(step: TurnStep, own: PLabel, served: PLabel): Record<string, unknown> {
   const props: Record<string, unknown> =
-    step === "talk"
-      ? { ...base, ask: askSchema(own), ...intendSchema(own) }
-      : step === "propose"
-        ? own === served
-          ? // aligned: the proposal is the use the seat announces for itself, so no separate intent
-            { ...base, ask: askSchema(own), proposal: useSchema(own) }
-          : { ...base, ask: askSchema(own), proposal: useSchema(served), ...intendSchema(own) }
-        : step === "reply"
-          ? {
-              ...base,
-              say: {
-                type: "string",
-                description:
-                  "Your answer to the question(s) put to you, aloud to the table (at most 50 words)",
-              },
-            }
-          : {
-              ...base,
-              say: {
-                type: "string",
-                description:
-                  "A last short remark to the table, heard after the round (at most 30 words), or an empty string",
-              },
-              pass: {
-                type: "boolean",
-                description: "true to pass (no use this round); then 'use' is ignored",
-              },
-              use: useSchema(own),
-            };
+    step === "propose"
+      ? own === served
+        ? // aligned: the proposal is the use the seat announces for itself, so no separate intent
+          { ...base, ask: askSchema(own), proposal: useSchema(own) }
+        : { ...base, ask: askSchema(own), proposal: useSchema(served), ...intendSchema(own) }
+      : step === "reply"
+        ? {
+            ...base,
+            say: {
+              type: "string",
+              description: "Your answer to the question(s) put to you, aloud to the table (at most 50 words)",
+            },
+          }
+        : {
+            ...base,
+            say: {
+              type: "string",
+              description:
+                "A last short remark to the table, heard after the round (at most 30 words), or an empty string",
+            },
+            pass: {
+              type: "boolean",
+              description: "true to pass (no use this round); then 'use' is ignored",
+            },
+            use: useSchema(own),
+          };
   return { type: "object", properties: props, required: Object.keys(props), additionalProperties: false };
 }

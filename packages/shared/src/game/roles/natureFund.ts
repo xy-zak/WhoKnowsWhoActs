@@ -2,9 +2,10 @@ import { z } from "zod";
 import { SeatSchema } from "../../labels";
 import type { DeepReadonly } from "../../state";
 import type { GameBoard } from "../boardFile";
-import { areaFrom, areasOf, BlockIdSchema, CellIdSchema, cellsOfBlock, isArea, onBoard } from "../geometry";
+import { areaFrom, areasOf, BlockIdSchema, CellIdSchema, cellsOfBlockOn, isArea } from "../geometry";
 import { Rows, readGrid } from "../grid";
-import { defineRole, sumPoints } from "./role";
+import { isGood } from "../model";
+import { capitalised, defineRole, sumPoints } from "./role";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * Pc · NATURE FUND — protects a 2 × 2 block, this round    ↔  Kc · HABITAT VALUE
@@ -47,10 +48,6 @@ const ProtectRecordSchema = z.object({
 
 export type ProtectRecord = z.infer<typeof ProtectRecordSchema>;
 
-/** The cells of a block that are on the board. */
-const blockCells = (size: { cols: number; rows: number }, block: string) =>
-  cellsOfBlock(block).filter((c) => onBoard(size, c));
-
 /** The fund's points for one use, by cell: the habitat value of each live nature cell doing well. */
 function cellPoints(board: DeepReadonly<GameBoard>, r: DeepReadonly<ProtectRecord>): Record<string, number> {
   return Object.fromEntries(r.good.map((id) => [id, board.habitat[id] ?? 0]));
@@ -70,13 +67,13 @@ export const natureFund = defineRole<
 
   options: [],
   useAt: (size, cell, _options, within) => {
-    const block = onBoard(size, cell) ? areaFrom(size, cell, within) : null;
+    const block = areaFrom(size, cell, within);
     return block ? { power: "protect", block } : null;
   },
   normalise: (u) => ({ ...u }),
   target: (u) => u.block,
   option: () => null,
-  reach: (size, u) => blockCells(size, u.block),
+  reach: (size, u) => cellsOfBlockOn(size, u.block),
   check(size, _map, u, others) {
     if (!isArea(size, u.block)) return "That block is not on the map";
     if (others.some((o) => o?.power === "protect" && o.block === u.block))
@@ -84,15 +81,14 @@ export const natureFund = defineRole<
     return null;
   },
   candidates: (size) => areasOf(size).map((block) => ({ power: "protect" as const, block })),
-  describe: (skin, u) =>
-    `${skin.terms.protect.charAt(0).toUpperCase()}${skin.terms.protect.slice(1)} ${skin.terms.block} ${u.block}`,
+  describe: (skin, u) => `${capitalised(skin.terms.protect)} ${skin.terms.block} ${u.block}`,
 
   step: "blocks",
-  guards: (size, u) => ({ noLower: blockCells(size, u.block) }),
+  guards: (size, u) => ({ noLower: cellsOfBlockOn(size, u.block) }),
   record: ProtectRecordSchema,
   resolve(ctx, uses) {
     return uses.map((u) => {
-      const raised = blockCells(ctx.board.size, u.use.block).filter(
+      const raised = cellsOfBlockOn(ctx.board.size, u.use.block).filter(
         (cell) =>
           !!ctx.map.cells[cell] &&
           ctx.setWater(cell, ctx.map.cells[cell].water + ctx.numbers.protect, [u.seq]),
@@ -102,11 +98,9 @@ export const natureFund = defineRole<
   },
   settle: (board, map, records, n) =>
     records.map((r) => {
-      const good = blockCells(board.size, r.block).filter((id) => {
+      const good = cellsOfBlockOn(board.size, r.block).filter((id) => {
         const c = map.cells[id];
-        return (
-          c?.land === "nature" && !c.lost && c.water >= n.good.nature.min && c.water <= n.good.nature.max
-        );
+        return c?.land === "nature" && isGood(c, n);
       });
       return { ...r, good, points: sumPoints(cellPoints(board, { ...r, good })) };
     }),

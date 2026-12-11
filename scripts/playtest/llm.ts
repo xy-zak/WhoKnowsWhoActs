@@ -41,6 +41,7 @@ import {
   effectOf,
   forecastBars,
   forecastHasWeather,
+  isGood,
   K_LABELS,
   type KLabel,
   LET_IN,
@@ -57,7 +58,6 @@ import {
   checkMove,
   DEFAULT_LAYOUT,
   type GameBoard,
-  hasProposals,
   LAYER_NAME,
   layersOf,
   loadBoards,
@@ -105,6 +105,7 @@ import {
   renderMap,
   type Step,
   systemPrompt,
+  type TurnStep,
   useFrom,
 } from "./prompts";
 
@@ -300,7 +301,7 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
       /** The forecast each seat sees before it acts (filled after the talk step). */
       const planText: Partial<Record<Seat, string>> = {};
       /** Ask one seat for one step; returns the parsed answer (null when the call failed). */
-      const ask = async (seat: Seat, step: Step, extra = ""): Promise<Record<string, unknown> | null> => {
+      const ask = async (seat: Seat, step: TurnStep, extra = ""): Promise<Record<string, unknown> | null> => {
         const p = POWER_OF_SEAT[seat];
         const served = POWER_OF_SEAT[servedSeat(plan, seat)];
         const shown = step === "act" && planText[seat] ? `${planText[seat]}\n\n` : "";
@@ -351,7 +352,7 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
        */
       const askForUse = async (
         seat: Seat,
-        step: Step,
+        step: TurnStep,
         p: PLabel,
         read: (out: Record<string, unknown>) => { use: Use | null; pass: boolean },
         again: { counter: "refusedProposals" | "refusedUses"; noun: string; verb: string },
@@ -391,10 +392,8 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
 
       // 1. talk: say something and ask questions, and propose one use of the power the layer fits:
       // separated, for the seat it serves; aligned, the seat's own announced plan (rule set 14)
-      const talkStep: Step = hasProposals(plan) ? "propose" : "talk";
       const talks = await Promise.all(
         SEATS.map(async (seat) => {
-          if (talkStep === "talk") return { seat, out: await ask(seat, "talk"), proposal: null };
           const forSeat = servedSeat(plan, seat);
           const forP = POWER_OF_SEAT[forSeat];
           const a = await askForUse(
@@ -413,9 +412,9 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
       for (const t of talks) {
         const p = POWER_OF_SEAT[t.seat];
         // aligned: the announced proposal is the intent (no separate private one is asked)
-        const own = t.proposal && t.proposal.forSeat === t.seat;
+        const own = t.proposal.forSeat === t.seat;
         const pass = own ? false : t.out?.intendPass === true;
-        const use = own ? t.proposal!.use : pass ? null : useFrom(p, t.out?.intend);
+        const use = own ? t.proposal.use : pass ? null : useFrom(p, t.out?.intend);
         const refused = pass ? undefined : (refusal(p, use) ?? undefined);
         round.intents!.push({
           seat: t.seat,
@@ -423,10 +422,10 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
           pass,
           ...(refused ? { refused } : {}),
         });
-        say(t.seat, talkStep, t.out);
+        say(t.seat, "propose", t.out);
         for (const q of questions(t.seat, t.out))
-          round.talk.push({ seat: t.seat, step: talkStep, text: q.text, to: q.to });
-        if (t.proposal) round.proposals.push(t.proposal);
+          round.talk.push({ seat: t.seat, step: "propose", text: q.text, to: q.to });
+        round.proposals.push(t.proposal);
       }
 
       // 2. reply: only the seats that were asked something, all at once
@@ -574,7 +573,7 @@ function planForecast(v: {
   const untended = res.untended ?? [];
   out.push(
     untended.length
-      ? `Provinces no use you know of tends, so every cell there drops 1 unless someone acts there: ${untended.join(", ")}.`
+      ? `Provinces no use you know of tends, so every cell there drops ${-LET_IN.drying} unless someone acts there: ${untended.join(", ")}.`
       : "Every province is tended by your use, so none of them dries.",
   );
   const died = v.board.cells.filter((id) => !v.map.cells[id]!.lost && res.map.cells[id]!.lost);
@@ -585,7 +584,7 @@ function planForecast(v: {
   const { min, max } = LET_IN.good.farm;
   const badFarms = v.board.cells.filter((id) => {
     const c = res.map.cells[id]!;
-    return c.land === "farm" && !c.lost && (c.water < min || c.water > max);
+    return c.land === "farm" && !c.lost && !isGood(c);
   });
   if (badFarms.length)
     out.push(
@@ -773,14 +772,11 @@ function roundSummaryFor(seat: Seat, plan: StagePlan, r: RoundRec): string {
   return lines.join("\n");
 }
 
-function instruction(step: Step, seat: Seat, plan: StagePlan, previous: readonly Use[]): string {
+function instruction(step: TurnStep, seat: Seat, plan: StagePlan, previous: readonly Use[]): string {
   const served = servedSeat(plan, seat);
   const closedOwn = closedTarget(POWER_OF_SEAT[seat], previous);
   const closedServed = closedTarget(POWER_OF_SEAT[served], previous);
   const asking = `You may also ask up to ${MAX_QUESTIONS} other players one short question each ('ask', or an empty list): they answer before anyone locks in.`;
-  if (step === "talk")
-    return `=== YOUR TURN: TALK (everyone answers at the same time) ===
-Say something to the table ('say', or an empty string). ${asking} Nobody locks in a use yet.`;
   if (step === "propose" && served === seat)
     return `=== YOUR TURN: TALK AND ANNOUNCE YOUR PLAN (everyone answers at the same time) ===
 Your layer fits your own role: announce the use you plan for yourself as the ${SEAT_NAME(seat)} in the 'proposal' field (everyone sees it; it binds nobody, and you lock in your use in the Act step), and say something to the table ('say', or an empty string). A proposal is always a use: a pass cannot be announced.${closedOwn ? ` You may NOT announce ${closedOwn}: you used it last round.` : ""} ${asking} Everyone sees all proposals and hears all remarks before choosing their own use.`;
@@ -791,7 +787,7 @@ Propose one use for the ${SEAT_NAME(served)} (the role your layer fits) in the '
     return `=== YOUR TURN: ANSWER (only the players who were asked something answer, at the same time) ===
 Answer the question(s) put to you above, aloud to the table ('say'). Nobody has locked in a use yet; you lock in yours in the next step.`;
   return `=== YOUR TURN: ACT (everyone answers at the same time) ===
-You have heard this round's talk${hasProposals(plan) ? ", proposals" : ""} and answers above. Lock in your own use as the ${SEAT_NAME(seat)} in the 'use' field, or set 'pass' to true. You may add a last short remark ('say', or an empty string), heard after the round.${closedOwn ? ` You may NOT use ${closedOwn}: you used it last round.` : ""} Uses stay secret until the round resolves.`;
+You have heard this round's talk, proposals and answers above. Lock in your own use as the ${SEAT_NAME(seat)} in the 'use' field, or set 'pass' to true. You may add a last short remark ('say', or an empty string), heard after the round.${closedOwn ? ` You may NOT use ${closedOwn}: you used it last round.` : ""} Uses stay secret until the round resolves.`;
 }
 
 /** Stop the game if a prompt holds information its seat must not see. */

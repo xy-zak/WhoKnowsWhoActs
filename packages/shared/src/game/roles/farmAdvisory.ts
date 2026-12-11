@@ -2,19 +2,10 @@ import { z } from "zod";
 import { SeatSchema } from "../../labels";
 import type { DeepReadonly } from "../../state";
 import type { GameBoard } from "../boardFile";
-import {
-  areaFrom,
-  areasOf,
-  BlockIdSchema,
-  blockOf,
-  CellIdSchema,
-  cellsOfBlock,
-  isArea,
-  onBoard,
-} from "../geometry";
+import { areaFrom, areasOf, BlockIdSchema, blockOf, CellIdSchema, cellsOfBlockOn, isArea } from "../geometry";
 import { Rows, readBlockGrid } from "../grid";
-import type { GameNumbers } from "../numbers";
-import { defineRole, sumPoints } from "./role";
+import { isGood } from "../model";
+import { capitalised, defineRole, sumPoints } from "./role";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * Pd · FARM ADVISORY — farms a 2 × 2 block intensely, this round  ↔  Kd · CROP YIELD
@@ -74,20 +65,20 @@ const IntensiveRecordSchema = z.object({
 
 export type IntensiveRecord = z.infer<typeof IntensiveRecordSchema>;
 
-/** The cells of a block that are on the board. */
-const blockCells = (size: { cols: number; rows: number }, block: string) =>
-  cellsOfBlock(block).filter((c) => onBoard(size, c));
-
 /**
- * The advisory's points for one use, by cell: the yield of each live farm doing well (the yield of the
- * layer's block it lies in: an area may span several).
+ * The crop yield of a farm cell: that of the layer's fixed block it lies in (an area may span several).
+ * It is also the farm's weight in the farms bar (rule set 15, barsOf).
  */
+export function yieldOf(yields: Readonly<Record<string, YieldLevel>>, cell: string): number {
+  return Number(yields[blockOf(cell)] ?? "1");
+}
+
+/** The advisory's points for one use, by cell: the yield of each live farm doing well. */
 function cellPoints(
   board: DeepReadonly<GameBoard>,
   r: DeepReadonly<IntensiveRecord>,
-  _n: GameNumbers,
 ): Record<string, number> {
-  return Object.fromEntries(r.good.map((id) => [id, Number(board.yields[blockOf(id)] ?? "1")]));
+  return Object.fromEntries(r.good.map((id) => [id, yieldOf(board.yields, id)]));
 }
 
 export const farmAdvisory = defineRole<
@@ -105,13 +96,13 @@ export const farmAdvisory = defineRole<
 
   options: [],
   useAt: (size, cell, _options, within) => {
-    const block = onBoard(size, cell) ? areaFrom(size, cell, within) : null;
+    const block = areaFrom(size, cell, within);
     return block ? { power: "intensive", block } : null;
   },
   normalise: (u) => ({ ...u }),
   target: (u) => u.block,
   option: () => null,
-  reach: (size, u) => blockCells(size, u.block),
+  reach: (size, u) => cellsOfBlockOn(size, u.block),
   check(size, _map, u, others) {
     if (!isArea(size, u.block)) return "That block is not on the map";
     if (others.some((o) => o?.power === "intensive" && o.block === u.block))
@@ -119,15 +110,14 @@ export const farmAdvisory = defineRole<
     return null;
   },
   candidates: (size) => areasOf(size).map((block) => ({ power: "intensive" as const, block })),
-  describe: (skin, u) =>
-    `${skin.terms.intensive.charAt(0).toUpperCase()}${skin.terms.intensive.slice(1)} ${skin.terms.block} ${u.block}`,
+  describe: (skin, u) => `${capitalised(skin.terms.intensive)} ${skin.terms.block} ${u.block}`,
 
   step: "blocks",
-  guards: (size, u) => ({ noRaise: blockCells(size, u.block) }),
+  guards: (size, u) => ({ noRaise: cellsOfBlockOn(size, u.block) }),
   record: IntensiveRecordSchema,
   resolve(ctx, uses) {
     return uses.map((u) => {
-      const lowered = blockCells(ctx.board.size, u.use.block).filter((cell) => {
+      const lowered = cellsOfBlockOn(ctx.board.size, u.use.block).filter((cell) => {
         const c = ctx.map.cells[cell];
         // a farm already at the lowest good level is left alone: the advisory does not kill its own farms
         if (!c || (c.land === "farm" && c.water <= ctx.numbers.good.farm.min)) return false;
@@ -138,11 +128,11 @@ export const farmAdvisory = defineRole<
   },
   settle: (board, map, records, n) =>
     records.map((r) => {
-      const good = blockCells(board.size, r.block).filter((id) => {
+      const good = cellsOfBlockOn(board.size, r.block).filter((id) => {
         const c = map.cells[id];
-        return c?.land === "farm" && !c.lost && c.water >= n.good.farm.min && c.water <= n.good.farm.max;
+        return c?.land === "farm" && isGood(c, n);
       });
-      return { ...r, good, points: sumPoints(cellPoints(board, { ...r, good }, n)) };
+      return { ...r, good, points: sumPoints(cellPoints(board, { ...r, good })) };
     }),
   cellPoints,
   points: (_board, _map, records) => records.reduce((s, r) => s + r.points, 0),

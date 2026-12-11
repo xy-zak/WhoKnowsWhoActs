@@ -4,6 +4,12 @@ History of [GAME-RULES.md](../GAME-RULES.md). Newest first. How entries are writ
 
 ## Unreleased
 
+### Not yet committed · Game rules code simplified; the playtests call the shared rules
+
+- **Type:** Risk mitigation
+- **Change:** § 12, the table of where the rules live: `barsOf` now takes what is known of the board's layers (`KnownBoard`) instead of separate bar weights (`BarWeights`, `barWeightsOf` and `barWeightsFor` are gone), the collapse check is `belowCollapseLine`, a stage round's weather is `weatherOfRound`, and the resolution has seven steps (the recharge was missing from the list). No rule changed.
+- **Reason:** A refactor so that the server, the browser and the bot and LLM playtests share one function for each rule, and the table names the functions that exist.
+
 ### Not yet committed · Rule set let-in v15: Farms and Nature bars weighted by crop yield and habitat value; a well on a well site pumps only its own cell
 
 - **Type:** Feature

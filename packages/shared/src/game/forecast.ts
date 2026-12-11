@@ -1,14 +1,14 @@
 import type { Board } from "../board";
 import type { PLabel } from "../labels";
 import type { DeepReadonly } from "../state";
-import type { GameBoard } from "./boardFile";
+import type { GameBoard, KnownBoard } from "./boardFile";
 import { cellsOf, provinceOf } from "./geometry";
-import { BAR_IDS, type Bars, type CellState, EQUAL_WEIGHTS, type Level, type MapState } from "./model";
+import { BAR_IDS, type Bars, type CellState, isGood, type Level, type MapState, round3 } from "./model";
 import { type GameNumbers, LET_IN } from "./numbers";
-import { barsOf, barWeightsOf, type DecidedUse, guardsOf, healthOf, isGood, resolveRound } from "./resolve";
+import { barsOf, type DecidedUse, guardsOf, healthOf, resolveRound } from "./resolve";
 import { type LayerView, roleOfLayer, type Use } from "./roles";
 import { cellsOfUse } from "./uses";
-import type { Weather } from "./weather";
+import { NO_WEATHER, type Weather } from "./weather";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * FORECAST — what a player can work out about next round from what they see:
@@ -102,17 +102,16 @@ export interface ForecastInput {
 }
 
 /** The board fields a layer view fills (its role's `layer.toBoard`); none without a layer. */
-export function knownOfLayer(layer: DeepReadonly<LayerView> | null | undefined): Partial<GameBoard> {
+export function knownOfLayer(layer: DeepReadonly<LayerView> | null | undefined): KnownBoard {
   return layer ? roleOfLayer(layer.k).layer.toBoard(layer as never) : {};
 }
 
 /**
  * Run the real resolution on the public map with only the viewer's own uses. The board holds no layer
- * but the viewer's own (`input.layer`) and `layer`, board fields of a knowledge layer (roles'
- * `layer.toBoard`); the points, a well's reach and the weights of the bars read them. Shared by the cell
- * forecast, the bars and the value of a use.
+ * but the viewer's own (`input.layer`): the points, a well's reach and the weights of the bars read it.
+ * Shared by the cell forecast, the bars and the value of a use.
  */
-export function runForecast(input: ForecastInput, layer: Partial<GameBoard> = {}) {
+export function runForecast(input: ForecastInput) {
   const { size, cells: now } = input;
   const numbers = input.numbers ?? LET_IN;
   const ids = cellsOf(size).filter((id) => now[id]);
@@ -132,10 +131,7 @@ export function runForecast(input: ForecastInput, layer: Partial<GameBoard> = {}
     wellSites: [],
     weatherSeed: "",
     ...knownOfLayer(input.layer),
-    ...layer,
   };
-  // the bars weigh only by the layers the board holds: the viewer's own (barWeightsOf)
-  const weights = input.weighted === false ? EQUAL_WEIGHTS : barWeightsOf(board);
   const map: MapState = { cells: Object.fromEntries(ids.map((id) => [id, { ...now[id]! }])) };
   // the viewer's uses get negative seqs, so their changes are told apart
   const mine = input.mine;
@@ -146,11 +142,12 @@ export function runForecast(input: ForecastInput, layer: Partial<GameBoard> = {}
     p: mine!.power,
     use,
   }));
+  // the bars weigh only by the layer the board holds: the viewer's own
   const res = resolveRound(
-    { board, map, weather: input.weather ?? { wetter: [], drier: [] }, uses, weights },
+    { board, map, weather: input.weather ?? NO_WEATHER, uses, weighted: input.weighted },
     numbers,
   );
-  return { ids, numbers, uses, res, board, weights };
+  return { ids, numbers, uses, res, board };
 }
 
 /**
@@ -162,9 +159,9 @@ export function runForecast(input: ForecastInput, layer: Partial<GameBoard> = {}
  * does not hold a layer that weighs a bar sees the real bar, moved by an unweighted estimate.
  */
 export function forecastBars(input: ForecastInput): { bars: Bars; health: number } {
-  const { res, numbers, weights } = runForecast(input);
+  const { res, numbers, board } = runForecast(input);
   if (!input.now) return { bars: res.bars, health: res.health };
-  const from = barsOf({ cells: input.cells }, numbers, weights);
+  const from = barsOf({ cells: input.cells }, numbers, input.weighted === false ? null : board);
   const real = input.now;
   const bars = Object.fromEntries(
     BAR_IDS.map((b) => [b, Math.min(100, Math.max(0, real[b] + res.bars[b] - from[b]))]),
@@ -177,7 +174,7 @@ export function forecastRound(input: ForecastInput): Record<string, CellForecast
   const { size, cells: now } = input;
   const { ids, numbers, uses, res, board } = runForecast(input);
   // the cells the viewer's uses reach, as far as the viewer knows (a well on a site only if they hold Kb)
-  const touched = new Set(uses.flatMap((u) => cellsOfUse(size, u.use, now, board)));
+  const touched = new Set(uses.flatMap((u) => cellsOfUse(size, u.use, board)));
   const guards = guardsOf(
     size,
     uses.map((u) => u.use),
@@ -218,6 +215,6 @@ export function forecastRound(input: ForecastInput): Record<string, CellForecast
     else if (c.step === "drying") f.dry += d;
     else f.mine += d;
   }
-  for (const f of Object.values(out)) f.mine = Math.round(f.mine * 1000) / 1000;
+  for (const f of Object.values(out)) f.mine = round3(f.mine);
   return out;
 }

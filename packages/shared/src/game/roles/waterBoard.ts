@@ -36,8 +36,6 @@ export const ProvinceRuleSchema = z
 export const GROUND_TYPES = ["peat", "clay", "sand"] as const;
 export type GroundType = (typeof GROUND_TYPES)[number];
 const GROUND: Record<string, GroundType> = { P: "peat", C: "clay", S: "sand" };
-/** Characters of the board file format. */
-export const GROUND_CHAR: Record<GroundType, string> = { peat: "P", clay: "C", sand: "S" };
 
 export const WATER_BOARD_NUMBERS = {
   /** Ideal water level per ground type (the water board's private score). */

@@ -315,7 +315,7 @@ export function reachNotes(
   const sk = skinOr(view.skin);
   const look = SKIP_LOOK[roleOfUse(use).p];
   const ending = look.why(view.skin, numbersOf(view), use);
-  const reached = cellsOfUse(board, use, cells, knownOf(view));
+  const reached = cellsOfUse(board, use, knownOf(view));
   // the use's own change of each cell (the drying and the weather left out)
   const moved = (id: string) => (withIt[id]?.mine ?? 0) - (without[id]?.mine ?? 0);
   // the way the use moves water, from the cells it does move (a use moves all its cells the same way)
@@ -374,8 +374,8 @@ export function wellText(
   notes: Readonly<Record<string, CellNote>>,
   points: number | null,
 ): string {
-  const { board, cells } = view.map;
-  const pumped = cellsOfUse(board, use, cells, knownOf(view)).filter((id) => !notes[id] || notes[id].maybe);
+  const { board } = view.map;
+  const pumped = cellsOfUse(board, use, knownOf(view)).filter((id) => !notes[id] || notes[id].maybe);
   const n = numbersOf(view).well;
   const levels = pumped.length * n.pump;
   const layer = view.map.layer;

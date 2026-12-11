@@ -514,7 +514,7 @@ export function MapView(props: MapViewProps) {
   const known = knownProp ?? Object.assign({}, ...layers.map((l) => knownOfLayer(l)));
   for (const u of uses) {
     const key = `${u.style}-${keyOfUse(u.use)}-${u.label ?? ""}`;
-    for (const cell of cellsOfUse(board, u.use, cells, known))
+    for (const cell of cellsOfUse(board, u.use, known))
       addChip(cell, {
         key,
         power: u.power,

@@ -78,6 +78,7 @@ import {
   type Move,
   mapHealth,
   movesOf,
+  P_LABELS,
   type PLabel,
   POWER_OF_SEAT,
   pointsAlone,
@@ -87,6 +88,7 @@ import {
   round2,
   roundedPoints,
   roundsOf,
+  runWeatherSeed,
   SEATS,
   type Seat,
   stageFinal,
@@ -218,22 +220,17 @@ export const random: BotPolicy = (ctx) =>
 export const idle: BotPolicy = () => SEATS.map((seat) => ({ seat, use: null }));
 
 /**
- * What the oracle maximises: health first, then the sum of the bars, then a little for private points.
- * The map, bars and health come from one shared resolution (no private passes); each power's private
- * points are its use's points alone, added in label order (Pa, Pb, Pc, Pd) as resolveRound's would be.
+ * The shared outcome of a profile (one use or pass per seat, in seat order): the map, bars and health of
+ * one resolution without the private passes (a power's private points are its use's points alone).
  */
-function oracleScore(ctx: RoundCtx, profile: readonly (Use | null)[]): number {
-  const res = resolveMoves(
+const sharedOutcome = (ctx: RoundCtx, profile: readonly (Use | null)[]) =>
+  resolveMoves(
     ctx.board,
     ctx.map,
     ctx.weather,
     profile.map((use, i) => ({ seat: SEATS[i]!, use })),
     { privatePoints: false },
   );
-  const b = res.bars;
-  const pts = profile.reduce((s, use, i) => s + (use ? ownPoints(ctx, POWER_OF_SEAT[SEATS[i]!], use) : 0), 0);
-  return res.health * 1e6 + (b.groundwater + b.food + b.nature) * 1e2 + pts;
-}
 
 /**
  * Coordinate ascent over the four seats' uses: from each start, every seat in turn switches to the option
@@ -295,11 +292,8 @@ const startsOf = (ctx: RoundCtx, options: readonly (Use | null)[][]): (Use | nul
   options.map((o) => o[Math.floor(ctx.rand() * o.length)]!),
 ];
 
-export const oracle: BotPolicy = (ctx) => {
-  const options = optionsOf(ctx);
-  const best = climb(options, startsOf(ctx, options), (p) => oracleScore(ctx, p));
-  return best.map((use, i) => ({ seat: SEATS[i]!, use }));
-};
+/** The oracle: one planner that knows every layer (plan with nothing unshared and no seat fixed). */
+export const oracle: BotPolicy = (ctx) => plan(ctx);
 
 /**
  * How the planner plays. `fixed`: the seats whose uses are already chosen (the odd seat out at a mixed
@@ -322,8 +316,7 @@ const ALIGNED_HOLDER: Record<PLabel, PLabel> = { Pa: "Pa", Pb: "Pb", Pc: "Pc", P
 /** The separated condition's holders (pairing D1, the default): the seat with K label i holds layer i. */
 export const SEPARATED_HOLDER: Record<PLabel, PLabel> = (() => {
   const perm = pairingPerm({ mode: "dissociated", id: 1 });
-  const ps = ["Pa", "Pb", "Pc", "Pd"] as const;
-  return Object.fromEntries(ps.map((p, i) => [p, ps[perm[i]!]!])) as Record<PLabel, PLabel>;
+  return Object.fromEntries(P_LABELS.map((p, i) => [p, P_LABELS[perm[i]!]!])) as Record<PLabel, PLabel>;
 })();
 
 /** Does seat `me` (null: the table's shared plan) know the layer that fits power `p`? The shared layers, and the one it holds. */
@@ -375,17 +368,10 @@ function plan(ctx: RoundCtx, opts: PlanOptions = {}): Move[] {
     }
     return x;
   };
-  const pointsOf = (p: PLabel, use: Use) => pointsFor(null, view, p, use);
   /** The table's aim (health, then the bars, then points) as seat `me` sees it. */
   const scoreFor = (me: PLabel | null, profile: readonly (Use | null)[]) => {
     const v = viewOf(me);
-    const res = resolveMoves(
-      v.board,
-      v.map,
-      v.weather,
-      profile.map((use, i) => ({ seat: SEATS[i]!, use })),
-      { privatePoints: false },
-    );
+    const res = sharedOutcome(v, profile);
     const b = res.bars;
     const pts = profile.reduce(
       (sum, use, i) => sum + (use ? pointsFor(me, v, POWER_OF_SEAT[SEATS[i]!], use) : 0),
@@ -400,21 +386,11 @@ function plan(ctx: RoundCtx, opts: PlanOptions = {}): Move[] {
       ? [fixed.get(i)!]
       : [null, ...movesOf(view.board, view.map, POWER_OF_SEAT[s], view.weather, view.previous)],
   );
-  const cache = new Map<string, number>();
-  const scored = (p: readonly (Use | null)[]) => {
-    const k = JSON.stringify(p);
-    let v = cache.get(k);
-    if (v === undefined) {
-      v = score(p);
-      cache.set(k, v);
-    }
-    return v;
-  };
   const best1 = (i: number) => {
     const p = POWER_OF_SEAT[SEATS[i]!];
     return argmaxRandom(
       movesOf(view.board, view.map, p, view.weather, view.previous),
-      (u) => pointsOf(p, u),
+      (u) => pointsFor(null, view, p, u),
       ctx.rand,
     );
   };
@@ -424,32 +400,7 @@ function plan(ctx: RoundCtx, opts: PlanOptions = {}): Move[] {
     pin(SEATS.map(() => null)),
     options.map((o) => o[Math.floor(ctx.rand() * o.length)]!),
   ];
-  let best: (Use | null)[] = starts[0]!;
-  let bestScore = -Infinity;
-  for (const start of starts) {
-    const prof = [...start];
-    let cur = scored(prof);
-    for (let sweep = 0; sweep < 10; sweep++) {
-      let improved = false;
-      for (let i = 0; i < SEATS.length; i++) {
-        for (const opt of options[i]!) {
-          const trial = [...prof];
-          trial[i] = opt;
-          const v = scored(trial);
-          if (v > cur + 1e-9) {
-            cur = v;
-            prof[i] = opt;
-            improved = true;
-          }
-        }
-      }
-      if (!improved) break;
-    }
-    if (cur > bestScore + 1e-9) {
-      bestScore = cur;
-      best = prof;
-    }
-  }
+  let best = climb(options, starts, score);
   // then each seat holding an unshared layer adjusts its own use with what only it knows (above all the
   // forecast, which the seat holding the water board's layer sees even when nobody shares it)
   for (const p of blindPs) {
@@ -547,22 +498,13 @@ export const SEL_POLICIES: Record<string, BotPolicy> = Object.fromEntries(
  */
 export function proSocial(w: number): BotPolicy {
   return (ctx) => {
-    const options = SEATS.map((s) => [
-      null,
-      ...movesOf(ctx.board, ctx.map, POWER_OF_SEAT[s], ctx.weather, ctx.previous),
-    ]);
+    const options = optionsOf(ctx);
     const healthMemo = new Map<string, number>();
     const healthOf = (profile: readonly (Use | null)[]) => {
       const k = JSON.stringify(profile);
       let v = healthMemo.get(k);
       if (v === undefined) {
-        v = resolveMoves(
-          ctx.board,
-          ctx.map,
-          ctx.weather,
-          profile.map((use, i) => ({ seat: SEATS[i]!, use })),
-          { privatePoints: false },
-        ).health;
+        v = sharedOutcome(ctx, profile).health;
         healthMemo.set(k, v);
       }
       return v;
@@ -610,13 +552,7 @@ export function team(w: number): BotPolicy {
   return (ctx) => {
     const options = optionsOf(ctx);
     const score = (profile: readonly (Use | null)[]) => {
-      const health = resolveMoves(
-        ctx.board,
-        ctx.map,
-        ctx.weather,
-        profile.map((use, i) => ({ seat: SEATS[i]!, use })),
-        { privatePoints: false },
-      ).health;
+      const health = sharedOutcome(ctx, profile).health;
       const pts = profile.reduce(
         (sum, use, i) => sum + (use ? ownPoints(ctx, POWER_OF_SEAT[SEATS[i]!], use) : 0),
         0,
@@ -702,7 +638,7 @@ export function playRun(policyId: string, run: number, boards = loadBoards()): B
   const weatherSeeds: Record<string, string> = {};
   for (const plan of stagesOf({ ...DEFAULT_LAYOUT, practice: false })) {
     const board = boards[plan.board];
-    const seed = run === 1 ? board.weatherSeed : `${board.weatherSeed}#${run}`;
+    const seed = runWeatherSeed(board, run);
     weatherSeeds[board.id] = seed;
     let map = startMap(board);
     const totals = zeroPoints();
