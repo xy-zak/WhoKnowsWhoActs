@@ -274,7 +274,6 @@ const VERSIONS = [
     id: "v13-b6",
     short: "A well costs the water company 2 points.",
     family: "v13",
-    current: true,
     label: "v13 · boards v6",
     date: "2026-12-10",
     notes:
@@ -285,6 +284,22 @@ const VERSIONS = [
     line: 45,
     targets: 2,
     llm: ["llm/main-v13-b6-medium"],
+  },
+  {
+    id: "v15-b6",
+    short: "Layers weigh health; line 50 %, board 3 per cell, site well 12.",
+    family: "v15",
+    current: true,
+    label: "v15 · boards v6",
+    date: "2026-12-11",
+    notes:
+      "Rule set let-in v15 on boards v6 (with v14's Part A in both conditions): the Farms bar counts each farm by its crop yield and the Nature bar each cell by its habitat value, and a well on a well site pumps only its own cell (AR-132–134), so the knowledge layers now set shared health as well as private points. Tuned overnight by bot play to round numbers: collapse line 50 %, the water board 3 points per cell at its ideal (was 2), a site well delivers 12 and pays 10 after its cost (was 10 and 8). A table caring a little collapses in 48.5 % of setups (50 % A, 47 % B); greedy 95 %, the oracle never (88.6 %). Separated tables that share no layer end 7.0 points below the oracle (share-none 3.9, sharing the forecast 1.2).",
+    bots: "bots/runs100-v15-b6",
+    odd: "bots/runs100-v15-b6-odd",
+    grad: "bots/runs100-v15-b6-grad",
+    line: 50,
+    targets: 2,
+    llm: ["llm/main-v15-b6-medium"],
   },
 ] as const;
 

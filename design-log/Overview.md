@@ -197,7 +197,7 @@ gitGraph TB:
   commit id: "AR-103 Habitat layout" type: NORMAL
   commit id: "AR-104 Crop yield layout" type: NORMAL
   commit id: "AR-105 Water board score" type: REVERSE
-  commit id: "AR-106 Water board score" type: HIGHLIGHT
+  commit id: "AR-106 Water board score" type: NORMAL
   commit id: "AR-107 Farm advisory score" type: REVERSE
   commit id: "AR-108 Farm advisory score" type: NORMAL
   commit id: "AR-109 Habitat layout" type: REVERSE
@@ -210,7 +210,7 @@ gitGraph TB:
   commit id: "AR-123 Collapse line level" type: NORMAL
   commit id: "AR-124 Farm advisory score" type: HIGHLIGHT
   commit id: "AR-125 Crop yield layout" type: HIGHLIGHT
-  commit id: "AR-126 Collapse line level" type: HIGHLIGHT
+  commit id: "AR-126 Collapse line level" type: NORMAL
   commit id: "AR-127 Board matching" type: HIGHLIGHT
   commit id: "AR-128 Habitat layout" type: HIGHLIGHT
   commit id: "AR-129 Water company score" type: HIGHLIGHT
@@ -218,9 +218,12 @@ gitGraph TB:
   commit id: "AR-130 Round sequence" type: NORMAL tag: "MAJOR · open"
   commit id: "AR-131 Proposal display" type: NORMAL tag: "open"
   branch layer-health
-  commit id: "AR-132 Farms bar" type: NORMAL tag: "MAJOR · open"
-  commit id: "AR-133 Nature bar" type: NORMAL tag: "open"
-  commit id: "AR-134 Well yield" type: NORMAL tag: "open"
+  commit id: "AR-132 Farms bar" type: HIGHLIGHT tag: "MAJOR"
+  commit id: "AR-133 Nature bar" type: HIGHLIGHT
+  commit id: "AR-134 Well yield" type: NORMAL
+  commit id: "AR-135 Collapse line level" type: HIGHLIGHT
+  commit id: "AR-136 Water board score" type: HIGHLIGHT
+  commit id: "AR-137 Well yield" type: HIGHLIGHT
 ```
 
 ## Current design
@@ -269,7 +272,7 @@ gitGraph TB:
 | Province spacing | Provinces only a little further apart than cells | [[Game Design Changelog#AR-64 · Province spacing · Provinces only a little further apart than cells\|AR-64]] | — |
 | Water display | *(dropped)* | — | — |
 | Good levels | Farms do well at 1–3 and nature at 3–5 | [[Game Design Changelog#AR-66 · Good levels · Farms do well at 1–3 and nature at 3–5\|AR-66]] | — |
-| Collapse line level | The collapse line at 45 % instead of 33 % | [[Game Design Changelog#AR-126 · Collapse line level · The collapse line at 45 % instead of 33 %\|AR-126]] | — |
+| Collapse line level | The collapse line at 50 % instead of 45 % | [[Game Design Changelog#AR-135 · Collapse line level · The collapse line at 50 % instead of 45 %\|AR-135]] | — |
 | Good level display | *(new, under test)* | — | [[Game Design Changelog#AR-70 · Good level display · A pale band behind the droplets at the land's good levels\|AR-70]] A pale band behind the droplets at the land's good levels |
 | Score explanation | Every player is told how each power scores | [[Game Design Changelog#AR-72 · Score explanation · Every player is told how each power scores\|AR-72]] | — |
 | Round summary | Advisers see what the uses of the power they serve earned | [[Game Design Changelog#AR-73 · Round summary · Advisers see what the uses of the power they serve earned\|AR-73]] | — |
@@ -283,8 +286,8 @@ gitGraph TB:
 | Weather forecast holder | Only the holder of ground types sees the weather forecast | [[Game Design Changelog#AR-83 · Weather forecast holder · Only the holder of ground types sees the weather forecast\|AR-83]] | — |
 | Proposal quota | One proposal per seat per round, replaceable, no pass | [[Game Design Changelog#AR-90 · Proposal quota · One proposal per seat per round, replaceable, no pass\|AR-90]] | — |
 | Proposal display | A feed beside the board, the one for you pinned and highlighted | [[Game Design Changelog#AR-92 · Proposal display · A feed beside the board, the one for you pinned and highlighted\|AR-92]] | [[Game Design Changelog#AR-131 · Proposal display · Proposals stay in the feed and show on the board only when pointed at\|AR-131]] Proposals stay in the feed and show on the board only when pointed at |
-| Well yield | A well site delivers 2 per level pumped instead of 3 | [[Game Design Changelog#AR-94 · Well yield · A well site delivers 2 per level pumped instead of 3\|AR-94]] | [[Game Design Changelog#AR-134 · Well yield · A well on a well site pumps only its own cell and delivers 10 for that level\|AR-134]] A well on a well site pumps only its own cell and delivers 10 for that level |
-| Water board score | 2 for each cell at its ground's ideal, nothing for moved closer | [[Game Design Changelog#AR-106 · Water board score · 2 for each cell at its ground's ideal, nothing for moved closer\|AR-106]] | — |
+| Well yield | A well site delivers 12 instead of 10, so a site well pays 10 points | [[Game Design Changelog#AR-137 · Well yield · A well site delivers 12 instead of 10, so a site well pays 10 points\|AR-137]] | — |
+| Water board score | 3 for each cell at its ground's ideal instead of 2 | [[Game Design Changelog#AR-136 · Water board score · 3 for each cell at its ground's ideal instead of 2\|AR-136]] | — |
 | Intensive farming | The −1 spares farms already at 1 | [[Game Design Changelog#AR-96 · Intensive farming · The −1 spares farms already at 1\|AR-96]] | — |
 | Repeat rule | *(new, under test)* | — | [[Game Design Changelog#AR-97 · Repeat rule · No power may use the same target two rounds running\|AR-97]] No power may use the same target two rounds running |
 | Dying warning | *(new, under test)* | — | [[Game Design Changelog#AR-100 · Dying warning · A live cell at 0 says it dies this round unless raised\|AR-100]] A live cell at 0 says it dies this round unless raised |
@@ -297,5 +300,5 @@ gitGraph TB:
 | Recharge | A province one use tends and no use lowers recharges its nature +1 | [[Game Design Changelog#AR-119 · Recharge · A province one use tends and no use lowers recharges its nature +1\|AR-119]] | — |
 | Board matching | Board B is a new map, matched to board A by bot play instead of by its starting bars | [[Game Design Changelog#AR-127 · Board matching · Board B is a new map, matched to board A by bot play instead of by its starting bars\|AR-127]] | — |
 | Water company score | A well costs its company 2 points | [[Game Design Changelog#AR-129 · Water company score · A well costs its company 2 points\|AR-129]] | — |
-| Farms bar | *(new, under test)* | — | [[Game Design Changelog#AR-132 · Farms bar · Weighted by each farm's crop yield\|AR-132]] Weighted by each farm's crop yield |
-| Nature bar | *(new, under test)* | — | [[Game Design Changelog#AR-133 · Nature bar · Weighted by each nature cell's habitat value\|AR-133]] Weighted by each nature cell's habitat value |
+| Farms bar | Weighted by each farm's crop yield | [[Game Design Changelog#AR-132 · Farms bar · Weighted by each farm's crop yield\|AR-132]] | — |
+| Nature bar | Weighted by each nature cell's habitat value | [[Game Design Changelog#AR-133 · Nature bar · Weighted by each nature cell's habitat value\|AR-133]] | — |

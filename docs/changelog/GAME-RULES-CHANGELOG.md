@@ -4,6 +4,12 @@ History of [GAME-RULES.md](../GAME-RULES.md). Newest first. How entries are writ
 
 ## Unreleased
 
+### Not yet committed · Rule set let-in v15 tuned by bot play: collapse line 50 %, the water board 3 per cell, a site well 12
+
+- **Type:** Feature
+- **Change:** § 6: the water board scores 3 (was 2) for each cell at its ground's ideal, and a well on a well site delivers 12 (was 10), so it pays 10 points after its cost (was 8); the worked examples follow. § 7: the collapse line is 50 % (was 45 %), and the boards paragraph gives rule set 15's bot figures (the oracle 88.6 %, greedy 95 % collapse, caring a little 48.5 %, separated tables sharing no layer 7.0 points below the oracle). § 9 (the numbers of the rule set): the same three numbers. No rule set number changes: no session was played on v15 before.
+- **Reason:** At 45 % a table caring a little collapsed in only 24 % of setups, under the 40–60 % target. The user asked for round numbers players can read (whole points, a line on a multiple of 10) and for the balance to come from the scoring rather than the line: at 50 % alone it was 38.5 %; the board's 3 per cell brings it to 48.5 %, and the site well's 12 keeps the company level with the board (greedy points +22 % to −19 % of the mean, within ±25 %). Overnight log: `data/playtest/v15-tune/LOG.md`.
+
 ### Not yet committed · Game rules code simplified; the playtests call the shared rules
 
 - **Type:** Risk mitigation

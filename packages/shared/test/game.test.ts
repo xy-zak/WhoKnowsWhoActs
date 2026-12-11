@@ -621,7 +621,11 @@ describe("resolving a round", () => {
       weather: NO_WEATHER,
       uses: [decided(1, { power: "rule", province: "NW", rule: "shelter" })],
     });
-    expect(shelter.records.rule[0]).toMatchObject({ ideal: ["A1", "C1", "C2", "C3"], toward: [], points: 12 });
+    expect(shelter.records.rule[0]).toMatchObject({
+      ideal: ["A1", "C1", "C2", "C3"],
+      toward: [],
+      points: 12,
+    });
   });
 
   it("farms intensely without lowering a farm at the lowest good level, but lowers nature", () => {
