@@ -2353,7 +2353,7 @@ Every locked-in use of the round took effect at once, in the fixed order (block 
 | `records.protect[].block` | `string (pattern)` | 2 × 2 block, named by its corners, e.g. 'A1:B2' |
 | `records.protect[].raised` | `array<string (pattern)>` | The block's cells the +1 raised (not intensely farmed, not at 5) |
 | `records.protect[].good` | `array<string (pattern)>` | The block's live nature cells at a good level once the uses had acted |
-| `records.protect[].points` | `number` | Their habitat value: the fund's points for this use |
+| `records.protect[].points` | `number` | The fund's points for this use: for each of those cells, perNature (1 since rule set 15's tuning, 0 before) plus its habitat value |
 | `records.intensive` | `array<object>` | — |
 | `records.intensive[].seat` | `integer 1–4` | Seat number (1–4) within the session |
 | `records.intensive[].seq` | `integer` | — |
@@ -2361,7 +2361,7 @@ Every locked-in use of the round took effect at once, in the fixed order (block 
 | `records.intensive[].lowered` | `array<string (pattern)>` | The block's cells the −1 lowered (not protected, not at 0, and not a farm already at the lowest good farm level) |
 | `records.intensive[].good` | `array<string (pattern)>` | The block's live farms at a good level once the uses had acted |
 | `records.intensive[].low` | `array<string (pattern)>` | Of those, the farms at the lowest good level, which scored 1 more under rule sets 8–10 (absent in rounds recorded before rule set 8 or since rule set 11) |
-| `records.intensive[].points` | `number` | Their yield: the advisory's points for this use |
+| `records.intensive[].points` | `number` | The advisory's points for this use: for each of those farms, perFarm (1 since rule set 15's tuning, 0 before) plus its yield |
 | `untended` | `array<"NW" \| "NE" \| "SW" \| "SE">` | Provinces no use tended this round, which dried out (absent before rule set 6) |
 | `recharged` | `array<"NW" \| "NE" \| "SW" \| "SE">` | Provinces a use tended and no player's use lowered this round, whose live nature recharged (absent before rule set 10) |
 | `losses` | `array<string (pattern)>` | Cells that died this round (at 0 once the uses had acted) |

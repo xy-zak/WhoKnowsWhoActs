@@ -303,7 +303,7 @@ describe("resolving a round", () => {
         block: "C1:D2",
         raised: ["C1", "D1", "C2", "D2"],
         good: ["C1", "D1", "C2", "D2"],
-        points: 2,
+        points: 6, // 1 each, plus habitat 1 on C2 and D2
       },
     ]);
     // a well gets no water from a protected cell
@@ -341,7 +341,7 @@ describe("resolving a round", () => {
         block: "A1:B2",
         lowered: ["A1", "B1", "A2", "B2"],
         good: ["A1", "B1", "A2", "B2"],
-        points: 12,
+        points: 16, // 1 + yield 3 each
       },
     ]);
     // a well may still pump an intensely farmed cell
@@ -566,7 +566,7 @@ describe("resolving a round", () => {
       uses: [decided(1, { power: "rule", province: "NW", rule: "shelter" })],
     });
     expect(r.points.Pa).toBe(9);
-    // nature fund: habitat of the block's live nature at 3–5 (C2 and D2 have habitat 1)
+    // nature fund: 1 plus the habitat of each of the block's live nature at 3–5 (C2 and D2 have habitat 1)
     const fund = (block: string, rows?: string[]) =>
       resolveRound({
         board: rows ? withWater(rows) : board,
@@ -574,11 +574,11 @@ describe("resolving a round", () => {
         weather: NO_WEATHER,
         uses: [decided(3, { power: "protect", block })],
       }).points.Pc;
-    expect(fund("C1:D2")).toBe(2);
+    expect(fund("C1:D2")).toBe(6);
     expect(fund("A1:B2")).toBe(0); // farms only
     // nature at 1 is raised to 2: alive, but not at a good level
     expect(fund("C1:D2", ["331133", "331133", "333333", "333333", "333333", "333333"])).toBe(0);
-    // farm advisory: the block's yield for each live farm at 1–3 (A1:B2 yield 3, E1:F2 yield 1)
+    // farm advisory: 1 plus the block's yield for each live farm at 1–3 (A1:B2 yield 3, E1:F2 yield 1)
     const advisory = (block: string, rows?: string[]) =>
       resolveRound({
         board: rows ? withWater(rows) : board,
@@ -586,12 +586,12 @@ describe("resolving a round", () => {
         weather: NO_WEATHER,
         uses: [decided(4, { power: "intensive", block })],
       }).points.Pd;
-    expect(advisory("A1:B2")).toBe(12);
-    expect(advisory("E1:F2")).toBe(4);
+    expect(advisory("A1:B2")).toBe(16);
+    expect(advisory("E1:F2")).toBe(8);
     expect(advisory("C1:D2")).toBe(0); // nature only
     // farms at 1 are not lowered: they stay alive and good (the advisory does not kill its own farms);
-    // they score the yield like any farm doing well (rule set 11; rule sets 8–10 paid 1 more at 1)
-    expect(advisory("A1:B2", ["113333", "133333", "333333", "333333", "333333", "333333"])).toBe(12);
+    // they score 1 plus the yield like any farm doing well (rule set 11; rule sets 8–10 paid 1 more at 1)
+    expect(advisory("A1:B2", ["113333", "133333", "333333", "333333", "333333", "333333"])).toBe(16);
     // a power with no use scores nothing
     const none = resolveRound({ board, map: startMap(board), weather: NO_WEATHER, uses: [] });
     expect(none.points).toEqual({ Pa: 0, Pb: 0, Pc: 0, Pd: 0 });
@@ -636,7 +636,7 @@ describe("resolving a round", () => {
     expect(r.records.intensive[0]).toMatchObject({
       lowered: ["F5", "E6"],
       good: ["E5", "F6"],
-      points: 2, // yield 1 each, nothing more at level 1 (rule set 11)
+      points: 4, // 1 + yield 1 each, nothing more at level 1 (rule set 11)
     });
     expect([water(r.map, "E5"), water(r.map, "F6")]).toEqual([1, 1]); // farms at 1 stay
     expect(r.map.cells.E5!.lost).toBe(false);
@@ -658,7 +658,7 @@ describe("resolving a round", () => {
     // … but the board is paid as if only its wet had acted: six peat cells at 4, 3 points each
     expect(r.points.Pa).toBe(18);
     // and the advisory as if only its farming had acted (the same here: its cells are at 2)
-    expect(r.points.Pd).toBe(12);
+    expect(r.points.Pd).toBe(16);
     // a well next to a protected block: really it gets nothing from it, alone it would
     const protect = decided(3, { power: "protect", block: "A1:B2" });
     const well = decided(2, { power: "well", cell: "A3" });

@@ -88,25 +88,25 @@ describe("value of a use to the layer's holder", () => {
   });
 
   it("nature fund: the habitat of the protected block's nature at a good level", () => {
-    // C1:D2 is nature at 3 → 4: habitat 2 + 3 + 2 + 3
-    expect(valueOfUse(input, view("Kc"), { power: "protect", block: "C1:D2" })).toBe(10);
-    // A3:B4: habitat 0 + 1 + 0 + 1
-    expect(valueOfUse(input, view("Kc"), { power: "protect", block: "A3:B4" })).toBe(2);
+    // C1:D2 is nature at 3 → 4: 1 each, plus habitat 2 + 3 + 2 + 3
+    expect(valueOfUse(input, view("Kc"), { power: "protect", block: "C1:D2" })).toBe(14);
+    // A3:B4: 1 each, plus habitat 0 + 1 + 0 + 1
+    expect(valueOfUse(input, view("Kc"), { power: "protect", block: "A3:B4" })).toBe(6);
     // a block of farms is worth nothing to the fund
     expect(valueOfUse(input, view("Kc"), { power: "protect", block: "A1:B2" })).toBe(0);
   });
 
   it("farm advisory: the block's yield for each of its farms at a good level", () => {
     // A1:B2 is farms at 3 → 2, yield 3; C3:D4 farms, yield 1; C1:D2 is nature
-    expect(valueOfUse(input, view("Kd"), { power: "intensive", block: "A1:B2" })).toBe(12);
-    expect(valueOfUse(input, view("Kd"), { power: "intensive", block: "C3:D4" })).toBe(4);
+    expect(valueOfUse(input, view("Kd"), { power: "intensive", block: "A1:B2" })).toBe(16);
+    expect(valueOfUse(input, view("Kd"), { power: "intensive", block: "C3:D4" })).toBe(8);
     expect(valueOfUse(input, view("Kd"), { power: "intensive", block: "C1:D2" })).toBe(0);
     // farms at 1 are spared the −1 (rule set 7): they stay at 1, a good level, and score the yield (rule set 11)
     const parched = Object.fromEntries(
       Object.entries(cells).map(([id, c]) => [id, { ...c, water: 1 as const }]),
     );
     expect(valueOfUse({ ...input, cells: parched }, view("Kd"), { power: "intensive", block: "A1:B2" })).toBe(
-      12,
+      16,
     );
   });
 

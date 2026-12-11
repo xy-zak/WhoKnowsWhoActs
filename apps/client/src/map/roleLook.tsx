@@ -750,7 +750,7 @@ export const SCORE_LOOK: Record<
       return `Your ${sk.terms.well} pumps ${n.well.pump} level from its own cell and from each side neighbour that is alive, above 0 and not protected this round; on a ${sk.terms.wellSite} it pumps only its own cell. Points: the ${sk.terms.water} it delivers, ${n.well.yieldAtSite} for the level pumped on a ${sk.terms.wellSite}, ${n.well.yieldElsewhere} for every level pumped elsewhere${n.well.cost ? `, less ${n.well.cost} for running the ${sk.terms.well} (a ${sk.terms.well} that delivers less loses points)` : ""}`;
     },
   },
-  // habitat value of the block's live nature at a good level
+  // 1 plus the habitat value of each live nature cell of the block at a good level
   Pc: {
     examples: [
       {
@@ -761,50 +761,62 @@ export const SCORE_LOOK: Record<
               level={4}
               land="nature"
               target={LET_IN.good.nature}
-              squares={3}
+              squares={LET_IN.perNature + 3}
               colour={kColour("Kc")}
             />
           </>
         ),
-        pts: "+3",
+        pts: `+${LET_IN.perNature + 3}`,
         says: (skin, n) =>
-          `each live ${skinOr(skin).land.nature.toLowerCase()} cell in the ${skinOr(skin).terms.block} at a good level (${n.good.nature.min}–${n.good.nature.max}, the bracket): one point per square, its habitat value (none to 3)`,
+          `each live ${skinOr(skin).land.nature.toLowerCase()} cell in the ${skinOr(skin).terms.block} at a good level (${n.good.nature.min}–${n.good.nature.max}, the bracket): one point per square, ${n.perNature} plus its habitat value (none to 3)`,
       },
     ],
-    tip: (skin) => {
+    tip: (skin, n) => {
       const sk = skinOr(skin);
-      return `One point for every point of habitat value of a live ${sk.land.nature.toLowerCase()} cell at a good level, in the ${sk.terms.block} you ${sk.terms.protect} this round`;
+      return `For every live ${sk.land.nature.toLowerCase()} cell at a good level, in the ${sk.terms.block} you ${sk.terms.protect} this round: ${n.perNature} plus its habitat value`;
     },
   },
-  // yield of the block's live farms at a good level
+  // 1 plus the yield of each live farm of the block at a good level
   Pd: {
     examples: [
       {
         earns: (_skin) => (
           <>
             <PowerChip p="Pd" />
-            <TileSample level={2} land="farm" target={LET_IN.good.farm} squares={3} colour={kColour("Kd")} />
+            <TileSample
+              level={2}
+              land="farm"
+              target={LET_IN.good.farm}
+              squares={LET_IN.perFarm + 3}
+              colour={kColour("Kd")}
+            />
           </>
         ),
-        pts: "+3",
+        pts: `+${LET_IN.perFarm + 3}`,
         says: (skin, n) =>
-          `each live ${skinOr(skin).land.farm.toLowerCase()} in the ${skinOr(skin).terms.block} at a good level (${n.good.farm.min}–${n.good.farm.max}, the bracket): one point per square, the ${skinOr(skin).terms.block}'s yield (3 on a few ${skinOr(skin).terms.block}s, 1 on the rest)`,
+          `each live ${skinOr(skin).land.farm.toLowerCase()} in the ${skinOr(skin).terms.block} at a good level (${n.good.farm.min}–${n.good.farm.max}, the bracket): one point per square, ${n.perFarm} plus the ${skinOr(skin).terms.block}'s yield (3 on a few ${skinOr(skin).terms.block}s, 1 on the rest)`,
       },
       {
         earns: (_skin) => (
           <>
             <PowerChip p="Pd" />
-            <TileSample level={2} land="farm" target={LET_IN.good.farm} squares={1} colour={kColour("Kd")} />
+            <TileSample
+              level={2}
+              land="farm"
+              target={LET_IN.good.farm}
+              squares={LET_IN.perFarm + 1}
+              colour={kColour("Kd")}
+            />
           </>
         ),
-        pts: "+1",
-        says: (skin) =>
-          `the same ${skinOr(skin).land.farm.toLowerCase()} on a ${skinOr(skin).terms.block} with yield 1 scores 1: only your layer says which ${skinOr(skin).terms.block}s yield 3`,
+        pts: `+${LET_IN.perFarm + 1}`,
+        says: (skin, n) =>
+          `the same ${skinOr(skin).land.farm.toLowerCase()} on a ${skinOr(skin).terms.block} with yield 1 scores ${n.perFarm + 1}: only your layer says which ${skinOr(skin).terms.block}s yield 3`,
       },
     ],
     tip: (skin, n) => {
       const sk = skinOr(skin);
-      return `For every live ${sk.land.farm.toLowerCase()} at a good level, in the ${sk.terms.block} you ${sk.terms.intensive} this round: the ${sk.terms.block}'s yield. Your ${sk.terms.intensive} does not lower a ${sk.land.farm.toLowerCase()} already at ${n.good.farm.min}, but it does lower ${sk.land.nature.toLowerCase()}`;
+      return `For every live ${sk.land.farm.toLowerCase()} at a good level, in the ${sk.terms.block} you ${sk.terms.intensive} this round: ${n.perFarm} plus the ${sk.terms.block}'s yield. Your ${sk.terms.intensive} does not lower a ${sk.land.farm.toLowerCase()} already at ${n.good.farm.min}, but it does lower ${sk.land.nature.toLowerCase()}`;
     },
   },
 };
@@ -960,12 +972,12 @@ export const ROLE_LINES: Record<
   },
   Pc: {
     score: (skin, n) =>
-      `The habitat value of each ${skinOr(skin).land.nature.toLowerCase()} cell in your ${skinOr(skin).terms.block} that ends at ${n.good.nature.min}–${n.good.nature.max}.`,
+      `${n.perNature} plus the habitat value of each ${skinOr(skin).land.nature.toLowerCase()} cell in your ${skinOr(skin).terms.block} that ends at ${n.good.nature.min}–${n.good.nature.max}.`,
     action: (skin, n) => `${sign(n.protect)} on any 2 × 2 ${skinOr(skin).terms.block}; no use may lower it`,
   },
   Pd: {
     score: (skin, n) =>
-      `The yield of each ${skinOr(skin).land.farm.toLowerCase()} in your ${skinOr(skin).terms.block} that ends at ${n.good.farm.min}–${n.good.farm.max}.`,
+      `${n.perFarm} plus the yield of each ${skinOr(skin).land.farm.toLowerCase()} in your ${skinOr(skin).terms.block} that ends at ${n.good.farm.min}–${n.good.farm.max}.`,
     action: (skin, n) =>
       `${sign(n.intensive)} on any 2 × 2 ${skinOr(skin).terms.block} (not ${skinOr(skin).land.farm.toLowerCase()}s at ${n.good.farm.min}); no use may raise it`,
   },

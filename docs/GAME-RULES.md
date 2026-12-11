@@ -246,7 +246,7 @@ The server builds each player's view (`playerView`, `packages/shared/src/project
 | bars | groundwater = total water ÷ (cells × 4), at most 100 %; farms = crop yield of the farms at a good level ÷ crop yield of all farms (dead ones included; each farm counts its block's yield); nature = habitat value of the live nature ÷ habitat value of all nature (an empty total counts as 100 %) |
 | system health | the lowest bar |
 | collapse line | 50 %, checked once at the end of each setup |
-| private points per round | each power scores only on what its own uses reached, on the map as only its own uses would leave it (the other powers' uses left out, so every province its uses do not tend dries), counted before the deaths, the weather and the recharge; water board: per live cell of the province it acted on: 3 at its ground's ideal; water company: water delivered, less 2 per well; nature fund: habitat value of the protected block's live nature at a good level; farm advisory: the yield of each of its live farms at a good level (1–3) |
+| private points per round | each power scores only on what its own uses reached, on the map as only its own uses would leave it (the other powers' uses left out, so every province its uses do not tend dries), counted before the deaths, the weather and the recharge; water board: per live cell of the province it acted on: 3 at its ground's ideal; water company: water delivered, less 2 per well; nature fund: 1 plus its habitat value for each live nature cell of the protected block at a good level (3–5); farm advisory: 1 plus its yield for each of its live farms at a good level (1–3) |
 
 <!-- END GENERATED: game-rules -->
 

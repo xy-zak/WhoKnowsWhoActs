@@ -2,6 +2,7 @@ import { z } from "zod";
 import { SeatSchema } from "../../labels";
 import type { DeepReadonly } from "../../state";
 import type { GameBoard } from "../boardFile";
+import type { GameNumbers } from "../numbers";
 import { areaFrom, areasOf, BlockIdSchema, CellIdSchema, cellsOfBlockOn, isArea } from "../geometry";
 import { Rows, readGrid } from "../grid";
 import { isGood } from "../model";
@@ -20,13 +21,19 @@ import { capitalised, defineRole, sumPoints } from "./role";
  * bought and no land changes use. Its uses in a round must be for different
  * blocks.
  * Layer: a habitat value of 0–3 for every cell.
- * Points: the habitat value of the block's nature cells that are alive and at
- * a good nature level (3–5) once the uses have acted.
+ * Points: for each of the block's nature cells that is alive and at a good
+ * nature level (3–5) once the uses have acted, 1 plus its habitat value (since
+ * rule set 15's tuning; the habitat value alone before).
  * ═══════════════════════════════════════════════════════════════════════════ */
 
 export const NATURE_FUND_NUMBERS = {
   /** Change per cell of a protected block, the round it is protected. */
   protect: 1,
+  /**
+   * Points per live nature cell of the protected block at a good level, on top of its habitat value. 1 since
+   * rule set 15's tuning: LLM players earned a quarter less with the fund than the mean (0 before).
+   */
+  perNature: 1,
 };
 
 export const ProtectUseSchema = z.object({
@@ -43,14 +50,22 @@ const ProtectRecordSchema = z.object({
   good: z
     .array(CellIdSchema)
     .describe("The block's live nature cells at a good level once the uses had acted"),
-  points: z.number().describe("Their habitat value: the fund's points for this use"),
+  points: z
+    .number()
+    .describe(
+      "The fund's points for this use: for each of those cells, perNature (1 since rule set 15's tuning, 0 before) plus its habitat value",
+    ),
 });
 
 export type ProtectRecord = z.infer<typeof ProtectRecordSchema>;
 
-/** The fund's points for one use, by cell: the habitat value of each live nature cell doing well. */
-function cellPoints(board: DeepReadonly<GameBoard>, r: DeepReadonly<ProtectRecord>): Record<string, number> {
-  return Object.fromEntries(r.good.map((id) => [id, board.habitat[id] ?? 0]));
+/** The fund's points for one use, by cell: each live nature cell doing well, 1 plus its habitat value. */
+function cellPoints(
+  board: DeepReadonly<GameBoard>,
+  r: DeepReadonly<ProtectRecord>,
+  n: GameNumbers,
+): Record<string, number> {
+  return Object.fromEntries(r.good.map((id) => [id, n.perNature + (board.habitat[id] ?? 0)]));
 }
 
 export const natureFund = defineRole<
@@ -102,7 +117,7 @@ export const natureFund = defineRole<
         const c = map.cells[id];
         return c?.land === "nature" && isGood(c, n);
       });
-      return { ...r, good, points: sumPoints(cellPoints(board, { ...r, good })) };
+      return { ...r, good, points: sumPoints(cellPoints(board, { ...r, good }, n)) };
     }),
   cellPoints,
   points: (_board, _map, records) => records.reduce((s, r) => s + r.points, 0),
@@ -115,7 +130,8 @@ export const natureFund = defineRole<
   params: (n) => ({
     "nature fund: protect a block, this round": `+${n.protect} on the 4 cells of any 2 × 2 area, and no player's use may lower them that round (drain, wells, intensive farming); the drying and the weather still act`,
   }),
-  pointsText: () => "habitat value of the protected block's live nature at a good level",
+  pointsText: (n) =>
+    `${n.perNature} plus its habitat value for each live nature cell of the protected block at a good level (${n.good.nature.min}–${n.good.nature.max})`,
 
   layer: {
     id: "habitat",
