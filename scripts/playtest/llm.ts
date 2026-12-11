@@ -49,6 +49,7 @@ import {
   type PLabel,
   runForecast,
   type Use,
+  valueOfUse,
 } from "@wkwa/shared";
 import { claudeResponder, type ModelResult, type Responder } from "./claude";
 import {
@@ -63,6 +64,7 @@ import {
   loadBoards,
   type MapState,
   mapHealth,
+  movesOf,
   P_LABELS,
   POWER_NAME,
   POWER_OF_SEAT,
@@ -90,7 +92,6 @@ import { isOpencodeModel, opencodeResponder } from "./opencode";
 import {
   ARCHETYPES,
   type Archetype,
-  seatsOf,
   answerSchema,
   cellsAtZero,
   closedTarget,
@@ -105,6 +106,7 @@ import {
   renderLayer,
   renderMap,
   type Step,
+  seatsOf,
   systemPrompt,
   type TurnStep,
   useFrom,
@@ -187,6 +189,12 @@ export interface GameRec {
    * an aligned round spoke and acted at once.
    */
   protocol?: number;
+  /**
+   * A probe (2026-12-11): before acting, each seat also sees the game screen's forecast of every use it may
+   * play, as if it had pointed at each in turn (health after the round with only that use; its points
+   * where its layer fits). Absent: only the intended use, passing and any proposal.
+   */
+  preview?: boolean;
   startedAt: string;
   finishedAt?: string;
   stages: StageRec[];
@@ -210,6 +218,8 @@ export interface GameSpec {
   outDir: string;
   responder: Responder;
   effort?: "low" | "medium" | "high";
+  /** Show every allowed use's forecast before acting (GameRec.preview). */
+  preview?: boolean;
   log?: (m: string) => void;
 }
 
@@ -244,6 +254,7 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
     personas,
     layout,
     protocol: 4,
+    ...(spec.preview ? { preview: true } : {}),
     startedAt: new Date().toISOString(),
     stages: [],
     calls: { n: 0, failed: 0, ms: 0, costUsd: 0, refusedUses: 0, refusedProposals: 0 },
@@ -450,6 +461,7 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
           intent: intent ?? null,
           proposal: forMe?.use ?? null,
           proposer: forMe ? forMe.seat : null,
+          options: spec.preview ? movesOf(board, map, POWER_OF_SEAT[seat], weather, previous) : null,
         });
       }
 
@@ -508,6 +520,9 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
 
 /* ─────────────────────────── the game screen's forecast ─────────────────────────── */
 
+/** The preview probe: how many of a seat's uses it is shown, best health first. */
+const PREVIEW_ROWS = 12;
+
 /**
  * What the player's screen shows for a planned use (docs/GAME-RULES.md § 8, shared/game/forecast.ts):
  * the real resolution run on the public map with only this use, so every province it does not reach
@@ -528,6 +543,8 @@ function planForecast(v: {
   intent: IntentRec | null;
   proposal: Use | null;
   proposer: Seat | null;
+  /** The preview probe: every use the seat may play this round, each shown with its forecast. */
+  options: Use[] | null;
 }): string {
   const layer = layerView(v.board, v.layer, LET_IN);
   const run = (use: Use | null) => {
@@ -603,6 +620,30 @@ function planForecast(v: {
     out.push(
       `If you take the ${SEAT_NAME(v.proposer)}'s proposal (${describeUse(v.proposal)}): ${headline(run(v.proposal))}.`,
     );
+  if (v.options?.length) {
+    // the preview probe: the game screen's figures for every use the seat may play, best health first
+    const input = (use: Use) => ({
+      size: v.board.size,
+      cells: v.map.cells,
+      weather: v.weather,
+      mine: { power: v.p, uses: [use] },
+      layer,
+      now: v.now,
+    });
+    const rows = v.options
+      .map((u) => ({ u, res: run(u), pts: valueOfUse(input(u), layer, u) }))
+      .sort((a, b) => b.res.health - a.res.health || (b.pts ?? 0) - (a.pts ?? 0));
+    const shown = rows.slice(0, PREVIEW_ROWS);
+    out.push(
+      "",
+      `=== EVERY USE YOU MAY PLAY, ON THE GAME SCREEN (as if you pointed at each; only your own use is known) ===`,
+      `Highest health first${rows.length > shown.length ? ` (the best ${shown.length} of ${rows.length})` : ""}. Passing: ${headline(run(null))}.`,
+      ...shown.map(
+        (r) =>
+          `- ${describeUse(r.u)}: ${headline(r.res)}${r.pts === null ? "" : `; your points from your layer: ${round2(r.pts)}`}`,
+      ),
+    );
+  }
   return out.join("\n");
 }
 
@@ -811,7 +852,15 @@ export function transcript(g: GameRec): string {
     `# Game ${g.id}`,
     "",
     `Layout ${g.layout?.order ?? "aligned-first"}, board ${(g.layout?.boardOrder ?? "a-b").split("-")[0]?.toUpperCase()} first`,
-    `Model ${g.model} · archetype **${g.archetype}**${g.special ? ` (${/^mix/.test(g.archetype) ? "competitive" : "special"} seat${seatsOf(g.special).length > 1 ? "s" : ""}: ${seatsOf(g.special).map((p) => POWER_NAME[p]).join(", ")})` : ""} · personalities: ${P_LABELS.map((p) => `${POWER_NAME[p]} ${g.personas[p]}`).join(", ")}`,
+    `Model ${g.model} · archetype **${g.archetype}**${
+      g.special
+        ? ` (${/^mix/.test(g.archetype) ? "competitive" : "special"} seat${seatsOf(g.special).length > 1 ? "s" : ""}: ${seatsOf(
+            g.special,
+          )
+            .map((p) => POWER_NAME[p])
+            .join(", ")})`
+        : ""
+    } · personalities: ${P_LABELS.map((p) => `${POWER_NAME[p]} ${g.personas[p]}`).join(", ")}`,
     `Calls ${g.calls.n} (failed ${g.calls.failed}, refused uses ${g.calls.refusedUses}, refused proposals ${g.calls.refusedProposals}) · model time ${Math.round(g.calls.ms / 1000)} s · cost $${g.calls.costUsd}`,
     "",
   ];
@@ -866,6 +915,7 @@ if (isMain) {
       effort: { type: "string", default: "low" },
       out: { type: "string", default: path.join(REPO_ROOT, "data", "playtest", "llm") },
       fake: { type: "boolean", default: false },
+      preview: { type: "boolean", default: false },
       order: { type: "string", default: DEFAULT_LAYOUT.order },
       "board-order": { type: "string", default: DEFAULT_LAYOUT.boardOrder },
     },
@@ -886,6 +936,7 @@ if (isMain) {
     effort: values.effort as "low" | "medium" | "high",
     archetype: values.archetype as Archetype,
     special: values.special ?? null,
+    preview: values.preview,
     layout: { ...DEFAULT_LAYOUT, order: values.order, boardOrder: values["board-order"] },
     outDir: values.out,
     responder: values.fake

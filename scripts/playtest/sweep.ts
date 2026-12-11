@@ -1,7 +1,7 @@
 /**
  * Runs a batch of LLM games (and the judge), a few at a time, resuming where a batch stopped.
  *
- *   npx tsx scripts/playtest/sweep.ts --batch pilot|haiku|mix [--per N] [--concurrency 3] [--effort low|medium|high]
+ *   npx tsx scripts/playtest/sweep.ts --batch pilot|haiku|mix|probe-sonnet|probe-preview [--per N] [--concurrency 3] [--effort low|medium|high]
  *                                     [--fake] [--out DIR]
  *   npx tsx scripts/playtest/sweep.ts --judge <batch dir name> [--concurrency 3] [--judge-model sonnet]
  *                                     [--judge-effort low|medium|high]
@@ -11,6 +11,10 @@
  *           seats beside cooperative ones (mix1–mix3; the competitive seats rotate: each single seat 3
  *           times, each pair twice), the steps between all cooperative and all competitive, and 24 with
  *           four ordinary seats (ordinary), the control for quarterback, withholding and newcomer.
+ *   probe-sonnet   8 all-cooperative Sonnet games (each layout twice), to read against the haiku batch's
+ *                  cooperative games: is the gap to the planner the model's skill?
+ *   probe-preview  8 all-cooperative Haiku games in which every seat, before it acts, sees the game
+ *                  screen's forecast of every use it may play (llm.ts preview): is it reading the board?
  *   haiku   5 archetypes × N Haiku games (--per, default 4; data/playtest/llm/main). For quarterback,
  *           withholding and newcomer the special seat rotates over the four powers (game n: power
  *           (n-1) mod 4); cooperative and competitive have no special seat (N replicates). The layout
@@ -47,6 +51,8 @@ export interface Planned {
   special: string | null;
   /** Left out: the default layout (aligned first, board A first). */
   layout?: SessionLayout;
+  /** Every allowed use's forecast shown before acting (llm.ts GameSpec.preview). */
+  preview?: boolean;
 }
 
 export function batchGames(batch: string, per = 4): Planned[] {
@@ -85,6 +91,20 @@ export function batchGames(batch: string, per = 4): Planned[] {
       ...ns(12).map((n) => game("mix3", n, P_LABELS.filter((_, i) => i !== (n - 1) % 4).join(""), rot(n))),
       ...ns(24).map((n) => game("ordinary", n, null, rot(n))),
     ];
+  }
+  if (batch === "probe-sonnet" || batch === "probe-preview") {
+    const sonnet = batch === "probe-sonnet";
+    return Array.from({ length: 8 }, (_, i) => i + 1).map((n) => {
+      const layout = LAYOUT_ROTATION[(n - 1) % LAYOUT_ROTATION.length]!;
+      return {
+        id: `${sonnet ? "sonnet" : "preview-haiku"}-cooperative-${n}-${layoutTag(layout)}`,
+        model: sonnet ? "sonnet" : "haiku",
+        archetype: "cooperative" as Archetype,
+        special: null,
+        layout,
+        ...(sonnet ? {} : { preview: true }),
+      };
+    });
   }
   throw new Error(`Unknown batch ${batch}`);
 }
