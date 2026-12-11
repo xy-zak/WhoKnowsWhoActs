@@ -85,13 +85,17 @@ export const seatsOf = (special: string | null): PLabel[] => (special?.match(/P[
 /** The personality of each power in a game of this make-up (`special`: the seat or seats that differ). */
 export function personasFor(archetype: Archetype, special: string | null): Record<PLabel, PersonaId> {
   const all = (p: PersonaId): Record<PLabel, PersonaId> => ({ Pa: p, Pb: p, Pc: p, Pd: p });
-  if (archetype === "cooperative" || archetype === "competitive" || archetype === "ordinary") return all(archetype);
+  if (archetype === "cooperative" || archetype === "competitive" || archetype === "ordinary")
+    return all(archetype);
   const seats = seatsOf(special);
   if (archetype === "mix1" || archetype === "mix2" || archetype === "mix3") {
     if (seats.length !== Number(archetype.slice(3)) || new Set(seats).size !== seats.length)
       throw new Error(`Make-up ${archetype} needs ${archetype.slice(3)} competitive seat(s), got ${special}`);
     return Object.fromEntries(
-      (["Pa", "Pb", "Pc", "Pd"] as PLabel[]).map((p) => [p, seats.includes(p) ? "competitive" : "cooperative"]),
+      (["Pa", "Pb", "Pc", "Pd"] as PLabel[]).map((p) => [
+        p,
+        seats.includes(p) ? "competitive" : "cooperative",
+      ]),
     ) as Record<PLabel, PersonaId>;
   }
   if (seats.length !== 1) throw new Error(`Archetype ${archetype} needs one special seat, got ${special}`);
