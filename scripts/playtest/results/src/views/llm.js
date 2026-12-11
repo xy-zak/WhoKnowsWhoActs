@@ -71,7 +71,12 @@ export function llmOne(main) {
   }
   const rows = onBoard(ofVersion(LLM_PLAY, ver.key), S.board.llm);
   const gameIds = [...new Set(rows.map((r) => r.g))];
-  const archs = ARCHS.filter((a) => rows.some((r) => r.arch === a.key));
+  // once any mixed table is in, every step of the gradient and the control is listed, played yet or not,
+  // so a step still being played shows as such rather than going missing
+  const hasMix = rows.some((r) => r.ncomp > 0 && r.ncomp < 4);
+  const planned = (a) => hasMix && (a.ncomp !== undefined || a.key === "ordinary");
+  const archs = ARCHS.filter((a) => planned(a) || rows.some((r) => r.arch === a.key));
+  const notYet = "not played yet";
   const { add, list } = sections(main, "llm-one");
 
   add({
@@ -132,6 +137,10 @@ export function llmOne(main) {
     ],
     draw: (body, c, redraw) => {
       const rs = c.arch === "all" ? rows : rows.filter((r) => r.arch === c.arch);
+      if (!rs.length) {
+        h("p", "empty", `No ${esc(ARCH[c.arch]?.label ?? c.arch)} games finished yet.`, body);
+        return;
+      }
       const conds = CONDS.filter((k) => rs.some((r) => r.cond === k.key));
       const shown = legend(body, "llm-one-health", conds, redraw);
       roundsChart(body, {
@@ -156,7 +165,7 @@ export function llmOne(main) {
           { label: "All games", strong: true, marks: condMarks(rows), right: gapText(rows) },
           ...archs.map((a) => {
             const rs = rows.filter((r) => r.arch === a.key);
-            return { label: a.label, marks: condMarks(rs), right: gapText(rs) };
+            return { label: a.label, marks: condMarks(rs), right: gapText(rs), empty: notYet };
           }),
         ],
         domain: [0, 100],
@@ -218,7 +227,7 @@ export function llmOne(main) {
         };
         const row = (a, strong) => {
           const rs = rows.filter((r) => r.arch === a.key);
-          return { label: a.label, strong, marks: marks(rs), right: right(rs) };
+          return { label: a.label, strong, marks: marks(rs), right: right(rs), empty: notYet };
         };
         condLegend(body);
         dotRows(body, {
@@ -242,7 +251,7 @@ export function llmOne(main) {
         const rs = withCond(rows, c.cond);
         const rws = steps.map((a) => {
           const sub = rs.filter((r) => r.arch === a.key);
-          return { label: a.label, marks: seatMarks(sub), right: seatGap(sub) };
+          return { label: a.label, marks: seatMarks(sub), right: seatGap(sub), empty: notYet };
         });
         const xs = rws.flatMap((r) => r.marks.map((m) => m.x)).filter(Number.isFinite);
         dotRows(body, {

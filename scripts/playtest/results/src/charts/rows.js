@@ -70,7 +70,7 @@ function passTip(node, r) {
 }
 
 /**
- * rows: [{ label, strong?, marks: [{ x, color, hollow?, name }], ref?, right?, tip? }];
+ * rows: [{ label, strong?, marks: [{ x, color, hollow?, name }], ref?, right?, tip?, empty? }];
  * domain [min, max]; fmt for the ticks and the tooltip; band [lo, hi]; ref (a line for all rows) or
  * each row's own `ref` (a short red tick on its row); `zero` an ink baseline (true: at 0, or a value).
  */
@@ -99,7 +99,7 @@ export function dotRows(
         f.svg,
       );
     if (!ms.length) {
-      text(f.svg, f.x(domain[0]) + 4, cy + 4, "no setups", { class: "faint" });
+      text(f.svg, f.x(domain[0]) + 4, cy + 4, r.empty ?? "no setups", { class: "faint" });
       return;
     }
     if (connect && ms.length > 1) {
