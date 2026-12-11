@@ -1,12 +1,16 @@
 /**
  * Runs a batch of LLM games (and the judge), a few at a time, resuming where a batch stopped.
  *
- *   npx tsx scripts/playtest/sweep.ts --batch pilot|haiku [--per N] [--concurrency 3] [--effort low|medium|high]
+ *   npx tsx scripts/playtest/sweep.ts --batch pilot|haiku|mix [--per N] [--concurrency 3] [--effort low|medium|high]
  *                                     [--fake] [--out DIR]
  *   npx tsx scripts/playtest/sweep.ts --judge <batch dir name> [--concurrency 3] [--judge-model sonnet]
  *                                     [--judge-effort low|medium|high]
  *
  *   pilot   1 Haiku game: archetype quarterback, special seat the water company (data/playtest/llm/pilot)
+ *   mix     60 Haiku games that add to a haiku batch (--out its folder): 12 each with 1, 2 and 3 competitive
+ *           seats beside cooperative ones (mix1–mix3; the competitive seats rotate: each single seat 3
+ *           times, each pair twice), the steps between all cooperative and all competitive, and 24 with
+ *           four ordinary seats (ordinary), the control for quarterback, withholding and newcomer.
  *   haiku   5 archetypes × N Haiku games (--per, default 4; data/playtest/llm/main). For quarterback,
  *           withholding and newcomer the special seat rotates over the four powers (game n: power
  *           (n-1) mod 4); cooperative and competitive have no special seat (N replicates). The layout
@@ -27,16 +31,20 @@ import { LAYOUT_ROTATION, layoutTag, P_LABELS, type PLabel, REPO_ROOT, type Sess
 import { fakeResponder } from "./fake";
 import { judgeGame } from "./judge";
 import { type GameSpec, playGame } from "./llm";
-import { ARCHETYPES, type Archetype } from "./prompts";
+import type { Archetype } from "./prompts";
 
 const SPECIAL: Archetype[] = ["quarterback", "withholding", "newcomer"];
+/** The `haiku` batch's five make-ups (the batch the `mix` games add to). */
+const HAIKU: Archetype[] = ["cooperative", "competitive", "quarterback", "withholding", "newcomer"];
+/** The six pairs of seats for mix2, each complement next to its pair. */
+const PAIRS = ["PaPb", "PcPd", "PaPc", "PbPd", "PaPd", "PbPc"];
 const LLM_ROOT = path.join(REPO_ROOT, "data", "playtest", "llm");
 
 export interface Planned {
   id: string;
   model: string;
   archetype: Archetype;
-  special: PLabel | null;
+  special: string | null;
   /** Left out: the default layout (aligned first, board A first). */
   layout?: SessionLayout;
 }
@@ -45,7 +53,7 @@ export function batchGames(batch: string, per = 4): Planned[] {
   if (batch === "pilot")
     return [{ id: "pilot-haiku-quarterback-Pb", model: "haiku", archetype: "quarterback", special: "Pb" }];
   if (batch === "haiku")
-    return ARCHETYPES.flatMap((a) =>
+    return HAIKU.flatMap((a) =>
       Array.from({ length: per }, (_, i) => i + 1).map((n) => {
         const special = SPECIAL.includes(a) ? P_LABELS[(n - 1) % P_LABELS.length]! : null;
         const shift = Math.floor((n - 1) / LAYOUT_ROTATION.length);
@@ -59,6 +67,25 @@ export function batchGames(batch: string, per = 4): Planned[] {
         };
       }),
     );
+  if (batch === "mix") {
+    // game n of a make-up: the rotation of the haiku batch (each layout 3 times in 12 games, each odd
+    // seat in 3 layouts), but mix2's pairs take the layouts in plain turn, so each pair meets two
+    const rot = (n: number) => LAYOUT_ROTATION[(n - 1 + Math.floor((n - 1) / 4)) % LAYOUT_ROTATION.length]!;
+    const game = (a: Archetype, n: number, special: string | null, layout: SessionLayout): Planned => ({
+      id: `haiku-${a}-${n}${special ? `-${special}` : ""}-${layoutTag(layout)}`,
+      model: "haiku",
+      archetype: a,
+      special,
+      layout,
+    });
+    const ns = (k: number) => Array.from({ length: k }, (_, i) => i + 1);
+    return [
+      ...ns(12).map((n) => game("mix1", n, P_LABELS[(n - 1) % 4]!, rot(n))),
+      ...ns(12).map((n) => game("mix2", n, PAIRS[(n - 1) % 6]!, LAYOUT_ROTATION[(n - 1) % 4]!)),
+      ...ns(12).map((n) => game("mix3", n, P_LABELS.filter((_, i) => i !== (n - 1) % 4).join(""), rot(n))),
+      ...ns(24).map((n) => game("ordinary", n, null, rot(n))),
+    ];
+  }
   throw new Error(`Unknown batch ${batch}`);
 }
 

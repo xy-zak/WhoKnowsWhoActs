@@ -90,6 +90,7 @@ import { isOpencodeModel, opencodeResponder } from "./opencode";
 import {
   ARCHETYPES,
   type Archetype,
+  seatsOf,
   answerSchema,
   cellsAtZero,
   closedTarget,
@@ -173,7 +174,8 @@ export interface GameRec {
   /** How long the model could reason per call (absent in games before 2026-12-10: low). */
   effort?: "low" | "medium" | "high";
   archetype: Archetype;
-  special: PLabel | null;
+  /** The seat that differs (quarterback, withholding, newcomer) or the competitive seats run together (mix1–mix3: "PaPc"). */
+  special: string | null;
   personas: Record<PLabel, PersonaId>;
   /** The session layout: order of the conditions and of the boards (absent in games recorded before layouts rotated: the default). */
   layout?: SessionLayout;
@@ -202,7 +204,7 @@ export interface GameSpec {
   id: string;
   model: string;
   archetype: Archetype;
-  special: PLabel | null;
+  special: string | null;
   /** Layout of the session; default aligned-first, board A first. */
   layout?: SessionLayout;
   outDir: string;
@@ -809,7 +811,7 @@ export function transcript(g: GameRec): string {
     `# Game ${g.id}`,
     "",
     `Layout ${g.layout?.order ?? "aligned-first"}, board ${(g.layout?.boardOrder ?? "a-b").split("-")[0]?.toUpperCase()} first`,
-    `Model ${g.model} · archetype **${g.archetype}**${g.special ? ` (special seat: ${POWER_NAME[g.special]})` : ""} · personalities: ${P_LABELS.map((p) => `${POWER_NAME[p]} ${g.personas[p]}`).join(", ")}`,
+    `Model ${g.model} · archetype **${g.archetype}**${g.special ? ` (${/^mix/.test(g.archetype) ? "competitive" : "special"} seat${seatsOf(g.special).length > 1 ? "s" : ""}: ${seatsOf(g.special).map((p) => POWER_NAME[p]).join(", ")})` : ""} · personalities: ${P_LABELS.map((p) => `${POWER_NAME[p]} ${g.personas[p]}`).join(", ")}`,
     `Calls ${g.calls.n} (failed ${g.calls.failed}, refused uses ${g.calls.refusedUses}, refused proposals ${g.calls.refusedProposals}) · model time ${Math.round(g.calls.ms / 1000)} s · cost $${g.calls.costUsd}`,
     "",
   ];
@@ -883,7 +885,7 @@ if (isMain) {
     model: values.model,
     effort: values.effort as "low" | "medium" | "high",
     archetype: values.archetype as Archetype,
-    special: (values.special as PLabel | undefined) ?? null,
+    special: values.special ?? null,
     layout: { ...DEFAULT_LAYOUT, order: values.order, boardOrder: values["board-order"] },
     outDir: values.out,
     responder: values.fake
