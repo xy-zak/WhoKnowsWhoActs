@@ -41,6 +41,7 @@ npx tsx scripts/playtest/dashboard.ts
 # LLM: the pilot, then the main batches, then the judge and the report
 npx tsx scripts/playtest/sweep.ts --batch pilot
 npx tsx scripts/playtest/sweep.ts --batch haiku --per 12 --concurrency 4 --effort medium --out data/playtest/llm/main-v13-b6-medium
+npx tsx scripts/playtest/sweep.ts --batch mix --concurrency 4 --effort medium --out data/playtest/llm/main-v15-b7-medium   # gradient + control, into the same folder
 npx tsx scripts/playtest/sweep.ts --judge main-v13-b6-medium
 npx tsx scripts/playtest/analyse.ts llm data/playtest/llm/main-v13-b6-medium
 
@@ -48,6 +49,8 @@ npx tsx scripts/playtest/analyse.ts llm data/playtest/llm/main-v13-b6-medium
 npx tsc -p scripts/playtest --noEmit && npx biome check scripts/playtest tests/playtest && npx vitest run tests/playtest
 npx tsx scripts/playtest/sweep.ts --batch haiku --fake --out data/playtest/llm/dry   # dry run, no model
 ```
+
+**LLM table make-ups.** `--batch haiku` plays the five original types (cooperative, competitive, and one quarterback, withholding or newcomer seat beside three ordinary ones). `--batch mix` adds 60 games to a version's batch, with the same personality lines: 12 each with 1, 2 or 3 competitive seats beside cooperative ones (`mix1`–`mix3`, the competitive seats named in `special`, e.g. `PaPc`, and rotated so every role and every pair takes its turn), so cooperative, mix1–3 and competitive form one gradient from 0 to 4 competitive seats; and 24 with four ordinary seats (`ordinary`), the control that the single-seat types each change by one seat. The results page reads the gradient in the LLM tab.
 
 **Bot policies.** `greedy`: each seat plays its own best-scoring use (it knows its layer). `oracle`: one planner picks all four uses for system health, by coordinate ascent (each profile is resolved once without the private passes; a power's points depend only on its own use, so they are remembered per round by power and use). `idle`: nobody acts. `blind`: like greedy but without the knowledge layer; each seat picks the use with the best *expected* own points over 8 seeded guessed boards in which its layer is shuffled (ground types across the cells, well sites moved to random cells, habitat values across the cells, block yields across the blocks), and is scored on the true board. `random`: every seat plays a use drawn at random from those it may play (no pass). All of them respect the repeat rule (no power on the same target two rounds running).
 

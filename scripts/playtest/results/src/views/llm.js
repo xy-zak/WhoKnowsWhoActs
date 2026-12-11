@@ -187,16 +187,28 @@ export function llmOne(main) {
     def: "both",
   };
   const condText = (k) => (k === "both" ? "both conditions" : COND[k].label.toLowerCase());
-  /** Mean private points of the seats of one kind (competitive or not), per setup and seat. */
-  const seatPoints = (rs, comp) => mean(rs.flatMap((r) => r.pts.filter((_, i) => r.comp[i] === comp)));
-  const seatMarks = (rs) =>
+  /** Points scored, or kept: a setup that collapses is lost by everyone (§ 7), so it keeps 0. */
+  const scoreCtl = {
+    name: "score",
+    options: [
+      { key: "kept", label: "Points kept" },
+      { key: "scored", label: "Points scored" },
+    ],
+    def: "kept",
+  };
+  const ptsOf = (r, i, score) => (score === "kept" && r.col ? 0 : r.pts[i]);
+  const scoreText = (k) => (k === "kept" ? "kept (0 when the setup collapsed)" : "scored");
+  /** Mean points of the seats of one kind (competitive or not), per setup and seat. */
+  const seatPoints = (rs, comp, score) =>
+    mean(rs.flatMap((r) => r.comp.flatMap((c, i) => (c === comp ? [ptsOf(r, i, score)] : []))));
+  const seatMarks = (rs, score) =>
     SEAT_KINDS.map((k) => ({
-      x: seatPoints(rs, k.key === "competitive"),
+      x: seatPoints(rs, k.key === "competitive", score),
       color: k.color,
       name: k.label,
     }));
-  const seatGap = (rs) => {
-    const d = seatPoints(rs, true) - seatPoints(rs, false);
+  const seatGap = (rs, score) => {
+    const d = seatPoints(rs, true, score) - seatPoints(rs, false, score);
     return Number.isFinite(d) ? `competitive ${signed(d, f0)}` : "";
   };
 
@@ -244,20 +256,25 @@ export function llmOne(main) {
     add({
       id: "gradseats",
       title: "Points per seat, competitive or cooperative",
-      sub: "Mean private points per setup of a competitive seat and of a cooperative seat, at each step of the gradient. At the right, how many more points a competitive seat takes than a cooperative one at the same table.",
-      controls: [condCtl],
+      sub: "Mean private points per setup of a competitive seat and of a cooperative seat, at each step of the gradient: kept (a setup that collapses is lost by everyone, so it keeps 0) or as scored. At the right, how many more points a competitive seat takes than a cooperative one at the same table.",
+      controls: [scoreCtl, condCtl],
       draw: (body, c) => {
         keys(body, SEAT_KINDS);
         const rs = withCond(rows, c.cond);
         const rws = steps.map((a) => {
           const sub = rs.filter((r) => r.arch === a.key);
-          return { label: a.label, marks: seatMarks(sub), right: seatGap(sub), empty: notYet };
+          return {
+            label: a.label,
+            marks: seatMarks(sub, c.score),
+            right: seatGap(sub, c.score),
+            empty: notYet,
+          };
         });
         const xs = rws.flatMap((r) => r.marks.map((m) => m.x)).filter(Number.isFinite);
         dotRows(body, {
           rows: rws,
           domain: [0, niceMax(Math.max(1, ...xs) * 1.08)],
-          xLabel: `Points per seat and setup · ${condText(c.cond)}`,
+          xLabel: `Points per seat and setup, ${scoreText(c.score)} · ${condText(c.cond)}`,
         });
       },
     });
@@ -265,13 +282,13 @@ export function llmOne(main) {
     add({
       id: "gradroles",
       title: "Each role, competitive or cooperative",
-      sub: "In the mixed tables (1 to 3 competitive seats), each role's mean points per setup when its seat is competitive and when it is cooperative. Every role is each kind of seat in 18 of the 36 mixed games. At the right, competitive minus cooperative.",
-      controls: [condCtl],
+      sub: "In the mixed tables (1 to 3 competitive seats), each role's mean points per setup when its seat is competitive and when it is cooperative, kept or as scored. Every role is each kind of seat in 18 of the 36 mixed games. At the right, competitive minus cooperative.",
+      controls: [scoreCtl, condCtl],
       draw: (body, c) => {
         keys(body, SEAT_KINDS);
         const rs = withCond(mixed, c.cond);
         const rws = POWERS.map((pw, i) => {
-          const m = (comp) => mean(rs.filter((r) => r.comp[i] === comp).map((r) => r.pts[i]));
+          const m = (comp) => mean(rs.filter((r) => r.comp[i] === comp).map((r) => ptsOf(r, i, c.score)));
           const d = m(true) - m(false);
           return {
             label: pw.label,
@@ -283,7 +300,7 @@ export function llmOne(main) {
         dotRows(body, {
           rows: rws,
           domain: [0, niceMax(Math.max(1, ...xs) * 1.08)],
-          xLabel: `Points per setup · ${condText(c.cond)}`,
+          xLabel: `Points per setup, ${scoreText(c.score)} · ${condText(c.cond)}`,
         });
       },
     });
