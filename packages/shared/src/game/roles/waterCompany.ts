@@ -32,11 +32,11 @@ export const WATER_COMPANY_NUMBERS = {
     pump: 1,
     /**
      * Water delivered per level pumped, at a well site and elsewhere. A well on a site pumps only its own
-     * cell since rule set 15 (2 per level before, from up to 5 cells): 10 keeps a full site well paying
-     * what it paid then on an inner cell (5 levels × 2 = 10 water, 8 points after the cost), which is
-     * where 5 of the 8 sites of boards A and B lie (all of A's; B's edge sites paid 8 water, now 10).
+     * cell since rule set 15 (2 per level before, from up to 5 cells). 12 since rule set 15's tuning, so a
+     * site well pays a round 10 points after the cost and the company keeps up with the water board's 3
+     * per cell; 10 before it (what a full well on an inner site delivered before: 5 levels × 2).
      */
-    yieldAtSite: 10,
+    yieldAtSite: 12,
     yieldElsewhere: 1,
     /** Points each well drilled costs its company: it scores water delivered − cost (rule set 13; 0 before). */
     cost: 2,

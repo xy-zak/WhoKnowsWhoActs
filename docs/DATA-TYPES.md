@@ -2338,7 +2338,7 @@ Every locked-in use of the round took effect at once, in the fixed order (block 
 | `records.rule[].rule` | `"drain" \| "wet" \| "shelter"` | Water board rule for one province, this round: 'drain', 'wet' or 'shelter' |
 | `records.rule[].ideal` | `array<string (pattern)>` | The province's live cells at their ground's ideal once the uses had acted |
 | `records.rule[].toward` | `array<string (pattern)>` | The province's live cells not at their ground's ideal but closer to it than at the start of the round (absent in rounds recorded before this was scored) |
-| `records.rule[].points` | `number` | The board's points for this use: score.atIdeal per cell at the ideal (2), score.toward per cell moved closer to it (1 in rule set 7, 0 from rule set 8) |
+| `records.rule[].points` | `number` | The board's points for this use: score.atIdeal per cell at the ideal (3 since rule set 15's tuning, 2 in 8–15), score.toward per cell moved closer to it (1 in rule set 7, 0 from rule set 8) |
 | `records.well` | `array<object>` | — |
 | `records.well[].seat` | `integer 1–4` | Seat number (1–4) within the session |
 | `records.well[].seq` | `integer` | — |

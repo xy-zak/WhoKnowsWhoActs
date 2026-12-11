@@ -110,22 +110,22 @@ describe("value of a use to the layer's holder", () => {
     );
   });
 
-  it("water board: 2 for each cell of its province at its ground's ideal", () => {
+  it("water board: 3 for each cell of its province at its ground's ideal", () => {
     const ground = view("Ka");
     const set = (province: "NW" | "NE", rule: "drain" | "wet" | "shelter"): Use => ({
       power: "rule",
       province,
       rule,
     });
-    // NW is peat (ideal 4) at 3: Wet brings its four cells to the ideal (2 each), Shelter and Drain do not
+    // NW is peat (ideal 4) at 3: Wet brings its four cells to the ideal (3 each), Shelter and Drain do not
     expect(LET_IN.groundIdeal.peat).toBe(4);
-    expect(valueOfUse(input, ground, set("NW", "wet"))).toBe(8);
+    expect(valueOfUse(input, ground, set("NW", "wet"))).toBe(12);
     expect(valueOfUse(input, ground, set("NW", "shelter"))).toBe(0);
     expect(valueOfUse(input, ground, set("NW", "drain"))).toBe(0);
     // NE is clay (ideal 3) at 3: any use that leaves it at 3 scores its four cells
-    expect(valueOfUse(input, ground, set("NE", "shelter"))).toBe(8);
+    expect(valueOfUse(input, ground, set("NE", "shelter"))).toBe(12);
     // clay in SE at 3 is at its ideal too, but the board did not act there: it does not count
-    expect(pointsWith(input, ground, [set("NW", "wet")])).toBe(8);
+    expect(pointsWith(input, ground, [set("NW", "wet")])).toBe(12);
     expect(pointsWith(input, ground, [])).toBe(0);
   });
 

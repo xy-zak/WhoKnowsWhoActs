@@ -432,8 +432,8 @@ describe("resolving a round", () => {
     expect(water(r.map, "B2")).toBe(1);
     for (const c of ["B1", "A2", "B3"]) expect(water(r.map, c)).toBe(3);
     expect(water(r.map, "C2")).toBe(2);
-    // a single site level delivers 10: a full well on an inner site paid 5 levels × 2 before
-    expect(LET_IN.well.yieldAtSite).toBe(10);
+    // a single site level delivers 12, so a site well pays 10 points after its cost
+    expect(LET_IN.well.yieldAtSite).toBe(12);
     // points: the water delivered less the running cost of a well (rule set 13)
     expect(r.points.Pb).toBe(LET_IN.well.yieldAtSite - LET_IN.well.cost);
     // a site cell at 0 gives nothing, and its neighbours are still not pumped
@@ -472,7 +472,7 @@ describe("resolving a round", () => {
     const beside = decided(2, { power: "well", cell: "B3" }, 2);
     const r = resolveRound({ board: b, map: startMap(b), weather: NO_WEATHER, uses: [site, beside] });
     expect(water(r.map, "B2")).toBe(0);
-    expect(r.records.well.find((d) => d.seq === site.seq)).toMatchObject({ pumped: 0.5, delivered: 5 });
+    expect(r.records.well.find((d) => d.seq === site.seq)).toMatchObject({ pumped: 0.5, delivered: 6 });
     // B3's well: B3, A3, C3, B4 and half of B2
     expect(r.records.well.find((d) => d.seq === beside.seq)?.pumped).toBe(4.5);
   });
@@ -543,7 +543,7 @@ describe("resolving a round", () => {
   });
 
   it("pays each power only for what its use reached", () => {
-    // water board: the province it acted on, 2 per live cell at its ground's ideal (rule set 8; NW: A–B peat 4, C clay 3)
+    // water board: the province it acted on, 3 per live cell at its ground's ideal (rule set 15's tuning; NW: A–B peat 4, C clay 3)
     const board1 = (rule: "drain" | "wet" | "shelter") =>
       resolveRound({
         board,
@@ -554,9 +554,9 @@ describe("resolving a round", () => {
     expect(board1("wet")).toMatchObject({
       ideal: ["A1", "B1", "A2", "B2", "A3", "B3"],
       toward: [],
-      points: 12,
+      points: 18,
     });
-    expect(board1("shelter")).toMatchObject({ ideal: ["C1", "C2", "C3"], toward: [], points: 6 });
+    expect(board1("shelter")).toMatchObject({ ideal: ["C1", "C2", "C3"], toward: [], points: 9 });
     expect(board1("drain").points).toBe(0);
     // cells at their ideal outside the province do not count (SE row 4 is clay at 3)
     const r = resolveRound({
@@ -565,7 +565,7 @@ describe("resolving a round", () => {
       weather: NO_WEATHER,
       uses: [decided(1, { power: "rule", province: "NW", rule: "shelter" })],
     });
-    expect(r.points.Pa).toBe(6);
+    expect(r.points.Pa).toBe(9);
     // nature fund: habitat of the block's live nature at 3–5 (C2 and D2 have habitat 1)
     const fund = (block: string, rows?: string[]) =>
       resolveRound({
@@ -597,7 +597,7 @@ describe("resolving a round", () => {
     expect(none.points).toEqual({ Pa: 0, Pb: 0, Pc: 0, Pd: 0 });
   });
 
-  it("scores the water board 2 per cell at its ideal, and nothing for moved closer (rule set 8)", () => {
+  it("scores the water board 3 per cell at its ideal, and nothing for moved closer (rule set 8)", () => {
     // NW: A–B peat (ideal 4), C clay (ideal 3). Wet raises all nine cells by one.
     const b = withWater(["233333", "333333", "433333", "333333", "333333", "333333"]);
     const r = resolveRound({
@@ -606,13 +606,13 @@ describe("resolving a round", () => {
       weather: NO_WEATHER,
       uses: [decided(1, { power: "rule", province: "NW", rule: "wet" })],
     });
-    // B1, A2, B2, B3 reach 4 (2 each); A1 2→3 is closer to 4 but scores nothing; A3 4→5 and the clay column move away
+    // B1, A2, B2, B3 reach 4 (3 each); A1 2→3 is closer to 4 but scores nothing; A3 4→5 and the clay column move away
     expect(r.records.rule[0]).toMatchObject({
       ideal: ["B1", "A2", "B2", "B3"],
       toward: ["A1"],
-      points: 8,
+      points: 12,
     });
-    expect(r.points.Pa).toBe(8);
+    expect(r.points.Pa).toBe(12);
     // a cell that dies is not scored, and a cell already at its ideal that the use leaves there still counts
     const b2 = withWater(["433333", "333333", "333333", "333333", "333333", "333333"]);
     const shelter = resolveRound({
@@ -621,7 +621,7 @@ describe("resolving a round", () => {
       weather: NO_WEATHER,
       uses: [decided(1, { power: "rule", province: "NW", rule: "shelter" })],
     });
-    expect(shelter.records.rule[0]).toMatchObject({ ideal: ["A1", "C1", "C2", "C3"], toward: [], points: 8 });
+    expect(shelter.records.rule[0]).toMatchObject({ ideal: ["A1", "C1", "C2", "C3"], toward: [], points: 12 });
   });
 
   it("farms intensely without lowering a farm at the lowest good level, but lowers nature", () => {
@@ -651,8 +651,8 @@ describe("resolving a round", () => {
     const r = resolveRound({ board, map: startMap(board), weather: NO_WEATHER, uses: [farm, wet] });
     // really: the intensive farming blocks the wet on A1:B2, so those peat cells end at 2, not 4
     expect(r.records.rule[0]!.ideal).toEqual(["A3", "B3"]);
-    // … but the board is paid as if only its wet had acted: six peat cells at 4, 2 points each
-    expect(r.points.Pa).toBe(12);
+    // … but the board is paid as if only its wet had acted: six peat cells at 4, 3 points each
+    expect(r.points.Pa).toBe(18);
     // and the advisory as if only its farming had acted (the same here: its cells are at 2)
     expect(r.points.Pd).toBe(12);
     // a well next to a protected block: really it gets nothing from it, alone it would
@@ -790,7 +790,7 @@ describe("resolving a round", () => {
     const farm = decided(4, { power: "intensive", block: "E1:F2" });
     const r = resolveRound({ board, map, weather: NO_WEATHER, uses: [rule, well, protect, farm] });
     expect(effectOf(r, rule)).toBe("wet SE; 9 cells raised; 3 at their ground's ideal, 0 closer to it");
-    expect(effectOf(r, well)).toBe("pumped 1, delivered 10 (well site)"); // on a site: its own cell only
+    expect(effectOf(r, well)).toBe("pumped 1, delivered 12 (well site)"); // on a site: its own cell only
     expect(effectOf(r, protect)).toBe(
       "protected C1:D2; raised C1, D1, C2, D2; 4 nature doing well (C1, D1, C2, D2)",
     );
