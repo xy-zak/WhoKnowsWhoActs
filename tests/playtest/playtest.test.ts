@@ -420,12 +420,14 @@ describe("bots", () => {
     });
   });
 
-  it("the LLM rules text gives the well site rule and the weighted bars", () => {
+  it("the LLM rules text gives the well site rule, the weighted bars and the recharge", () => {
     const w = LET_IN.well;
     expect(RULES).toContain(`at most ${w.pump * w.yieldAtSite - w.cost} points on a well site`);
     expect(RULES).toContain("its own cell only, none from its neighbours");
-    expect(RULES).toContain("Farms counts each farm by its block's crop yield");
-    expect(RULES).toContain("Nature counts each nature cell by its habitat value");
+    expect(RULES).toContain("each farm counted by its block's crop yield");
+    expect(RULES).toContain("each nature cell counted by its habitat value");
+    expect(RULES).toContain(`every cell at level ${LET_IN.groundwaterFull}`);
+    expect(RULES).toContain(`gains +${LET_IN.recharge} on its live nature cells`);
   });
 
   it("idle never acts", () => {

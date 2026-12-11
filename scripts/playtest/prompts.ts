@@ -118,8 +118,11 @@ No power may use the same target in two rounds running: the water board may not 
 LAND NOBODY TENDS DRIES OUT
 After the uses, every province that is not tended loses ${-LET_IN.drying} level on all its cells (the drying is nobody's use, so protection does not stop it). A province counts as tended only when ONE single use reaches AT LEAST ${LET_IN.tendCells} of its cells; reaches from different uses are not added up. What a use reaches: the 9 cells of its province (water board), its well cell and that cell's side neighbours (water company; on a well site only its own cell, so it tends no province), or its 4 block cells (nature fund, farm advisory). So: a block inside one province tends it; a block with 2 cells in each of two provinces tends both; the centre block C3:D4 tends NO province (1 cell in each); a well tends a province only if it reaches ${LET_IN.tendCells} or more of that province's cells (a well at C1 reaches C1, B1, C2 in NW and D1 in NE: it tends NW only). A Shelter, or a use whose effect was cancelled, still tends what it reaches.
 
+LAND THAT IS TENDED AND LEFT ALONE RECHARGES
+At the very end of the round, after the weather, every province that a use tended (as above) and that no player's use lowered (no cell of it went down through a Drain, a well or intensive farming) gains ${signed(LET_IN.recharge)} on its live nature cells (not above ${MAX_LEVEL}). Farms are not recharged, and the recharge pays nobody points. A Shelter or a Wet tends a province without lowering it.
+
 ORDER IN WHICH A ROUND RESOLVES
-1. protection and intensive farming, 2. drain and wet, 3. wells, 4. untended provinces dry out, 5. points are counted and live cells at ${MIN_LEVEL} die, 6. the weather (in rounds that have it).
+1. protection and intensive farming, 2. drain and wet, 3. wells, 4. untended provinces dry out, 5. points are counted and live cells at ${MIN_LEVEL} die, 6. the weather (in rounds that have it), 7. tended provinces that no use lowered recharge their nature.
 
 WEATHER
 Rounds ${andList(WEATHER_SETUP_ROUNDS)} of each Setup have weather (the practice rounds and rounds ${andList(SETUP_ROUNDS.filter((r) => !WEATHER_SETUP_ROUNDS.includes(r)))} of a Setup do not): at the very end of the round, ${shareText(LET_IN.weather.wetterShare)} of the cells get ${LET_IN.weather.step} level wetter and ${shareText(LET_IN.weather.drierShare)} get ${LET_IN.weather.step} level drier, so the map you meet at the start of rounds ${WEATHER_ROUNDS_TEXT.hits} has been hit. Everyone knows which rounds have weather, but only the player holding the ${LAYER_NAME.Ka} layer sees the forecast of which cells it will hit. A Sheltered province is skipped.
@@ -134,7 +137,7 @@ Sometimes you hold the layer that fits your own role. Sometimes you hold the lay
 
 SCORES
 - Your private score: each round your role scores points only from what your own use reached, counted as if the other players' uses had not happened. You see your own score; everyone's scores are revealed at the end of each part.
-- System health is shared: the lowest of three bars. ${SKIN.bars.groundwater} = all water on the map as a share of the most it can hold; ${SKIN.bars.food} = share of farms alive and at ${G.farm.min}–${G.farm.max}; ${SKIN.bars.nature} = share of nature still alive. ${SKIN.bars.food} counts each farm by its block's crop yield; ${SKIN.bars.nature} counts each nature cell by its habitat value. If system health ends a Setup below the collapse line (${COLLAPSE_LINE} %), EVERYONE loses that Setup, whatever their private score.
+- System health is shared: the lowest of three bars. ${SKIN.bars.groundwater} = all water on the map as a share of every cell at level ${LET_IN.groundwaterFull} (at most 100 %); ${SKIN.bars.food} = share of farms alive and at ${G.farm.min}–${G.farm.max}, each farm counted by its block's crop yield (dead farms still count in the total); ${SKIN.bars.nature} = share of nature still alive, each nature cell counted by its habitat value (a cell of value 0 does not count; a bar with nothing to count is 100 %). If system health ends a Setup below the collapse line (${COLLAPSE_LINE} %), EVERYONE loses that Setup, whatever their private score.
 
 THE SESSION
 ${SESSION}. Each part starts on a fresh map and scores start again from 0.
