@@ -3,10 +3,12 @@ import type { OnboardingContent, RoundSpec, StudyConfig } from "./config";
 import { roundCountOf } from "./config";
 import type { GameBoard } from "./game/boardFile";
 import { startMap } from "./game/boardFile";
+import type { Province } from "./game/geometry";
 import type { Bars, CellState, MapState } from "./game/model";
-import { barsOf, effectOf, healthOf } from "./game/resolve";
+import { effectOf } from "./game/resolve";
 import { type LayerView, layerView, type Use } from "./game/roles";
 import {
+  barsIn,
   healthNow,
   planOf,
   proposalPowerOf,
@@ -123,6 +125,12 @@ export interface RoundSummary {
   }>;
   /** Cells whose state changed over the round: before and after (the net change, not the steps). */
   cells: Array<{ cell: string; from: CellState; to: CellState }>;
+  /**
+   * The provinces no use tended, which dried out, as the server resolved the round (absent in rounds
+   * recorded before rule set 6). Public: the drying shows on the map. Since rule set 15 a well on a well
+   * site tends nothing, which only the holder of the well sites could work out from the uses.
+   */
+  untended?: Province[];
   before: { bars: Bars; health: number };
   after: { bars: Bars; health: number };
   /** This player's own private points this round. */
@@ -365,7 +373,8 @@ export function roundSummaryFor(state: ReadonlyGameState, seatNo: number | null)
   const showActor = seatNo === null || state.config.visibility.showActorToPlayers;
   const prior = state.resolutions.filter((r) => r.stage === st.stage && r.round < res.round).at(-1);
   const beforeMap: MapState = prior ? plainMap(prior.map) : startMap(board);
-  const beforeBars = barsOf(beforeMap);
+  // the bars before: the previous round's, as recorded, else the start map's (the session's weights)
+  const before = prior ? { bars: { ...prior.bars }, health: prior.health } : barsIn(state, beforeMap, board);
   const afterMap = plainMap(res.map);
   const cells: RoundSummary["cells"] = [];
   for (const id of board.cells) {
@@ -402,7 +411,8 @@ export function roundSummaryFor(state: ReadonlyGameState, seatNo: number | null)
     weather: { wetter: [...res.weather.wetter], drier: [...res.weather.drier] },
     uses,
     cells,
-    before: { bars: beforeBars, health: healthOf(beforeBars) },
+    ...(res.untended ? { untended: [...res.untended] } : {}),
+    before,
     after: { bars: { ...res.bars }, health: res.health },
     myPoints: seatNo === null ? null : (res.seatPoints[seatNo] ?? null),
   };

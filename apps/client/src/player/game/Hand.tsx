@@ -4,6 +4,7 @@ import { layerName, powerName, skinOr, stageName, textOfUse } from "../../map/na
 import { Button, Icon } from "../../ui";
 import { PullCard } from "./Card";
 import { forecastOf, RoleBadge } from "./parts";
+import { knownOf } from "./tool";
 import { type UseValue, ValueChip } from "./Value";
 
 /** The line in the hand: what a click on the board would do, or why it can't. */
@@ -174,7 +175,9 @@ export function Hand({
                 key={`slot-${n}`}
                 className={`gm-slot${u ? " filled" : ""}${me.lockedIn ? " locked" : ""}`}
                 data-testid={`slot-${n}`}
-                onPointerEnter={() => u && onHighlight(cellsOfUse(view.map.board, u, view.map.cells))}
+                onPointerEnter={() =>
+                  u && onHighlight(cellsOfUse(view.map.board, u, view.map.cells, knownOf(view)))
+                }
                 onPointerLeave={() => onHighlight(null)}
               >
                 <span className="gm-slot-n">{me.lockedIn ? <Icon name="lock" /> : n}</span>

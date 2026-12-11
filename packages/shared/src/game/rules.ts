@@ -53,10 +53,10 @@ const STEP_TEXT: Record<(typeof RESOLUTION_STEPS)[number], string> = {
 
 export const letInRules: GameRules = {
   id: "let-in",
-  version: "14",
+  version: "15",
   name: "Water game, one-round uses",
   summary:
-    "Four seats manage water on a shared 6 × 6 map of farms and nature. Every use acts only in the round it is used; the water levels and dead cells it leaves carry over. The water board drains, wets or shelters one province from the weather, the water company drills wells, the nature fund protects any 2 × 2 block (+1, and no use may lower it) and the farm advisory farms any 2 × 2 block intensely (−1, and no use may raise it); on the same block the two cancel out. A province no use tends dries out; a province a use tends and no use lowers recharges its nature. Each round every seat plans and locks in its use, and all uses resolve at once, before the round's weather. System health is the lowest of three bars (groundwater, farms at a good level, nature alive); below the collapse line at the end of a setup, everyone loses.",
+    "Four seats manage water on a shared 6 × 6 map of farms and nature. Every use acts only in the round it is used; the water levels and dead cells it leaves carry over. The water board drains, wets or shelters one province from the weather, the water company drills wells (on a well site a well pumps only its own cell), the nature fund protects any 2 × 2 block (+1, and no use may lower it) and the farm advisory farms any 2 × 2 block intensely (−1, and no use may raise it); on the same block the two cancel out. A province no use tends dries out; a province a use tends and no use lowers recharges its nature. Each round every seat plans and locks in its use, and all uses resolve at once, before the round's weather. System health is the lowest of three bars (groundwater, farms at a good level weighted by crop yield, nature alive weighted by habitat value); below the collapse line at the end of a setup, everyone loses.",
   numbers: n,
   params: {
     "water levels": "0 Dried out, 1 Parched … 5 Flooded",
@@ -73,12 +73,25 @@ export const letInRules: GameRules = {
     recharge: `every province a use tended this round (as above) and no player's use lowered (none of its cells went down by a use): +${n.recharge} on its live nature cells, after the weather; it pays no points`,
     weather: `in the rounds that have it: ${Math.round(n.weather.wetterShare * 100)} % of cells +${n.weather.step}, ${Math.round(n.weather.drierShare * 100)} % −${n.weather.step} (seeded per board and round); sheltered provinces are skipped`,
     "resolution order": RESOLUTION_STEPS.map((s) => STEP_TEXT[s]).join(" → "),
-    bars: `groundwater = total water ÷ (cells × ${n.groundwaterFull}), at most 100 %; farms = farms at a good level ÷ farms; nature = live nature ÷ nature`,
+    bars: `groundwater = total water ÷ (cells × ${n.groundwaterFull}), at most 100 %; farms = crop yield of the farms at a good level ÷ crop yield of all farms (dead ones included; each farm counts its block's yield); nature = habitat value of the live nature ÷ habitat value of all nature (an empty total counts as 100 %)`,
     "system health": "the lowest bar",
     "collapse line": `${n.collapseLine} %, checked once at the end of each setup`,
     "private points per round": `each power scores only on what its own uses reached, on the map as only its own uses would leave it (the other powers' uses left out, so every province its uses do not tend dries), counted before the deaths, the weather and the recharge; ${ROLE_LIST.map((r) => `${r.name}: ${r.pointsText(n)}`).join("; ")}`,
   },
 };
+
+/* ─────────────────────────── Versions ─────────────────────────── */
+
+/**
+ * Rule set 15 weights the farms bar by crop yield and the nature bar by habitat value (BarWeights): true
+ * for a session recorded with let-in 15 or later. A session recorded with an earlier version keeps bars
+ * that count cells wherever bars are worked out again from a map (the round summary's "before", the
+ * health now, the forecast), so its recorded rounds read as they were played. Unknown: the current rules.
+ */
+export function weightsBars(rules: { id: string; version: string } | null | undefined): boolean {
+  if (!rules) return true;
+  return rules.id !== letInRules.id || Number(rules.version) >= 15;
+}
 
 /* ─────────────────────────── Registry ─────────────────────────── */
 

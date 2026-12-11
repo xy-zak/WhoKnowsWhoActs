@@ -39,10 +39,12 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import {
   effectOf,
+  forecastBars,
   forecastHasWeather,
   K_LABELS,
   type KLabel,
   LET_IN,
+  layerView,
   type PLabel,
   runForecast,
   type Use,
@@ -272,7 +274,7 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
       const sessionRound = plan.firstRound + sr - 1;
       const weather = weatherOf(plan, board, sr);
       const weatherNow = forecastHasWeather(weather);
-      const healthNow = mapHealth(map);
+      const healthNow = mapHealth(map, board);
       const round: RoundRec = {
         stage: plan.stage,
         stageRound: sr,
@@ -441,6 +443,8 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
           map,
           weather: stage.layers[seat] === "Ka" && weatherNow ? weather : null,
           weatherRound: weatherNow,
+          layer: stage.layers[seat],
+          now: healthNow.bars,
           p: POWER_OF_SEAT[seat],
           intent: intent ?? null,
           proposal: forMe?.use ?? null,
@@ -507,7 +511,10 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
  * What the player's screen shows for a planned use (docs/GAME-RULES.md § 8, shared/game/forecast.ts):
  * the real resolution run on the public map with only this use, so every province it does not reach
  * dries, then deaths, the bars and health; the weather only when `weather` is given (the seat holding
- * Ground types). Also health if the seat passes, and if it takes a proposal made to it.
+ * Ground types). Also health if the seat passes, and if it takes a proposal made to it. As in the
+ * browser (rule set 15) it knows the seat's own layer `layer` and nothing else: a well on a well site
+ * pumps only its cell if the seat holds the well sites, and the bars are the real ones now (`now`) moved
+ * by the change worked out with the weights of that layer only (forecastBars).
  */
 function planForecast(v: {
   board: GameBoard;
@@ -515,17 +522,24 @@ function planForecast(v: {
   weather: Weather | null;
   weatherRound: boolean;
   p: PLabel;
+  layer: KLabel;
+  now: Bars;
   intent: IntentRec | null;
   proposal: Use | null;
   proposer: Seat | null;
 }): string {
-  const run = (use: Use | null) =>
-    runForecast({
+  const layer = layerView(v.board, v.layer, LET_IN);
+  const run = (use: Use | null) => {
+    const input = {
       size: v.board.size,
       cells: v.map.cells,
       weather: v.weather,
       mine: use ? { power: v.p, uses: [use] } : null,
-    }).res;
+      layer,
+      now: v.now,
+    };
+    return { ...runForecast(input).res, ...forecastBars(input) };
+  };
   const headline = (res: ReturnType<typeof run>) => {
     const b = res.bars;
     const low = (["groundwater", "food", "nature"] as const).reduce(

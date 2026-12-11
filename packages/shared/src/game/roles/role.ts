@@ -2,7 +2,7 @@ import type { z } from "zod";
 import type { Board } from "../../board";
 import type { KLabel, PLabel } from "../../labels";
 import type { DeepReadonly } from "../../state";
-import type { GameBoard } from "../boardFile";
+import type { GameBoard, KnownBoard } from "../boardFile";
 import type { CellState, MapState } from "../model";
 import type { GameNumbers } from "../numbers";
 import type { CellChange } from "../resolve";
@@ -167,8 +167,18 @@ export interface Role<U extends { power: string }, R, L extends string, V extend
   target(use: DeepReadonly<U>): string;
   /** The option chosen with the target (null: none). */
   option(use: DeepReadonly<U>): string | null;
-  /** The cells it reaches (`cells`: the public map, when known, narrows it to the cells it acts on). */
-  reach(size: Board, use: DeepReadonly<U>, cells?: Readonly<Record<string, CellState>> | null): string[];
+  /**
+   * The cells it reaches (`cells`: the public map, when known, narrows it to the cells it acts on).
+   * `known` is what the caller knows of the board's layers (KnownBoard): the whole board on the server,
+   * only the viewer's own layer in a browser, so a reach that a layer changes (a well on a well site,
+   * rule set 15) is drawn from what the viewer knows; left out, no layer is known.
+   */
+  reach(
+    size: Board,
+    use: DeepReadonly<U>,
+    cells?: Readonly<Record<string, CellState>> | null,
+    known?: DeepReadonly<KnownBoard> | null,
+  ): string[];
   /**
    * Why it is not allowed (null: it is). `others` are the seat's other uses this round; `round` what
    * is known of the round (its weather), when the caller knows it.

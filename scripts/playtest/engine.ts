@@ -18,6 +18,7 @@ import {
   type Bars,
   type BoardKey,
   barsOf,
+  barWeightsOf,
   checkUse,
   type DecidedUse,
   drawWeather,
@@ -224,10 +225,35 @@ export function pointsAlone(board: GameBoard, map: MapState, weather: Weather, p
   return resolveMoves(board, map, weather, [{ seat: SEAT_OF_POWER[p], use }]).points[p] ?? 0;
 }
 
-/** The bars and system health of a map. */
-export function mapHealth(map: MapState): { bars: Bars; health: number } {
-  const bars = barsOf(map);
+/**
+ * The bars and system health of a map on this board: since rule set 15 the farms bar is weighted by the
+ * board's crop yields and the nature bar by its habitat values (barWeightsOf), as the server counts them.
+ * Pass a board known only in part (boardKnowing) for the bars as a seat without those layers works them out.
+ */
+export function mapHealth(map: MapState, board: GameBoard): { bars: Bars; health: number } {
+  const bars = barsOf(map, LET_IN, barWeightsOf(board));
   return { bars, health: healthOf(bars) };
+}
+
+/** The board fields each power's layer fills, emptied: what a board holds of a layer nobody told you. */
+const NO_LAYER: Record<PLabel, Partial<GameBoard>> = {
+  Pa: { ground: {} },
+  Pb: { wellSites: [] },
+  Pc: { habitat: {} },
+  Pd: { yields: {} },
+};
+
+/**
+ * The board as a reader who knows only some layers works with it (a layer is named by the power it fits:
+ * Pa ground types, Pb well sites, Pc habitat value, Pd crop yield). The fields of every other layer are
+ * emptied, so, as on a player's screen (forecast.ts, K7): a well on a well site it does not know pumps its
+ * cell and its side neighbours (the off-site footprint), a bar whose weights it does not know counts every
+ * cell 1, and an unknown layer scores its power nothing. The map, the moves and the true resolution are
+ * untouched: only a plan made on this board is.
+ */
+export function boardKnowing(board: GameBoard, knows: (p: PLabel) => boolean): GameBoard {
+  const hidden = P_LABELS.filter((p) => !knows(p));
+  return hidden.length ? Object.assign({ ...board }, ...hidden.map((p) => NO_LAYER[p])) : board;
 }
 
 /** Points per power, all 0 (a stage's running totals). */

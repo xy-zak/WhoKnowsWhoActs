@@ -75,7 +75,7 @@ Design principles:
 | **Round part** | `GameState.roundPart`: `propose` (Part A: every active seat proposes once; no plans, no lock-in) or `act` (Part B: plan and lock in; proposals closed); null outside an active round. Since rule set 14 every round opens in `propose`, aligned too (an aligned seat's proposal is its own announced plan; up to rule set 13 an aligned round opened in `act`), and moves to `act` (`RoundPartChanged`) once every active seat has proposed or the facilitator moves it on. One time limit covers both parts. |
 | **Game rules** | The rule set of a session (`let-in`): which uses are allowed, how a round resolves, the bars, system health and private points ([GAME-RULES.md](GAME-RULES.md)). |
 | **Resolution** | The result of one round, worked out once by the server when the round ends and recorded in `RoundResolved`: every change to the map and why, the bars, system health and every seat's points. |
-| **System health** | The lowest of three bars (groundwater, farms at a good level, nature alive). Checked against the collapse line (30 %) once, at the end of each stage. |
+| **System health** | The lowest of three bars (groundwater, farms at a good level, nature alive; since rule set 15 the farms weighted by crop yield and the nature by habitat value). Checked against the collapse line (45 %) once, at the end of each setup. |
 | **Skin** | Every name a player sees, and nothing else (`config/skins/<id>.json`): `water` (themed) or `abstract`. Chosen per session and recorded in `SessionCreated`. |
 | **Intent** | A request from a client: propose a use, plan a use into a slot, or lock in. It may be accepted or rejected. |
 | **Event** | An immutable record in the session log (`ProposalMade`, `RoundStarted`, …). |
@@ -440,6 +440,8 @@ flowchart LR
 | Consent answers | ✗ | ✗ | consent status only |
 
 `playerView` is the **only** code path that builds a message for a player. The round summary in it shows the other seats' uses and the net change of each cell, but not what another seat's use did, because "delivered 8 (well site)" would give that seat's layer and score away ([GAME-RULES.md § 8](GAME-RULES.md#8-what-players-see)). The automated tests check that no player's messages ever contain another seat's layer, plans or effects, or a board file.
+
+Since rule set 15 a layer also changes the shared outcome: the crop yields and habitat values weigh the Farms and Nature bars, and a well on a well site pumps only its own cell ([GAME-RULES.md § 4](GAME-RULES.md#4-powers-and-knowledge-layers)). The server, which holds every layer, still sends only outcomes: the weighted bars (`health`) and, in the round summary, the provinces that dried out (`untended`). The browser works out a use's reach, the drying and the health forecast with `KnownBoard`, the fields of the player's own layer and nothing else (`knownOf`, `knownOfLayer`), and shows the forecast as a change on the server's bars.
 
 The facilitator's `dashboard` message carries the full `GameState`, including fields the reducer derives for the server's own use (`audio.pauses`, `audio.gameCompleteTs`, `audio.calibrationRuns`), plus the seat monitor's live figures per seat. Demographic answers are redacted from the events it is sent.
 

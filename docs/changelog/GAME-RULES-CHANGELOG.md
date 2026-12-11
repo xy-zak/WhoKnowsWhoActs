@@ -4,13 +4,19 @@ History of [GAME-RULES.md](../GAME-RULES.md). Newest first. How entries are writ
 
 ## Unreleased
 
-### Not yet committed · Rule set let-in v14: every round has Part A; aligned players announce their plan
+### Not yet committed · Rule set let-in v15: Farms and Nature bars weighted by crop yield and habitat value; a well on a well site pumps only its own cell
+
+- **Type:** Feature
+- **Change:** §§ 1 and 4: a layer now also sets how much some cells count for the shared bars (habitat value, crop yield) or what a use does on some cells (on a well site a well pumps only its own cell, delivers 10 and tends no province); §§ 5–6 follow (the wells step, the tending examples, the company's points). § 7: the weighted Farms and Nature bars, why, old sessions left unweighted, the new starting values and a note that the balance of rule set 15 is not checked yet; § 8: the health forecast is a change on the server's bars, weighed only by the player's own layer, and only the holder of the well sites sees a site well's one-cell reach. Generated: rule set `let-in` v15.
+- **Reason:** So that health can depend on who knows what: up to rule set 14 the bars were worked out from the public map alone, and bots, LLM games and the power analysis all found health barely differing by knowledge or condition; each layer now also shows where its power helps or harms the shared land (game design steps AR-132 to AR-134).
+
+### 2026-12-10 · `87e0e87` · Rule set let-in v14: every round has Part A; aligned players announce their plan
 
 - **Type:** Feature
 - **Change:** § 1, § 4 and § 5 (and the round diagram): every round opens in Part A, in both conditions; separated, a proposal passes knowledge on to the seat it serves; aligned, it is the seat's own planned use, announced to everyone, binding nobody. Proposals are public in both. Generated: rule set `let-in` v14.
 - **Reason:** So that the aligned and separated conditions differ only in who holds which knowledge: up to rule set 13 a separated round had an extra part (more time, a fixed moment to talk, four public statements), and the proposal measures (deference, topology) existed in one condition only (game design step AR-130).
 
-### Not yet committed · Rule set let-in v13: a well costs the water company 2 points
+### 2026-12-10 · `87e0e87` · Rule set let-in v13: a well costs the water company 2 points
 
 - **Type:** Feature
 - **Change:** § 4 and § 6: the water company scores the water its wells deliver less 2 for each well drilled (`well.cost`), so a well that delivers less than 2 loses points. § 7: the v13 bot results (no bot changes its moves; the company's greedy points fall from 52 to 40 per setup). Generated: rule set `let-in` v13, the well's running cost, the company's points.

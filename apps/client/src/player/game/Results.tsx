@@ -17,8 +17,13 @@ export function nextText(view: PlayerView, summary: RoundSummary): string | null
   return next ? stageName(view.skin, next) : null;
 }
 
-/** The provinces no use of the round tended (reached 2 of their cells), which dried out (every use of the round is in the summary). */
+/**
+ * The provinces no use of the round tended (reached 2 of their cells), which dried out: as the server
+ * resolved the round (`summary.untended`; a well on a well site tends nothing, rule set 15), else worked
+ * out from the round's uses, every one of which is in the summary.
+ */
 export function untendedOf(view: PlayerView, summary: RoundSummary): Province[] {
+  if (summary.untended) return [...summary.untended];
   const tended = tendedProvinces(
     view.map.board,
     summary.uses.map((u) => u.use),

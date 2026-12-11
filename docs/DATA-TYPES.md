@@ -2368,8 +2368,8 @@ Every locked-in use of the round took effect at once, in the fixed order (block 
 | `map` | `MapState` | The map after the round |
 | `bars` | `object` | The three bars of system health (0–100) |
 | `bars.groundwater` | `number` | Total water on the map as a share of a full aquifer (every cell at level 4 since rule set 10; 5 before), at most 100 (%) |
-| `bars.food` | `number` | Share of farms at a good water level: 1–3 (%) |
-| `bars.nature` | `number` | Share of nature still alive (%) |
+| `bars.food` | `number` | Share of farms at a good water level: 1–3 (%); since rule set 15 weighted by each farm's crop yield (dead farms count in the total) |
+| `bars.nature` | `number` | Share of nature still alive (%); since rule set 15 weighted by each cell's habitat value |
 | `health` | `number` | System health after the round: the lowest bar (%) |
 | `points` | `map<string, number>` | Private points earned this round, per power |
 | `round` | `integer ≥ 1` | Round resolved |
@@ -2631,8 +2631,8 @@ A stage ended: for a setup the collapse line is checked once (if health ended be
 | `condition` | `"practice" \| "aligned" \| "separated"` | Condition of a stage: 'aligned' or 'separated' (never shown to players); a practice has the condition of the setup it precedes ('practice' only in sessions recorded before that rule) |
 | `bars` | `object` | The three bars of system health (0–100) |
 | `bars.groundwater` | `number` | Total water on the map as a share of a full aquifer (every cell at level 4 since rule set 10; 5 before), at most 100 (%) |
-| `bars.food` | `number` | Share of farms at a good water level: 1–3 (%) |
-| `bars.nature` | `number` | Share of nature still alive (%) |
+| `bars.food` | `number` | Share of farms at a good water level: 1–3 (%); since rule set 15 weighted by each farm's crop yield (dead farms count in the total) |
+| `bars.nature` | `number` | Share of nature still alive (%); since rule set 15 weighted by each cell's habitat value |
 | `health` | `number` | System health at the end of the stage (%) |
 | `collapseLine` | `number` | The collapse line (%) |
 | `checked` | `boolean` | The collapse line was checked: true for a setup, false for a practice (and absent in old logs = true) |

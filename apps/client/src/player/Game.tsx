@@ -29,6 +29,7 @@ import {
   fullText,
   isSeparated,
   kindOf,
+  knownOf,
   mapOf,
   NEW_TOOL,
   numbersOf,
@@ -123,7 +124,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
   const reach: MapReach | null =
     hoverUse && power
       ? {
-          cells: cellsOfUse(board, hoverUse, view.map.cells),
+          cells: cellsOfUse(board, hoverUse, view.map.cells, knownOf(view)),
           power,
           proposal: kind === "propose",
           blocked: problem !== null,
@@ -131,7 +132,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
         }
       : pointed
         ? {
-            cells: cellsOfUse(board, pointed.use, view.map.cells),
+            cells: cellsOfUse(board, pointed.use, view.map.cells, knownOf(view)),
             power: pointed.power,
             proposal: true,
             blocked: false,

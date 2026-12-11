@@ -4,7 +4,13 @@ History of [DATA-TYPES.md](../DATA-TYPES.md). Newest first. How entries are writ
 
 ## Unreleased
 
-### Not yet committed · RoundStarted.part: Part A in both conditions (rule set 14)
+### Not yet committed · Bars weighted by crop yield and habitat value (rule set 15)
+
+- **Type:** Feature
+- **Change:** Generated: `bars.food` and `bars.nature` of `RoundResolved` and `StageCompleted` are weighted since rule set 15, the farms by each farm's crop yield (dead farms count in the total) and the nature by each cell's habitat value.
+- **Reason:** So that health can depend on who knows what: up to rule set 14 the bars were worked out from the public map alone, and bots, LLM games and the power analysis all found health barely differing by knowledge or condition; each layer now also shows where its power helps or harms the shared land (game design steps AR-132 to AR-134).
+
+### 2026-12-10 · `87e0e87` · RoundStarted.part: Part A in both conditions (rule set 14)
 
 - **Type:** Docs
 - **Change:** Generated: `RoundStarted` and its `part` field: every round opens in `propose` since rule set 14 (aligned, a seat's proposal is its announced plan); `act` only for aligned rounds up to rule set 13.

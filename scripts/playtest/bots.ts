@@ -47,6 +47,18 @@
  *   team-<w>      the same seats, but one planner chooses all four uses for what they want together (all points
  *                 + 4 × w × health), searching as the oracle does: caring and planning together
  *
+ * WHAT A BOT KNOWS (rule set 15). Each layer also says where its power helps or harms system health: the
+ * well sites (Kb) where a well pumps only its own cell, the crop yields (Kd) that weigh the farms bar, the
+ * habitat values (Kc) that weigh the nature bar. A planner plans on the board as it knows it (boardKnowing):
+ * a layer it holds or is told is the true one; a layer it lacks counts every cell 1 in its bar and draws
+ * every well with the off-site footprint (its cell and its side neighbours), as a player's forecast does.
+ * Its points for a power whose layer it lacks are expected over guessed boards (as blind's). Every round is
+ * then resolved on the true board, with the true weights, so the reported bars and health are the real ones.
+ * oracle, pro-<w>, team-<w>, sel-<powers>, odd-greedy/idle/random-Px: every layer known. greedy: its own
+ * (points only). blind: its own guessed (points only). odd-unshared-Px, share-none, share-none-sep,
+ * share-forecast: the table's plan lacks the unshared layers; the seat holding one then adjusts its own use
+ * knowing it. random, idle: no plan.
+ *
  * The boards fix their weather (one seed per board), so identical runs would repeat exactly. Run 1
  * uses each board's own seed; run r > 1 uses "<board seed>#r", so the weather differs per run.
  * Tie-breaks are seeded per policy and run. Output: one JSON line per run in <out>/<policy>.jsonl.
@@ -58,6 +70,7 @@ import { forecastHasWeather, keyOfUse, NO_WEATHER, pairingPerm } from "@wkwa/sha
 import {
   addPoints,
   type Bars,
+  boardKnowing,
   DEFAULT_LAYOUT,
   type GameBoard,
   loadBoards,
@@ -296,7 +309,7 @@ export const oracle: BotPolicy = (ctx) => {
  * (which holds the weather forecast) the planner also plans as if no weather were coming, unless
  * `forecast` says the forecast was shared on its own.
  */
-interface PlanOptions {
+export interface PlanOptions {
   fixed?: readonly { seat: Seat; use: Use | null }[];
   /** The layers (by the power they serve) that nobody shares: only the seat holding one knows it. */
   unshared?: readonly PLabel[];
@@ -313,15 +326,38 @@ export const SEPARATED_HOLDER: Record<PLabel, PLabel> = (() => {
   return Object.fromEntries(ps.map((p, i) => [p, ps[perm[i]!]!])) as Record<PLabel, PLabel>;
 })();
 
+/** Does seat `me` (null: the table's shared plan) know the layer that fits power `p`? The shared layers, and the one it holds. */
+function knowsLayer(opts: PlanOptions, me: PLabel | null, p: PLabel): boolean {
+  return !(opts.unshared ?? []).includes(p) || (opts.holder ?? ALIGNED_HOLDER)[p] === me;
+}
+
+/**
+ * The round as seat `me` plans it (null: the table's shared plan). The forecast is in the water board's
+ * layer: without it shared, only the seat holding it sees the weather. Since rule set 15 a layer also says
+ * where its power helps or harms health, so the board is the one the seat knows (boardKnowing): an unknown
+ * Kb draws every well with the off-site footprint, an unknown Kd or Kc counts every farm or nature cell 1 in
+ * its bar. Only the plan is made on it; the round is resolved on the true board (playRun).
+ */
+export function planView(ctx: RoundCtx, opts: PlanOptions, me: PLabel | null): RoundCtx {
+  const board = boardKnowing(ctx.board, (p) => knowsLayer(opts, me, p));
+  const weather = opts.forecast || knowsLayer(opts, me, "Pa") ? ctx.weather : NO_WEATHER;
+  return board === ctx.board && weather === ctx.weather ? ctx : { ...ctx, board, weather };
+}
+
 /** One planner choosing all four uses for system health after the round, by coordinate ascent. */
 function plan(ctx: RoundCtx, opts: PlanOptions = {}): Move[] {
   const blindPs = opts.unshared ?? [];
   const holder = opts.holder ?? ALIGNED_HOLDER;
-  // what a seat knows: the shared layers, and the one it holds (`me`; null is the table's shared plan)
-  const knows = (me: PLabel | null, p: PLabel) => !blindPs.includes(p) || holder[p] === me;
-  // the forecast is in the water board's layer: without it shared, only the seat holding it sees the weather
-  const noWeather: RoundCtx = { ...ctx, weather: NO_WEATHER };
-  const viewOf = (me: PLabel | null): RoundCtx => (opts.forecast || knows(me, "Pa") ? ctx : noWeather);
+  const knows = (me: PLabel | null, p: PLabel) => knowsLayer(opts, me, p);
+  const views = new Map<PLabel | null, RoundCtx>();
+  const viewOf = (me: PLabel | null): RoundCtx => {
+    let v = views.get(me);
+    if (!v) {
+      v = planView(ctx, opts, me);
+      views.set(me, v);
+    }
+    return v;
+  };
   const view = viewOf(null);
   const guesses = new Map(
     blindPs.map((p) => [p, Array.from({ length: BLIND_SAMPLES }, () => guessBoard(ctx.board, p, ctx.rand))]),
@@ -329,8 +365,9 @@ function plan(ctx: RoundCtx, opts: PlanOptions = {}): Move[] {
   const believed = new Map<string, number>();
   const pointsFor = (me: PLabel | null, v: RoundCtx, p: PLabel, use: Use) => {
     const gs = guesses.get(p);
+    // a known layer: the true points (they depend only on the power's own layer, which `v.board` holds)
     if (!gs || knows(me, p)) return ownPoints(v, p, use);
-    const k = `${v === ctx}|${p}|${keyOfUse(use)}`;
+    const k = `${v.weather === ctx.weather}|${p}|${keyOfUse(use)}`;
     let x = believed.get(k);
     if (x === undefined) {
       x = gs.reduce((sum, g) => sum + pointsAlone(g, v.map, v.weather, p, use), 0) / gs.length;
@@ -693,7 +730,7 @@ export function playRun(policyId: string, run: number, boards = loadBoards()): B
       stage: plan.stage,
       board: board.id,
       rounds,
-      startHealth: mapHealth(startMap(board)).health,
+      startHealth: mapHealth(startMap(board), board).health,
       final: stageFinal(plan, rounds.at(-1)!, totals, map),
     });
   }

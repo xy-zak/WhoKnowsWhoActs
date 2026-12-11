@@ -12,7 +12,7 @@
     "Pb": {
       "name": "Water company",
       "action": "Drill a well",
-      "description": "A well pumps one level of water from its cell and from each cell beside it this round, and you deliver that water. It does not pump cells that are dried out or protected this round. On a well site every level pumped delivers more water than elsewhere."
+      "description": "A well pumps one level of water from its cell and from each cell beside it this round, and you deliver that water. It does not pump cells that are dried out or protected this round. On a well site the well sits on deep water: it pumps only its own cell, and that one level delivers much more water than elsewhere."
     },
     "Pc": {
       "name": "Nature fund",
@@ -30,7 +30,10 @@
       "name": "Ground types",
       "description": "The ground under every cell: peat, clay or sand. Each ground type has its own ideal water level."
     },
-    "Kb": { "name": "Well sites", "description": "The few cells where a well finds plenty of water." },
+    "Kb": {
+      "name": "Well sites",
+      "description": "The few cells where a well sits on deep water: it pumps only that cell and delivers much more."
+    },
     "Kc": {
       "name": "Habitat value",
       "description": "How valuable every cell is as habitat, from none to high."

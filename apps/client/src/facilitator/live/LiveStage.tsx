@@ -25,6 +25,7 @@ import {
   stageOfRound,
   stagePlan,
   type Use,
+  weightsBars,
 } from "@wkwa/shared";
 import { useCallback, useState } from "react";
 import { fmtDuration } from "../../common/format";
@@ -634,6 +635,7 @@ function RoundResult({ st }: { st: ReadonlyGameState }) {
           bars={res.bars}
           health={res.health}
           line={rulesFor(st).numbers.collapseLine}
+          weighted={weightsBars(rulesFor(st))}
         />
         <table className="grid">
           <thead>

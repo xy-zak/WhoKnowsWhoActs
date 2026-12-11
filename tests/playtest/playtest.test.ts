@@ -18,15 +18,20 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
+  barsOf,
+  barWeightsOf,
   cellsOf,
   EXAMPLE_SKIN,
+  healthOf,
   K_LABELS,
+  LET_IN,
   letInRules,
   onboardingStepsFor,
   pairedK,
   readScenarioBoards,
   SessionConfigSchema,
   type Use,
+  wellCells,
 } from "@wkwa/shared";
 import { describe, expect, it } from "vitest";
 import {
@@ -48,6 +53,7 @@ import {
   ODD_POLICIES,
   oddSeat,
   POLICIES,
+  planView,
   playRun,
   policyList,
   proSocial,
@@ -58,13 +64,18 @@ import {
   team,
 } from "../../scripts/playtest/bots";
 import {
+  boardKnowing,
   checkMove,
+  DEFAULT_LAYOUT,
+  type GameBoard,
   hasProposals,
   LAYOUT_ROTATION,
   layersOf,
   layoutTag,
   loadBoards,
+  mapHealth,
   movesOf,
+  P_LABELS,
   POWER_OF_SEAT,
   pointsAlone,
   REPO_ROOT,
@@ -80,6 +91,7 @@ import {
 } from "../../scripts/playtest/engine";
 import { fakeResponder } from "../../scripts/playtest/fake";
 import { playGame } from "../../scripts/playtest/llm";
+import { RULES } from "../../scripts/playtest/prompts";
 import { batchGames } from "../../scripts/playtest/sweep";
 
 /** A session on the let-in scenario with the default layout, every seat onboarded (as newSession in the shared helpers). */
@@ -336,6 +348,88 @@ describe("bots", () => {
     expect(playRun("share-none-sep", 2, boards).weatherSeeds).toEqual(
       playRun("oracle", 2, boards).weatherSeeds,
     );
+  });
+
+  /** Replay a bot run's moves on the true boards: every round's health as resolved there. */
+  const replay = (run: ReturnType<typeof playRun>) => {
+    const plans = stagesOf({ ...DEFAULT_LAYOUT, practice: false });
+    return run.stages.map((st, i) => {
+      const plan = plans[i]!;
+      const b = boards[plan.board];
+      let m = startMap(b);
+      return st.rounds.map((r) => {
+        const res = resolveMoves(b, m, weatherOf(plan, b, r.stageRound, run.weatherSeeds[b.id]), r.moves);
+        m = res.map;
+        return { res, board: b };
+      });
+    });
+  };
+
+  it("rule set 15: a planner without the well sites plans the off-site footprint; the round resolves with the true one", () => {
+    // a well site whose well would reach more than its own cell off a site, with water to pump around it
+    const site = board.wellSites.find(
+      (c) =>
+        wellCells(board.size, c).filter((id) => map.cells[id]!.water > 0 && !map.cells[id]!.lost).length > 1,
+    )!;
+    expect(site).toBeDefined();
+    const ctx = { board, map, weather, rand: rng("t") };
+    const well: Use = { power: "well", cell: site } as Use;
+    const pumped = (b: GameBoard) =>
+      resolveMoves(b, map, weather, [{ seat: 2, use: well }])
+        .changes.filter((c) => c.step === "wells" && c.field === "water")
+        .map((c) => c.cell)
+        .sort();
+    expect(pumped(board)).toEqual([site]); // the truth: a well on a site pumps only its cell
+    const none = { unshared: [...P_LABELS] };
+    // the table's plan without Kb (share-none): every well pumps its cell and its side neighbours
+    const table = planView(ctx, none, null);
+    expect(table.board.wellSites).toEqual([]);
+    expect(pumped(table.board).length).toBeGreaterThan(1);
+    // and counts every farm and nature cell 1 in the bars
+    expect(barWeightsOf(table.board)).toEqual({ farm: null, nature: null });
+    // aligned, the water company's seat holds Kb and plans the true footprint
+    expect(pumped(planView(ctx, none, "Pb").board)).toEqual([site]);
+    // separated, the seat holding Kb knows it and the water company's seat does not
+    const sep = { ...none, holder: SEPARATED_HOLDER };
+    expect(planView(ctx, sep, SEPARATED_HOLDER.Pb).board.wellSites).toEqual(board.wellSites);
+    expect(planView(ctx, sep, "Pb").board.wellSites).toEqual([]);
+    // knowing every layer is the true board
+    expect(planView(ctx, {}, null).board).toBe(board);
+    expect(boardKnowing(board, () => true)).toBe(board);
+    // whatever the plan believed, a share-none-sep run's rounds are those of its moves on the true board
+    const run = playRun("share-none-sep", 2, boards);
+    const truth = replay(run);
+    run.stages.forEach((st, i) => {
+      st.rounds.forEach((r, j) => {
+        expect(r.health).toBe(truth[i]![j]!.res.health);
+      });
+    });
+  });
+
+  it("rule set 15: oracle health is the lowest of the weighted bars", () => {
+    // on board A the farms bar weighted by crop yield is not the share of farms doing well
+    const start = mapHealth(map, board);
+    expect(start.bars.food).not.toBeCloseTo(barsOf(map).food, 3);
+    expect(start.bars).toEqual(barsOf(map, LET_IN, barWeightsOf(board)));
+    const run = playRun("oracle", 1, boards);
+    const truth = replay(run);
+    run.stages.forEach((st, i) => {
+      const b = truth[i]![0]!.board;
+      expect(st.startHealth).toBe(mapHealth(startMap(b), b).health);
+      st.rounds.forEach((r, j) => {
+        const weighted = barsOf(truth[i]![j]!.res.map, LET_IN, barWeightsOf(b));
+        expect(r.bars).toEqual(weighted);
+        expect(r.health).toBe(healthOf(weighted));
+      });
+    });
+  });
+
+  it("the LLM rules text gives the well site rule and the weighted bars", () => {
+    const w = LET_IN.well;
+    expect(RULES).toContain(`at most ${w.pump * w.yieldAtSite - w.cost} points on a well site`);
+    expect(RULES).toContain("its own cell only, none from its neighbours");
+    expect(RULES).toContain("Farms counts each farm by its block's crop yield");
+    expect(RULES).toContain("Nature counts each nature cell by its habitat value");
   });
 
   it("idle never acts", () => {

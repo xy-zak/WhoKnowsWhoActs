@@ -4,7 +4,13 @@ History of [UI-RULES.md](../UI-RULES.md). Newest first. How entries are written:
 
 ## Unreleased
 
-### Not yet committed · Part A in aligned rounds; proposals live in the feed, off the board
+### Not yet committed · Health forecast as a change on the server's bars; well reach follows what the player knows (rule set 15)
+
+- **Type:** Feature
+- **Change:** § 20.1: the well's score examples (+10 on a site, its own cell only; +1 elsewhere; −2 running cost). § 20.2: a well on a site reaches only its own cell, drawn so only for the holder of the well sites and on the facilitator's maps; the health forecast starts from the server's real bars and shows the change worked out with the player's own layer only; the bar tips say which layer weighs the Farms and Nature bars. § 20.3: the well's line for a non-holder ends with what a site would do, the same on every cell. § 20.4: the results card's dried-out provinces come from the server.
+- **Reason:** Since rule set 15 the layers weigh the bars and change what a site well does (game design steps AR-132 to AR-134), so the play screen must work these out without showing a layer the player does not hold (requirement K7).
+
+### 2026-12-10 · `87e0e87` · Part A in aligned rounds; proposals live in the feed, off the board
 
 - **Type:** Feature
 - **Change:** § 20: the round has two parts in both conditions; aligned, Part A announces your own plan (the stepper's *A Announce*, the hand's *Click to announce*); the feed shows an announced plan with the proposer's badge only. The board no longer shows every proposal as a ring on its tiles: a proposal shows on the board only while its feed entry is pointed at (and your own while you place it in Part A), so the map stays clear.

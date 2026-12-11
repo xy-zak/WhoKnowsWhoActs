@@ -4,7 +4,13 @@ History of [ARCHITECTURE.md](../ARCHITECTURE.md). Newest first. How entries are 
 
 ## Unreleased
 
-### Not yet committed · Every round opens in Part A (rule set 14)
+### Not yet committed · Layers weigh the shared bars; the browser works with the player's own layer only (rule set 15)
+
+- **Type:** Feature
+- **Change:** Glossary, *System health*: the weighted bars, and the collapse line at 45 % checked at the end of each setup (it still said 30 %). § 8: the server sends only outcomes (the weighted bars, the dried-out provinces); the browser works out reach, drying and the health forecast from `KnownBoard`, the player's own layer.
+- **Reason:** Keeps knowledge private (requirement K7) now that layers change the shared outcome (game design steps AR-132 to AR-134); the glossary's collapse line had also drifted from the rules.
+
+### 2026-12-10 · `87e0e87` · Every round opens in Part A (rule set 14)
 
 - **Type:** Feature
 - **Change:** Round part, `round_active` and the two parts of a round: `openingPartOf` opens Part A whenever a seat holds a layer, aligned rounds too (their proposals are the seats' own announced plans); only a round where no seat holds a layer opens in Part B.

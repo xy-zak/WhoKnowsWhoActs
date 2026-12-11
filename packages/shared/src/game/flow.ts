@@ -13,8 +13,8 @@ import {
   seatsYetToPropose,
 } from "../state";
 import { startMap } from "./boardFile";
-import { barsOf, healthOf } from "./resolve";
 import {
+  barsIn,
   planOf,
   proposalPowerOf,
   resolveCurrentRound,
@@ -242,12 +242,9 @@ export function stageCompletionFor(state: ReadonlyGameState): PayloadOf<"StageCo
   if (!st || st.result || state.round < st.lastRound) return null;
   const board = currentBoard(state);
   const last = lastResolution(state);
-  const bars = last
-    ? { ...last.bars }
-    : board
-      ? barsOf(startMap(board))
-      : { groundwater: 0, food: 0, nature: 0 };
-  const health = last ? last.health : healthOf(bars);
+  const start = !last && board ? barsIn(state, startMap(board), board) : null;
+  const bars = last ? { ...last.bars } : (start?.bars ?? { groundwater: 0, food: 0, nature: 0 });
+  const health = last ? last.health : (start?.health ?? 0);
   const line = rulesFor(state).numbers.collapseLine;
   const checked = !isPracticeStage(st.stage);
   const totals = stageTotals(state);

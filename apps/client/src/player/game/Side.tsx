@@ -1,4 +1,4 @@
-import { BAR_IDS, type Bars, type PLabel, type PlayerView } from "@wkwa/shared";
+import { BAR_IDS, type Bars, type PLabel, type PlayerView, weightsBars } from "@wkwa/shared";
 import type { CSSProperties, ReactNode } from "react";
 import { Trend } from "../../map/HealthBars";
 import { pct, powerName, skinOr } from "../../map/names";
@@ -105,10 +105,17 @@ export function Side({
   const healthTip = h
     ? `${sk.bars.health} is the lowest of the three bars, shared by everyone. If it ends a setup below the ${sk.terms.collapse} (${h.collapseLine} %), everyone loses that setup, whatever their own score`
     : "";
+  // rule set 15 weighs the farms bar by crop yield and the nature bar by habitat value (the same words
+  // for every player: they say what weighs, never how much a cell does)
+  const weighted = weightsBars(view.rules);
   const barTips: Record<keyof Bars, string> = {
-    groundwater: `${sk.bars.groundwater}: all the water on the map, as a share of the most it can hold (the average level out of 5)`,
-    food: `${sk.bars.food}: the share of ${sk.land.farm.toLowerCase()} cells alive and at a good level`,
-    nature: `${sk.bars.nature}: the share of ${sk.land.nature.toLowerCase()} cells still alive (not ${sk.terms.lost})`,
+    groundwater: `${sk.bars.groundwater}: all the water on the map, as a share of the most it can hold (every cell at level 4)`,
+    food: weighted
+      ? `${sk.bars.food}: the share of ${sk.land.farm.toLowerCase()} cells alive and at a good level, each counted by its ${sk.terms.block}'s ${sk.layers.Kd.name.toLowerCase()} (a high-yield ${sk.land.farm.toLowerCase()} counts more)`
+      : `${sk.bars.food}: the share of ${sk.land.farm.toLowerCase()} cells alive and at a good level`,
+    nature: weighted
+      ? `${sk.bars.nature}: the share of ${sk.land.nature.toLowerCase()} cells still alive (not ${sk.terms.lost}), each counted by its ${sk.layers.Kc.name.toLowerCase()} (a cell worth nothing does not count)`
+      : `${sk.bars.nature}: the share of ${sk.land.nature.toLowerCase()} cells still alive (not ${sk.terms.lost})`,
   };
   const healthUp = between && summary ? summary.after.health - summary.before.health : 0;
 

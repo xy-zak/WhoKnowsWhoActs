@@ -4,7 +4,7 @@ History of [SESSION-RUNBOOK.md](../SESSION-RUNBOOK.md). Newest first. How entrie
 
 ## Unreleased
 
-### Not yet committed · Every round opens in Part A
+### 2026-12-10 · `87e0e87` · Every round opens in Part A
 
 - **Type:** Docs
 - **Change:** The round status line: every round opens in Part A and moves to Part B once all four have proposed; aligned, each player announces their own plan.

@@ -1,11 +1,12 @@
 import type { Board } from "../board";
 import type { PLabel } from "../labels";
+import type { DeepReadonly } from "../state";
 import type { GameBoard } from "./boardFile";
 import { cellsOf, provinceOf } from "./geometry";
-import type { Bars, CellState, Level, MapState } from "./model";
+import { BAR_IDS, type Bars, type CellState, EQUAL_WEIGHTS, type Level, type MapState } from "./model";
 import { type GameNumbers, LET_IN } from "./numbers";
-import { type DecidedUse, guardsOf, isGood, resolveRound } from "./resolve";
-import type { Use } from "./roles";
+import { barsOf, barWeightsOf, type DecidedUse, guardsOf, healthOf, isGood, resolveRound } from "./resolve";
+import { type LayerView, roleOfLayer, type Use } from "./roles";
 import { cellsOfUse } from "./uses";
 import type { Weather } from "./weather";
 
@@ -26,9 +27,19 @@ import type { Weather } from "./weather";
  * It runs the real resolution (resolve.ts) on the public map with only the
  * viewer's own uses, so clamping (0–5), the guards and the order of the steps
  * are exactly the server's. It reads nothing a player may not see: the public
- * map, this round's weather and the viewer's own plan. No knowledge layer
- * changes what a use does (each only sets what it is worth to its owner), so
- * the forecast is the same for every viewer.
+ * map, this round's weather, the viewer's own plan and the viewer's OWN
+ * knowledge layer (requirement K7). Since rule set 15 a layer also says where
+ * its power helps or harms the shared land, so the forecast depends on it:
+ *
+ *   - well sites (Kb): a well on a site pumps only its own cell. A viewer who
+ *     holds Kb sees the true footprint; anyone else sees every well pump its
+ *     cell and its side neighbours (the honest forecast without the layer:
+ *     the board holds no sites), so a pointer never gives a site away.
+ *   - crop yield (Kd) and habitat value (Kc) weigh the farms and the nature
+ *     bar. The forecast weighs only by the layer the viewer holds, every cell
+ *     1 in the other bar, and is shown as a CHANGE (forecastBars): the bars
+ *     after the round less the bars now, both with those weights, added to
+ *     the real bars now that the server sends (public numbers).
  * ═══════════════════════════════════════════════════════════════════════════ */
 
 /** One cell's forecast: each known term of the sum, and the level they lead to. */
@@ -75,12 +86,31 @@ export interface ForecastInput {
   /** The viewer's own planned uses (with their power), or none. */
   mine?: { power: PLabel; uses: readonly Use[] } | null;
   numbers?: GameNumbers;
+  /**
+   * The viewer's OWN knowledge layer (the only one a browser has): it fills its board fields, so a well
+   * on a site the viewer knows pumps only its cell and the bar its layer weighs is weighted. Left out,
+   * the forecast knows no layer.
+   */
+  layer?: DeepReadonly<LayerView> | null;
+  /**
+   * The real bars now, from the server (public). Given, forecastBars returns them moved by the
+   * forecast's change; left out, the forecast's own bars.
+   */
+  now?: Readonly<Bars> | null;
+  /** The session's rule set weighs the bars (rule set 15, weightsBars); default true. */
+  weighted?: boolean;
+}
+
+/** The board fields a layer view fills (its role's `layer.toBoard`); none without a layer. */
+export function knownOfLayer(layer: DeepReadonly<LayerView> | null | undefined): Partial<GameBoard> {
+  return layer ? roleOfLayer(layer.k).layer.toBoard(layer as never) : {};
 }
 
 /**
- * Run the real resolution on the public map with only the viewer's own uses. `layer` fills the board
- * fields of a knowledge layer (roles' `layer.toBoard`), which only the points depend on; without it
- * the board holds none. Shared by the cell forecast, the bars and the value of a use.
+ * Run the real resolution on the public map with only the viewer's own uses. The board holds no layer
+ * but the viewer's own (`input.layer`) and `layer`, board fields of a knowledge layer (roles'
+ * `layer.toBoard`); the points, a well's reach and the weights of the bars read them. Shared by the cell
+ * forecast, the bars and the value of a use.
  */
 export function runForecast(input: ForecastInput, layer: Partial<GameBoard> = {}) {
   const { size, cells: now } = input;
@@ -101,8 +131,11 @@ export function runForecast(input: ForecastInput, layer: Partial<GameBoard> = {}
     yields: {},
     wellSites: [],
     weatherSeed: "",
+    ...knownOfLayer(input.layer),
     ...layer,
   };
+  // the bars weigh only by the layers the board holds: the viewer's own (barWeightsOf)
+  const weights = input.weighted === false ? EQUAL_WEIGHTS : barWeightsOf(board);
   const map: MapState = { cells: Object.fromEntries(ids.map((id) => [id, { ...now[id]! }])) };
   // the viewer's uses get negative seqs, so their changes are told apart
   const mine = input.mine;
@@ -114,28 +147,37 @@ export function runForecast(input: ForecastInput, layer: Partial<GameBoard> = {}
     use,
   }));
   const res = resolveRound(
-    { board, map, weather: input.weather ?? { wetter: [], drier: [] }, uses },
+    { board, map, weather: input.weather ?? { wetter: [], drier: [] }, uses, weights },
     numbers,
   );
-  return { ids, numbers, uses, res, board };
+  return { ids, numbers, uses, res, board, weights };
 }
 
 /**
  * The three bars and system health after this round, from the viewer's own uses and the weather
- * forecast alone (the others unknown, so the provinces the viewer does not reach dry out): the
- * resolution's own bars, so measured after the weather like the tiles' "next" and the round
- * summary's "after".
+ * forecast alone (the others unknown, so the provinces the viewer does not reach dry out), measured
+ * after the weather like the tiles' "next" and the round summary's "after". With `input.now` (the real
+ * bars, from the server) it is a CHANGE: the forecast's bars after the round less its bars now, both
+ * weighed only by what the viewer knows, added to the real bars (kept within 0–100). So a viewer who
+ * does not hold a layer that weighs a bar sees the real bar, moved by an unweighted estimate.
  */
 export function forecastBars(input: ForecastInput): { bars: Bars; health: number } {
-  const { res } = runForecast(input);
-  return { bars: res.bars, health: res.health };
+  const { res, numbers, weights } = runForecast(input);
+  if (!input.now) return { bars: res.bars, health: res.health };
+  const from = barsOf({ cells: input.cells }, numbers, weights);
+  const real = input.now;
+  const bars = Object.fromEntries(
+    BAR_IDS.map((b) => [b, Math.min(100, Math.max(0, real[b] + res.bars[b] - from[b]))]),
+  ) as unknown as Bars;
+  return { bars, health: healthOf(bars) };
 }
 
 /** Forecast every cell of the map for the start of the next round (see the header). */
 export function forecastRound(input: ForecastInput): Record<string, CellForecast> {
   const { size, cells: now } = input;
-  const { ids, numbers, uses, res } = runForecast(input);
-  const touched = new Set(uses.flatMap((u) => cellsOfUse(size, u.use, now)));
+  const { ids, numbers, uses, res, board } = runForecast(input);
+  // the cells the viewer's uses reach, as far as the viewer knows (a well on a site only if they hold Kb)
+  const touched = new Set(uses.flatMap((u) => cellsOfUse(size, u.use, now, board)));
   const guards = guardsOf(
     size,
     uses.map((u) => u.use),

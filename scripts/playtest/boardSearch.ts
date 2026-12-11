@@ -27,6 +27,10 @@
  * A's with groundwater the lowest bar, no nature at 1 or below, sand cells within 3 of A's, three idle
  * rounds ending below the collapse line.
  *
+ * Since rule set 15 the checks and the start bars weigh the farms by crop yield and nature by habitat value
+ * (barWeightsOf), as the game does; board B version 6 was screened with bars that counted cells, so a
+ * screen run today does not keep exactly the same candidates.
+ *
  * Board B version 6 is candidate 95 of the screen (179 candidates, 50 runs each), the closest to A of
  * the twelve profiled. Its habitat values were then placed by hand (taken off the dense wet nature in
  * the north-east, where a guess would protect anyway), which cut the fund's points, and `habitat` was
@@ -38,6 +42,7 @@ import { parseArgs } from "node:util";
 import {
   type BoardKey,
   barsOf,
+  barWeightsOf,
   blockOf,
   cellAt,
   cellsOf,
@@ -170,11 +175,15 @@ export function candidate(seed: string) {
   };
 }
 
+/** The bars of a map on this board as the current rules count them (rule set 15: weighted, barWeightsOf). */
+const barsOn = (board: GameBoard, map: ReturnType<typeof startMap>) =>
+  barsOf(map, LET_IN, barWeightsOf(board));
+
 function idleHealth(board: GameBoard, n: number) {
   let map = startMap(board);
   for (let round = 1; round <= n; round++)
     map = resolveRound({ board, map, weather: drawWeather(board, round), uses: [] }, LET_IN).map;
-  return healthOf(barsOf(map));
+  return healthOf(barsOn(board, map));
 }
 
 /** The candidate as a board when it passes the checks, else null. */
@@ -185,8 +194,8 @@ export function fits(file: unknown): GameBoard | null {
   } catch {
     return null;
   }
-  const bars = barsOf(startMap(board));
-  if (Math.abs(healthOf(bars) - mapHealth(startMap(A)).health) > 2) return null;
+  const bars = barsOn(board, startMap(board));
+  if (Math.abs(healthOf(bars) - mapHealth(startMap(A), A).health) > 2) return null;
   if (bars.groundwater > bars.food || bars.groundwater > bars.nature) return null;
   if (board.cells.some((id) => board.land[id] === "nature" && board.water[id]! <= 1)) return null;
   if (Math.abs(sandOf(board) - sandOf(A)) > 3) return null;
@@ -255,7 +264,7 @@ if (isMain) {
       const file = candidate(`board-b6:${i}`);
       const board = file && fits(file);
       if (!board) continue;
-      write({ i, start: barsOf(startMap(board)), caring: play(board, "pro-0.25", runs), file });
+      write({ i, start: barsOn(board, startMap(board)), caring: play(board, "pro-0.25", runs), file });
     }
   } else if (mode === "profile") {
     const byId = new Map<string, unknown>(

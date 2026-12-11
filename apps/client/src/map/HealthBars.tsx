@@ -107,6 +107,7 @@ export function HealthBars({
   compact = false,
   stacked = false,
   forecast = null,
+  weighted = false,
 }: {
   skin: Skin | null;
   bars: Bars;
@@ -116,13 +117,15 @@ export function HealthBars({
   stacked?: boolean;
   /** The bars after this round with only the player's own plan (the others unknown), the play screen's. */
   forecast?: { bars: Bars; health: number } | null;
+  /** Rule set 15: the farms bar counts each farm by its crop yield, the nature bar each cell by its habitat value. */
+  weighted?: boolean;
 }) {
   const sk = skinOr(skin);
   const lowest = BAR_IDS.reduce((a, b) => (bars[b] < bars[a] ? b : a), BAR_IDS[0]);
   const tips: Record<keyof Bars, string> = {
     groundwater: `${sk.bars.groundwater}: all the water on the map, as a share of the most it can hold`,
-    food: `${sk.bars.food}: the share of ${sk.land.farm.toLowerCase()} cells at a good level (1–3, or their crop's)`,
-    nature: `${sk.bars.nature}: the share of ${sk.land.nature.toLowerCase()} cells still alive (not ${sk.terms.lost})`,
+    food: `${sk.bars.food}: the share of ${sk.land.farm.toLowerCase()} cells alive and at a good level${weighted ? `, each counted by its ${sk.terms.block}'s ${sk.layers.Kd.name.toLowerCase()}` : ""}`,
+    nature: `${sk.bars.nature}: the share of ${sk.land.nature.toLowerCase()} cells still alive (not ${sk.terms.lost})${weighted ? `, each counted by its ${sk.layers.Kc.name.toLowerCase()}` : ""}`,
   };
   const below = health < line;
   const tip = `${sk.bars.health} is the lowest of the three bars. If it ends a setup below the ${sk.terms.collapse} (${line} %), everyone loses that setup, whatever their own score`;

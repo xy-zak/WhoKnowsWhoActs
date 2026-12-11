@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   afterReplay,
+  barsIn,
   currentStage,
   DEFAULT_VALIDATORS,
   hasWeather,
@@ -435,6 +436,32 @@ describe("player projection (information asymmetry)", () => {
     }
   });
 
+  it("sends the bars the server weighs (rule set 15), and no layer, through the view, the summary or the bars", () => {
+    const log = readySession();
+    playRound(log, { 2: [wellB2] });
+    const res = log.state.resolutions[0]!;
+    const keys = { 1: '"ideals":', 2: '"sites":', 3: '"habitat":', 4: '"yields":' } as const;
+    for (const seat of [1, 2, 3, 4] as const) {
+      const v = playerView(log.state, seat, null, 0);
+      // the health now: the server's bars, weighed with every layer (public numbers)
+      expect(v.health?.bars).toEqual(barsIn(log.state, log.state.map!).bars);
+      const json = JSON.stringify(v);
+      for (const [k, key] of Object.entries(keys))
+        if (Number(k) === seat) expect(json).toContain(key);
+        else expect(json).not.toContain(key);
+      expect(json).not.toContain("wellSites");
+      // the round summary: the bars recorded by the server, and the provinces that dried out as it
+      // resolved them (the site well at B2 tends nothing)
+      const sum = v.summary!;
+      expect(sum.after.bars).toEqual(res.bars);
+      expect(sum.untended).toEqual(res.untended);
+      // what the well delivered and whether it stood on a site stay with its owner
+      if (seat !== 2) expect(JSON.stringify(sum)).not.toMatch(/"site"|delivered|well site|pumped/);
+    }
+    // off a site the well at B2 would have tended NW; on it, it tends nothing
+    expect(res.untended).toEqual(["NW", "NE", "SW", "SE"]);
+  });
+
   it("has weather only in setup rounds 2 to 5 (it hits at the start of rounds 3 to 6), none in practice", () => {
     const log = readySession({ game: { roundsPerCondition: 6 } });
     const drawn: Array<[string, number, boolean]> = [];
@@ -532,11 +559,12 @@ describe("player projection (information asymmetry)", () => {
     const v2 = playerView(log.state, 2, null, 0);
     expect(v2.summary!.uses.find((u) => u.mine)?.effect).toMatch(/well site/);
     // private scores: only one's own until the stage ends
-    const delivered = log.state.resolutions[0]!.records.well[0]!.delivered; // C2 is protected: no water from it
-    expect(delivered).toBe(8);
-    // … but the company is paid for what its well would have done alone (AR-77): C2 not protected, 10,
-    // less the well's running cost (rule set 13)
-    const paid = 10 - LET_IN.well.cost;
+    // B2 is a well site: the well pumps only B2 (rule set 15), so C2's protection takes nothing from it
+    const delivered = log.state.resolutions[0]!.records.well[0]!.delivered;
+    expect(delivered).toBe(LET_IN.well.yieldAtSite);
+    // the company is paid for what its well would have done alone (AR-77): the same here, less the
+    // well's running cost (rule set 13)
+    const paid = LET_IN.well.yieldAtSite - LET_IN.well.cost;
     expect(v2.me.score).toEqual({ total: paid, lastRound: paid });
     expect(v1.me.score).toEqual({ total: v1.me.score!.total, lastRound: v1.me.score!.total });
     expect(JSON.stringify(v1.others)).not.toContain("score");

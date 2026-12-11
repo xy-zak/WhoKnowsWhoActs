@@ -6,8 +6,11 @@ import {
   cellsOfProvince,
   cellsOfUse,
   columnLetter,
+  type DeepReadonly,
   goodRange,
+  type KnownBoard,
   keyOfUse,
+  knownOfLayer,
   type LayerView,
   LET_IN,
   P_LABELS,
@@ -172,6 +175,12 @@ export interface MapViewProps {
   weather?: Readonly<{ wetter: readonly string[]; drier: readonly string[] }> | null;
   /** Knowledge layers drawn on the map (a player: their own; the facilitator: the ones chosen). */
   layers?: readonly LayerView[];
+  /**
+   * What is known of the board's layers, for the cells a use reaches (a well on a well site reaches only
+   * its own cell, rule set 15): the facilitator's maps pass the whole board. Left out, the layers drawn
+   * (a player: only their own, so a well never shows a site the player does not know).
+   */
+  known?: DeepReadonly<KnownBoard> | null;
   uses?: readonly MapUse[];
   /**
    * Provinces that dry out (−1 on every cell): on the facilitator's maps those no planned use tends;
@@ -353,6 +362,7 @@ export function MapView(props: MapViewProps) {
     cells,
     weather = null,
     layers = [],
+    known: knownProp = null,
     uses = [],
     untended = null,
     reach = null,
@@ -501,9 +511,10 @@ export function MapView(props: MapViewProps) {
   /* ── chips: every use on each tile it reaches; on the facilitator's maps the drying of untended land ── */
   const chipsAt = new Map<string, Chip[]>();
   const addChip = (cell: string, chip: Chip) => chipsAt.set(cell, [...(chipsAt.get(cell) ?? []), chip]);
+  const known = knownProp ?? Object.assign({}, ...layers.map((l) => knownOfLayer(l)));
   for (const u of uses) {
     const key = `${u.style}-${keyOfUse(u.use)}-${u.label ?? ""}`;
-    for (const cell of cellsOfUse(board, u.use, cells))
+    for (const cell of cellsOfUse(board, u.use, cells, known))
       addChip(cell, {
         key,
         power: u.power,

@@ -1,9 +1,8 @@
 import {
-  barsOf,
+  barsIn,
   cellsOfUse,
   currentBoard,
   currentStage,
-  healthOf,
   K_LABELS,
   type KLabel,
   type LayerView,
@@ -23,6 +22,7 @@ import {
   startMap,
   tendedProvinces,
   type Use,
+  weightsBars,
 } from "@wkwa/shared";
 import { useMemo, useState } from "react";
 import { HealthBars } from "../map/HealthBars";
@@ -70,7 +70,7 @@ function CellDetail({
   const c = map.cells[cell];
   const numbers = rulesFor(state).numbers;
   const province = provinceOf(board.size, cell);
-  const touches = (use: Use) => cellsOfUse(board.size, use).includes(cell);
+  const touches = (use: Use) => cellsOfUse(board.size, use, null, board).includes(cell);
   const proposals = state.actions.filter(
     (a) => a.kind === "propose" && a.round === state.round && touches(a.use as Use),
   );
@@ -183,7 +183,7 @@ export function CompositeMap({
   const board = boardFor(state, scenario);
   const map = state.map ?? startMap(board);
   const rules = rulesFor(state);
-  const bars = barsOf(map);
+  const { bars, health } = barsIn(state, map, board);
   const st = currentStage(state);
 
   const layers: LayerView[] = useMemo(
@@ -228,9 +228,9 @@ export function CompositeMap({
   const untended = useMemo(() => {
     if (!plansOn || state.phase !== "round_active") return null;
     const planned = seatList(state).flatMap((s) => (state.plans[s.seat] ?? []).filter((u) => u !== null));
-    const tended = tendedProvinces(board.size, planned as Use[]);
+    const tended = tendedProvinces(board.size, planned as Use[], rules.numbers, board);
     return PROVINCES.filter((p) => !tended.has(p));
-  }, [state, board, plansOn]);
+  }, [state, board, plansOn, rules]);
   const hoverMarkers = Object.entries(presence)
     .filter(([, r]) => r)
     .map(([seat, regionId]) => ({ seat: Number(seat), regionId: regionId! }));
@@ -266,7 +266,13 @@ export function CompositeMap({
     >
       <div className="col">
         <div className="row">
-          <HealthBars skin={skin} bars={bars} health={healthOf(bars)} line={rules.numbers.collapseLine} />
+          <HealthBars
+            skin={skin}
+            bars={bars}
+            health={health}
+            line={rules.numbers.collapseLine}
+            weighted={weightsBars(rules)}
+          />
           <span className="spacer" />
           <MapLegend skin={skin} layers={layers} />
         </div>
@@ -285,6 +291,7 @@ export function CompositeMap({
               weather={state.weather}
               untended={untended}
               layers={layers}
+              known={board}
               uses={uses}
               hoverMarkers={hoverMarkers}
               selectedCell={selected}

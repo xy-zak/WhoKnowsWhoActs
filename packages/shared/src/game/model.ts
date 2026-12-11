@@ -44,11 +44,27 @@ export interface MapState {
 export interface Bars {
   /** Total water on the map as a share of a full aquifer (every cell at `groundwaterFull`), at most 100. */
   groundwater: number;
-  /** Share of farms at a good level (1–3). */
+  /** Share of farms at a good level (1–3); weighted by crop yield since rule set 15 (BarWeights). */
   food: number;
-  /** Share of nature that is still alive. */
+  /** Share of nature that is still alive; weighted by habitat value since rule set 15 (BarWeights). */
   nature: number;
 }
+
+/**
+ * What each cell weighs in the farms and nature bars (rule set 15): the farms bar is the weight of the
+ * farms doing well over the weight of all farms (dead ones included), the nature bar the weight of the
+ * live nature over the weight of all nature. `farm`: a farm's weight, its 2 × 2 block's crop yield (Kd);
+ * `nature`: a nature cell's, its habitat value (Kc). null: every cell weighs 1 (the bar counts cells, as
+ * before rule set 15, or for a reader who does not hold that layer). An empty or weightless total counts
+ * as 100 %.
+ */
+export interface BarWeights {
+  farm: ((cell: string) => number) | null;
+  nature: ((cell: string) => number) | null;
+}
+
+/** Every cell weighs 1: the bars count cells (rule sets before 15). */
+export const EQUAL_WEIGHTS: BarWeights = { farm: null, nature: null };
 export const BAR_IDS = ["groundwater", "food", "nature"] as const satisfies readonly (keyof Bars)[];
 
 export const BarsSchema = z
@@ -58,8 +74,14 @@ export const BarsSchema = z
       .describe(
         "Total water on the map as a share of a full aquifer (every cell at level 4 since rule set 10; 5 before), at most 100 (%)",
       ),
-    food: z.number().describe("Share of farms at a good water level: 1–3 (%)"),
-    nature: z.number().describe("Share of nature still alive (%)"),
+    food: z
+      .number()
+      .describe(
+        "Share of farms at a good water level: 1–3 (%); since rule set 15 weighted by each farm's crop yield (dead farms count in the total)",
+      ),
+    nature: z
+      .number()
+      .describe("Share of nature still alive (%); since rule set 15 weighted by each cell's habitat value"),
   })
   .describe("The three bars of system health (0–100)");
 

@@ -53,12 +53,9 @@ describe("a use's points, cell by cell", () => {
       );
     }
   });
-  it("a well on a site earns two on every cell it pumps, elsewhere one", () => {
+  it("a well on a site earns the site's yield on its own cell only (rule set 15), elsewhere one on every cell", () => {
     expect(cellPointsWith(input, view("Kb"), { power: "well", cell: "B1" })).toEqual({
-      A1: 2,
-      B1: 2,
-      C1: 2,
-      B2: 2,
+      B1: LET_IN.well.yieldAtSite,
     });
     expect(cellPointsWith(input, view("Kb"), { power: "well", cell: "B3" })).toEqual({
       A3: 1,
@@ -83,11 +80,11 @@ describe("value of a use to the layer's holder", () => {
     }
   });
 
-  it("water company: a well on a site is worth two per level, elsewhere one, less its running cost", () => {
+  it("water company: a well on a site is worth its one level at the site's yield, elsewhere one per level, less its running cost", () => {
     const site: Use = { power: "well", cell: "B1" };
     const plain: Use = { power: "well", cell: "B3" };
-    // B1 on the edge row: itself, A1, C1, B2 give one level each
-    expect(valueOfUse(input, view("Kb"), site)).toBe(8 - LET_IN.well.cost);
+    // B1 is a site: only its own cell gives a level (rule set 15)
+    expect(valueOfUse(input, view("Kb"), site)).toBe(LET_IN.well.yieldAtSite - LET_IN.well.cost);
     expect(valueOfUse(input, view("Kb"), plain)).toBe(5 - LET_IN.well.cost);
     expect(layerFits(view("Kb"))).toBe("Pb");
   });

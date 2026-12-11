@@ -217,6 +217,10 @@ gitGraph TB:
   branch matched-parts
   commit id: "AR-130 Round sequence" type: NORMAL tag: "MAJOR · open"
   commit id: "AR-131 Proposal display" type: NORMAL tag: "open"
+  branch layer-health
+  commit id: "AR-132 Farms bar" type: NORMAL tag: "MAJOR · open"
+  commit id: "AR-133 Nature bar" type: NORMAL tag: "open"
+  commit id: "AR-134 Well yield" type: NORMAL tag: "open"
 ```
 
 ## Current design
@@ -279,7 +283,7 @@ gitGraph TB:
 | Weather forecast holder | Only the holder of ground types sees the weather forecast | [[Game Design Changelog#AR-83 · Weather forecast holder · Only the holder of ground types sees the weather forecast\|AR-83]] | — |
 | Proposal quota | One proposal per seat per round, replaceable, no pass | [[Game Design Changelog#AR-90 · Proposal quota · One proposal per seat per round, replaceable, no pass\|AR-90]] | — |
 | Proposal display | A feed beside the board, the one for you pinned and highlighted | [[Game Design Changelog#AR-92 · Proposal display · A feed beside the board, the one for you pinned and highlighted\|AR-92]] | [[Game Design Changelog#AR-131 · Proposal display · Proposals stay in the feed and show on the board only when pointed at\|AR-131]] Proposals stay in the feed and show on the board only when pointed at |
-| Well yield | A well site delivers 2 per level pumped instead of 3 | [[Game Design Changelog#AR-94 · Well yield · A well site delivers 2 per level pumped instead of 3\|AR-94]] | — |
+| Well yield | A well site delivers 2 per level pumped instead of 3 | [[Game Design Changelog#AR-94 · Well yield · A well site delivers 2 per level pumped instead of 3\|AR-94]] | [[Game Design Changelog#AR-134 · Well yield · A well on a well site pumps only its own cell and delivers 10 for that level\|AR-134]] A well on a well site pumps only its own cell and delivers 10 for that level |
 | Water board score | 2 for each cell at its ground's ideal, nothing for moved closer | [[Game Design Changelog#AR-106 · Water board score · 2 for each cell at its ground's ideal, nothing for moved closer\|AR-106]] | — |
 | Intensive farming | The −1 spares farms already at 1 | [[Game Design Changelog#AR-96 · Intensive farming · The −1 spares farms already at 1\|AR-96]] | — |
 | Repeat rule | *(new, under test)* | — | [[Game Design Changelog#AR-97 · Repeat rule · No power may use the same target two rounds running\|AR-97]] No power may use the same target two rounds running |
@@ -293,3 +297,5 @@ gitGraph TB:
 | Recharge | A province one use tends and no use lowers recharges its nature +1 | [[Game Design Changelog#AR-119 · Recharge · A province one use tends and no use lowers recharges its nature +1\|AR-119]] | — |
 | Board matching | Board B is a new map, matched to board A by bot play instead of by its starting bars | [[Game Design Changelog#AR-127 · Board matching · Board B is a new map, matched to board A by bot play instead of by its starting bars\|AR-127]] | — |
 | Water company score | A well costs its company 2 points | [[Game Design Changelog#AR-129 · Water company score · A well costs its company 2 points\|AR-129]] | — |
+| Farms bar | *(new, under test)* | — | [[Game Design Changelog#AR-132 · Farms bar · Weighted by each farm's crop yield\|AR-132]] Weighted by each farm's crop yield |
+| Nature bar | *(new, under test)* | — | [[Game Design Changelog#AR-133 · Nature bar · Weighted by each nature cell's habitat value\|AR-133]] Weighted by each nature cell's habitat value |

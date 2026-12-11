@@ -1,7 +1,7 @@
 ---
 title: Game Description
-as-of: AR-131
-updated: 2026-12-10
+as-of: AR-134
+updated: 2026-12-11
 ---
 
 # Who Knows, Who Acts? as it stands
@@ -29,7 +29,7 @@ Every use acts in its own round only; the levels it leaves are the only thing th
 | Role | Power, one use a round | Knowledge | Private score, from that use only (AR-84) |
 | --- | --- | --- | --- |
 | **Water board** | Drain −1 or Wet +1 a whole province, or Shelter one from the weather in a weather round | Ground types, each with an ideal level, and the weather forecast (AR-83) | 2 for each cell of its province at its ground's ideal; a cell moved closer but not there earns nothing (AR-106) |
-| **Water company** | Drills a well that pumps its cell and the cells beside it | Well sites | Water delivered: 2 per level pumped on a well site, 1 elsewhere (AR-94), less 2 for each well drilled, so a well in dry land can lose points (AR-129) |
+| **Water company** | Drills a well that pumps its cell and the cells beside it (on a well site only its own cell: under test, AR-134) | Well sites | Water delivered: 2 per level pumped on a well site, 1 elsewhere (AR-94; under test: 10 for a site well's one level, AR-134), less 2 for each well drilled, so a well in dry land can lose points (AR-129) |
 | **Nature fund** | Protects a 2 × 2 block: +1, and no player may lower it this round | Habitat value | Habitat of the block's live nature at a good level |
 | **Farm advisory** | Farms a 2 × 2 block intensely: −1, except farms already at 1 (AR-96), and no player may raise it this round | Crop yield per block (AR-48) | Yield of the block's farms at a good level (AR-124) |
 
@@ -53,7 +53,7 @@ A session has **14 rounds**: a one-round practice in each condition before its s
 
 - **Private score:** points from your own use only, counted as if the others' uses had not acted, and hidden until the setup ends (AR-12, AR-84).
 - **After a round:** advisers also see what the uses of the power they serve did (AR-73).
-- **System health:** the lowest of three bars, groundwater, farms doing well and nature alive (AR-22). Groundwater is the water on the map against every cell at level 4, at most 100 %, so a map with every farm at 3 and all nature at 5 is full and health can reach the top of the scale (AR-118).
+- **System health:** the lowest of three bars, groundwater, farms doing well and nature alive (AR-22). Under test: the farms counted by crop yield and the nature by habitat value (AR-132, AR-133). Groundwater is the water on the map against every cell at level 4, at most 100 %, so a map with every farm at 3 and all nature at 5 is full and health can reach the top of the scale (AR-118).
 - **Collapse:** if health ends a setup below **45 %**, everyone loses (AR-13, AR-14, AR-126). Practices are not checked. The boards start above the line on purpose (63–65 %, AR-121): untended land drying takes a passive group below it within a few rounds (AR-67, AR-86), and a group that cares only a little about health often ends below it (AR-126).
 
 ## The screen
@@ -77,6 +77,12 @@ These are in the game now, but their steps are still open:
 - **AR-100 to AR-102** (`one-round`): the dying warning, the reach notes and the exact briefing, from the LLM players' questions; not piloted yet.
 - **AR-130** (`matched-parts`): every round opens with the proposal part, aligned ones too, where each player announces the use they plan for themselves, public and binding nobody; so both conditions have the same two parts under the same clock, and differ only in who holds which knowledge. Built (rule set v14), not tested yet.
 - **AR-131** (`matched-parts`): proposals stay in the feed and show on the board only while their entry is pointed at (and your own while you place it). Built, not tested yet.
+- **AR-132 to AR-134** (`layer-health`): each knowledge layer also shows where its power helps or harms the shared land, so that health can depend on who knows what; up to now it could not, and bots, language-model games and the power analysis found it barely differing by knowledge or condition. Built (rule set v15), not tested yet:
+  - **Farms bar** (AR-132): the crop yield of the farms doing well over the crop yield of all farms, dead ones included; a farm counts its block's yield, 1 or 3. Farms was the lowest bar at the end of most language-model setups.
+  - **Nature bar** (AR-133): the habitat value of the live nature over the habitat value of all nature, so a cell of value 0 counts for nothing. Nature has never been the lowest bar, so this can move health only once it can be.
+  - **Well sites on deep water** (AR-134): a well on a well site pumps only its own cell and delivers 10 for it, 8 points after its cost, as much as a full site well paid before; reaching one cell, it tends no province. Off a site a well works as before.
+  - **Knowledge stays private:** the server sends only the outcomes (the weighted bars, the provinces that dried out). A player's health forecast weighs only by the layer they hold and shows as a change on the real bars, and only the holder of the well sites sees a site well's one-cell reach. What happens after a round gives a little away (a site well leaves its neighbours alone; a bar jumps when a heavy cell dies), and that is accepted.
+  - **Start:** health still starts at 64.6 % (A) and 65.3 % (B), groundwater the lowest bar; Farms now start at 82.4 % on A and 65.6 % on B, only 0.3 above groundwater.
 
 ## Proposed, not built yet
 
@@ -86,6 +92,7 @@ These are in the game now, but their steps are still open:
 
 ## Still open
 
+- **Balance of rule set v15:** not checked. The figures below are for v12 to v14; a bot run on v15 is next: the gap in health between the oracle and a table that shares nothing in the separated condition, and the balance targets (AR-132 to AR-134). Health as the mean of the bars, rather than the lowest, was discussed and kept as an option (AR-133).
 - **Balance:** on rule set v13 with boards v6 (AR-118 to AR-129; bot runs of 2026-12-09 and 2026-12-10, 100 runs per bot) coordinated play ends far above uncoordinated play: the oracle at 86.7 % final health, greedy at 25.5 %, random at 26.8 %, blind at 21.1 % and idle at 0 % (v9: 70.1 %, 25.6 %, 24.6 %, 20.6 % and 0.5 %). Every power's greedy points are within ±25 % of the mean (board 45, company 40, fund 52, advisory 45; the company at 52 before its wells cost 2 points, AR-129, which changed no bot's moves), and in 20 language-model games the four roles end within −7 % to +6 % of the mean (on v12 the company was +26 %, the others −16 % to +1 %, AR-129); each layer is worth 1.48× (crop yield) to 1.71× (ground types) a guess, and the well sites 1.9× since the company's points fell (the same 19 points over a guess as before, AR-129); the ground types are worth more on board A (1.97×) than on B (1.50×). With the line at 45 % (AR-126), greedy collapses in 97 % of setups, random in 98 %, blind and idle in (nearly) all, and the oracle in none; a table on which every seat cares a little about health (its points plus 0.25 × health) collapses in 42 % on each board (AR-127; 42 % on A and 15 % on the old B before), within its 40–60 % target (first set at 20–40 %, AR-126, then corrected, AR-127). On the old boards v5, tables with one, two or three selfish seats beside cooperative ones collapsed in 0 %, 1 % and 32 %. At the earlier 33 % line greedy collapsed in 60 % of setups, within the then target of 40–70 % (AR-123), but only near-total selfishness collapsed at all. Earlier: the v6 agent runs showed the company far ahead and the board last (V1, V2). On rule set v7 (AR-94 to AR-99) the board led and the advisory trailed (board 53, company 51, fund 42, advisory 36 points per setup). Rule set v8 pays the board only for the ideal (AR-106) and the advisory 1 more for a farm at 1 (AR-108): every power is now within −10 % to +8 % of the mean (board 47, company 51, fund 42, advisory 48), and the gap between good and poor play holds (oracle 69 % final health, greedy 52 % of setups collapsing). On v8 every kind of knowledge was worth 1.36× to 1.54× a guess (crop yield 1.36×, ground types 1.48×, well sites 1.52×, habitat 1.54×), so in the separated condition each holder has something to tell. Crop yield was then the least valuable layer; neither moving nor widening the yields helped (AR-110) until the bonus for a farm at 1 was dropped and the yields made 1 or 3 (AR-124, AR-125), and spreading the habitat values cost more than it gained (AR-109). On boards v5, board B paid less than board A (mean 44 against 50 points per setup).
 - **Shelter:** it pays only for cells already at their ideal (AR-84). Agent players did choose it in weather rounds, and also tried it in rounds without weather, where it is refused.
 - **Steps about crops:** AR-52 (kept) describes crops, which AR-82 removed; it still needs closing or superseding (AR-49 is superseded by AR-84).
