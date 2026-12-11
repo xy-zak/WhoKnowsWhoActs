@@ -189,6 +189,9 @@ export function analyseBots(dir: string) {
   const targets = balanceTargets(runsOf);
   summary.balanceTargets = targets.data;
   md.push(...targets.md);
+  const extra = knowledgeAndBoards(runsOf);
+  summary.knowledgeAndBoards = extra.data;
+  md.push(...extra.md);
   writeFileSync(path.join(dir, "summary.json"), JSON.stringify(summary, null, 1));
   writeFileSync(path.join(dir, "report.md"), md.join("\n"));
   return summary;
@@ -360,6 +363,59 @@ function balanceTargets(runsOf: Record<string, BotRun[]>) {
     );
   }
   return { data, md };
+}
+
+/**
+ * Two checks beside the balance targets (rule set 15): (f) what knowing the layers is worth to health,
+ * the oracle's mean final health against tables that share no layer (reported, never a verdict, so that
+ * no tuning chases the hypothesis); (g) whether the two boards play alike: caring a little collapses at
+ * rates no more than 15 points apart on board A and board B.
+ */
+function knowledgeAndBoards(runsOf: Record<string, BotRun[]>) {
+  const o = stagesOfRuns(runsOf.oracle);
+  const c = stagesOfRuns(runsOf[CARING]);
+  const health = (st: BotStage[]) => mean(st.map((s) => s.final.health));
+  const out: TargetResult[] = [];
+  const unshared = ["share-none", "share-none-sep", "share-forecast"].filter((p) => runsOf[p]?.length);
+  if (o.length && unshared.length) {
+    const scopes = ["both boards", ...boardIds(o)];
+    const value = scopes
+      .map((scope) => {
+        const h0 = health(onBoard(o, scope));
+        const gaps = unshared.map((p) => `${p} ${fmt(h0 - health(onBoard(stagesOfRuns(runsOf[p]), scope)))}`);
+        return `${scope}: oracle ${fmt(h0)} %, gap to ${gaps.join(", ")}`;
+      })
+      .join("; ");
+    out.push({
+      target: "(f) knowledge gap: oracle health minus tables sharing no layer (report only)",
+      value,
+      pass: null,
+    });
+  }
+  const boards = boardIds(c);
+  if (boards.length === 2) {
+    const rates = boards.map((b) => {
+      const st = onBoard(c, b);
+      return pct(st.filter((s) => s.final.collapsed).length, st.length);
+    });
+    out.push({
+      target: `(g) caring a little (${CARING}) collapses at rates within 15 points on the two boards`,
+      value: boards.map((b, i) => `${b} ${rates[i]} %`).join(", "),
+      pass: Math.abs(rates[0]! - rates[1]!) <= 15,
+    });
+  }
+  const md = out.length
+    ? [
+        "## Knowledge and boards",
+        "",
+        mdTable(
+          ["check", "value", "verdict"],
+          out.map((r) => [r.target, r.value, `**${verdictText(r.pass)}**`]),
+        ),
+        "",
+      ]
+    : [];
+  return { data: out, md };
 }
 
 /* ─────────────────────────── LLM games ─────────────────────────── */

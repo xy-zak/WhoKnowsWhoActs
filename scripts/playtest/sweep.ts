@@ -3,7 +3,8 @@
  *
  *   npx tsx scripts/playtest/sweep.ts --batch pilot|haiku [--per N] [--concurrency 3] [--effort low|medium|high]
  *                                     [--fake] [--out DIR]
- *   npx tsx scripts/playtest/sweep.ts --judge <batch dir name> [--concurrency 3]
+ *   npx tsx scripts/playtest/sweep.ts --judge <batch dir name> [--concurrency 3] [--judge-model sonnet]
+ *                                     [--judge-effort low|medium|high]
  *
  *   pilot   1 Haiku game: archetype quarterback, special seat the water company (data/playtest/llm/pilot)
  *   haiku   5 archetypes × N Haiku games (--per, default 4; data/playtest/llm/main). For quarterback,
@@ -87,12 +88,17 @@ if (isMain) {
       out: { type: "string" },
       per: { type: "string", default: "4" },
       effort: { type: "string", default: "low" },
+      "judge-model": { type: "string", default: "sonnet" },
+      "judge-effort": { type: "string", default: "medium" },
     },
   });
   const n = Number(values.concurrency);
   if (!["low", "medium", "high"].includes(values.effort))
     throw new Error(`--effort must be low, medium or high`);
   const effort = values.effort as "low" | "medium" | "high";
+  if (!["low", "medium", "high"].includes(values["judge-effort"]))
+    throw new Error(`--judge-effort must be low, medium or high`);
+  const judgeEffort = values["judge-effort"] as "low" | "medium" | "high";
   const stamp = () => new Date().toLocaleTimeString("en-GB");
   if (values.judge) {
     const root = path.join(LLM_ROOT, values.judge);
@@ -102,7 +108,7 @@ if (isMain) {
     const responder = values.fake ? fakeResponder("judge") : claudeResponder();
     await pool(dirs, n, async (d) => {
       try {
-        await judgeGame(d, responder);
+        await judgeGame(d, responder, values["judge-model"], judgeEffort);
         console.log(`${stamp()} judged ${path.basename(d)}`);
       } catch (e) {
         console.error(`${stamp()} judge failed for ${path.basename(d)}: ${(e as Error).message}`);
