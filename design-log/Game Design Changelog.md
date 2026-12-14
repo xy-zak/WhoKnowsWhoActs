@@ -350,12 +350,12 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 ![Between rounds: each player, piece and use in the results carries its power's colour and icon.](images/role-colours-and-icons.png)
 
 ### AR-36 · Proposal adoption · One click to plan a proposal made for you
-> branch: plan-this · scale: major · parents: AR-32 · date: 2026-11-29 · evidence: desk analysis · status: open
+> branch: plan-this · scale: major · parents: AR-32 · date: 2026-11-29 · evidence: feedback · status: kept
 
 - **Plan:** Make it easy to act on a proposal someone made for your power.
 - **Act:** Added a "Plan this" button next to each proposal made for you, which puts that use into the player's next empty use in one click.
-- **Observe:** Acting on someone else's proposal now takes one click while planning by hand takes several, so the button may raise how often proposals are adopted.
-- **Reflect:** Open; the analysis of how proposals turn into uses must allow for this lower cost, and the button can be removed if it biases adoption.
+- **Observe:** Acting on someone else's proposal now takes one click while planning by hand takes several, so the button may raise how often proposals are adopted; reviewed by the designer on 2026-12-15 and kept, with the proposal feed (AR-92) built round it; not piloted yet.
+- **Reflect:** Kept; the analysis of how proposals turn into uses must allow for this lower cost, and the pilot should check whether the button biases adoption, removing it if so.
 
 !["Proposed for you" under the player's uses, with the Plan this button.](images/plan-this-button.png)
 
@@ -756,13 +756,16 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
 - **Reflect:** Kept; next, test with agent runs whether the powers stay balanced (V1, V2) and whether players still negotiate when only health ties their uses together.
 
+### Merge · crop-yield · Crop yield per block, its squares on the farms and the advisory's score join the design
+> date: 2026-12-15
+
 ### AR-78 · Knowledge form · Ground types and habitat value per 2 × 2 block
-> branch: block-layers · scale: major · parents: AR-65 · date: 2026-12-06 · evidence: desk analysis · status: open
+> branch: block-layers · scale: major · parents: AR-65 · date: 2026-12-06 · evidence: feedback · status: discarded
 
 - **Plan:** Ground types and habitat value hold 36 facts each while well sites hold 4 and crop yield 9 (AR-48), which is hard to say aloud and makes coverage hard to count; give ground and habitat the block resolution crop yield already has.
 - **Act:** Not built yet; one ground type and one habitat value per 2 × 2 block (9 each), so the four layers hold 9, 4, 9 and 9 facts; blocks in columns C–D and rows 3–4 still cross province borders, keeping the water board's trade-off inside a province (AR-28). The boards would be generated again.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether separated players pass a layer in fewer, whole phrases ("C3:D4 is peat"), whether coverage becomes countable per block, and with agent runs whether the layers stay of equal value (V1).
+- **Observe:** Not built; reviewed by the designer on 2026-12-15: since this step the per-cell layers have been tuned and built on, the habitat values placed so the layer pays to be told (AR-103, AR-128) and weighting the Nature bar (AR-133), and the ground types setting each cell's ideal for the water board's score (AR-106, AR-136).
+- **Reflect:** Discarded: blocks would undo that tuning and mean new boards; if separated players in the pilot cannot pass the per-cell layers aloud, return to it.
 
 ### AR-79 · Uses per round · One use per player per round
 > branch: crop-advice · scale: minor · parents: AR-67 · date: 2026-12-06 · evidence: feedback · status: kept
@@ -773,15 +776,18 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept; next, pilot whether health still moves enough over three rounds on boards tuned for two uses, and whether half the proposals and decisions per setup leave the mediator measures too thin.
 
 ### AR-80 · Well sharing · A company's two wells may not reach the same cell
-> branch: crop-advice · scale: minor · parents: AR-79 · date: 2026-12-06 · evidence: desk analysis · status: open
+> branch: crop-advice · scale: minor · parents: AR-79 · date: 2026-12-06 · evidence: feedback · status: discarded
 
 - **Plan:** When a cell cannot give every well a level it shares what it has, in fractions, which players and advisers have to work out; this only happens when the company's own two wells overlap, so forbid that.
 - **Act:** Not built yet; the use check would refuse a second well whose reach shares a cell with the first, and fractional sharing would go. Spill-over to the side neighbours stays, since most of the advisory's dependence on wells comes from it and AR-77 would already remove that from scoring.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test with agent runs whether the company's best wells and points change, and whether players still miss the sharing rule.
+- **Observe:** Not built; reviewed by the designer on 2026-12-15: with one use per player per round (AR-79) and every power acting only in its own round (AR-82), a company has one well at a time, so its own wells never overlap.
+- **Reflect:** Discarded as moot; reopen if players get two uses a round again.
+
+### Merge · crop-advice · Crop advice, six water levels, dying cells and farms, the good levels and one use a round join the design
+> date: 2026-12-15
 
 ### AR-81 · Others' badges · The other players' planned uses shown in place of the ?
-> branch: now-next · scale: minor · parents: AR-74 · date: 2026-12-06 · evidence: desk analysis · status: open
+> branch: others-plans · scale: major · parents: AR-69 · date: 2026-12-06 · evidence: desk analysis · status: open
 
 - **Plan:** An alternative to AR-69: other seats' plans are the one quantity no player can see or forecast, so show them instead of a ? the same on every tile.
 - **Act:** Not built yet; each next-round strip would show the other seats' planned (or at least locked-in) uses as chips, the same in both conditions.
@@ -861,7 +867,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept; next, check that replacing is used to correct advice and not to stall the switch.
 
 ### AR-91 · Pieces · Solid for what will act, hollow speech bubbles for suggestions
-> branch: now-next · scale: minor · parents: AR-81 · date: 2026-12-06 · evidence: feedback · status: kept
+> branch: now-next · scale: minor · parents: AR-74 · date: 2026-12-06 · evidence: feedback · status: kept
 
 - **Plan:** Planned uses and proposals looked alike on the board; tell "this will happen" from "this is a suggestion" at a glance, without dashes (AR-45).
 - **Act:** Built: in Part B the tiles a use reaches lift on a solid edge and a planned use is a filled chip with the power's icon; in Part A they lift on a hollow edge with a small speech bubble, and a proposal is a speech bubble with the proposer's badge, the one for the viewer on a tint of their colour with a bright edge; others' proposals stay small rings until pointed at. The part decides the tool, so the Plan/Propose switch and its keys are gone.
@@ -875,6 +881,9 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Act:** Built: an always-open column on the right of the board lists the round's proposals (proposer → power, the use's mark and where it acts, the proposer's own value chip); the one for the viewer is pinned at the top in their colour with Plan this in Part B, and comes in once with a stronger tint; in Part A its head shows who has proposed so far. Pointing at an entry lifts its tiles.
 - **Observe:** Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.
 - **Reflect:** Kept; next, check whether Plan this is used more often and sooner than with the card, and whether the feed draws attention away from the board.
+
+### Merge · plan-this · Plan this, the round summary for advisers, the proposal forecast and the proposal feed join the design
+> date: 2026-12-15
 
 ### AR-93 · Play screen layout · Fixed-size hand, pool and feed so the board never rescales
 > branch: now-next · scale: minor · parents: AR-91 · date: 2026-12-06 · evidence: feedback · status: kept
@@ -918,15 +927,18 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept; the use is no longer self-destructive; the advisory stays the weakest power, the first candidate if balance needs another step.
 
 ### AR-97 · Repeat rule · No power may use the same target two rounds running
-> branch: one-round · scale: minor · parents: AR-96 · date: 2026-12-07 · evidence: agent run · status: open
+> branch: repeat-rule · scale: major · parents: AR-96 · date: 2026-12-07 · evidence: agent run · status: kept
 
 - **Plan:** The nature fund protected E3:F4 in every greedy round (a fixed answer worth 9–10), wells repeated on one site, and LLM rounds 4–6 repeated the same uses once each layer had been told once; forbid a power the target it used last round, so the best use must be worked out, and the knowledge told, every round.
 - **Act:** Built (v7): a use or proposal naming the province, cell or block its power used in the previous round of the same setup is refused ("Your power acted on X last round"); the server's checks, the lock-in, the player's tool (a toast on click) and the agents all apply it, and the briefing states it.
-- **Observe:** Bot runs of 2026-12-07 on v7 (100 runs each of greedy, oracle, idle and blind, both boards, varied weather; AR-94 to AR-99 together, against the v6 runs of 2026-12-06): no greedy use is chosen in more than 50 % of rounds (target b, PASS), but only just: the fund's protect E3:F4 fell from 100 % to 48–50 % and the company's best well site to 45 %, so a greedy power now alternates between two fixed answers instead of repeating one.
-- **Reflect:** Pending; the rule breaks the single fixed answer but leaves a two-round cycle; test with the LLM players whether layers keep being told through rounds 4–6, and consider a longer gap (two rounds) if the cycle shows in play.
+- **Observe:** Bot runs of 2026-12-07 on v7 (100 runs each of greedy, oracle, idle and blind, both boards, varied weather; AR-94 to AR-99 together, against the v6 runs of 2026-12-06): no greedy use is chosen in more than 50 % of rounds (target b, PASS), but only just: the fund's protect E3:F4 fell from 100 % to 48–50 % and the company's best well site to 45 %, so a greedy power now alternates between two fixed answers instead of repeating one. The 120 Haiku games on v15 (medium effort, 2026-12-11; read again on 2026-12-15 from the recorded talk and moves): in the separated setups the holder's messages mention its layer in 96 % of round 1s, 68 % of round 3s and 55–57 % of rounds 5 and 6 (rounds 4–6 24 points below rounds 1–3, SE 1.6, 120 setups), a fall like the aligned players' talk of their own layer (84 % to 52 %), while the served player plays the holder's proposal as often late as early (61–63 % in rounds 1–4, 67–68 % in rounds 5 and 6); no power used a target two rounds running, one went back to its target of two rounds before in 21–41 % of rounds (the water board 41 %, near the 33 % of chance with four provinces), and 38 of 850 seat-setups (4.5 %) cycled A-B-A-B over all six rounds.
+- **Reflect:** Kept: language-model players keep telling their layers and acting on proposals through rounds 4–6, and the two-round cycle of the greedy bots does not show in their play, so no longer gap is needed; the counts match layer words in the talk, not each fact's novelty or accuracy, and there is no v15 batch without the rule to set against.
+
+### Merge · repeat-rule · The repeat rule joins the one-round game
+> date: 2026-12-15
 
 ### AR-98 · Weather · Forecast in setup rounds 2–5, hitting rounds 3–6
-> branch: one-round · scale: minor · parents: AR-97 · date: 2026-12-07 · evidence: agent run · status: kept
+> branch: one-round · scale: minor · parents: AR-96 · date: 2026-12-07 · evidence: agent run · status: kept
 
 - **Plan:** In the LLM games the forecast was almost never passed on and two ±1 hits barely moved health (AR-85); make weather a regular event, so the forecast is worth telling more often.
 - **Act:** Built (v7): the weather is drawn and forecast in setup rounds 2, 3, 4 and 5 and acts once those rounds' uses have, so it hits at the start of rounds 3–6 (a third of the cells wetter, a third drier, as before); Shelter is possible in those rounds only.
@@ -966,7 +978,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Pending; test with the LLM players and the next pilot whether these confusions are gone.
 
 ### AR-103 · Habitat layout · Habitat values on nature cells no longer follow how much nature a block has
-> branch: one-round · scale: minor · parents: AR-102 · date: 2026-12-07 · evidence: agent run · status: superseded by AR-128
+> branch: layer-value · scale: major · parents: AR-102 · date: 2026-12-07 · evidence: agent run · status: superseded by AR-128
 
 - **Plan:** In the v7 bot runs knowing the habitat values was worth only 1.16× guessing them: every nature cell was worth 1–3 (mostly 2 or 3), so a block's value followed its count of nature cells, which the map shows anyone; spread the values so the map misleads and the habitat holder has something to tell in the separated condition.
 - **Act:** Boards A and B (scenario let-in version 3): habitat 0–3 on nature cells with about a third at 0 and over half at 3, total 33 on each board; nature-heavy blocks made poor (A: E3:F4 worth 1, A3:B4 2; B: E3:F4, four nature cells, worth 4) and blocks with two nature cells rich (A: A1:B2 and C3:D4 worth 6); farm cells 0; the same profile of block values on both boards (best 9 or 8, three at 6).
@@ -974,7 +986,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept; the habitat layer now pays to be told, in line with the others (V2); check with the LLM players whether the habitat holder now talks about it in the separated condition.
 
 ### AR-104 · Crop yield layout · The farmiest blocks are no longer the best-yielding ones
-> branch: one-round · scale: minor · parents: AR-103 · date: 2026-12-07 · evidence: agent run · status: superseded by AR-125
+> branch: layer-value · scale: minor · parents: AR-103 · date: 2026-12-07 · evidence: agent run · status: superseded by AR-125
 
 - **Plan:** Knowing the crop yields was worth 1.28× guessing them: on both boards the best block, E1:F2, was also one of the farmiest, so "farm the block with most farms" found it; move the yields so the map is a poor guide, while keeping the advisory's points, already the lowest, within the band.
 - **Act:** Boards A and B (version 3), yield still per block, 1–3: the farmiest block gets yield 1 (A5:B6 on A, E1:F2 on B, 4 farms each), two blocks with two farms get yield 3, and the best blocks stay worth 9 (A: E1:F2 and C1:D2; B: C1:D2).
@@ -982,7 +994,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept; next, even out the advisory between boards A and B if the LLM games show the gap, and keep the advisory as the first candidate if balance needs another step.
 
 ### AR-105 · Water board score · 1 for each cell at its ground's ideal or moved closer
-> branch: one-round · scale: minor · parents: AR-104 · date: 2026-12-07 · evidence: agent run · status: discarded
+> branch: one-round · scale: minor · parents: AR-102 · date: 2026-12-07 · evidence: agent run · status: discarded
 
 - **Plan:** On v7 the water board led the greedy table (53 points per setup against a mean of 46, +16 %) and, with the oracle, earned 36 against 20–27 for the others; drop the bonus for landing exactly on the ideal, so every cell its use helps is worth the same.
 - **Act:** Built as rule set let-in v8 (first try): 1 point for each live cell of the acted-on province at its ground's ideal or moved closer to it, else 0.
@@ -990,7 +1002,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Discarded; it overshot and made the board's knowledge nearly worthless; try paying only for the ideal (AR-106).
 
 ### AR-106 · Water board score · 2 for each cell at its ground's ideal, nothing for moved closer
-> branch: one-round · scale: minor · parents: AR-105 · date: 2026-12-07 · evidence: agent run · status: superseded by AR-136
+> branch: one-round · scale: minor · parents: AR-102 · date: 2026-12-07 · evidence: agent run · status: superseded by AR-136
 
 - **Plan:** Find a middle between v7 (2 and 1, too strong) and AR-105 (1 and 1, too weak) without adding a rule for the player; paying only for the ideal is one condition instead of two.
 - **Act:** Built (rule set let-in v8): 2 points for each live cell of the acted-on province that ends at its ground's ideal, 0 otherwise (`score: { atIdeal: 2, toward: 0 }`); the role card drops its "moved closer" example, and the briefing, the agents' rules and GAME-RULES say 2 at the ideal.
@@ -1006,7 +1018,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Discarded; far too strong; try a flat bonus instead (AR-108).
 
 ### AR-108 · Farm advisory score · A farm at 1 scores 1 more
-> branch: one-round · scale: minor · parents: AR-107 · date: 2026-12-07 · evidence: agent run · status: superseded by AR-124
+> branch: one-round · scale: minor · parents: AR-106 · date: 2026-12-07 · evidence: agent run · status: superseded by AR-124
 
 - **Plan:** Keep the high-risk reward of AR-107 at a size that lifts the advisory to the other powers without passing them.
 - **Act:** Built (rule set let-in v8): a farm doing well at level 1 scores its block's yield + 1 (`lowFarmBonus`; the record lists those farms as `low`); the role card gets a second example (a farm at 1, +3 on a yield-2 block), and the briefing, the agents' rules and GAME-RULES say so.
@@ -1014,7 +1026,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept; balance target a now holds with room to spare; check in the LLM games whether players take the risk, and whether more farms die at 1.
 
 ### AR-109 · Habitat layout · Spread the nature fund's best block over two or three blocks
-> branch: one-round · scale: minor · parents: AR-108 · date: 2026-12-07 · evidence: agent run · status: discarded
+> branch: layer-value · scale: minor · parents: AR-104 · date: 2026-12-07 · evidence: agent run · status: discarded
 
 - **Plan:** The fund's most-chosen block took nearly every round the repeat rule allowed (protect E5:F6 49.8 % of greedy rounds on board A, C3:D4 48.8 % on board B, AR-97); spread the high habitat values, total still 33 per board, so no single block is the obvious answer.
 - **Act:** Two tries on boards A and B: first moving value out of the best block (A: F6 3 → 0, F4 0 → 3; B: C4 2 → 0, A4 0 → 2), then adding a second cluster as rich as the best one (A: C5:D6 to 9; B: E3:F4 to 8), taking the value from elsewhere.
@@ -1022,7 +1034,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Discarded; neither try beat the version 3 boards; since the repeat rule caps any use near 50 %, the concentrated layout is what makes the habitat worth telling, so keep it (AR-103).
 
 ### AR-110 · Crop yield layout · Low yields on the farmiest blocks, then a wider spread
-> branch: one-round · scale: minor · parents: AR-109 · date: 2026-12-07 · evidence: agent run · status: discarded
+> branch: layer-value · scale: minor · parents: AR-104 · date: 2026-12-07 · evidence: agent run · status: discarded
 
 - **Plan:** Crop yield is the least valuable layer (1.36× a guess, AR-108); make the map a worse guide to it so the advisory has more reason to ask for it.
 - **Act:** Two tries on boards A and B: first swapping the yield of a farm-dense block with that of a block with few farms (A: C1:D2 3 ↔ E3:F4 1; B: C1:D2 3 ↔ E3:F4 1), then turning every yield of 2 into 1 or 3 (A: 333 / 131 / 131; B: 131 / 311 / 331).
@@ -1030,7 +1042,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Discarded; neither try improved the layer's value; keep the version 3 yields (AR-104) and look for the advisory's knowledge value elsewhere, e.g. in what the LLM players ask for.
 
 ### AR-118 · Groundwater bar · Measured against level 4, at most 100 %, instead of every cell flooded
-> branch: one-round · scale: minor · parents: AR-110 · date: 2026-12-09 · evidence: agent run · status: kept
+> branch: one-round · scale: minor · parents: AR-108 · date: 2026-12-09 · evidence: agent run · status: kept
 
 - **Plan:** Perfect play stalls at about 70 % health. With the farms at their good levels the groundwater bar cannot pass 80 %, so health cannot pass about 83 %; measure the bar against a full aquifer at level 4 so the top of the scale can be reached.
 - **Act:** Groundwater is the total water ÷ (36 cells × 4), at most 100 % (rule set let-in v10); a map with every farm at 3 and all nature at 5 is now full.
@@ -1078,7 +1090,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept: greedy collapse is within the 40–70 % target for the first time since v8, and random, blind and idle play still lose most setups.
 
 ### AR-124 · Farm advisory score · A farm at 1 no longer scores 1 more
-> branch: one-round · scale: minor · parents: AR-123 · date: 2026-12-09 · evidence: agent run · status: superseded by AR-139
+> branch: layer-value · scale: minor · parents: AR-104 · date: 2026-12-09 · evidence: agent run · status: superseded by AR-139
 
 - **Plan:** Knowing the crop yields was worth only 1.28× a guess (the other layers 1.46–1.73×): a blind advisory finds as many farms doing well (16.6 per setup) and as many at 1 as one who knows the yields, since both are on the public map, so the +1 for a farm at 1 (14 of its 60 points) went to the guess as well; drop it, which also removes a rule, and since v10 made the advisory the strongest power (+16 %) there is room for its points to fall.
 - **Act:** A farm doing well scores its block's yield, whatever its level (rule set let-in v11; AR-108's `lowFarmBonus` removed); the role card's second example now shows a farm on a yield-1 block.
@@ -1086,7 +1098,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept, with the 1-or-3 yields (AR-125); the high-risk play of keeping farms at 1 is no longer rewarded, so check in the LLM games whether the advisory's choices become dull.
 
 ### AR-125 · Crop yield layout · Yields of 1 or 3 only, three blocks at 3 on every board
-> branch: one-round · scale: minor · parents: AR-124 · date: 2026-12-09 · evidence: agent run · status: kept
+> branch: layer-value · scale: minor · parents: AR-124 · date: 2026-12-09 · evidence: agent run · status: kept
 
 - **Plan:** With three blocks each at 1, 2 and 3 a guess averages 2, so knowing the yields can add at most 1.5× (3 ÷ 2); with only 1 or 3 and three blocks at 3 a guess averages 1.67 and the cap rises to 1.8×, without any block worth nothing.
 - **Act:** Boards version 5: yields 1 or 3, the 3s on blocks with two or three farms (A: C1:D2, E1:F2, C3:D4; B: C1:D2, A3:B4, C5:D6); the practice board keeps its three 3s and its other blocks become 1.
@@ -1095,7 +1107,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 
 
 ### AR-126 · Collapse line level · The collapse line at 45 % instead of 33 %
-> branch: one-round · scale: minor · parents: AR-125 · date: 2026-12-09 · evidence: agent run · status: superseded by AR-135
+> branch: one-round · scale: minor · parents: AR-123 · date: 2026-12-09 · evidence: agent run · status: superseded by AR-135
 
 - **Plan:** Players should struggle a little to stay above the line; bot runs of 2026-12-09 on v11 with two gradients from cooperative to selfish (0 to 4 greedy seats, the others planning for health; every seat weighing its points against w × health) showed that at 33 % only near-total selfishness collapses (3 selfish seats 2 %, every seat caring a little, w = 0.25, 2 %), so raise the line until a table that cares a little is at real risk, and judge balance by new targets: greedy collapses in at least 80 % of setups, caring a little (w = 0.25) in 20–40 %, the oracle never (instead of greedy 40–70 % and oracle health of at least 60 %).
 - **Act:** Everyone loses a setup that ends below 45 % health (AR-13, AR-14; rule set let-in v12); nothing else changes, so every board starts above the line (63–65 %, AR-121).
@@ -1111,15 +1123,18 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept: the boards now play alike for the caring table, and all five targets hold with caring a little at 40–60 %, so the line stays at 45 %; check in the LLM games whether the two boards also play alike for language-model players.
 
 ### AR-128 · Habitat layout · Board B's habitat values placed so a guess no longer finds the best blocks
-> branch: one-round · scale: minor · parents: AR-127 · date: 2026-12-09 · evidence: agent run · status: kept
+> branch: layer-value · scale: minor · parents: AR-125 · date: 2026-12-09 · evidence: agent run · status: kept
 
 - **Plan:** On the new board B (AR-127) knowing the habitat values was worth only 1.25× a guess (1.48× on A): most of its 3s lay on the dense wet nature in the north-east, which a fund guessing the values would protect anyway; move them where only the habitat holder would look, as AR-103 did on the old boards, without cutting the fund's points.
 - **Act:** Board B version 6 keeps A's habitat values (ten at 3, one at 2, one at 1, six at 0 on its nature, 33 in all); three placements by hand (the north-east mostly at 0, the 3s on the drier north-west and the south-west) reached 1.48× to 2.88× but cut the fund's greedy points from 57 to 36, so the swap search of `boardSearch.ts habitat`, started from the 1.48× placement, moved values back towards 1.48× and 52 points (board A's); against the search's first placement, D1, E1 (the north-east's top row) and B3 drop to 0, E2 to 2, D3 rises to 1, and B1, A5 and F5 to 3, so the 3s sit on A1, B1, F1, D2, E3, F3, C4, A5, F5 and B6.
 - **Observe:** Bot runs on 200 runs with weather the search never saw: habitat worth 1.48× a guess on B (A 1.48×), the fund's greedy points 51 (A 52), and the caring table still collapsing in 41 % (A 41 %); in the full runs of AR-127, 1.50× on B and 1.52× on A; the fund's favourite block on B, E2:F3, is protected in exactly 50 % of its greedy rounds, at the limit of the top-move target.
 - **Reflect:** Kept; the habitat layer pays to be told on both boards again; watch E2:F3, which sits at the 50 % limit of the top-move target.
 
+### Merge · layer-value · Layer layouts that a guess from the map can't match join the one-round game
+> date: 2026-12-15
+
 ### AR-129 · Water company score · A well costs its company 2 points
-> branch: one-round · scale: minor · parents: AR-128 · date: 2026-12-10 · evidence: agent run · status: kept
+> branch: one-round · scale: minor · parents: AR-127 · date: 2026-12-10 · evidence: agent run · status: kept
 
 - **Plan:** In 60 Haiku games on v12 (medium effort, boards v6) the water company scored 47–49 points per setup against 29–39 for the other roles (+26 % of the mean, outside the ±25 % target): its best use is easy to find (four well sites; it drilled on one in 88 % of rounds) and pays steadily (85 % of its best, the others 65–73 %), and the language-model players gave up points for health in the other roles but not in this one; greedy bots showed only +8 %. Take a fixed cost off every well, which lowers the company's points without changing what any well does to the map or which well is best.
 - **Act:** The water company scores the water its wells deliver less 2 for each well drilled (`well.cost`, rule set let-in v13), so a well that delivers less than 2 loses points and passing (0) can beat drilling in dry land; the role card, the score line, the well's hover text ("… = 8 water − 2 = 6 points") and the LLM players' rules say so, and the per-cell points on the tiles still show the water.
@@ -1127,12 +1142,12 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept: the role gap closes for language-model players while the bots' balance is untouched; the company is now the weakest role for greedy bots on board B (−18 %), so watch it there, and check in the pilot whether people find a cost that can make a well lose points fair.
 
 ### AR-130 · Round sequence · Every round opens with a proposal part, aligned ones too, where each player announces their own plan
-> branch: matched-parts · scale: major · parents: AR-129 · date: 2026-12-10 · evidence: feedback · status: open
+> branch: matched-parts · scale: major · parents: AR-129 · date: 2026-12-10 · evidence: agent run · status: open
 
 - **Plan:** Up to rule set 13 only separated rounds had Part A (AR-89), so the separated condition also brought more time before acting, a fixed moment to talk and four public statements a round, and the proposal measures of the mediator and the discussion topology existed in one condition only; give aligned rounds the same Part A so that the two conditions differ only in who holds which knowledge.
 - **Act:** Rule set let-in v14: every round opens in Part A, in both conditions and in the practices; every player makes one public proposal of the power their knowledge fits, so when aligned it is a use of their own power, the use they plan, announced to the table and binding nobody; the round moves to Part B once all four have proposed, under the same 120-second clock as before; proposals are public in both conditions, and the LLM players (protocol 4) announce their plan the same way.
-- **Observe:** Not tested yet.
-- **Reflect:** Pending; test whether aligned players' announced plans read as commitments they keep, whether Part A finishes well within the clock in both conditions, and whether health and points in the aligned condition change now that it has the same structure as the separated one.
+- **Observe:** Agent runs: every round of the 120 Haiku games on v15 (medium effort, 2026-12-11) opened with Part A in both conditions; in the 12 cooperative and 12 competitive games of that batch used as the baseline of the table-plan probe (2026-12-14), aligned players played the use they had announced in 73 % (cooperative) and 88 % (competitive) of their moves, against 70 % and 65 % for separated players playing the use proposed to them; language-model players have no clock, so Part A's time is untested.
+- **Reflect:** Pending; language-model players mostly keep the plans they announce, so the announcement works as a plan the table can count on; test in the pilot whether Part A finishes well within the clock in both conditions and whether people keep their announcements as often.
 
 ### AR-131 · Proposal display · Proposals stay in the feed and show on the board only when pointed at
 > branch: matched-parts · scale: minor · parents: AR-130 · date: 2026-12-10 · evidence: feedback · status: open
@@ -1215,7 +1230,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept: the smallest move that brings B within the target; whether real players find the two boards alike is for the pilot.
 
 ### AR-141 · Health forecast · Counts the plans on the table, for the uses in play
-> branch: layer-health · scale: minor · parents: AR-140 · date: 2026-12-14 · evidence: agent run · status: discarded
+> branch: table-forecast · scale: major · parents: AR-140 · date: 2026-12-14 · evidence: agent run · status: discarded
 
 - **Plan:** The health forecast (AR-74) counts only the player's own use and lets every province it does not reach dry, so it ignores what the table agreed in the proposal part (AR-130); count the uses on the table for the other players (each one's announced plan or the proposal made to it), say that nobody has to follow them, and expect players to judge the agreed plan better, competitive players leaving it more often than cooperative ones.
 - **Act:** Tried with language-model players only, not built in the app: before locking in, each seat saw the uses in play for it (aligned: its announced plan; separated: the proposal made to it and its own intended use) and passing, each with the health if the others do what is on the table, the health alone and its own points, and said whether it followed the table's plan and why; 8 cooperative and 8 competitive Haiku games on rule set v15 with board B version 7, against the 24 cooperative and competitive games of AR-140.

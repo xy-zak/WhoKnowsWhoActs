@@ -34,6 +34,19 @@ def fails(log):
 assert fails(step(0, "main", "major", "—", "kept") + step(1, "a", "major", "AR-00", "open") + "### Merge · a\n> date: x\n")  # still open
 assert fails(step(0, "main", "major", "—", "kept") + "### Merge · main\n> date: x\n")  # the trunk
 assert fails(step(0, "main", "major", "—", "kept") + step(1, "a", "major", "AR-00", "kept") + "### Merge · a\n> date: x\n" + step(2, "a", "minor", "AR-01", "open"))  # no steps after a merge
+# a branch whose base merged first merges into the branch its base joined
+late = "## Steps\n" + "".join([step(0, "main", "major", "—", "kept"), step(1, "a", "major", "AR-00", "kept"), step(2, "b", "major", "AR-01", "kept"),
+                                step(3, "a", "minor", "AR-01", "kept")]) + "### Merge · a\n> date: x\n\n### Merge · b\n> date: x\n"
+nodes, branches = build.build_graph(build.parse_steps(late))
+assert [(n["from"], n["into"]) for n in nodes if n["kind"] == "merge"] == [("a", "main"), ("b", "main")]
+
+# a side shoot: AR-02 is dropped and AR-03 redoes it from AR-01, so AR-02 is drawn off the line; nothing may build on it
+shoot = "## Steps\n" + "".join([step(0, "main", "major", "—", "kept"), step(1, "a", "major", "AR-00", "kept"),
+                                 step(2, "a", "minor", "AR-01", "discarded"), step(3, "a", "minor", "AR-01", "kept")])
+nodes, _ = build.build_graph(build.parse_steps(shoot))
+assert [n["id"] for n in nodes if n.get("side")] == ["AR-02"]
+assert fails(step(0, "main", "major", "—", "kept") + step(1, "a", "major", "AR-00", "kept") + step(2, "a", "minor", "AR-01", "discarded")
+             + step(3, "a", "minor", "AR-01", "kept") + step(4, "a", "minor", "AR-02", "kept"))  # a step on a side shoot
 print("ok")
 
 # frontmatter: lists written either way (Obsidian's Properties panel writes the indented form), quotes taken off

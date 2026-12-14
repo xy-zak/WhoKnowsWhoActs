@@ -1,7 +1,7 @@
 ---
 title: Game Description
 as-of: AR-141
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # Who Knows, Who Acts? as it stands
@@ -24,7 +24,7 @@ Four players manage water on a shared map. Each has one power and one piece of k
 
 ## The players
 
-Every use acts in its own round only; the levels it leaves are the only thing that carries over (AR-82). No power may use the province, cell or block it used the round before (AR-97).
+Every use acts in its own round only; the levels it leaves are the only thing that carries over (AR-82). No power may use the province, cell or block it used the round before (AR-97); language-model players still tell their layers in the later rounds and do not fall into a two-round cycle.
 
 | Role | Power, one use a round | Knowledge | Private score, from that use only (AR-84) |
 | --- | --- | --- | --- |
@@ -71,19 +71,15 @@ A session has **14 rounds**: a one-round practice in each condition before its s
 
 These are in the game now, but their steps are still open:
 
-- **AR-36** (`plan-this`): one click plans a proposal made for you.
 - **AR-37** (`share-prompt`): separated players are told to share what they know. Decide before the next pilot.
 - **AR-68 to AR-71** (`now-next`): the now-over-next tiles, the **?**, the good-level band and proposals as rings.
-- **AR-97** (`one-round`): the repeat rule; bots no longer repeat one use, but a greedy power alternates between two.
 - **AR-100 to AR-102** (`one-round`): the dying warning, the reach notes and the exact briefing, from the LLM players' questions; not piloted yet.
-- **AR-130** (`matched-parts`): every round opens with the proposal part, aligned ones too, where each player announces the use they plan for themselves, public and binding nobody; so both conditions have the same two parts under the same clock, and differ only in who holds which knowledge. Built (rule set v14), not tested yet.
+- **AR-130** (`matched-parts`): every round opens with the proposal part, aligned ones too, where each player announces the use they plan for themselves, public and binding nobody; so both conditions have the same two parts under the same clock, and differ only in who holds which knowledge. Built (rule set v14); language-model players kept their announced plan in 73 % (cooperative) to 88 % (competitive) of moves; the clock is for the pilot.
 - **AR-131** (`matched-parts`): proposals stay in the feed and show on the board only while their entry is pointed at (and your own while you place it). Built, not tested yet.
 
 ## Proposed, not built yet
 
-- **Ground types and habitat value per 2 × 2 block**, like crop yield (AR-78, `block-layers`).
-- **A company's two wells may not reach the same cell** (AR-80, `crop-advice`): moot while each player has one use.
-- **The other players' plans shown** in place of the **?** (AR-81, `now-next`), an alternative to AR-69.
+- **The other players' plans shown** in place of the **?** (AR-81, `others-plans`), an alternative to AR-69; the language-model players shown the plans on the table in their forecast did no better (AR-141).
 
 ## Still open
 

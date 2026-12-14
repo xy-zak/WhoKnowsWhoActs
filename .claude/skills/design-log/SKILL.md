@@ -63,12 +63,13 @@ Show the user the split in one short list: ID, variable, change, major/minor, br
 | Step | parent | Result |
 | --- | --- | --- |
 | minor | the latest step on the branch it refines (`main` if none) | continues that branch |
+| minor, redoing a dropped try another way | the step the try was built on | the try becomes a side shoot off the line; nothing may build on it |
 | major, on a **settled** branch (no `open` steps, its major step not `discarded`) | that branch's **last** step | build merges the branch into its base, then forks the new branch off the merge |
 | major, on a branch with `open` steps | a step on that branch | nests inside it, no merge |
 | major, on a trunk step or an abandoned branch | that step | forks off it |
 | major, fresh | the latest step on `main` | forks off main |
 
-- **Merging:** when the user confirms a settled branch is integrated, add a merge entry below its last step. The build stops if the branch still has open steps, was abandoned, or is already merged.
+- **Merging:** when the user confirms a settled branch is integrated, add a merge entry below its last step. If the branch it forked from has merged meanwhile, it merges into the branch that one joined. The build stops if the branch still has open steps, was abandoned, or is already merged.
   ```markdown
   ### Merge · let-in · Let in joins the water board's rule
   > date: 2026-12-01

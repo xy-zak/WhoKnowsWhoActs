@@ -292,7 +292,9 @@ main section.on .fold { opacity: 1; transform: none; clip-path: inset(0); pointe
 #tree.compact .tree-wrap { overflow-x: hidden; }  /* compact, the tree always fits the width */
 .tree-wrap.dragging, .tree-wrap.dragging svg, .tree-wrap.dragging .nd { cursor: grabbing; user-select: none; }
 .edge { fill: none; stroke: var(--c); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; transition: stroke .6s var(--ease); }
-.blabel { font: 450 11px var(--font); fill: var(--c); letter-spacing: .02em; text-transform: uppercase; pointer-events: none; transition: opacity .5s var(--ease); }
+.twig { stroke-width: 1.75; pointer-events: none; }  /* a side shoot: a try dropped and done again, drawn off its branch's line */
+.blabel { font: 450 11px var(--font); fill: var(--c); letter-spacing: .02em; text-transform: uppercase; pointer-events: none; transition: opacity .5s var(--ease);
+  stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; }  /* a halo, so a line crossing a name never runs through its letters */
 #tree.compact .blabel { opacity: 0; }
 .nd { cursor: pointer; outline: none; }
 .nd .hit { fill: transparent; }

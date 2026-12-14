@@ -84,7 +84,7 @@ gitGraph TB:
   commit id: "AR-34 Others' badges" type: NORMAL
   commit id: "AR-35 Player identity" type: HIGHLIGHT
   checkout plan-this
-  commit id: "AR-36 Proposal adoption" type: NORMAL tag: "MAJOR · open"
+  commit id: "AR-36 Proposal adoption" type: HIGHLIGHT tag: "MAJOR"
   checkout share-prompt
   commit id: "AR-37 Sharing prompt" type: NORMAL tag: "MAJOR · open"
   checkout player-screen
@@ -135,6 +135,8 @@ gitGraph TB:
   checkout now-next
   commit id: "AR-68 Board look" type: NORMAL tag: "MAJOR · open"
   commit id: "AR-69 Others' badges" type: NORMAL tag: "open"
+  branch others-plans
+  checkout now-next
   commit id: "AR-70 Good level display" type: NORMAL tag: "open"
   commit id: "AR-71 Pieces" type: NORMAL tag: "open"
   checkout share-prompt
@@ -149,15 +151,19 @@ gitGraph TB:
   commit id: "AR-76 Layer holders" type: HIGHLIGHT tag: "MAJOR"
   checkout crop-yield
   commit id: "AR-77 Private score measures" type: NORMAL
+  checkout crop-advice
+  merge crop-yield id: "merge-crop-yield"
   checkout block-layers
-  commit id: "AR-78 Knowledge form" type: NORMAL tag: "MAJOR · open"
+  commit id: "AR-78 Knowledge form" type: REVERSE tag: "MAJOR"
   checkout crop-advice
   commit id: "AR-79 Uses per round" type: HIGHLIGHT
   branch one-round
   checkout crop-advice
-  commit id: "AR-80 Well sharing" type: NORMAL tag: "open"
-  checkout now-next
-  commit id: "AR-81 Others' badges" type: NORMAL tag: "open"
+  commit id: "AR-80 Well sharing" type: REVERSE
+  checkout main
+  merge crop-advice id: "merge-crop-advice"
+  checkout others-plans
+  commit id: "AR-81 Others' badges" type: NORMAL tag: "MAJOR · open"
   checkout one-round
   commit id: "AR-82 Power set" type: HIGHLIGHT tag: "MAJOR"
   commit id: "AR-84 Private score measures" type: HIGHLIGHT
@@ -177,6 +183,8 @@ gitGraph TB:
   commit id: "AR-91 Pieces" type: HIGHLIGHT
   checkout plan-this
   commit id: "AR-92 Proposal display" type: HIGHLIGHT
+  checkout main
+  merge plan-this id: "merge-plan-this"
   checkout now-next
   commit id: "AR-93 Play screen layout" type: HIGHLIGHT
   checkout one-round
@@ -188,31 +196,43 @@ gitGraph TB:
   commit id: "AR-94 Well yield" type: HIGHLIGHT
   commit id: "AR-95 Water board score" type: NORMAL
   commit id: "AR-96 Intensive farming" type: HIGHLIGHT
-  commit id: "AR-97 Repeat rule" type: NORMAL tag: "open"
+  branch repeat-rule
+  commit id: "AR-97 Repeat rule" type: HIGHLIGHT tag: "MAJOR"
+  checkout one-round
+  merge repeat-rule id: "merge-repeat-rule"
   commit id: "AR-98 Weather" type: HIGHLIGHT
   commit id: "AR-99 Inaction pressure" type: HIGHLIGHT
   commit id: "AR-100 Dying warning" type: NORMAL tag: "open"
   commit id: "AR-101 Reach notes" type: NORMAL tag: "open"
   commit id: "AR-102 Rules briefing" type: NORMAL tag: "open"
-  commit id: "AR-103 Habitat layout" type: NORMAL
+  branch layer-value
+  commit id: "AR-103 Habitat layout" type: NORMAL tag: "MAJOR"
   commit id: "AR-104 Crop yield layout" type: NORMAL
+  checkout one-round
   commit id: "AR-105 Water board score" type: REVERSE
   commit id: "AR-106 Water board score" type: NORMAL
   commit id: "AR-107 Farm advisory score" type: REVERSE
   commit id: "AR-108 Farm advisory score" type: NORMAL
+  checkout layer-value
   commit id: "AR-109 Habitat layout" type: REVERSE
   commit id: "AR-110 Crop yield layout" type: REVERSE
+  checkout one-round
   commit id: "AR-118 Groundwater bar" type: HIGHLIGHT
   commit id: "AR-119 Recharge" type: HIGHLIGHT
   commit id: "AR-120 Collapse line level" type: NORMAL
   commit id: "AR-121 Starting health" type: HIGHLIGHT
   commit id: "AR-122 Board matching" type: NORMAL
   commit id: "AR-123 Collapse line level" type: NORMAL
+  checkout layer-value
   commit id: "AR-124 Farm advisory score" type: NORMAL
   commit id: "AR-125 Crop yield layout" type: HIGHLIGHT
+  checkout one-round
   commit id: "AR-126 Collapse line level" type: NORMAL
   commit id: "AR-127 Board matching" type: NORMAL
+  checkout layer-value
   commit id: "AR-128 Habitat layout" type: HIGHLIGHT
+  checkout one-round
+  merge layer-value id: "merge-layer-value"
   commit id: "AR-129 Water company score" type: HIGHLIGHT
   branch matched-parts
   commit id: "AR-130 Round sequence" type: NORMAL tag: "MAJOR · open"
@@ -227,7 +247,10 @@ gitGraph TB:
   commit id: "AR-138 Nature fund score" type: HIGHLIGHT
   commit id: "AR-139 Farm advisory score" type: HIGHLIGHT
   commit id: "AR-140 Board matching" type: HIGHLIGHT
-  commit id: "AR-141 Health forecast" type: REVERSE
+  checkout matched-parts
+  merge layer-health id: "merge-layer-health"
+  branch table-forecast
+  commit id: "AR-141 Health forecast" type: REVERSE tag: "MAJOR"
 ```
 
 ## Current design
@@ -237,7 +260,7 @@ gitGraph TB:
 | Base game | Design from scratch | [[Game Design Changelog#AR-02 · Base game · Design from scratch\|AR-02]] | — |
 | Requirements | Minimum requirements before any rule | [[Game Design Changelog#AR-01 · Requirements · Minimum requirements before any rule\|AR-01]] | — |
 | Theme | Water management in a fictional place | [[Game Design Changelog#AR-03 · Theme · Water management in a fictional place\|AR-03]] | — |
-| Knowledge form | Farm advisory's layer is crop yield per block instead of trust | [[Game Design Changelog#AR-48 · Knowledge form · Farm advisory's layer is crop yield per block instead of trust\|AR-48]] | [[Game Design Changelog#AR-78 · Knowledge form · Ground types and habitat value per 2 × 2 block\|AR-78]] Ground types and habitat value per 2 × 2 block |
+| Knowledge form | Farm advisory's layer is crop yield per block instead of trust | [[Game Design Changelog#AR-48 · Knowledge form · Farm advisory's layer is crop yield per block instead of trust\|AR-48]] | — |
 | Map size | 6 × 6 cells | [[Game Design Changelog#AR-05 · Map size · 6 × 6 cells\|AR-05]] | — |
 | Cell state | Six water levels, 0 to 5 | [[Game Design Changelog#AR-56 · Cell state · Six water levels, 0 to 5\|AR-56]] | — |
 | Shared score | System health is the weakest of three bars | [[Game Design Changelog#AR-22 · Shared score · System health is the weakest of three bars\|AR-22]] | — |
@@ -258,7 +281,7 @@ gitGraph TB:
 | Round forecast | A crop's badge says whether the farm does well on it | [[Game Design Changelog#AR-52 · Round forecast · A crop's badge says whether the farm does well on it\|AR-52]] | — |
 | Others' badges | *(new, under test)* | — | [[Game Design Changelog#AR-69 · Others' badges · A grey ? in every strip for the other players\|AR-69]] A grey ? in every strip for the other players; [[Game Design Changelog#AR-81 · Others' badges · The other players' planned uses shown in place of the ?\|AR-81]] The other players' planned uses shown in place of the ? |
 | Player identity | Players shown by their power's colour and icon | [[Game Design Changelog#AR-35 · Player identity · Players shown by their power's colour and icon\|AR-35]] | — |
-| Proposal adoption | *(new, under test)* | — | [[Game Design Changelog#AR-36 · Proposal adoption · One click to plan a proposal made for you\|AR-36]] One click to plan a proposal made for you |
+| Proposal adoption | One click to plan a proposal made for you | [[Game Design Changelog#AR-36 · Proposal adoption · One click to plan a proposal made for you\|AR-36]] | — |
 | Sharing prompt | *(new, under test)* | — | [[Game Design Changelog#AR-37 · Sharing prompt · Separated players told to share what they know\|AR-37]] Separated players told to share what they know |
 | Play screen layout | Fixed-size hand, pool and feed so the board never rescales | [[Game Design Changelog#AR-93 · Play screen layout · Fixed-size hand, pool and feed so the board never rescales\|AR-93]] | — |
 | Information cards | Only icons round the board; pointing pulls a card up over it | [[Game Design Changelog#AR-42 · Information cards · Only icons round the board; pointing pulls a card up over it\|AR-42]] | — |
@@ -283,7 +306,7 @@ gitGraph TB:
 | Health forecast | The bars with your own plan | [[Game Design Changelog#AR-74 · Health forecast · The bars with your own plan\|AR-74]] | — |
 | Proposal forecast | A proposal shows what it does and what it is worth to the proposer's layer | [[Game Design Changelog#AR-75 · Proposal forecast · A proposal shows what it does and what it is worth to the proposer's layer\|AR-75]] | — |
 | Layer holders | Players are told who holds the layer their power needs | [[Game Design Changelog#AR-76 · Layer holders · Players are told who holds the layer their power needs\|AR-76]] | — |
-| Well sharing | *(new, under test)* | — | [[Game Design Changelog#AR-80 · Well sharing · A company's two wells may not reach the same cell\|AR-80]] A company's two wells may not reach the same cell |
+| Well sharing | *(dropped)* | — | — |
 | Inaction pressure | A province counts as tended only when one use reaches 2 of its cells | [[Game Design Changelog#AR-99 · Inaction pressure · A province counts as tended only when one use reaches 2 of its cells\|AR-99]] | — |
 | Session layout | A practice before each setup, and six rounds per setup | [[Game Design Changelog#AR-87 · Session layout · A practice before each setup, and six rounds per setup\|AR-87]] | — |
 | Round time limit | 120 seconds instead of 240 | [[Game Design Changelog#AR-88 · Round time limit · 120 seconds instead of 240\|AR-88]] | — |
@@ -293,7 +316,7 @@ gitGraph TB:
 | Well yield | A well site delivers 12 instead of 10, so a site well pays 10 points | [[Game Design Changelog#AR-137 · Well yield · A well site delivers 12 instead of 10, so a site well pays 10 points\|AR-137]] | — |
 | Water board score | 3 for each cell at its ground's ideal instead of 2 | [[Game Design Changelog#AR-136 · Water board score · 3 for each cell at its ground's ideal instead of 2\|AR-136]] | — |
 | Intensive farming | The −1 spares farms already at 1 | [[Game Design Changelog#AR-96 · Intensive farming · The −1 spares farms already at 1\|AR-96]] | — |
-| Repeat rule | *(new, under test)* | — | [[Game Design Changelog#AR-97 · Repeat rule · No power may use the same target two rounds running\|AR-97]] No power may use the same target two rounds running |
+| Repeat rule | No power may use the same target two rounds running | [[Game Design Changelog#AR-97 · Repeat rule · No power may use the same target two rounds running\|AR-97]] | — |
 | Dying warning | *(new, under test)* | — | [[Game Design Changelog#AR-100 · Dying warning · A live cell at 0 says it dies this round unless raised\|AR-100]] A live cell at 0 says it dies this round unless raised |
 | Reach notes | *(new, under test)* | — | [[Game Design Changelog#AR-101 · Reach notes · The lifted tiles say what the use does there\|AR-101]] The lifted tiles say what the use does there |
 | Rules briefing | *(new, under test)* | — | [[Game Design Changelog#AR-102 · Rules briefing · The briefing states tending, repeats, weather and proposals exactly\|AR-102]] The briefing states tending, repeats, weather and proposals exactly |
