@@ -8,6 +8,8 @@ export interface UseValue {
   tip: string;
   /** The colour of the power it scores for (its point square). */
   colour?: string;
+  /** It scores for another role (the one the player advises): its square is hollow. */
+  theirs?: boolean;
 }
 
 /**
@@ -24,7 +26,7 @@ export function ValueChip({ value, preview = false }: { value: UseValue; preview
       data-tip={value.tip}
       data-testid="use-value"
     >
-      <PointSquare colour={value.colour} />
+      <PointSquare colour={value.colour} hollow={value.theirs} />
       <span>{signed(value.points)}</span>
     </span>
   );

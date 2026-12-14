@@ -5,6 +5,7 @@ import { pct, powerName, skinOr } from "../../map/names";
 import { PointSquare } from "../../map/roleLook";
 import { kColour } from "../../ui";
 import { RoleBadge } from "./parts";
+import { partOf } from "./tool";
 
 /** What each bar measures, after its name (the share it is of). */
 const BAR_WHAT: Record<keyof Bars, string> = {
@@ -63,15 +64,23 @@ function Section({
   title,
   tour,
   testid,
+  off = false,
   children,
 }: {
   title: string;
   tour?: string;
   testid?: string;
+  /** Not in play now: greyed (your score while you advise another role in Part A). */
+  off?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section className="gm-side-sec" data-tour={tour} data-testid={testid}>
+    <section
+      className={`gm-side-sec${off ? " off" : ""}`}
+      data-tour={tour}
+      data-testid={testid}
+      aria-disabled={off || undefined}
+    >
       <h3 className="label m-0">{title}</h3>
       {children}
     </section>
@@ -167,7 +176,7 @@ export function Side({
       )}
 
       {view.me.score && (
-        <Section title="Your score" tour="score" testid="my-score">
+        <Section title="Your score" tour="score" testid="my-score" off={partOf(view) === "propose"}>
           <div
             className="gm-myscore"
             data-tip="Your points in this part of the game: only you see them until the part ends"

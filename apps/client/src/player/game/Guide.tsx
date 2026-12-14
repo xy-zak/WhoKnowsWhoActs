@@ -51,7 +51,9 @@ function Pic({ pic, children }: { pic: ReactNode; children: ReactNode }) {
 }
 
 /** A point square, set in a line of text. */
-const Sq = ({ colour }: { colour?: string }) => <PointSquare colour={colour} />;
+const Sq = ({ colour, hollow }: { colour?: string; hollow?: boolean }) => (
+  <PointSquare colour={colour} hollow={hollow} />
+);
 
 /**
  * Every note of a part of the round, in the order they go round the table (top, board, hand): at most
@@ -97,6 +99,21 @@ export function guideSteps(view: PlayerView, moment: GuideMoment): GuideStep[] {
   const badge = (p: PLabel | null, outline = false) =>
     p && <RoleBadge power={p} skin={skin} outline={outline} />;
   const icon = (name: Parameters<typeof Icon>[0]["name"]) => <Icon name={name} size={24} />;
+  /** Who helps whom, as icons: what comes from, `→`, whom it serves. */
+  const chain = (from: ReactNode, to: ReactNode) => (
+    <span className="gd-chain">
+      {from}
+      <span aria-hidden="true">→</span>
+      {to}
+    </span>
+  );
+  const knows = <Icon name="knowledge" size={24} />;
+  // the seat whose knowledge fits the player's own role: their adviser in a separated round
+  const holderSeat = me.layerHolder?.seat ?? null;
+  const adviser =
+    holderSeat !== null && holderSeat !== me.seat
+      ? (view.others.find((o) => o.seat === holderSeat)?.power ?? null)
+      : null;
 
   if (moment === "results") {
     const next = view.stageResult ? (view.stage?.next ?? null) : null;
@@ -158,22 +175,16 @@ export function guideSteps(view: PlayerView, moment: GuideMoment): GuideStep[] {
   );
   if (separated && fits) {
     if (moment === "propose")
-      pair("round-ab", "steps", "Two parts", [
-        [
-          badge(fits.power, true),
-          <>
-            <strong>A</strong>: propose a use for the {fitsName}.
-          </>,
-        ],
-        [
-          badge(own),
-          <>
-            <strong>B</strong>: plan your own use, as the {ownName}.
-          </>,
-        ],
-      ]);
-  } else
-    note("round", "steps", "The round", badge(own), <>Where the round is, and whose use a click makes.</>);
+      note(
+        "round-ab",
+        "steps",
+        "Two parts",
+        icon("rounds"),
+        <>
+          <strong>A</strong> you advise, <strong>B</strong> you act, <strong>C</strong> the results.
+        </>,
+      );
+  } else note("round", "steps", "The round", icon("rounds"), <>Where the round is.</>);
   pair("board", "board", "The board", [
     [
       <TileSample key="t" level={3} land="farm" />,
@@ -199,32 +210,30 @@ export function guideSteps(view: PlayerView, moment: GuideMoment): GuideStep[] {
   );
   if (own && me.layer && fits) {
     const mine = fits.power === own;
+    // who helps whom, once, as a chain of icons: what you know → the role you advise; your adviser →
+    // you (a separated round). The role panel then shows only the role of the part now.
     pair(`mine-${me.layer}`, "role", "Your role", [
-      [
-        separated ? (
-          <span key="b" className="gd-badges">
-            {badge(fits.power, true)}
-            {badge(own)}
-          </span>
-        ) : (
-          badge(own)
-        ),
-        separated ? (
-          <>
-            A: you advise the {fitsName}. B: you are the {ownName}. The part now is open here, with how it
-            scores and its actions.
-          </>
-        ) : (
-          <>You are the {ownName}: how you score and your actions, here.</>
-        ),
-      ],
-      [
-        SAMPLE[fits.power](kColour(me.layer)),
-        <>
-          {layerName(skin, me.layer)}: only you see it.{" "}
-          {mine ? "It fits your own role." : `It fits the ${fitsName}: tell them.`}
-        </>,
-      ],
+      ...(separated
+        ? ([
+            [
+              chain(knows, badge(fits.power, true)),
+              <>
+                <strong>A</strong>: you advise the {fitsName}.
+              </>,
+            ],
+            [
+              chain(adviser ? badge(adviser, true) : knows, badge(own)),
+              <>
+                <strong>B</strong>: you are the {ownName}
+                {adviser ? `, advised by the ${powerName(skin, adviser)}` : ""}.
+              </>,
+            ],
+          ] as [ReactNode, ReactNode][])
+        : ([[chain(knows, badge(own)), <>You are the {ownName}: how you score and act, here.</>]] as [
+            ReactNode,
+            ReactNode,
+          ][])),
+      [SAMPLE[fits.power](kColour(me.layer)), <>{layerName(skin, me.layer)}: only you see it.</>],
     ]);
   }
 
@@ -236,9 +245,9 @@ export function guideSteps(view: PlayerView, moment: GuideMoment): GuideStep[] {
       "propose-click",
       "hint",
       "Proposing",
-      <TileSample level={2} squares={2} colour={c} />,
+      <TileSample level={2} squares={2} colour={c} hollow />,
       <>
-        {moves}A new click replaces your proposal. <Sq colour={c} /> = points for the {fitsName}, not you.
+        {moves}A new click replaces your proposal. <Sq colour={c} hollow /> = the {fitsName}'s points.
       </>,
     );
     note(

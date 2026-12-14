@@ -6,7 +6,7 @@ import {
   type ProposalMark,
   type Skin,
 } from "@wkwa/shared";
-import type { CSSProperties } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { ROLE_ICON } from "../../map/MapView";
 import { powerName, skinOr } from "../../map/names";
 import { PointSquare, SCORE_LOOK } from "../../map/roleLook";
@@ -100,4 +100,19 @@ export function forecastOf(view: PlayerView): { holder: boolean; passTo: PlayerV
   const holder = view.me.layer === FORECAST_LAYER;
   const fits = view.me.proposesFor;
   return { holder, passTo: holder && fits && fits.power !== view.me.power ? fits : null };
+}
+
+/**
+ * Counts the moves from Part A to Part B while the screen is open, so the screen can mark the moment
+ * once where it already shows the role (the top bar's wash, the role panel's card coming in, the
+ * board's frame turning solid: docs/UI-RULES.md § 14). 0 until the first move.
+ */
+export function usePartMoves(view: PlayerView): number {
+  const prev = useRef(view.roundPart);
+  const [moves, setMoves] = useState(0);
+  useEffect(() => {
+    if (prev.current === "propose" && view.roundPart === "act") setMoves((n) => n + 1);
+    prev.current = view.roundPart;
+  }, [view.roundPart]);
+  return moves;
 }

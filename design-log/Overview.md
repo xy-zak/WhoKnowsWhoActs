@@ -176,9 +176,9 @@ gitGraph TB:
   checkout now-next
   commit id: "AR-91 Pieces" type: HIGHLIGHT
   checkout plan-this
-  commit id: "AR-92 Proposal display" type: HIGHLIGHT
+  commit id: "AR-92 Proposal display" type: NORMAL
   checkout now-next
-  commit id: "AR-93 Play screen layout" type: HIGHLIGHT
+  commit id: "AR-93 Play screen layout" type: NORMAL
   checkout one-round
   merge forecast-holder id: "merge-forecast-holder"
   merge propose-first id: "merge-propose-first"
@@ -202,6 +202,13 @@ gitGraph TB:
   commit id: "AR-108 Farm advisory score" type: HIGHLIGHT
   commit id: "AR-109 Habitat layout" type: REVERSE
   commit id: "AR-110 Crop yield layout" type: REVERSE
+  commit id: "AR-111 Play screen layout" type: HIGHLIGHT
+  commit id: "AR-112 Proposal display" type: HIGHLIGHT
+  commit id: "AR-113 Role labels" type: NORMAL tag: "open"
+  commit id: "AR-114 Part mode display" type: NORMAL tag: "open"
+  commit id: "AR-115 Part switch cue" type: NORMAL tag: "open"
+  commit id: "AR-116 Role guide note" type: NORMAL tag: "open"
+  commit id: "AR-117 Advised points display" type: NORMAL tag: "open"
 ```
 
 ## Current design
@@ -234,7 +241,7 @@ gitGraph TB:
 | Player identity | Players shown by their power's colour and icon | [[Game Design Changelog#AR-35 · Player identity · Players shown by their power's colour and icon\|AR-35]] | — |
 | Proposal adoption | *(new, under test)* | — | [[Game Design Changelog#AR-36 · Proposal adoption · One click to plan a proposal made for you\|AR-36]] One click to plan a proposal made for you |
 | Sharing prompt | *(new, under test)* | — | [[Game Design Changelog#AR-37 · Sharing prompt · Separated players told to share what they know\|AR-37]] Separated players told to share what they know |
-| Play screen layout | Fixed-size hand, pool and feed so the board never rescales | [[Game Design Changelog#AR-93 · Play screen layout · Fixed-size hand, pool and feed so the board never rescales\|AR-93]] | — |
+| Play screen layout | The role always open left of the board, health and scores always open right of it | [[Game Design Changelog#AR-111 · Play screen layout · The role always open left of the board, health and scores always open right of it\|AR-111]] | — |
 | Information cards | Only icons round the board; pointing pulls a card up over it | [[Game Design Changelog#AR-42 · Information cards · Only icons round the board; pointing pulls a card up over it\|AR-42]] | — |
 | Board look | Rounded tiles with a firmer outline | [[Game Design Changelog#AR-63 · Board look · Rounded tiles with a firmer outline\|AR-63]] | [[Game Design Changelog#AR-68 · Board look · Now over next: the cell now on top, the next round in a strip at its foot\|AR-68]] Now over next: the cell now on top, the next round in a strip at its foot |
 | Reach display | The tiles a use reaches lift and the rest of the board dims | [[Game Design Changelog#AR-44 · Reach display · The tiles a use reaches lift and the rest of the board dims\|AR-44]] | — |
@@ -263,7 +270,7 @@ gitGraph TB:
 | Round time limit | 120 seconds instead of 240 | [[Game Design Changelog#AR-88 · Round time limit · 120 seconds instead of 240\|AR-88]] | — |
 | Weather forecast holder | Only the holder of ground types sees the weather forecast | [[Game Design Changelog#AR-83 · Weather forecast holder · Only the holder of ground types sees the weather forecast\|AR-83]] | — |
 | Proposal quota | One proposal per seat per round, replaceable, no pass | [[Game Design Changelog#AR-90 · Proposal quota · One proposal per seat per round, replaceable, no pass\|AR-90]] | — |
-| Proposal display | A feed beside the board, the one for you pinned and highlighted | [[Game Design Changelog#AR-92 · Proposal display · A feed beside the board, the one for you pinned and highlighted\|AR-92]] | — |
+| Proposal display | The proposals at the foot of the role panel, by role name | [[Game Design Changelog#AR-112 · Proposal display · The proposals at the foot of the role panel, by role name\|AR-112]] | — |
 | Well yield | A well site delivers 2 per level pumped instead of 3 | [[Game Design Changelog#AR-94 · Well yield · A well site delivers 2 per level pumped instead of 3\|AR-94]] | — |
 | Water board score | 2 for each cell at its ground's ideal, nothing for moved closer | [[Game Design Changelog#AR-106 · Water board score · 2 for each cell at its ground's ideal, nothing for moved closer\|AR-106]] | — |
 | Intensive farming | The −1 spares farms already at 1 | [[Game Design Changelog#AR-96 · Intensive farming · The −1 spares farms already at 1\|AR-96]] | — |
@@ -274,3 +281,8 @@ gitGraph TB:
 | Habitat layout | Habitat values on nature cells no longer follow how much nature a block has | [[Game Design Changelog#AR-103 · Habitat layout · Habitat values on nature cells no longer follow how much nature a block has\|AR-103]] | — |
 | Crop yield layout | The farmiest blocks are no longer the best-yielding ones | [[Game Design Changelog#AR-104 · Crop yield layout · The farmiest blocks are no longer the best-yielding ones\|AR-104]] | — |
 | Farm advisory score | A farm at 1 scores 1 more | [[Game Design Changelog#AR-108 · Farm advisory score · A farm at 1 scores 1 more\|AR-108]] | — |
+| Role labels | *(new, under test)* | — | [[Game Design Changelog#AR-113 · Role labels · Roles named by what the player does, in the role panel only\|AR-113]] Roles named by what the player does, in the role panel only |
+| Part mode display | *(new, under test)* | — | [[Game Design Changelog#AR-114 · Part mode display · The board's frame in the colour of the role a click plays as, hollow while advising\|AR-114]] The board's frame in the colour of the role a click plays as, hollow while advising |
+| Part switch cue | *(new, under test)* | — | [[Game Design Changelog#AR-115 · Part switch cue · Part B comes in where the role already shows\|AR-115]] Part B comes in where the role already shows |
+| Role guide note | *(new, under test)* | — | [[Game Design Changelog#AR-116 · Role guide note · Who helps whom, as a chain of icons\|AR-116]] Who helps whom, as a chain of icons |
+| Advised points display | *(new, under test)* | — | [[Game Design Changelog#AR-117 · Advised points display · Points for the role you advise are hollow, and your own score greys while you advise\|AR-117]] Points for the role you advise are hollow, and your own score greys while you advise |

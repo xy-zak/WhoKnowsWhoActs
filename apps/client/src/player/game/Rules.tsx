@@ -75,8 +75,7 @@ export function RulesPopup({
   const knows = view.me.layer === k;
   const rules = RULES_LOOK[power](skin, n);
   const score = SCORE_LOOK[power];
-  const forSeat = view.me.proposesFor?.seat;
-  const who = forSeat ? `seat ${forSeat}` : `the ${name}`;
+  const who = `the ${name}`;
   const holder = mode === "act" ? view.me.layerHolder?.seat : null;
   const layerLook = LAYER_LOOK[role.layer.id] as { says: (s: typeof skin, nn: typeof n) => string };
 
@@ -157,8 +156,8 @@ export function RulesPopup({
               </span>
             ) : holder ? (
               <>
-                You do not see it. Seat {holder} does and proposes for you in Part A: ask them{" "}
-                <LayerHolderPair view={view} seat={holder} />
+                You do not see it: <LayerHolderPair view={view} seat={holder} /> does, and advises you in Part
+                A
               </>
             ) : (
               "You do not see it: ask the others."

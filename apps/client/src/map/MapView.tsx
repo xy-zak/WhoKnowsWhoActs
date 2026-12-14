@@ -206,6 +206,11 @@ export interface MapViewProps {
    */
   points?: Readonly<Record<string, number>> | null;
   /**
+   * Play: the viewer's knowledge scores for another role (a separated round: the one they advise), so
+   * its point squares are hollow, never read as their own.
+   */
+  pointsTheirs?: boolean;
+  /**
    * Play: the change of water the viewer's own uses would make, cell by cell (their plan, or the use
    * under the pointer): the gauge greys in the steps it adds and greys out the steps it takes away.
    */
@@ -369,6 +374,7 @@ export function MapView(props: MapViewProps) {
     play = false,
     projection = null,
     points = null,
+    pointsTheirs = false,
     ghost = null,
   } = props;
   const { cols, rows } = board;
@@ -738,7 +744,7 @@ export function MapView(props: MapViewProps) {
           chip(k, x + PT.middleX - PT.piece / 2 + i * stepPiece, midY - PT.piece / 2, PT.piece),
         )}
         {n > 0 && layer && !dying && (
-          <PointSquares n={n} cx={x + S / 2} cy={y + PT.bottomY} colour={colour} />
+          <PointSquares n={n} cx={x + S / 2} cy={y + PT.bottomY} colour={colour} hollow={pointsTheirs} />
         )}
         {dying && (
           <g className="map-dying" data-dying="true">
@@ -1267,7 +1273,7 @@ function PlayKey({
         <LandSwatch land="nature" themed={themed} />
         {sk.land.nature}
       </span>
-      <span data-tip="The column at the left of a tile: one step per level, 0 to 5, filled from the bottom">
+      <span data-tip="Across the top of a tile: one step per level, 0 to 5, filled from the left">
         <TileSample level={3} />
         {sk.terms.water.toLowerCase()} level
       </span>

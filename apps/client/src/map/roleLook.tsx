@@ -382,12 +382,15 @@ export function PointSquares({
   cy,
   colour,
   size = 10,
+  hollow = false,
 }: {
   n: number;
   cx: number;
   cy: number;
   colour: string;
   size?: number;
+  /** Points that go to another role (the one the player advises): outlines in its colour, unfilled. */
+  hollow?: boolean;
 }) {
   const whole = Math.floor(n + 1e-9);
   const part = n - whole > 0.05 ? n - whole : 0;
@@ -395,10 +398,27 @@ export function PointSquares({
   const gap = 3;
   const x0 = cx - (count * size + (count - 1) * gap) / 2;
   return (
-    <g className="map-points" data-points={Math.round(n * 100) / 100}>
+    <g
+      className={`map-points${hollow ? " hollow" : ""}`}
+      data-points={Math.round(n * 100) / 100}
+      data-hollow={hollow || undefined}
+    >
       {Array.from({ length: count }, (_, i) => {
         const x = x0 + i * (size + gap);
         const fill = i < whole ? 1 : part;
+        if (hollow)
+          return (
+            <rect
+              key={`sq${x}`}
+              className="map-point-hollow"
+              x={x}
+              y={cy - size / 2}
+              width={size * fill}
+              height={size}
+              rx={1.5}
+              style={{ stroke: colour }}
+            />
+          );
         return (
           <g key={`sq${x}`}>
             <rect className="map-point-bg" x={x} y={cy - size / 2} width={size} height={size} rx={1.5} />
@@ -432,6 +452,7 @@ export function TileSample({
   end = null,
   land = null,
   use = null,
+  hollow = false,
   label,
 }: {
   level: number;
@@ -442,6 +463,8 @@ export function TileSample({
   land?: "farm" | "nature" | null;
   /** A use's square in the middle: its power's colour and direction. */
   use?: { colour: string; dir: Dir } | null;
+  /** The squares are another role's points: outlines in the colour. */
+  hollow?: boolean;
   label?: string;
 }) {
   const w = 7;
@@ -498,13 +521,13 @@ export function TileSample({
           .map((i) => (
             <rect
               key={`q${i}`}
-              className="map-point-edge"
+              className={hollow ? "map-point-hollow" : "map-point-edge"}
               x={27 - (squares * 6 + (squares - 1) * 2) / 2 + i * 8}
               y={27}
               width={6}
               height={6}
               rx={1}
-              style={{ fill: colour, strokeWidth: 1 }}
+              style={hollow ? { stroke: colour, strokeWidth: 1.5 } : { fill: colour, strokeWidth: 1 }}
             />
           ))}
     </svg>
@@ -522,8 +545,20 @@ export function stepClass(l: number, level: number, to: number | null = null): s
 }
 
 /** One point square set in text (the score, a use's value, the rules): in a colour, with its black outline. */
-export function PointSquare({ colour = "var(--text)" }: { colour?: string }) {
-  return <span className="point-square" style={{ background: colour }} aria-hidden="true" />;
+export function PointSquare({
+  colour = "var(--text)",
+  hollow = false,
+}: {
+  colour?: string;
+  hollow?: boolean;
+}) {
+  return (
+    <span
+      className={`point-square${hollow ? " hollow" : ""}`}
+      style={hollow ? { boxShadow: `0 0 0 2px ${colour}` } : { background: colour }}
+      aria-hidden="true"
+    />
+  );
 }
 
 /** A layer's swatch in the key. */

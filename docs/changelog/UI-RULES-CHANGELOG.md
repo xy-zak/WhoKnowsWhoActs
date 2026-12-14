@@ -4,6 +4,12 @@ History of [UI-RULES.md](../UI-RULES.md). Newest first. How entries are written:
 
 ## Unreleased
 
+### Not yet committed · documents `e1d960a` and the working tree of `ui-role-switch`
+
+- **Type:** Feature
+- **Change:** § 20 rewritten for the current play screen, with four rules for it: never say a thing twice, an icon the screen has before a word, text one line at most, every decision logged. It describes the table: the round along the top in words only, the role panel left (A and B cards, how a role scores, its actions, All rules, the proposals at its foot), health with its three bars and every score right, and the hand. It adds the board's hollow and solid frame, uses as colour and direction (a square with an Allo arrow), the tile's fixed slots, land textures, hollow points for the role you advise, the Part B cue, the any 2 × 2 area and the guide's chain of who helps whom. §§ 1, 3.4, 3.5, 4.1, 12.1, 14 and 18 follow (play-screen principles, colours and patterns, layout, the All rules popup, the Part B motion, checklist items).
+- **Reason:** The play screen was simplified at the designer's request (AR-111, AR-112), and advising and acting were made easier to tell apart (AR-113 to AR-117); the document still described the action pool, the feed column, the strip and the speech bubbles.
+
 ### 2026-12-07 · `8c47121` · Docs: rule set v7, boards v3, the repeat rule, the play screen's notes, the playtests
 
 - **Type:** Feature

@@ -1,6 +1,6 @@
 import { LET_IN, type PLabel, type PlayerView, roleOf, WEATHER_ROUNDS_TEXT } from "@wkwa/shared";
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useRef, useState } from "react";
-import { layerName, powerName, skinOr } from "../../map/names";
+import { powerName, skinOr } from "../../map/names";
 import { DIR_LOOK, OPTION_LOOK, PowerChip, ROLE_LINES } from "../../map/roleLook";
 import { kColour } from "../../ui";
 import { RoleBadge } from "./parts";
@@ -106,8 +106,10 @@ function Actions({
  * The left side of the board: the role a click plays as, shown in full, never behind a button. In a
  * separated round the player meets two roles in turn, A (advise: the role their knowledge fits; they
  * propose its use, its points go to that role) and B (act: their own role, their own points). Both are
- * listed with their letter; the one of the part now is open, the other folded to one line, so the
- * switch is seen happening in place. An open role says, top to bottom: its name and badge, how it
+ * listed with their letter; the one of the part now is open (hollow edge while advising, solid while
+ * acting, as the board's frame: AR-114), the other folded to its head (✓ once Part A is done), so the
+ * switch is seen happening in place, and the B card comes in anew when Part B starts (AR-115). Each
+ * role is named by what the player does (AR-113); nothing here is said anywhere else. An open role says, top to bottom: its name and badge, how it
  * scores, its actions (the water board's are chosen here). Below the roles, in a round with
  * proposals, the proposals (Feed). docs/UI-RULES.md § 20.3.
  */
@@ -117,6 +119,7 @@ export function RolePanel({
   power,
   onTool,
   proposals,
+  moves = 0,
 }: {
   view: PlayerView;
   tool: Tool;
@@ -124,6 +127,8 @@ export function RolePanel({
   power: PLabel | null;
   onTool: (t: Tool) => void;
   proposals?: ReactNode;
+  /** The moves to Part B so far (usePartMoves): the B card comes in anew on each. */
+  moves?: number;
 }) {
   const skin = view.skin;
   const sk = skinOr(skin);
@@ -180,10 +185,11 @@ export function RolePanel({
         const name = powerName(skin, r.power);
         const role = roleOf(r.power);
         const optionKey = role.options[0]?.key ?? null;
+        const fresh = on && r.mode === "act" && moves > 0;
         return (
           <section
-            key={r.mode}
-            className={`gm-role-card ${r.mode}${on ? " on" : " off"}`}
+            key={`${r.mode}-${r.mode === "act" ? moves : 0}`}
+            className={`gm-role-card ${r.mode}${on ? " on" : " off"}${fresh ? " fresh" : ""}`}
             style={{ "--k": kColour(r.power) } as CSSProperties}
             aria-current={on ? "step" : undefined}
             data-testid={`role-${r.mode}`}
@@ -195,15 +201,14 @@ export function RolePanel({
                 <span className="gm-role-cap">{r.mode === "propose" ? "You advise the" : "You are the"}</span>
                 <span className="gm-role-name">{name}</span>
               </span>
+              {!on && r.mode === "propose" && (
+                <span className="gm-role-done" role="img" aria-label="Part A done" data-tip="Part A done">
+                  ✓
+                </span>
+              )}
             </header>
-            {on ? (
+            {on && (
               <>
-                {r.mode === "propose" && view.me.layer && (
-                  <p className="gm-role-note">
-                    You know <strong>{layerName(skin, view.me.layer)}</strong>, which the {name} needs.
-                    Propose a use: it only suggests, and its points go to the {name}.
-                  </p>
-                )}
                 <div className="gm-role-part">
                   <h3 className="label m-0">{r.mode === "propose" ? "It scores" : "You score"}</h3>
                   <p className="m-0">{ROLE_LINES[r.power].score(skin, LET_IN)}</p>
@@ -228,12 +233,6 @@ export function RolePanel({
                   All rules
                 </button>
               </>
-            ) : (
-              <p className="gm-role-later">
-                {r.mode === "propose"
-                  ? "Part A, done: now act as yourself"
-                  : "Part B, next: then you act as yourself"}
-              </p>
             )}
           </section>
         );

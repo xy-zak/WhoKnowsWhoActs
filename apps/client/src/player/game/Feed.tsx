@@ -104,7 +104,7 @@ function Entry({
 }
 
 /**
- * The proposals on the table, at the foot of the side panel (Side; docs/UI-RULES.md § 20.1), only in a
+ * The proposals on the table, at the foot of the role panel (Role; docs/UI-RULES.md § 20.3), only in a
  * round that has them. Its head shows, in Part A, who has proposed so far; the proposal for the player
  * is pinned at the top in their colour (in Part B with Plan this, AR-36), then theirs, then the others'.
  */

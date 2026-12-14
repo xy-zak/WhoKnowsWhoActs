@@ -869,7 +869,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept; next, check in a pilot whether players can tell their own action, their proposal and a proposal for them apart without reading.
 
 ### AR-92 · Proposal display · A feed beside the board, the one for you pinned and highlighted
-> branch: plan-this · scale: minor · parents: AR-75 · date: 2026-12-06 · evidence: feedback · status: kept
+> branch: plan-this · scale: minor · parents: AR-75 · date: 2026-12-06 · evidence: feedback · status: superseded by AR-112
 
 - **Plan:** Proposals sat in a small card in the action pool that players had to open; a proposal made for someone should reach them without looking for it.
 - **Act:** Built: an always-open column on the right of the board lists the round's proposals (proposer → power, the use's mark and where it acts, the proposer's own value chip); the one for the viewer is pinned at the top in their colour with Plan this in Part B, and comes in once with a stronger tint; in Part A its head shows who has proposed so far. Pointing at an entry lifts its tiles.
@@ -877,7 +877,7 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Reflect:** Kept; next, check whether Plan this is used more often and sooner than with the card, and whether the feed draws attention away from the board.
 
 ### AR-93 · Play screen layout · Fixed-size hand, pool and feed so the board never rescales
-> branch: now-next · scale: minor · parents: AR-91 · date: 2026-12-06 · evidence: feedback · status: kept
+> branch: now-next · scale: minor · parents: AR-91 · date: 2026-12-06 · evidence: feedback · status: superseded by AR-111
 
 - **Plan:** The board took the space the hand and pool left, and both changed size with their text, so the whole map moved while a player pointed and clicked (measured: the hint grew from 39 to 64 px at 1366 × 680).
 - **Act:** Built: the pool and the feed are fixed-width columns and the hand has a fixed height, with the hint and the cell readout cut to one line (the full text in the tip); measured, the map keeps its size through pointing, planning and proposing at 1920 × 945 and 1366 × 680.
@@ -1029,3 +1029,58 @@ Moved here from the Obsidian vault (`BUAS/50_sketches/Game Design Changelog/`) o
 - **Observe:** Bot runs of 2026-12-07 (100 runs each of greedy, oracle, idle and blind, both boards, varied weather): the swap lowered the layer's value to 1.31×, the advisory to 42 points per setup and raised greedy collapse to 63 %; the wider spread left the value at 1.37× (1.36× before, within noise) and raised greedy collapse to 56 % (52 %).
 - **Reflect:** Discarded; neither try improved the layer's value; keep the version 3 yields (AR-104) and look for the advisory's knowledge value elsewhere, e.g. in what the LLM players ask for.
 
+### AR-111 · Play screen layout · The role always open left of the board, health and scores always open right of it
+> branch: one-round · scale: minor · parents: AR-110 · date: 2026-12-09 · evidence: feedback · status: kept
+
+- **Plan:** In the practice round the role sat behind two buttons in the hand and system health behind a tab, so players had to open things to know who they are and how the map is doing; show both all the time, each in one place.
+- **Act:** Built: the left column is the role panel (the role's name and badge, how it scores in one or two lines, its actions as a piece and one line each, the water board's options chosen there, All rules one click away); the right column holds system health as the lowest of three bars with the collapse line, your score, and everyone's score (the others' revealed when a part ends); the Results, health and other-players tabs and the hand's role buttons are gone; both columns keep a fixed width (17 rem and 19 rem).
+- **Observe:** Asked for by the designer after the practice round (2026-12-07), reviewed in screenshots and merged on 2026-12-09; not yet piloted.
+- **Reflect:** Kept; next, check on the session laptops that the narrower board stays readable and that players read the role panel before their first click.
+
+### AR-112 · Proposal display · The proposals at the foot of the role panel, by role name
+> branch: one-round · scale: minor · parents: AR-111 · date: 2026-12-09 · evidence: feedback · status: kept
+
+- **Plan:** The feed on the right took a column of its own that health and scores now need, and its seat numbers meant nothing to players; keep the separated condition's channel, next to the role it is for.
+- **Act:** Built: the feed moved to the foot of the role panel, shown only in rounds with proposals; entries name roles instead of seats; the proposal for you stays pinned with Plan this (AR-36).
+- **Observe:** Reviewed by the designer in screenshots and merged on 2026-12-09; not yet piloted.
+- **Reflect:** Kept; next, check whether the proposal for you is still seen and used as often as in the right-hand feed (AR-92).
+
+### AR-113 · Role labels · Roles named by what the player does, in the role panel only
+> branch: one-round · scale: minor · parents: AR-112 · date: 2026-12-09 · evidence: desk analysis · status: open
+
+- **Plan:** Players confused their knowledge role and their power role; name each by what they do (you advise the Farm advisory; you are the Water board), never as "knowledge" or "proposal", and say it in one place only, so nothing on screen repeats it.
+- **Act:** Built: the role panel's cards read "You advise the …" (A) and "You are the …" (B); the top bar's steps lost the role badge and name and read only A: Propose · B: Act · C: Results; the two-line note on the advise card is gone (what you know has its place in the hand); a folded Part A card shows ✓ instead of a sentence; the Part A hint is cut to one line.
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test in the next pilot whether players can say, in Part A, whose use their click makes.
+
+### AR-114 · Part mode display · The board's frame in the colour of the role a click plays as, hollow while advising
+> branch: one-round · scale: minor · parents: AR-113 · date: 2026-12-09 · evidence: desk analysis · status: open
+
+- **Plan:** The part showed only in the role panel and the top bar's steps; make the mode visible round the whole board, where the player looks, without words.
+- **Act:** Built: in a round the board has a 6 px frame in the colour of the role a click plays as: two lines (hollow) while advising in Part A, solid while acting in Part B, like an outlined and a filled role badge; none between rounds; the role panel's open card uses the same edge (double while advising, solid while acting) instead of a dashed one, since nothing is dashed (AR-45); the proposed banner ("your clicks are suggestions") and a tinted top bar were left out, because the banner repeats the role panel in words and the top bar is what everyone shares.
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test in the next pilot whether players in Part A stop treating their clicks as their own uses.
+
+### AR-115 · Part switch cue · Part B comes in where the role already shows
+> branch: one-round · scale: minor · parents: AR-114 · date: 2026-12-09 · evidence: desk analysis · status: open
+
+- **Plan:** The move from Part A to Part B was easy to miss; mark the moment once, in the places that already show the role, rather than with a card over the board that would repeat it.
+- **Act:** Built: when Part B starts, besides the top bar's wash, the B card in the role panel comes in once from a wash of its colour with its badge popping in, and the board's frame comes in solid in the player's own colour (0.9 s, none under reduced motion).
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test in the next pilot whether players plan their own use promptly after Part A ends, or still try to propose.
+
+### AR-116 · Role guide note · Who helps whom, as a chain of icons
+> branch: one-round · scale: minor · parents: AR-115 · date: 2026-12-09 · evidence: desk analysis · status: open
+
+- **Plan:** No screen shows both roles and the chain between players; show it once, in the practice round's guide, not on screen all the time.
+- **Act:** Built: the guide's Your role note shows, in a separated round, knowledge → the advised role's outlined badge ("A: you advise the …") and the adviser's outlined badge → your own ("B: you are the …, advised by the …"), then the layer's look on the board; the Two parts note became one line (A you advise, B you act, C the results).
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test in the next pilot whether players can name who advises them after the practice round.
+
+### AR-117 · Advised points display · Points for the role you advise are hollow, and your own score greys while you advise
+> branch: one-round · scale: minor · parents: AR-116 · date: 2026-12-09 · evidence: desk analysis · status: open
+
+- **Plan:** In a separated round the point squares on the tiles show what the player's knowledge earns for the role they advise, drawn like their own points; make them visibly not theirs, without words.
+- **Act:** Built: where the player's knowledge fits another role, its point squares on the tiles, its value chips and the guide's sample are hollow outlines in its colour instead of filled squares; in Part A the Your score section greys (45 %).
+- **Observe:** Not tested yet.
+- **Reflect:** Pending; test in the next pilot whether advisers still expect the points they see to count for them.

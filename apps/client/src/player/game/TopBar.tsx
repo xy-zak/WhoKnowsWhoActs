@@ -1,41 +1,22 @@
 import { hasWeather, type PlayerView, roundActiveMs } from "@wkwa/shared";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { fmtDuration } from "../../common/format";
-import { powerName, stageName } from "../../map/names";
+import { stageName } from "../../map/names";
 import { Icon, StatusTag, type StepDef, Stepper, useNow } from "../../ui";
 import type { PlayerConnection } from "../connection";
 import { RecordingTag } from "../RecordingIndicator";
-import { RoleBadge } from "./parts";
-import { hasProposePart, partOf, type RoleMode, rolesOf } from "./tool";
+import { hasProposePart, partOf } from "./tool";
 
 /**
- * The steps of a round, as the top bar shows them: Part A (separated rounds only), Part B, the results.
- * Each part carries the badge of the role it is played as (rolesOf): hollow, the power the player
- * proposes for; filled, their own. The current part also names it ("Propose for … Farm advisory"), so
- * the player always knows whose use a click makes.
+ * The steps of a round, as the top bar shows them: A: Propose (separated rounds only), B: Act,
+ * C: Results. Words only: the role each part is played as is on the left of the board (Role.tsx),
+ * its one place, so the bar does not repeat it.
  */
 function stepsOf(view: PlayerView): StepDef[] {
-  const part = partOf(view);
-  const roles = rolesOf(view);
-  const roleStep = (mode: RoleMode, num: string, label: string, as: string): StepDef => {
-    const r = roles.find((x) => x.mode === mode);
-    const on = part === mode;
-    return {
-      key: mode,
-      num,
-      label: on && r ? `${label} ${as}` : label,
-      extra: r ? (
-        <span className="gm-step-role" data-testid={on ? "role-now" : undefined}>
-          <RoleBadge power={r.power} skin={view.skin} size="sm" outline={mode === "propose"} />
-          {on && <strong>{powerName(view.skin, r.power)}</strong>}
-        </span>
-      ) : undefined,
-    };
-  };
   // the letters stay the same in both setups (an aligned round has no Part A, so it starts at B)
   return [
-    ...(hasProposePart(view) ? [roleStep("propose", "A:", "Propose", "for")] : []),
-    roleStep("act", "B:", "Act", "as"),
+    ...(hasProposePart(view) ? [{ key: "propose", num: "A:", label: "Propose" }] : []),
+    { key: "act", num: "B:", label: "Act" },
     { key: "results", num: "C:", label: "Results" },
   ];
 }
@@ -47,20 +28,6 @@ function stepOf(view: PlayerView, steps: readonly StepDef[]): number {
 }
 
 /**
- * Counts the moves from Part A to Part B while the screen is open, so the top bar can mark the moment
- * once (a calm wash over the bar, the new step rising in: docs/UI-RULES.md § 14).
- */
-function usePartMoves(view: PlayerView): number {
-  const prev = useRef(view.roundPart);
-  const [moves, setMoves] = useState(0);
-  useEffect(() => {
-    if (prev.current === "propose" && view.roundPart === "act") setMoves((n) => n + 1);
-    prev.current = view.roundPart;
-  }, [view.roundPart]);
-  return moves;
-}
-
-/**
  * The far side of the table, along the top: what everyone shares. The part and the round, where the
  * round is, the shared cards (health, the players, results, messages, the key), recording, the time left.
  */
@@ -69,10 +36,13 @@ export function TopBar({
   conn,
   shared,
   guide,
+  moves,
 }: {
   view: PlayerView;
   conn: PlayerConnection;
   shared: ReactNode;
+  /** The moves to Part B so far (usePartMoves): each is marked once. */
+  moves: number;
   /** The Guide button (the play screen's notes, Guide.tsx). */
   guide?: ReactNode;
 }) {
@@ -85,7 +55,6 @@ export function TopBar({
   const stage = view.stage;
   const steps = stepsOf(view);
   const step = stepOf(view, steps);
-  const moves = usePartMoves(view);
   const part = partOf(view);
   const waiting = view.others.filter((o) => !o.withdrawn && !o.lockedIn).length;
   return (

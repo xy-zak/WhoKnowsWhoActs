@@ -1,6 +1,7 @@
 import {
   cellsOfUse,
   checkUse,
+  type PLabel,
   type PlayerView,
   type ProposalMark,
   roleOfUse,
@@ -8,7 +9,7 @@ import {
   targetOfUse,
   type Use,
 } from "@wkwa/shared";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { describeCell, type MapReach, type MapUse, MapView, signed } from "../map/MapView";
 import { powerName, skinOr, textOfUse } from "../map/names";
 import { Button, kColour, LineIcons, useBusy } from "../ui";
@@ -16,7 +17,7 @@ import type { PlayerConnection } from "./connection";
 import { Feed } from "./game/Feed";
 import { GuideNote, useGuide } from "./game/Guide";
 import { Hand, type Hint } from "./game/Hand";
-import { proposerPower } from "./game/parts";
+import { proposerPower, usePartMoves } from "./game/parts";
 import { nextText, untendedOf } from "./game/Results";
 import { RolePanel } from "./game/Role";
 import { SharedCards } from "./game/Shared";
@@ -84,6 +85,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
   // the part decides what a click does: Part A proposes, Part B plans
   const part = partOf(view);
   const kind = kindOf(view);
+  const moves = usePartMoves(view);
   const canPlan = active && part === "act" && !me.lockedIn && me.power !== null;
   const canPropose = active && part === "propose" && me.proposesFor !== null;
   const power = powerOfTool(view, kind);
@@ -91,6 +93,10 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
   const tool = toolForRound(view, power, chosen);
   const can = kind === "decide" ? canPlan : canPropose;
   const myProposal = view.proposals.find((p) => p.mine) ?? null;
+  // the board's frame: the colour of the role a click plays as now, hollow while advising (Part A),
+  // solid while acting (Part B); none between rounds
+  const frame: { mode: "propose" | "act"; power: PLabel } | null =
+    view.phase === "round_active" && power && part ? { mode: part, power } : null;
 
   /* ── the use under the pointer: what it reaches, and why it can't go there ── */
   const hoverUse = hover && power && can ? toolUseAt(board, power, tool, hover, within) : null;
@@ -177,10 +183,11 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
       return {
         points,
         colour: kColour(roleOfUse(use).p),
+        theirs: roleOfUse(use).p !== me.power,
         tip: `With what you know, this ${who} use is worth ${signed(points)} points to the ${who}, if only it acts. Only you see this`,
       };
     },
-    [view, skin],
+    [view, skin, me.power],
   );
   const hoverValue = useMemo(
     () => (!between && shownUse ? worthOf(shownUse, kind === "decide" ? myUses : []) : null),
@@ -377,7 +384,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
       return {
         text: myProposal
           ? `You propose ${textOfUse(skin, myProposal.use)}. ${waiting ? `Waiting for ${waiting} more` : "Part B is next"}; click the board to change it`
-          : `Part A: propose a use for the ${fits}. A proposal is always a use: you cannot propose a pass. Point at the board, click to propose`,
+          : "Point at the board, click to propose (no pass)",
         tone: "muted",
       };
     }
@@ -432,6 +439,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
         <TopBar
           view={view}
           conn={conn}
+          moves={moves}
           guide={
             <Button
               variant="quiet"
@@ -459,6 +467,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
             tool={tool}
             power={between ? null : power}
             onTool={setTool}
+            moves={moves}
             proposals={
               between ? null : (
                 <Feed
@@ -476,6 +485,16 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
           <main className="gm-board">
             <RecordingProblem conn={conn} view={view} />
             <div className="gm-map" data-tour="board">
+              {frame && (
+                <span
+                  key={`${frame.mode}-${moves}`}
+                  className={`gm-frame ${frame.mode}${moves > 0 && frame.mode === "act" ? " moved" : ""}`}
+                  style={{ "--k": kColour(frame.power) } as CSSProperties}
+                  aria-hidden="true"
+                  data-testid="board-frame"
+                  data-mode={frame.mode}
+                />
+              )}
               <MapView
                 board={board}
                 skin={skin}
@@ -486,6 +505,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
                 uses={uses}
                 reach={reach}
                 points={hoverPoints}
+                pointsTheirs={me.proposesFor !== null && me.proposesFor.power !== me.power}
                 ghost={ghost}
                 play
                 projection={projection}

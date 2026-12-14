@@ -402,13 +402,15 @@ export async function dismissStageIntro(page: Page) {
 
 /**
  * The part of the round decides what a click on the board does (Part A proposes a use of the power the
- * player's knowledge fits, Part B plans their own); the top bar names the role beside the current part
- * ("Propose for", "Act as"). Wait for it, choose the power's options (tiles in the pool left of the
- * board), then click a cell.
+ * player's knowledge fits, Part B plans their own); the board's frame carries the part's mode (hollow:
+ * propose, solid: act). Wait for it, choose the power's options (the action rows in the role panel left
+ * of the board), then click a cell.
  */
-async function place(page: Page, part: "Propose for" | "Act as", at: string, o: UseOpts) {
+async function place(page: Page, part: "propose" | "act", at: string, o: UseOpts) {
   await dismissStageIntro(page);
-  await expect(page.locator(".gm-steps li.current")).toContainText(part, { timeout: 30_000 });
+  await expect(page.locator(`[data-testid="board-frame"][data-mode="${part}"]`)).toHaveCount(1, {
+    timeout: 30_000,
+  });
   if (o.rule)
     await page
       .locator(".gm-pool")
@@ -422,7 +424,7 @@ async function place(page: Page, part: "Propose for" | "Act as", at: string, o: 
 export async function planUse(page: Page, at: string, o: UseOpts = {}) {
   const planned = () => page.locator(".gm-slot.filled").count();
   const before = await planned();
-  await place(page, "Act as", at, o);
+  await place(page, "act", at, o);
   await expect.poll(planned).toBe(before + 1);
 }
 
@@ -434,7 +436,7 @@ export async function proposeUse(page: Page, at: string, o: UseOpts = {}) {
   const mine = page.locator('[data-testid="proposal"].mine .gm-entry-says');
   const said = async () => ((await mine.count()) ? await mine.first().getAttribute("aria-label") : null);
   const before = await said();
-  await place(page, "Propose for", at, o);
+  await place(page, "propose", at, o);
   await expect.poll(said).not.toBe(before);
 }
 

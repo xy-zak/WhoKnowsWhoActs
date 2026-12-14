@@ -1,7 +1,7 @@
 ---
 title: Game Description
-as-of: AR-110
-updated: 2026-12-07
+as-of: AR-117
+updated: 2026-12-09
 ---
 
 # Who Knows, Who Acts? as it stands
@@ -57,10 +57,11 @@ A session has **14 rounds**: a one-round practice in each condition before its s
 
 ## The screen
 
-- **Layout:** what everyone shares along the top, the action pool on the left, the proposal feed on the right, your own hand at the bottom, all fixed in size so the board never moves. Details pull up as cards (AR-42, AR-93).
+- **Layout:** the round along the top, your role always open on the left (its name, how it scores, its actions, and the proposals at its foot), system health and everyone's scores always open on the right, your own hand at the bottom, all fixed in size so the board never moves. Each thing has one place, and nothing is said twice (AR-111, AR-112, AR-113).
 - **Acting:** the round's part decides the tool: choose a move, point at the board to lift the tiles it reaches, click to place it (AR-38, AR-44, AR-91).
 - **Acting vs proposing:** what will act is solid (a lifted tile on a solid edge, a filled chip); a suggestion is hollow (a hollow edge, a speech bubble) (AR-91).
-- **Proposals:** a feed on the right of the board, the one for you pinned and highlighted, with Plan this (AR-92).
+- **Advising and acting:** roles are named by what you do: in Part A "You advise the …", in Part B "You are the …" (AR-113). The board's frame carries the colour of the role a click plays as, hollow while advising and solid while acting (AR-114); when Part B starts the role panel and the frame come in once in your own colour (AR-115). The points your knowledge earns for the role you advise are hollow squares, and your own score greys while you advise (AR-117). The practice round's guide shows who helps whom as a chain of icons (AR-116).
+- **Proposals:** at the foot of the role panel, named by role, the one for you pinned and highlighted, with Plan this (AR-112).
 - **Forecasts:** the health bars show what your own plan does to them (AR-74), and a use shows what it is worth to whoever holds the knowledge for its power, on their screen only (AR-75).
 - **Warnings:** a live cell at 0 says it dies this round unless raised (AR-100); the tiles a use lifts say what it does there: the water a well delivers and the cells it cannot pump, or a +1 wasted at 5 (AR-101).
 - **Tiles:** the cell now on top. The strip below shows the next round: your use, a **?** for the others, a **−1?** where the province dries unless someone acts there, and the weather for its holder (AR-68, AR-69, AR-86).
@@ -74,6 +75,7 @@ These are in the game now, but their steps are still open:
 - **AR-68 to AR-71** (`now-next`): the now-over-next tiles, the **?**, the good-level band and proposals as rings.
 - **AR-97** (`one-round`): the repeat rule; bots no longer repeat one use, but a greedy power alternates between two.
 - **AR-100 to AR-102** (`one-round`): the dying warning, the reach notes and the exact briefing, from the LLM players' questions; not piloted yet.
+- **AR-113 to AR-117** (`one-round`): telling advising from acting: role names by what you do, the board's frame, the cue when Part B starts, the guide's chain of who helps whom, and hollow points for the role you advise; built, not piloted yet.
 
 ## Proposed, not built yet
 

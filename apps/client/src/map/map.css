@@ -244,6 +244,12 @@
   stroke: #000;
   stroke-width: 1.5;
 }
+/* another role's points (the one the player advises, AR-117): hollow, an outline in its colour on the
+   tile's paper, so they never read as the player's own */
+.map-point-hollow {
+  fill: var(--panel);
+  stroke-width: 2;
+}
 /* a small play tile in the key and a role's rules (TileSample) */
 .tile-sample {
   width: 3.4rem;
@@ -261,6 +267,9 @@
   border-radius: 2px;
   box-shadow: 0 0 0 1.5px #000;
   vertical-align: middle;
+}
+.point-square.hollow {
+  background: var(--panel);
 }
 .map-proposal-dot {
   fill: var(--panel);

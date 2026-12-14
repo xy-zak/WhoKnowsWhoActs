@@ -2569,8 +2569,8 @@
    ],
    "date": "2026-12-06",
    "evidence": "feedback",
-   "state": "kept",
-   "by": null,
+   "state": "superseded",
+   "by": "AR-112",
    "plan": "Proposals sat in a small card in the action pool that players had to open; a proposal made for someone should reach them without looking for it.",
    "act": "Built: an always-open column on the right of the board lists the round's proposals (proposer → power, the use's mark and where it acts, the proposer's own value chip); the one for the viewer is pinned at the top in their colour with Plan this in Part B, and comes in once with a stronger tint; in Part A its head shows who has proposed so far. Pointing at an entry lifts its tiles.",
    "observe": "Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.",
@@ -2592,8 +2592,8 @@
    ],
    "date": "2026-12-06",
    "evidence": "feedback",
-   "state": "kept",
-   "by": null,
+   "state": "superseded",
+   "by": "AR-111",
    "plan": "The board took the space the hand and pool left, and both changed size with their text, so the whole map moved while a player pointed and clicked (measured: the hint grew from 39 to 64 px at 1366 × 680).",
    "act": "Built: the pool and the feed are fixed-width columns and the hand has a fixed height, with the hint and the cell readout cut to one line (the full text in the tip); measured, the map keeps its size through pointing, planning and proposing at 1920 × 945 and 1366 × 680.",
    "observe": "Reviewed by the designer on 2026-12-06 and kept; not yet piloted, and no agent runs yet.",
@@ -3041,6 +3041,167 @@
    "gparents": [
     "AR-109"
    ]
+  },
+  {
+   "kind": "step",
+   "id": "AR-111",
+   "variable": "Play screen layout",
+   "change": "The role always open left of the board, health and scores always open right of it",
+   "branch": "one-round",
+   "scale": "minor",
+   "parents": [
+    "AR-110"
+   ],
+   "date": "2026-12-09",
+   "evidence": "feedback",
+   "state": "kept",
+   "by": null,
+   "plan": "In the practice round the role sat behind two buttons in the hand and system health behind a tab, so players had to open things to know who they are and how the map is doing; show both all the time, each in one place.",
+   "act": "Built: the left column is the role panel (the role's name and badge, how it scores in one or two lines, its actions as a piece and one line each, the water board's options chosen there, All rules one click away); the right column holds system health as the lowest of three bars with the collapse line, your score, and everyone's score (the others' revealed when a part ends); the Results, health and other-players tabs and the hand's role buttons are gone; both columns keep a fixed width (17 rem and 19 rem).",
+   "observe": "Asked for by the designer after the practice round (2026-12-07), reviewed in screenshots and merged on 2026-12-09; not yet piloted.",
+   "reflect": "Kept; next, check on the session laptops that the narrower board stays readable and that players read the role panel before their first click.",
+   "images": [],
+   "gparents": [
+    "AR-110"
+   ]
+  },
+  {
+   "kind": "step",
+   "id": "AR-112",
+   "variable": "Proposal display",
+   "change": "The proposals at the foot of the role panel, by role name",
+   "branch": "one-round",
+   "scale": "minor",
+   "parents": [
+    "AR-111"
+   ],
+   "date": "2026-12-09",
+   "evidence": "feedback",
+   "state": "kept",
+   "by": null,
+   "plan": "The feed on the right took a column of its own that health and scores now need, and its seat numbers meant nothing to players; keep the separated condition's channel, next to the role it is for.",
+   "act": "Built: the feed moved to the foot of the role panel, shown only in rounds with proposals; entries name roles instead of seats; the proposal for you stays pinned with Plan this (AR-36).",
+   "observe": "Reviewed by the designer in screenshots and merged on 2026-12-09; not yet piloted.",
+   "reflect": "Kept; next, check whether the proposal for you is still seen and used as often as in the right-hand feed (AR-92).",
+   "images": [],
+   "gparents": [
+    "AR-111"
+   ]
+  },
+  {
+   "kind": "step",
+   "id": "AR-113",
+   "variable": "Role labels",
+   "change": "Roles named by what the player does, in the role panel only",
+   "branch": "one-round",
+   "scale": "minor",
+   "parents": [
+    "AR-112"
+   ],
+   "date": "2026-12-09",
+   "evidence": "desk analysis",
+   "state": "open",
+   "by": null,
+   "plan": "Players confused their knowledge role and their power role; name each by what they do (you advise the Farm advisory; you are the Water board), never as \"knowledge\" or \"proposal\", and say it in one place only, so nothing on screen repeats it.",
+   "act": "Built: the role panel's cards read \"You advise the …\" (A) and \"You are the …\" (B); the top bar's steps lost the role badge and name and read only A: Propose · B: Act · C: Results; the two-line note on the advise card is gone (what you know has its place in the hand); a folded Part A card shows ✓ instead of a sentence; the Part A hint is cut to one line.",
+   "observe": "Not tested yet.",
+   "reflect": "Pending; test in the next pilot whether players can say, in Part A, whose use their click makes.",
+   "images": [],
+   "gparents": [
+    "AR-112"
+   ]
+  },
+  {
+   "kind": "step",
+   "id": "AR-114",
+   "variable": "Part mode display",
+   "change": "The board's frame in the colour of the role a click plays as, hollow while advising",
+   "branch": "one-round",
+   "scale": "minor",
+   "parents": [
+    "AR-113"
+   ],
+   "date": "2026-12-09",
+   "evidence": "desk analysis",
+   "state": "open",
+   "by": null,
+   "plan": "The part showed only in the role panel and the top bar's steps; make the mode visible round the whole board, where the player looks, without words.",
+   "act": "Built: in a round the board has a 6 px frame in the colour of the role a click plays as: two lines (hollow) while advising in Part A, solid while acting in Part B, like an outlined and a filled role badge; none between rounds; the role panel's open card uses the same edge (double while advising, solid while acting) instead of a dashed one, since nothing is dashed (AR-45); the proposed banner (\"your clicks are suggestions\") and a tinted top bar were left out, because the banner repeats the role panel in words and the top bar is what everyone shares.",
+   "observe": "Not tested yet.",
+   "reflect": "Pending; test in the next pilot whether players in Part A stop treating their clicks as their own uses.",
+   "images": [],
+   "gparents": [
+    "AR-113"
+   ]
+  },
+  {
+   "kind": "step",
+   "id": "AR-115",
+   "variable": "Part switch cue",
+   "change": "Part B comes in where the role already shows",
+   "branch": "one-round",
+   "scale": "minor",
+   "parents": [
+    "AR-114"
+   ],
+   "date": "2026-12-09",
+   "evidence": "desk analysis",
+   "state": "open",
+   "by": null,
+   "plan": "The move from Part A to Part B was easy to miss; mark the moment once, in the places that already show the role, rather than with a card over the board that would repeat it.",
+   "act": "Built: when Part B starts, besides the top bar's wash, the B card in the role panel comes in once from a wash of its colour with its badge popping in, and the board's frame comes in solid in the player's own colour (0.9 s, none under reduced motion).",
+   "observe": "Not tested yet.",
+   "reflect": "Pending; test in the next pilot whether players plan their own use promptly after Part A ends, or still try to propose.",
+   "images": [],
+   "gparents": [
+    "AR-114"
+   ]
+  },
+  {
+   "kind": "step",
+   "id": "AR-116",
+   "variable": "Role guide note",
+   "change": "Who helps whom, as a chain of icons",
+   "branch": "one-round",
+   "scale": "minor",
+   "parents": [
+    "AR-115"
+   ],
+   "date": "2026-12-09",
+   "evidence": "desk analysis",
+   "state": "open",
+   "by": null,
+   "plan": "No screen shows both roles and the chain between players; show it once, in the practice round's guide, not on screen all the time.",
+   "act": "Built: the guide's Your role note shows, in a separated round, knowledge → the advised role's outlined badge (\"A: you advise the …\") and the adviser's outlined badge → your own (\"B: you are the …, advised by the …\"), then the layer's look on the board; the Two parts note became one line (A you advise, B you act, C the results).",
+   "observe": "Not tested yet.",
+   "reflect": "Pending; test in the next pilot whether players can name who advises them after the practice round.",
+   "images": [],
+   "gparents": [
+    "AR-115"
+   ]
+  },
+  {
+   "kind": "step",
+   "id": "AR-117",
+   "variable": "Advised points display",
+   "change": "Points for the role you advise are hollow, and your own score greys while you advise",
+   "branch": "one-round",
+   "scale": "minor",
+   "parents": [
+    "AR-116"
+   ],
+   "date": "2026-12-09",
+   "evidence": "desk analysis",
+   "state": "open",
+   "by": null,
+   "plan": "In a separated round the point squares on the tiles show what the player's knowledge earns for the role they advise, drawn like their own points; make them visibly not theirs, without words.",
+   "act": "Built: where the player's knowledge fits another role, its point squares on the tiles, its value chips and the guide's sample are hollow outlines in its colour instead of filled squares; in Part A the Your score section greys (45 %).",
+   "observe": "Not tested yet.",
+   "reflect": "Pending; test in the next pilot whether advisers still expect the points they see to count for them.",
+   "images": [],
+   "gparents": [
+    "AR-116"
+   ]
   }
  ],
  "branches": [
@@ -3221,7 +3382,7 @@
    "major": "AR-82",
    "state": "open",
    "first": "AR-82",
-   "last": "AR-110",
+   "last": "AR-117",
    "fork": "AR-79"
   },
   {
@@ -3288,9 +3449,9 @@
   }
  ],
  "description": {
-  "as_of": "AR-110",
-  "updated": "2026-12-07",
-  "body": "Four players manage water on a shared map. Each has one power and one piece of knowledge, and earns their own score without letting the shared map collapse. Every power acts only in the round it is used (AR-82), and where knowledge and powers are separated, everyone proposes before anyone acts (AR-89).\n\n![The board in round 2, as the water board sees it](images/tile-now-next.png)\n*The board under the earlier rules, as the water board sees it: four provinces of farms (wheat) and nature (green). Each tile shows the cell now, with the next round in the strip below it.*\n\n## The map\n\n- **36 cells**, 6 × 6, in four provinces of 3 × 3 and nine blocks of 2 × 2 (AR-05, AR-19).\n- **Each cell** is a farm or nature, with water from 0 (dried out) to 5 (flooded) (AR-20, AR-56). Farms stay farms (AR-82).\n- **Good levels:** farms 1–3, nature 3–5. Only 3 suits both (AR-66).\n- **Dying:** a cell at 0 once the uses and the drying have acted dies for good, farm or nature (AR-57, AR-58).\n- **Drying:** a province that no single use reaches on at least 2 of its cells loses 1 on all its cells: an edge block tends both its provinces, the centre block none (AR-86, AR-99).\n- **Weather:** at the start of setup rounds 3 to 6, forecast the round before: a third of the cells get wetter and a third drier (AR-31, AR-98).\n- **Start:** some provinces start wet and others dry (AR-28). No province starts with a rule (AR-82).\n\n## The players\n\nEvery use acts in its own round only; the levels it leaves are the only thing that carries over (AR-82). No power may use the province, cell or block it used the round before (AR-97).\n\n| Role | Power, one use a round | Knowledge | Private score, from that use only (AR-84) |\n| --- | --- | --- | --- |\n| **Water board** | Drain −1 or Wet +1 a whole province, or Shelter one from the weather in a weather round | Ground types, each with an ideal level, and the weather forecast (AR-83) | 2 for each cell of its province at its ground's ideal; a cell moved closer but not there earns nothing (AR-106) |\n| **Water company** | Drills a well that pumps its cell and the cells beside it | Well sites | Water delivered: 2 per level pumped on a well site, 1 elsewhere (AR-94) |\n| **Nature fund** | Protects a 2 × 2 block: +1, and no player may lower it this round | Habitat value | Habitat of the block's live nature at a good level |\n| **Farm advisory** | Farms a 2 × 2 block intensely: −1, except farms already at 1 (AR-96), and no player may raise it this round | Crop yield per block (AR-48) | Yield of the block's farms at a good level, and 1 more for each farm at 1, where one level less kills it (AR-108) |\n\n- **Layer values:** on boards A and B the habitat values and crop yields do not follow how much nature or farmland a block has, so the map alone is a poor guide to them (AR-103, AR-104).\n- **No use is simply good or bad.** Draining saves flooded farms but dries out nature (AR-18).\n- **Clashes:** the fund and the advisory on the same block cancel each other out; a protected cell gives a well no water (AR-82).\n- **Aligned:** each player holds the knowledge their own power needs.\n- **Separated:** each player holds the knowledge someone else's power needs, and has to tell them. The weather forecast goes with the ground types, so its holder has to warn the water board (AR-83). That conversation is what the study measures.\n- **Who knows:** every player is told who holds the knowledge their power needs (AR-76), and how each power scores, as tiny examples on the role card and for every seat (AR-72). The briefing states the tending, repeat, weather and proposal rules exactly (AR-102).\n\n## A round\n\n1. **Propose** (only where knowledge and powers are separated). Everyone proposes one use of the power their knowledge fits, and can replace it; when everyone has, the round moves on by itself (AR-89, AR-90).\n2. **Plan.** Players talk and plan **one use** each, or take a proposal made for them with one click (AR-79, AR-36). One clock of up to **120 s** covers the whole round; if it runs out while proposing, nobody acts (AR-88, AR-89).\n3. **Lock in.** Everyone commits their use (AR-11).\n4. **Resolve.** All uses act at once: blocks, provinces, wells. Untended provinces dry, cells at 0 die, then any weather acts (AR-82, AR-86).\n\nA session has **14 rounds**: a one-round practice in each condition before its setup of **6 rounds**, one setup aligned and one separated, on matched boards, in counterbalanced order (AR-87).\n\n## Scores\n\n- **Private score:** points from your own use only, counted as if the others' uses had not acted, and hidden until the setup ends (AR-12, AR-84).\n- **After a round:** advisers also see what the uses of the power they serve did (AR-73).\n- **System health:** the lowest of three bars, groundwater, farms doing well and nature alive (AR-22).\n- **Collapse:** if health ends a setup below **30 %**, everyone loses (AR-13, AR-14, AR-67). Practices are not checked. The boards start well above the line on purpose: untended land drying takes a passive group below it within a few rounds (AR-67, AR-86).\n\n## The screen\n\n- **Layout:** what everyone shares along the top, the action pool on the left, the proposal feed on the right, your own hand at the bottom, all fixed in size so the board never moves. Details pull up as cards (AR-42, AR-93).\n- **Acting:** the round's part decides the tool: choose a move, point at the board to lift the tiles it reaches, click to place it (AR-38, AR-44, AR-91).\n- **Acting vs proposing:** what will act is solid (a lifted tile on a solid edge, a filled chip); a suggestion is hollow (a hollow edge, a speech bubble) (AR-91).\n- **Proposals:** a feed on the right of the board, the one for you pinned and highlighted, with Plan this (AR-92).\n- **Forecasts:** the health bars show what your own plan does to them (AR-74), and a use shows what it is worth to whoever holds the knowledge for its power, on their screen only (AR-75).\n- **Warnings:** a live cell at 0 says it dies this round unless raised (AR-100); the tiles a use lifts say what it does there: the water a well delivers and the cells it cannot pump, or a +1 wasted at 5 (AR-101).\n- **Tiles:** the cell now on top. The strip below shows the next round: your use, a **?** for the others, a **−1?** where the province dries unless someone acts there, and the weather for its holder (AR-68, AR-69, AR-86).\n\n## Under test\n\nThese are in the game now, but their steps are still open:\n\n- **AR-36** (`plan-this`): one click plans a proposal made for you.\n- **AR-37** (`share-prompt`): separated players are told to share what they know. Decide before the next pilot.\n- **AR-68 to AR-71** (`now-next`): the now-over-next tiles, the **?**, the good-level band and proposals as rings.\n- **AR-97** (`one-round`): the repeat rule; bots no longer repeat one use, but a greedy power alternates between two.\n- **AR-100 to AR-102** (`one-round`): the dying warning, the reach notes and the exact briefing, from the LLM players' questions; not piloted yet.\n\n## Proposed, not built yet\n\n- **Ground types and habitat value per 2 × 2 block**, like crop yield (AR-78, `block-layers`).\n- **A company's two wells may not reach the same cell** (AR-80, `crop-advice`): moot while each player has one use.\n- **The other players' plans shown** in place of the **?** (AR-81, `now-next`), an alternative to AR-69.\n\n## Still open\n\n- **Balance:** the v6 agent runs showed the company far ahead and the board last (V1, V2). On rule set v7 (AR-94 to AR-99) the board led and the advisory trailed (board 53, company 51, fund 42, advisory 36 points per setup). Rule set v8 pays the board only for the ideal (AR-106) and the advisory 1 more for a farm at 1 (AR-108): every power is now within −10 % to +8 % of the mean (board 47, company 51, fund 42, advisory 48), and the gap between good and poor play holds (oracle 69 % final health, greedy 52 % of setups collapsing). Every kind of knowledge is worth 1.36× to 1.54× a guess (crop yield 1.36×, ground types 1.48×, well sites 1.52×, habitat 1.54×), so in the separated condition each holder has something to tell. Crop yield is the least valuable layer; neither moving nor widening the yields helped (AR-110), and spreading the habitat values cost more than it gained (AR-109). Board B pays less than board A (mean 44 against 50 points per setup), which the rotation of boards across groups balances out.\n- **Shelter:** it pays only for cells already at their ideal (AR-84). Agent players did choose it in weather rounds, and also tried it in rounds without weather, where it is refused.\n- **Starting health:** starting just below the line is dropped for now (AR-29).\n- **Steps about crops:** AR-52 (kept) describes crops, which AR-82 removed; it still needs closing or superseding (AR-49 is superseded by AR-84).\n- **Evidence:** AR-48, AR-58, AR-66 and AR-67 are backed by agent runs (bots and LLM players, 2026-12-06), AR-94 to AR-96, AR-98, AR-99, AR-103, AR-104, AR-106 and AR-108 by bot runs only (2026-12-07; v8 on 100 runs per bot type, not yet the 1000-run batch); no LLM games have been played on v7 or the version 3 boards yet. In the v6 LLM games the condition went with the board and the order (aligned always first, on board A); later LLM batches rotate both, so that the condition effect can be told apart. Whether the forecast is now shared (AR-98) needs those LLM players. The other steps kept on 2026-12-06 rest on the designer's review and have not been piloted.\n"
+  "as_of": "AR-117",
+  "updated": "2026-12-09",
+  "body": "Four players manage water on a shared map. Each has one power and one piece of knowledge, and earns their own score without letting the shared map collapse. Every power acts only in the round it is used (AR-82), and where knowledge and powers are separated, everyone proposes before anyone acts (AR-89).\n\n![The board in round 2, as the water board sees it](images/tile-now-next.png)\n*The board under the earlier rules, as the water board sees it: four provinces of farms (wheat) and nature (green). Each tile shows the cell now, with the next round in the strip below it.*\n\n## The map\n\n- **36 cells**, 6 × 6, in four provinces of 3 × 3 and nine blocks of 2 × 2 (AR-05, AR-19).\n- **Each cell** is a farm or nature, with water from 0 (dried out) to 5 (flooded) (AR-20, AR-56). Farms stay farms (AR-82).\n- **Good levels:** farms 1–3, nature 3–5. Only 3 suits both (AR-66).\n- **Dying:** a cell at 0 once the uses and the drying have acted dies for good, farm or nature (AR-57, AR-58).\n- **Drying:** a province that no single use reaches on at least 2 of its cells loses 1 on all its cells: an edge block tends both its provinces, the centre block none (AR-86, AR-99).\n- **Weather:** at the start of setup rounds 3 to 6, forecast the round before: a third of the cells get wetter and a third drier (AR-31, AR-98).\n- **Start:** some provinces start wet and others dry (AR-28). No province starts with a rule (AR-82).\n\n## The players\n\nEvery use acts in its own round only; the levels it leaves are the only thing that carries over (AR-82). No power may use the province, cell or block it used the round before (AR-97).\n\n| Role | Power, one use a round | Knowledge | Private score, from that use only (AR-84) |\n| --- | --- | --- | --- |\n| **Water board** | Drain −1 or Wet +1 a whole province, or Shelter one from the weather in a weather round | Ground types, each with an ideal level, and the weather forecast (AR-83) | 2 for each cell of its province at its ground's ideal; a cell moved closer but not there earns nothing (AR-106) |\n| **Water company** | Drills a well that pumps its cell and the cells beside it | Well sites | Water delivered: 2 per level pumped on a well site, 1 elsewhere (AR-94) |\n| **Nature fund** | Protects a 2 × 2 block: +1, and no player may lower it this round | Habitat value | Habitat of the block's live nature at a good level |\n| **Farm advisory** | Farms a 2 × 2 block intensely: −1, except farms already at 1 (AR-96), and no player may raise it this round | Crop yield per block (AR-48) | Yield of the block's farms at a good level, and 1 more for each farm at 1, where one level less kills it (AR-108) |\n\n- **Layer values:** on boards A and B the habitat values and crop yields do not follow how much nature or farmland a block has, so the map alone is a poor guide to them (AR-103, AR-104).\n- **No use is simply good or bad.** Draining saves flooded farms but dries out nature (AR-18).\n- **Clashes:** the fund and the advisory on the same block cancel each other out; a protected cell gives a well no water (AR-82).\n- **Aligned:** each player holds the knowledge their own power needs.\n- **Separated:** each player holds the knowledge someone else's power needs, and has to tell them. The weather forecast goes with the ground types, so its holder has to warn the water board (AR-83). That conversation is what the study measures.\n- **Who knows:** every player is told who holds the knowledge their power needs (AR-76), and how each power scores, as tiny examples on the role card and for every seat (AR-72). The briefing states the tending, repeat, weather and proposal rules exactly (AR-102).\n\n## A round\n\n1. **Propose** (only where knowledge and powers are separated). Everyone proposes one use of the power their knowledge fits, and can replace it; when everyone has, the round moves on by itself (AR-89, AR-90).\n2. **Plan.** Players talk and plan **one use** each, or take a proposal made for them with one click (AR-79, AR-36). One clock of up to **120 s** covers the whole round; if it runs out while proposing, nobody acts (AR-88, AR-89).\n3. **Lock in.** Everyone commits their use (AR-11).\n4. **Resolve.** All uses act at once: blocks, provinces, wells. Untended provinces dry, cells at 0 die, then any weather acts (AR-82, AR-86).\n\nA session has **14 rounds**: a one-round practice in each condition before its setup of **6 rounds**, one setup aligned and one separated, on matched boards, in counterbalanced order (AR-87).\n\n## Scores\n\n- **Private score:** points from your own use only, counted as if the others' uses had not acted, and hidden until the setup ends (AR-12, AR-84).\n- **After a round:** advisers also see what the uses of the power they serve did (AR-73).\n- **System health:** the lowest of three bars, groundwater, farms doing well and nature alive (AR-22).\n- **Collapse:** if health ends a setup below **30 %**, everyone loses (AR-13, AR-14, AR-67). Practices are not checked. The boards start well above the line on purpose: untended land drying takes a passive group below it within a few rounds (AR-67, AR-86).\n\n## The screen\n\n- **Layout:** the round along the top, your role always open on the left (its name, how it scores, its actions, and the proposals at its foot), system health and everyone's scores always open on the right, your own hand at the bottom, all fixed in size so the board never moves. Each thing has one place, and nothing is said twice (AR-111, AR-112, AR-113).\n- **Acting:** the round's part decides the tool: choose a move, point at the board to lift the tiles it reaches, click to place it (AR-38, AR-44, AR-91).\n- **Acting vs proposing:** what will act is solid (a lifted tile on a solid edge, a filled chip); a suggestion is hollow (a hollow edge, a speech bubble) (AR-91).\n- **Advising and acting:** roles are named by what you do: in Part A \"You advise the …\", in Part B \"You are the …\" (AR-113). The board's frame carries the colour of the role a click plays as, hollow while advising and solid while acting (AR-114); when Part B starts the role panel and the frame come in once in your own colour (AR-115). The points your knowledge earns for the role you advise are hollow squares, and your own score greys while you advise (AR-117). The practice round's guide shows who helps whom as a chain of icons (AR-116).\n- **Proposals:** at the foot of the role panel, named by role, the one for you pinned and highlighted, with Plan this (AR-112).\n- **Forecasts:** the health bars show what your own plan does to them (AR-74), and a use shows what it is worth to whoever holds the knowledge for its power, on their screen only (AR-75).\n- **Warnings:** a live cell at 0 says it dies this round unless raised (AR-100); the tiles a use lifts say what it does there: the water a well delivers and the cells it cannot pump, or a +1 wasted at 5 (AR-101).\n- **Tiles:** the cell now on top. The strip below shows the next round: your use, a **?** for the others, a **−1?** where the province dries unless someone acts there, and the weather for its holder (AR-68, AR-69, AR-86).\n\n## Under test\n\nThese are in the game now, but their steps are still open:\n\n- **AR-36** (`plan-this`): one click plans a proposal made for you.\n- **AR-37** (`share-prompt`): separated players are told to share what they know. Decide before the next pilot.\n- **AR-68 to AR-71** (`now-next`): the now-over-next tiles, the **?**, the good-level band and proposals as rings.\n- **AR-97** (`one-round`): the repeat rule; bots no longer repeat one use, but a greedy power alternates between two.\n- **AR-100 to AR-102** (`one-round`): the dying warning, the reach notes and the exact briefing, from the LLM players' questions; not piloted yet.\n- **AR-113 to AR-117** (`one-round`): telling advising from acting: role names by what you do, the board's frame, the cue when Part B starts, the guide's chain of who helps whom, and hollow points for the role you advise; built, not piloted yet.\n\n## Proposed, not built yet\n\n- **Ground types and habitat value per 2 × 2 block**, like crop yield (AR-78, `block-layers`).\n- **A company's two wells may not reach the same cell** (AR-80, `crop-advice`): moot while each player has one use.\n- **The other players' plans shown** in place of the **?** (AR-81, `now-next`), an alternative to AR-69.\n\n## Still open\n\n- **Balance:** the v6 agent runs showed the company far ahead and the board last (V1, V2). On rule set v7 (AR-94 to AR-99) the board led and the advisory trailed (board 53, company 51, fund 42, advisory 36 points per setup). Rule set v8 pays the board only for the ideal (AR-106) and the advisory 1 more for a farm at 1 (AR-108): every power is now within −10 % to +8 % of the mean (board 47, company 51, fund 42, advisory 48), and the gap between good and poor play holds (oracle 69 % final health, greedy 52 % of setups collapsing). Every kind of knowledge is worth 1.36× to 1.54× a guess (crop yield 1.36×, ground types 1.48×, well sites 1.52×, habitat 1.54×), so in the separated condition each holder has something to tell. Crop yield is the least valuable layer; neither moving nor widening the yields helped (AR-110), and spreading the habitat values cost more than it gained (AR-109). Board B pays less than board A (mean 44 against 50 points per setup), which the rotation of boards across groups balances out.\n- **Shelter:** it pays only for cells already at their ideal (AR-84). Agent players did choose it in weather rounds, and also tried it in rounds without weather, where it is refused.\n- **Starting health:** starting just below the line is dropped for now (AR-29).\n- **Steps about crops:** AR-52 (kept) describes crops, which AR-82 removed; it still needs closing or superseding (AR-49 is superseded by AR-84).\n- **Evidence:** AR-48, AR-58, AR-66 and AR-67 are backed by agent runs (bots and LLM players, 2026-12-06), AR-94 to AR-96, AR-98, AR-99, AR-103, AR-104, AR-106 and AR-108 by bot runs only (2026-12-07; v8 on 100 runs per bot type, not yet the 1000-run batch); no LLM games have been played on v7 or the version 3 boards yet. In the v6 LLM games the condition went with the board and the order (aligned always first, on board A); later LLM batches rotate both, so that the condition effect can be told apart. Whether the forecast is now shared (AR-98) needs those LLM players. The other steps kept on 2026-12-06 rest on the designer's review and have not been piloted.\n"
  },
  "guide": "\n# How the design log works\n\nThe log is rapid Action Research: each step changes one thing, tests it, records what happened and decides what's next. It has three levels: **branches** hold **steps**, and **images** show what a step changed.\n\n### The main files\n\nThere's one of each in `design-log/`, and the page depends on them.\n\n| File | What it is | Where it shows |\n| --- | --- | --- |\n| `Game Design Changelog.md` | every branch, step and merge, oldest first | the tree, Current design, Next tests |\n| `Research Variables.md` | the research question and its variables: independent, mediator, dependent, moderators | beside the title |\n| `Game Description.md` | the game as it stands, rewritten with every step | The game tab |\n| `Guide.md` | this guide | the Guide tab |\n| `Overview.md` | the tree and current design, written by the build: don't edit | the repo only |\n\n### The folders\n\n| Folder | What goes in it | Where it shows |\n| --- | --- | --- |\n| `images/` | screenshots, sketches and photos, named after what they show | on the steps they're listed under |\n| `assets/` | the page's own code, styles and font: no images here | the page itself |\n\n### Ways to edit\n\n- **On the page:** double-click the `Edit Design Log` launcher for your system in `design-log/` (it needs Python 3). Type into a step; it saves when you leave the field. What grows from a step (`+ Step`, `+ Branch`, `Merge`) is at the foot of its panel, with `− Delete step` at the far right. Ctrl+Z undoes. **Open file** and **Open folder** open what you're looking at on your computer.\n- **In the markdown:** edit the files by hand or in Obsidian, then run `python3 design-log/build.py`, or reload the page while the editor runs.\n- **With an AI:** ask Claude Code to \"log this\" or \"close AR-xx\". Its `design-log` skill follows this guide, and rewrites `Game Description.md` with every step.\n- **To publish:** commit and push to `main`, and GitHub rebuilds the public page. Nothing on the page touches git.\n\n### Search and keys\n\n- **Search** the whole log with `/` or the Search button: steps, branches and variables, with the tree fading what doesn't match. In an open tab, `/` searches that tab. In a long menu, just type.\n- **Keys:** `?` lists them all. `1`–`4` open the tabs, `←` `→` step through the tree, `Esc` closes the top-most thing. In the editor: `S` + Step, `B` + Branch, `M` Merge, `G` assign an image, `Delete` deletes (it asks first), `Ctrl Enter` saves a form.\n- **Colours:** teal `+` puts something into the log, red `−` and `×` take it out. A step is shown everywhere by its point from the tree, a branch by its line.\n\n## 1. Branches: split and merge\n\nA branch is one design direction; `main` is the trunk.\n\n- **Split:** a **major** step opens a new branch. A step is major when it changes how the independent variable (IV, beside the title) shows up in play: what a player knows, what a lever does, or how knowledge and levers are paired. Anything else (map, scores, rounds, theme, interface) is **minor** and stays on its parent's branch.\n- **Nest:** a major step built on a branch that still has open steps sits inside that branch.\n- **Merge:** once none of a branch's steps are open, it merges back into the branch it came from. Either add a merge entry under its last step, or build the next major step on that last step.\n- **End:** a merged branch takes no more steps. A branch whose major step is discarded is abandoned.\n- **Name** it in short lowercase words joined by hyphens, e.g. `share-prompt`, and never reuse a name.\n\nA merge entry, under the branch's last step:\n\n```\n### Merge · let-in · Let in joins the water board's rule\n> date: 2026-12-01\n```\n\n## 2. Steps: add, close and change\n\nA step changes **one variable**: one design element you can name, like a rule, a number, a power or a screen. If one part could be kept while another is reverted, they are two steps.\n\n- **Add** it below the last step, with the next ID. `parents` is the step it follows: for a minor step, the latest step on its branch; for a major step, the step it builds on.\n- **While it's open**, Observe reads `Not tested yet.` and Reflect is the test to run, `Pending; test whether …`. The Next tests tab lists it.\n- **Close** it when evidence comes in: fill in Observe and Reflect, then set `evidence` and set `status` to `kept` or `discarded`.\n- **Change it again** with a new step under the same variable name, and set the old step to `superseded by AR-xx`.\n- **Keep** every step that was tried, even a failed one: close it instead. Delete only a mistake.\n- **Rewrite** `Game Description.md` with every step, and set its `as-of` to the step's ID.\n\nA new step:\n\n```\n### AR-38 · Weather strength · One level wetter or drier per round\n> branch: let-in · scale: minor · parents: AR-36 · date: 2026-12-01 · evidence: desk analysis · status: open\n\n- **Plan:** What to change, why, and what you expect to see.\n- **Act:** What was changed.\n- **Observe:** Not tested yet.\n- **Reflect:** Pending; test whether groups still reach the collapse line.\n![A caption](images/weather-draw.png)\n```\n\n- Each field is **one line**. Neither the variable nor the change may contain ` · `.\n- `evidence` is the strongest the step rests on: `desk analysis` (reasoning, paper playtests), `feedback` (a design review), `agent run` (simulated players), `pilot` (a trial session) or `playtest` (played by participants).\n- `status` is `open`, `kept`, `discarded` or `superseded by AR-xx`.\n\n## 3. Images: add and caption\n\nAn image shows what a step changed: a screenshot of the game, a sketch, a photo of a paper test. It lives in `images/` and is listed under its step.\n\n- **Add** one in the editor with **+ Assign image** on a step: pick one already in `images/`, or **+ New image** (first in that menu, or a file dropped on the step) copies one in from your computer, made smaller if it's a big photo and named after its caption.\n- **Caption** it in the enlarged image: click the thumbnail and type. It saves when you leave the field.\n- **Take it off** with **×** on its thumbnail. The file stays, and the build warns until it's used or deleted.\n- **By hand:** put the file in `images/`, named after what it shows (`cell-card.png`, not after a step), and add its `![caption](images/file)` line under the step.\n- **Before and after:** two images on one step, each caption starting `Before:` or `After:`.\n\n***\n\n## Troubleshooting\n\nWhen the build stops, it says why in the terminal. On the page, the edit is undone and the error shows.\n\n- **It stops** on:\n  - a bad status or scale;\n  - an unknown parent;\n  - a minor step on a different branch from its parent;\n  - a major step reusing a branch name;\n  - a step added to a merged branch;\n  - a merge of a branch with open steps.\n- **It warns** about missing images, images in `images/` that no step shows, and steps named in `Game Description.md` that aren't in the log.\n- **A variable is missing beside the title:** each `## Group` in `Research Variables.md` needs its variables as `### Name` headings under it (or text of its own, as the research question has).\n- **Delete is refused** while another step builds on the step or names it as its replacement. Change those first.\n- **The editor won't start:** it needs Python 3. If another program holds its port, run `python3 design-log/serve.py 8125`.\n"
 }</script>

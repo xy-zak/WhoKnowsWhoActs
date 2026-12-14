@@ -50,20 +50,6 @@
 .gm-steps.moved {
   animation: fade-in var(--t-fade) var(--ease) both;
 }
-/* the role a part is played as: its badge on each part, and on the current part its name, set large,
-   so the player always knows whose use a click makes */
-.gm-steps .stepper li.current {
-  font-size: var(--fs-body);
-}
-.gm-step-role {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s1);
-  margin-left: var(--s1);
-}
-.gm-steps li:not(.current) .gm-step-role {
-  opacity: 0.6;
-}
 .gm-top-wash {
   position: absolute;
   inset: 0;
@@ -112,6 +98,32 @@
   flex: 1;
   min-height: 0;
 }
+/* the board's frame (AR-114): the colour of the role a click plays as now, so the mode shows round the
+   whole board, not only in the role panel. Hollow (two lines) while advising in Part A, solid while
+   acting in Part B, like an outlined and a filled role badge; nothing between rounds. When Part B
+   starts it comes in once (§ 14) */
+.gm-frame {
+  position: absolute;
+  inset: calc(-1 * var(--s1));
+  z-index: 2;
+  border-radius: 10px;
+  pointer-events: none;
+}
+.gm-frame.propose {
+  border: 6px double var(--k);
+}
+.gm-frame.act {
+  border: 6px solid var(--k);
+}
+.gm-frame.moved {
+  animation: gm-frame-in 0.9s var(--ease) both;
+}
+@keyframes gm-frame-in {
+  from {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+}
 /* paused: the board is veiled in the page's white, the message on it */
 .gm-veil {
   position: absolute;
@@ -150,13 +162,21 @@
   border: 1px solid var(--frame);
   border-radius: 6px;
 }
-/* the role of this part: open, its edge in the role's colour (solid: you act; hollow-dashed: you advise) */
+/* the role of this part: open, its edge in the role's colour, as the board's frame: solid while you
+   act, hollow (two lines) while you advise (nothing is dashed, AR-45) */
 .gm-role-card.on {
-  border: 2px solid var(--k);
+  border: 3px solid var(--k);
   box-shadow: 0 0.25rem 0 -0.0625rem var(--frame);
 }
 .gm-role-card.on.propose {
-  border-style: dashed;
+  border: 5px double var(--k);
+}
+/* Part B has just started (AR-115): the card comes in once from a wash of its colour, its badge pops in (§ 14) */
+.gm-role-card.fresh {
+  animation: gm-arrive 0.9s var(--ease) both;
+}
+.gm-role-card.fresh .role-badge {
+  animation: map-pop var(--t-fade) var(--ease) both;
 }
 .gm-role-card.off {
   padding-bottom: var(--s2);
@@ -198,11 +218,10 @@
 .gm-role-card.off .gm-role-name {
   font-size: var(--fs-small);
 }
-.gm-role-note,
-.gm-role-later {
-  margin: 0;
-  font-size: var(--fs-meta);
-  color: var(--muted);
+.gm-role-done {
+  margin-left: auto;
+  color: var(--live);
+  font-weight: var(--fw-strong);
 }
 .gm-role-part {
   display: flex;
@@ -264,6 +283,11 @@ button.gm-action:hover:not(:disabled) {
 .gm-pool .gm-side-sec {
   padding-top: var(--s3);
   border-top: 1px solid var(--frame);
+}
+/* not in play now: your score while you advise another role (Part A), whose points are not yours */
+.gm-side-sec.off {
+  opacity: 0.45;
+  transition: opacity var(--t-color);
 }
 
 /* ── the player's side of the table, along the bottom: their cards, what a click does, their uses ── */
@@ -1037,6 +1061,12 @@ button.gm-action:hover:not(:disabled) {
 .gd-glyphs {
   font-size: var(--fs-title);
   letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+.gd-chain {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
   white-space: nowrap;
 }
 .gd-badges {
