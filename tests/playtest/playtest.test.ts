@@ -18,15 +18,19 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
+  barsOf,
   cellsOf,
   EXAMPLE_SKIN,
+  healthOf,
   K_LABELS,
+  LET_IN,
   letInRules,
   onboardingStepsFor,
   pairedK,
   readScenarioBoards,
   SessionConfigSchema,
   type Use,
+  wellCells,
 } from "@wkwa/shared";
 import { describe, expect, it } from "vitest";
 import {
@@ -45,18 +49,31 @@ import {
   greedyUse,
   guessBoard,
   idle,
+  ODD_POLICIES,
+  oddSeat,
   POLICIES,
+  planView,
   playRun,
   policyList,
+  proSocial,
+  SELFISH_SETS,
+  SEPARATED_HOLDER,
+  SHARE_POLICIES,
+  selfishSeats,
+  team,
 } from "../../scripts/playtest/bots";
 import {
+  boardKnowing,
   checkMove,
-  hasProposals,
+  DEFAULT_LAYOUT,
+  type GameBoard,
   LAYOUT_ROTATION,
   layersOf,
   layoutTag,
   loadBoards,
+  mapHealth,
   movesOf,
+  P_LABELS,
   POWER_OF_SEAT,
   pointsAlone,
   REPO_ROOT,
@@ -72,6 +89,7 @@ import {
 } from "../../scripts/playtest/engine";
 import { fakeResponder } from "../../scripts/playtest/fake";
 import { playGame } from "../../scripts/playtest/llm";
+import { RULES } from "../../scripts/playtest/prompts";
 import { batchGames } from "../../scripts/playtest/sweep";
 
 /** A session on the let-in scenario with the default layout, every seat onboarded (as newSession in the shared helpers). */
@@ -159,16 +177,14 @@ describe("playtest engine fidelity", () => {
         const rand = rng(`fidelity:${plan.stage}:${sr}`);
         const ctx = { board, map, weather, rand, previous };
         // Part A: every seat proposes a use of the power its layer fits; the server must accept each
-        expect(st.roundPart).toBe(hasProposals(plan) ? "propose" : "act");
-        if (hasProposals(plan)) {
-          for (const seat of SEATS) {
-            const use = greedyUse(ctx, POWER_OF_SEAT[servedSeat(plan, seat)])!;
-            const v = propose(log, seat, use);
-            expect(v.ok, `proposal of seat ${seat}: ${v.ok ? "" : v.detail}`).toBe(true);
-            proposalsChecked++;
-          }
-          expect(log.state.roundPart).toBe("act");
+        expect(st.roundPart).toBe("propose");
+        for (const seat of SEATS) {
+          const use = greedyUse(ctx, POWER_OF_SEAT[servedSeat(plan, seat)])!;
+          const v = propose(log, seat, use);
+          expect(v.ok, `proposal of seat ${seat}: ${v.ok ? "" : v.detail}`).toBe(true);
+          proposalsChecked++;
         }
+        expect(log.state.roundPart).toBe("act");
         // Part B: greedy uses, with one seat passing per round (rotating)
         const moves = greedy(ctx).map((m) => (m.seat === (rounds % 4) + 1 ? { ...m, use: null } : m));
         for (const m of moves)
@@ -198,7 +214,7 @@ describe("playtest engine fidelity", () => {
       }
     }
     expect(rounds).toBe(14);
-    expect(proposalsChecked).toBe(7 * 4);
+    expect(proposalsChecked).toBe(14 * 4); // every round has Part A since rule set 14, aligned ones too
     expect(log.events.at(-1)!.type).toBe("GameCompleted");
   });
 });
@@ -268,13 +284,150 @@ describe("bots", () => {
     expect(gd.ground).toEqual(board.ground); // the other layers stay true
   });
 
-  it("--policy all runs greedy, oracle, idle and blind; blind runs are reproducible", () => {
-    expect(policyList("all")).toEqual(["greedy", "oracle", "idle", "blind"]);
+  it("--policy all runs greedy, oracle, idle, blind and random; blind runs are reproducible", () => {
+    expect(policyList("all")).toEqual(["greedy", "oracle", "idle", "blind", "random"]);
     expect(Object.keys(POLICIES)).toContain("blind");
     expect(() => policyList("nope")).toThrow();
     const r1 = playRun("blind", 2, boards);
     expect(r1.stages.map((s) => s.rounds.length)).toEqual([6, 6]);
     expect(playRun("blind", 2, boards).stages).toEqual(r1.stages);
+  });
+
+  it("mixed tables: 16 of them, the odd seat plays its kind, the weather matches the oracle's run", () => {
+    expect(policyList("odd")).toHaveLength(16);
+    expect(policyList("odd-idle")).toEqual(["odd-idle-Pa", "odd-idle-Pb", "odd-idle-Pc", "odd-idle-Pd"]);
+    expect(Object.keys(ODD_POLICIES)).toContain("odd-unshared-Pa");
+    const ctx = { board, map, weather, rand: rng("t") };
+    const seatOf = (p: string) => SEATS.find((s) => POWER_OF_SEAT[s] === p)!;
+    expect(oddSeat("idle", "Pc")(ctx).find((m) => m.seat === seatOf("Pc"))?.use).toBeNull();
+    const g = oddSeat("greedy", "Pb")({ ...ctx, rand: rng("g") }).find((m) => m.seat === seatOf("Pb"))?.use;
+    expect(g).toEqual(greedyUse({ ...ctx, rand: rng("g") }, "Pb"));
+    const run = playRun("odd-random-Pd", 2, boards);
+    expect(run.weatherSeeds).toEqual(playRun("oracle", 2, boards).weatherSeeds);
+    expect(
+      run.stages.flatMap((s) => s.rounds).every((r) => r.moves.find((m) => m.p === "Pd")?.use !== null),
+    ).toBe(true);
+  });
+
+  it("gradients: 14 selfish-seat tables and 9 weights, alone and as a team; selfish seats play greedy; w = 0 plays greedy", () => {
+    expect(SELFISH_SETS).toHaveLength(14);
+    expect(new Set(SELFISH_SETS.map((s) => s.join(""))).size).toBe(14);
+    expect(SELFISH_SETS.map((s) => s.length)).toEqual([1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3]);
+    expect(policyList("grad")).toHaveLength(32);
+    expect(policyList("team")).toEqual(policyList("pro").map((id) => id.replace("pro-", "team-")));
+    expect(policyList("sel")).toContain("sel-PaPc");
+    const ctx = { board, map, weather, rand: rng("t") };
+    const seatOf = (p: string) => SEATS.find((s) => POWER_OF_SEAT[s] === p)!;
+    const moves = selfishSeats(["Pa", "Pd"])({ ...ctx, rand: rng("s") });
+    expect(moves.find((m) => m.seat === seatOf("Pa"))?.use).toEqual(
+      greedyUse({ ...ctx, rand: rng("s") }, "Pa"),
+    );
+    // with no weight on health, every seat keeps its greedy use
+    const g = proSocial(0)({ ...ctx, rand: rng("p") }).map((m) => m.use);
+    expect(g).toEqual(greedy({ ...ctx, rand: rng("p") }).map((m) => m.use));
+    // nor does the team planner; with a large weight it leaves at least the health greedy leaves
+    expect(team(0)({ ...ctx, rand: rng("p") }).map((m) => m.use)).toEqual(g);
+    const healthAfter = (moves: Parameters<typeof resolveMoves>[3]) =>
+      resolveMoves(board, map, weather, moves).health;
+    expect(healthAfter(team(8)({ ...ctx, rand: rng("q") }))).toBeGreaterThanOrEqual(
+      healthAfter(greedy({ ...ctx, rand: rng("q") })),
+    );
+    expect(playRun("pro-1", 2, boards).weatherSeeds).toEqual(playRun("oracle", 2, boards).weatherSeeds);
+  });
+
+  it("tables that share nothing: three of them; separated, no seat holds its own layer", () => {
+    expect(policyList("share")).toEqual(["share-none", "share-none-sep", "share-forecast"]);
+    expect(Object.entries(SEPARATED_HOLDER).every(([layer, seat]) => layer !== seat)).toBe(true);
+    expect(new Set(Object.values(SEPARATED_HOLDER)).size).toBe(4);
+    const ctx = { board, map, weather, rand: rng("t") };
+    for (const id of policyList("share")) expect(SHARE_POLICIES[id]!(ctx)).toHaveLength(4);
+    expect(playRun("share-none-sep", 2, boards).weatherSeeds).toEqual(
+      playRun("oracle", 2, boards).weatherSeeds,
+    );
+  });
+
+  /** Replay a bot run's moves on the true boards: every round's health as resolved there. */
+  const replay = (run: ReturnType<typeof playRun>) => {
+    const plans = stagesOf({ ...DEFAULT_LAYOUT, practice: false });
+    return run.stages.map((st, i) => {
+      const plan = plans[i]!;
+      const b = boards[plan.board];
+      let m = startMap(b);
+      return st.rounds.map((r) => {
+        const res = resolveMoves(b, m, weatherOf(plan, b, r.stageRound, run.weatherSeeds[b.id]), r.moves);
+        m = res.map;
+        return { res, board: b };
+      });
+    });
+  };
+
+  it("rule set 15: a planner without the well sites plans the off-site footprint; the round resolves with the true one", () => {
+    // a well site whose well would reach more than its own cell off a site, with water to pump around it
+    const site = board.wellSites.find(
+      (c) =>
+        wellCells(board.size, c).filter((id) => map.cells[id]!.water > 0 && !map.cells[id]!.lost).length > 1,
+    )!;
+    expect(site).toBeDefined();
+    const ctx = { board, map, weather, rand: rng("t") };
+    const well: Use = { power: "well", cell: site } as Use;
+    const pumped = (b: GameBoard) =>
+      resolveMoves(b, map, weather, [{ seat: 2, use: well }])
+        .changes.filter((c) => c.step === "wells" && c.field === "water")
+        .map((c) => c.cell)
+        .sort();
+    expect(pumped(board)).toEqual([site]); // the truth: a well on a site pumps only its cell
+    const none = { unshared: [...P_LABELS] };
+    // the table's plan without Kb (share-none): every well pumps its cell and its side neighbours
+    const table = planView(ctx, none, null);
+    expect(table.board.wellSites).toEqual([]);
+    expect(pumped(table.board).length).toBeGreaterThan(1);
+    // and counts every farm and nature cell 1 in the bars
+    expect(barsOf(map, LET_IN, table.board)).toEqual(barsOf(map));
+    // aligned, the water company's seat holds Kb and plans the true footprint
+    expect(pumped(planView(ctx, none, "Pb").board)).toEqual([site]);
+    // separated, the seat holding Kb knows it and the water company's seat does not
+    const sep = { ...none, holder: SEPARATED_HOLDER };
+    expect(planView(ctx, sep, SEPARATED_HOLDER.Pb).board.wellSites).toEqual(board.wellSites);
+    expect(planView(ctx, sep, "Pb").board.wellSites).toEqual([]);
+    // knowing every layer is the true board
+    expect(planView(ctx, {}, null).board).toBe(board);
+    expect(boardKnowing(board, () => true)).toBe(board);
+    // whatever the plan believed, a share-none-sep run's rounds are those of its moves on the true board
+    const run = playRun("share-none-sep", 2, boards);
+    const truth = replay(run);
+    run.stages.forEach((st, i) => {
+      st.rounds.forEach((r, j) => {
+        expect(r.health).toBe(truth[i]![j]!.res.health);
+      });
+    });
+  });
+
+  it("rule set 15: oracle health is the lowest of the weighted bars", () => {
+    // on board A the farms bar weighted by crop yield is not the share of farms doing well
+    const start = mapHealth(map, board);
+    expect(start.bars.food).not.toBeCloseTo(barsOf(map).food, 3);
+    expect(start.bars).toEqual(barsOf(map, LET_IN, board));
+    const run = playRun("oracle", 1, boards);
+    const truth = replay(run);
+    run.stages.forEach((st, i) => {
+      const b = truth[i]![0]!.board;
+      expect(st.startHealth).toBe(mapHealth(startMap(b), b).health);
+      st.rounds.forEach((r, j) => {
+        const weighted = barsOf(truth[i]![j]!.res.map, LET_IN, b);
+        expect(r.bars).toEqual(weighted);
+        expect(r.health).toBe(healthOf(weighted));
+      });
+    });
+  });
+
+  it("the LLM rules text gives the well site rule, the weighted bars and the recharge", () => {
+    const w = LET_IN.well;
+    expect(RULES).toContain(`at most ${w.pump * w.yieldAtSite - w.cost} points on a well site`);
+    expect(RULES).toContain("its own cell only, none from its neighbours");
+    expect(RULES).toContain("each farm counted by its block's crop yield");
+    expect(RULES).toContain("each nature cell counted by its habitat value");
+    expect(RULES).toContain(`every cell at level ${LET_IN.groundwaterFull}`);
+    expect(RULES).toContain(`gains +${LET_IN.recharge} on its live nature cells`);
   });
 
   it("idle never acts", () => {
@@ -311,13 +464,32 @@ describe("LLM game dry run (fake model)", () => {
         .split("\n")
         .filter(Boolean)
         .map((l) => JSON.parse(l) as { seat: number; round: number; step: string; prompt: string });
-      // aligned 7 rounds × 1 step × 4 seats + separated 7 × 2 × 4, plus retries
-      expect(calls.length).toBeGreaterThanOrEqual(7 * 4 + 7 * 2 * 4);
-      // no seat sees another seat's answer to the same step: an act prompt in a separated round shows
-      // the propose step, and a propose prompt shows nothing of the round yet
-      for (const c of calls)
-        if (c.step === "propose" && !c.prompt.includes("was refused"))
+      // 14 rounds × (a talk or propose step + an act step) × 4 seats, plus the replies and retries
+      expect(calls.length).toBeGreaterThanOrEqual(14 * 2 * 4);
+      // the fake asks a question in every talk answer, so seats are asked and answer before acting
+      expect(calls.some((c) => c.step === "reply")).toBe(true);
+      expect(game.stages.flatMap((s) => s.rounds).some((r) => r.talk.some((t) => t.to))).toBe(true);
+      // no seat sees another seat's answer to the same step: a talk or propose prompt shows nothing of
+      // the round yet; an answer prompt shows the question put to it; an act prompt shows the talk
+      for (const c of calls) {
+        if ((c.step === "propose" || c.step === "talk") && !c.prompt.includes("was refused"))
           expect(c.prompt).not.toContain("=== THIS ROUND SO FAR");
+        if (c.step === "reply") expect(c.prompt).toMatch(/asks the /);
+      }
+      // before locking in, every seat sees the game screen's forecast of its intended use; the weather
+      // in it only for the seat holding Ground types
+      for (const c of calls.filter((x) => x.step === "act")) {
+        expect(c.prompt).toContain("=== YOUR PLAN ON THE GAME SCREEN");
+        const plan = stagesOf().find((pl) => c.round >= pl.firstRound && c.round <= pl.lastRound)!;
+        if (layersOf(plan)[c.seat as 1 | 2 | 3 | 4] !== "Ka")
+          expect(c.prompt).not.toContain("This includes the weather forecast you see");
+      }
+      expect(game.stages.flatMap((s) => s.rounds).every((r) => r.intents?.length === 4)).toBe(true);
+      // a seat's private notes start empty on every new board
+      for (const plan of stagesOf())
+        for (const c of calls.filter((x) => x.round === plan.firstRound && x.step !== "reply"))
+          if (c.step !== "act" && !c.prompt.includes("was refused"))
+            expect(c.prompt).toContain("=== YOUR PRIVATE NOTES FROM YOUR LAST TURN ===\n(none)");
       const plans = stagesOf();
       for (const c of calls) {
         const plan = plans.find((p) => c.round >= p.firstRound && c.round <= p.lastRound)!;

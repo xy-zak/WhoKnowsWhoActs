@@ -443,6 +443,8 @@ function writeExport(
       ...partsOf(r.round),
       // rounds recorded before rule set 6 have no untended, protect or intensive records
       untended: (r.untended ?? []).join(" "),
+      // rounds recorded before rule set 10 have no recharge
+      recharged: (r.recharged ?? []).join(" "),
       losses: r.losses.join(" "),
       protected: (r.records.protect ?? []).map((x) => x.block).join(" "),
       intensive: (r.records.intensive ?? []).map((x) => x.block).join(" "),

@@ -3,7 +3,7 @@ import type { Board } from "../board";
 import type { PLabel } from "../labels";
 import { PLabelSchema } from "../labels";
 import type { DeepReadonly } from "../state";
-import type { GameBoard } from "./boardFile";
+import type { GameBoard, KnownBoard } from "./boardFile";
 import {
   CellIdSchema,
   cellsOfProvince,
@@ -16,6 +16,7 @@ import {
   type Bars,
   BarsSchema,
   type CellState,
+  isGood,
   LandUseSchema,
   type Level,
   LevelSchema,
@@ -33,6 +34,7 @@ import {
   roleOfUse,
   type StepContext,
   type Use,
+  yieldOf,
 } from "./roles";
 import type { Weather } from "./weather";
 
@@ -55,7 +57,8 @@ import type { Weather } from "./weather";
  *   2. provinces  the water board's Drain (−1) or Wet (+1) on all 9 cells of
  *                 a province (Shelter changes no water)
  *   3. wells      each well pumps one level from its cell and its side
- *                 neighbours (not dried-out or protected cells); a cell that
+ *                 neighbours (not dried-out or protected cells; a well on a
+ *                 well site only from its own cell, rule set 15); a cell that
  *                 cannot give every well a level shares what it has equally
  *   4. drying     every province that no use of the round tended (any
  *                 power, any seat: a use tends a province when its role.reach
@@ -69,6 +72,11 @@ import type { Weather } from "./weather";
  *                 drier cells −1, except in sheltered provinces. It opens the
  *                 next round, before anyone acts (AR-59); a round without
  *                 weather has an empty forecast (flow.ts decides which)
+ *   7. recharge   every province that a use tended (as in 4) and that no
+ *                 player's use lowered (none of its cells went down in steps
+ *                 1–3) recharges: +1 on its live nature cells (rule set 10).
+ *                 After the points, so it never pays anyone: it rewards
+ *                 keeping the lowering uses together, out of the other provinces
  *
  * Why this order: the block uses are the most local and go first; the
  * province-wide uses follow; wells go last among the uses, so a well pumps
@@ -79,11 +87,11 @@ import type { Weather } from "./weather";
  * opening. Guards make the order between blocks and provinces matter only at
  * the edges of the scale (0 and 5).
  *
- * Each power's step is its role's (roles/); drying, loss and weather are the
- * map's, here. Levels stay within 0–5 after every step. Inside a step, uses
- * act in seat and slot order. The function is pure: the server runs it once,
- * when the round ends, and records the result (RoundResolved); replay only
- * applies the recorded result.
+ * Each power's step is its role's (roles/); drying, loss, weather and
+ * recharge are the map's, here. Levels stay within 0–5 after every step.
+ * Inside a step, uses act in seat and slot order. The function is pure: the
+ * server runs it once, when the round ends, and records the result
+ * (RoundResolved); replay only applies the recorded result.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
 export { RESOLUTION_STEPS, type ResolutionStep } from "./roles";
@@ -142,6 +150,12 @@ export const ResolutionSchema = z.object({
     .array(ProvinceSchema)
     .optional()
     .describe("Provinces no use tended this round, which dried out (absent before rule set 6)"),
+  recharged: z
+    .array(ProvinceSchema)
+    .optional()
+    .describe(
+      "Provinces a use tended and no player's use lowered this round, whose live nature recharged (absent before rule set 10)",
+    ),
   losses: z.array(CellIdSchema).describe("Cells that died this round (at 0 once the uses had acted)"),
   map: MapStateSchema.describe("The map after the round"),
   bars: BarsSchema,
@@ -153,6 +167,8 @@ export type Resolution = {
   records: ResolutionRecords;
   /** Provinces no use tended this round, which dried out (absent in rounds recorded before rule set 6). */
   untended?: Province[];
+  /** Provinces a use tended and no player's use lowered, whose live nature recharged (absent before rule set 10). */
+  recharged?: Province[];
   losses: string[];
   map: MapState;
   bars: Bars;
@@ -188,17 +204,20 @@ export function guardsOf(size: Board, uses: readonly DeepReadonly<Use>[]): Round
  * The provinces these uses tend this round: a use tends a province when it reaches at least
  * `numbers.tendCells` (2) of that province's cells, counted per use, not summed across uses. So an edge
  * block (2 cells in each of 2 provinces) tends both, the centre block C3:D4 (one cell in each of 4
- * provinces) tends none, a well tends the provinces holding 2 or more of its reached cells.
+ * provinces) tends none, a well tends the provinces holding 2 or more of its reached cells (a well on
+ * a well site reaches only its own cell, so it tends none: rule set 15). `known`: what the caller knows
+ * of the board's layers, as in cellsOfUse (the whole board in the resolution).
  */
 export function tendedProvinces(
   size: Board,
   uses: readonly DeepReadonly<Use>[],
   numbers: GameNumbers = LET_IN,
+  known?: DeepReadonly<KnownBoard> | null,
 ): Set<Province> {
   const tended = new Set<Province>();
   for (const u of uses) {
     const per = new Map<Province, number>();
-    for (const c of roleOfUse(u).reach(size, u)) {
+    for (const c of roleOfUse(u).reach(size, u, known)) {
       const p = provinceOf(size, c);
       per.set(p, (per.get(p) ?? 0) + 1);
     }
@@ -209,35 +228,56 @@ export function tendedProvinces(
 
 /* ─────────────────────────── Bars, health ─────────────────────────── */
 
-/** The good water levels of a cell: its land use's. */
-export function goodRange(c: DeepReadonly<CellState>, numbers: GameNumbers = LET_IN) {
-  return c.land === "farm" ? numbers.good.farm : numbers.good.nature;
-}
+/** A layer's field is known when it is there and not empty (a browser holding another layer has it empty). */
+const isKnown = <T extends object>(field: T | undefined): field is T =>
+  !!field && Object.keys(field).length > 0;
 
-/** The cell is alive and at a good level for its land use. */
-export function isGood(c: DeepReadonly<CellState>, numbers: GameNumbers = LET_IN): boolean {
-  if (c.lost) return false;
-  const r = goodRange(c, numbers);
-  return c.water >= r.min && c.water <= r.max;
-}
-
-/** The three bars of a map (each 0–100). An empty share (no farms, no nature) counts as 100. */
-export function barsOf(map: DeepReadonly<MapState>, numbers: GameNumbers = LET_IN): Bars {
-  const cells = Object.values(map.cells);
-  const total = cells.reduce((s, c) => s + c.water, 0);
-  const farms = cells.filter((c) => c.land === "farm");
-  const nature = cells.filter((c) => c.land === "nature");
+/**
+ * The three bars of a map (each 0–100). `known`: what is known of the board's layers (rule set 15): a
+ * known crop yield (Kd) weighs each farm in the farms bar by its block's yield, a known habitat value
+ * (Kc) each nature cell in the nature bar by its value. A layer that is not known (null, the default, as
+ * in rule sets before 15) leaves its bar counting cells, every cell 1. An empty share (no farms, no
+ * nature, or a total weight of 0) counts as 100.
+ */
+export function barsOf(
+  map: DeepReadonly<MapState>,
+  numbers: GameNumbers = LET_IN,
+  known: DeepReadonly<KnownBoard> | null = null,
+): Bars {
+  const entries = Object.entries(map.cells);
+  const total = entries.reduce((s, [, c]) => s + c.water, 0);
   const share = (n: number, of: number) => (of === 0 ? 100 : (100 * n) / of);
+  const yields = isKnown(known?.yields) ? known.yields : null;
+  const habitat = isKnown(known?.habitat) ? known.habitat : null;
+  const weightOf = (id: string, land: CellState["land"]) =>
+    land === "farm" ? (yields ? yieldOf(yields, id) : 1) : habitat ? (habitat[id] ?? 0) : 1;
+  /** The weight of the cells of land `land` that pass `ok`, as a share of the weight of all of them. */
+  const weigh = (land: CellState["land"], ok: (c: DeepReadonly<CellState>) => boolean) => {
+    let part = 0;
+    let all = 0;
+    for (const [id, c] of entries) {
+      if (c.land !== land) continue;
+      const v = weightOf(id, land);
+      all += v;
+      if (ok(c)) part += v;
+    }
+    return share(part, all);
+  };
   return {
-    groundwater: share(total, cells.length * MAX_LEVEL),
-    food: share(farms.filter((c) => isGood(c, numbers)).length, farms.length),
-    nature: share(nature.filter((c) => !c.lost).length, nature.length),
+    groundwater: Math.min(100, share(total, entries.length * numbers.groundwaterFull)),
+    food: weigh("farm", (c) => isGood(c, numbers)),
+    nature: weigh("nature", (c) => !c.lost),
   };
 }
 
 /** System health: the lowest of the three bars. */
 export function healthOf(bars: Bars): number {
   return Math.min(bars.groundwater, bars.food, bars.nature);
+}
+
+/** Is this health below the collapse line (checked once, at the end of a setup: everyone loses)? */
+export function belowCollapseLine(health: number, numbers: GameNumbers = LET_IN): boolean {
+  return health < numbers.collapseLine;
 }
 
 /* ─────────────────────────── The resolution ─────────────────────────── */
@@ -250,7 +290,24 @@ function cloneMap(map: DeepReadonly<MapState>): MapState {
   return { cells };
 }
 
+/** The steps in which players' uses act (the others are the map's: drying, loss, weather, recharge). */
+const PLAYER_STEPS: ReadonlySet<string> = new Set(ROLE_LIST.map((r) => r.step));
+
 const bySeatAndSlot = (a: DecidedUse, b: DecidedUse) => a.seat - b.seat || a.slot - b.slot || a.seq - b.seq;
+
+/** What a round's resolution takes. */
+export interface RoundInput {
+  board: DeepReadonly<GameBoard>;
+  map: DeepReadonly<MapState>;
+  weather: DeepReadonly<Weather>;
+  uses: readonly DecidedUse[];
+  /**
+   * The bars weigh farms by crop yield and nature by habitat value, from the board's layers (rule set 15,
+   * barsOf); false for a session of an earlier rule set, whose bars count cells (session.ts, weightsBars).
+   * Default true.
+   */
+  weighted?: boolean;
+}
 
 /**
  * Resolve one round: the map after it, every change and why, the bars, health and this round's private
@@ -261,12 +318,7 @@ const bySeatAndSlot = (a: DecidedUse, b: DecidedUse) => a.seat - b.seat || a.slo
  * map, the bars and health.
  */
 export function resolveRound(
-  input: {
-    board: DeepReadonly<GameBoard>;
-    map: DeepReadonly<MapState>;
-    weather: DeepReadonly<Weather>;
-    uses: readonly DecidedUse[];
-  },
+  input: RoundInput,
   numbers: GameNumbers = LET_IN,
   { privatePoints = true }: { privatePoints?: boolean } = {},
 ): Resolution {
@@ -282,15 +334,7 @@ export function resolveRound(
 }
 
 /** One pass of the resolution with these uses; its points are counted on the map all of them made. */
-function resolveOnce(
-  input: {
-    board: DeepReadonly<GameBoard>;
-    map: DeepReadonly<MapState>;
-    weather: DeepReadonly<Weather>;
-    uses: readonly DecidedUse[];
-  },
-  numbers: GameNumbers = LET_IN,
-): Resolution {
+function resolveOnce(input: RoundInput, numbers: GameNumbers = LET_IN): Resolution {
   const { board, weather } = input;
   const map = cloneMap(input.map);
   const changes: CellChange[] = [];
@@ -309,8 +353,10 @@ function resolveOnce(
     board.size,
     uses.map((u) => u.use),
     numbers,
+    board,
   );
   const untended = PROVINCES.filter((p) => !tended.has(p));
+  const recharged: Province[] = [];
 
   /** Move a cell's water (kept within 0–5) and record it under `step`; no guard applies. */
   const move = (step: CellChange["step"], cell: string, to: number, seqs: number[]): boolean => {
@@ -374,6 +420,23 @@ function resolveOnce(
           move(step, cell, map.cells[cell].water - numbers.weather.step, []);
       continue;
     }
+    if (step === "recharge") {
+      // a tended province that no player's use lowered: its live nature recharges (nobody's use: no guard)
+      const lowered = new Set(
+        changes
+          .filter((c) => c.field === "water" && c.to < c.from && PLAYER_STEPS.has(c.step))
+          .map((c) => provinceOf(board.size, c.cell)),
+      );
+      for (const p of PROVINCES) {
+        if (!tended.has(p) || lowered.has(p)) continue;
+        recharged.push(p);
+        for (const cell of cellsOfProvince(board.size, p)) {
+          const c = map.cells[cell];
+          if (c && !c.lost && c.land === "nature") move(step, cell, c.water + numbers.recharge, []);
+        }
+      }
+      continue;
+    }
     for (const role of ROLE_LIST as readonly unknown[] as GenericRole[]) {
       if (role.step !== step) continue;
       const mine = uses
@@ -383,11 +446,12 @@ function resolveOnce(
     }
   }
 
-  const bars = barsOf(map, numbers);
+  const bars = barsOf(map, numbers, input.weighted === false ? null : board);
   return {
     changes,
     records: records as unknown as ResolutionRecords,
     untended,
+    recharged,
     losses: changes.filter((c) => c.field === "lost").map((c) => c.cell),
     map,
     bars,
@@ -406,9 +470,4 @@ export function effectOf(
   const role = roleOfUse(decision.use);
   const records = (resolution.records as unknown as Record<string, readonly unknown[]>)[role.power] ?? [];
   return role.effect(records, resolution.changes, decision.seq, decision.use);
-}
-
-/** Round to 3 decimals (shares of a level can be fractions). */
-export function round3(v: number): number {
-  return Math.round(v * 1000) / 1000;
 }

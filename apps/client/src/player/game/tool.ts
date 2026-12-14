@@ -15,6 +15,8 @@ import {
   getGameRules,
   guardsOf,
   hasWeather,
+  type KnownBoard,
+  knownOfLayer,
   LET_IN,
   MAX_LEVEL,
   type MapState,
@@ -28,6 +30,7 @@ import {
   type Skin,
   type Use,
   valueOfUse,
+  weightsBars,
 } from "@wkwa/shared";
 import type { ReachNote } from "../../map/MapView";
 import { skinOr } from "../../map/names";
@@ -61,13 +64,20 @@ export function kindOf(view: PlayerView): ActionKind {
   return partOf(view) === "propose" ? "propose" : "decide";
 }
 
+/** Whether the player is separated: their knowledge fits another seat's power, so they must tell it. */
+export function isSeparated(view: PlayerView): boolean {
+  const fits = view.me.proposesFor;
+  return fits !== null && fits.power !== view.me.power;
+}
+
 /**
- * Whether the player's rounds have a Part A: their knowledge fits another seat's power (separated),
- * so they must tell it. In an aligned round it fits their own power and the round is only Part B.
+ * Whether the player's rounds have a Part A. Since rule set 14 every round has one (AR-130): separated,
+ * the player proposes a use for the power their knowledge fits; aligned, they announce the use they plan
+ * for themselves. Up to rule set 13 only separated rounds had it.
  */
 export function hasProposePart(view: PlayerView): boolean {
-  const fits = view.me.proposesFor;
-  return view.roundPart === "propose" || (fits !== null && fits.power !== view.me.power);
+  const everyRound = view.rules.id === "let-in" && Number(view.rules.version) >= 14;
+  return view.roundPart === "propose" || isSeparated(view) || everyRound;
 }
 
 /** How the player meets a role: they act as it (their own power) or propose for it (the power their knowledge fits). */
@@ -171,11 +181,32 @@ export function toolForRound(view: PlayerView, power: PLabel | null, tool: Tool)
   return options === tool.options ? tool : { ...tool, options };
 }
 
-/** What the forecast takes from the player's view: the public map and this round's weather, with these uses of `power`. */
+/**
+ * What the player knows of the board's layers: their own layer's fields and nothing else (K7). A well
+ * on a well site reaches only its own cell (rule set 15); without the well sites every well reaches its
+ * cell and its side neighbours, so the reach drawn never gives a site away.
+ */
+export function knownOf(view: PlayerView): KnownBoard {
+  return knownOfLayer(view.map.layer);
+}
+
+/**
+ * What the forecast takes from the player's view: the public map, this round's weather (null unless the
+ * player holds it), the player's own layer and the real bars now (the server's), with these uses of
+ * `power`. Nothing else is known in the browser.
+ */
 function forecastInputOf(view: PlayerView, power: PLabel | null, uses: readonly Use[]): ForecastInput | null {
-  const { cells, weather, board } = view.map;
+  const { cells, weather, board, layer } = view.map;
   if (!cells) return null;
-  return { size: board, cells, weather, mine: power ? { power, uses } : null };
+  return {
+    size: board,
+    cells,
+    weather,
+    mine: power ? { power, uses } : null,
+    layer,
+    now: view.health?.bars ?? null,
+    weighted: weightsBars(view.rules),
+  };
 }
 
 /** The forecast of every cell with these uses of `power` (no uses: the drying and the weather alone). */
@@ -188,7 +219,11 @@ export function forecastWith(
   return input ? forecastRound(input) : null;
 }
 
-/** The three bars and health after the round with these uses of `power` (AR-74); null when the map is not known. */
+/**
+ * The three bars and health after the round with these uses of `power` (AR-74); null when the map is not
+ * known. The real bars now (the server's) moved by the change the player can work out: weighed only by
+ * the layer the player holds (forecastBars).
+ */
 export function barsWith(
   view: PlayerView,
   power: PLabel | null,
@@ -280,7 +315,7 @@ export function reachNotes(
   const sk = skinOr(view.skin);
   const look = SKIP_LOOK[roleOfUse(use).p];
   const ending = look.why(view.skin, numbersOf(view), use);
-  const reached = cellsOfUse(board, use, cells);
+  const reached = cellsOfUse(board, use, knownOf(view));
   // the use's own change of each cell (the drying and the weather left out)
   const moved = (id: string) => (withIt[id]?.mine ?? 0) - (without[id]?.mine ?? 0);
   // the way the use moves water, from the cells it does move (a use moves all its cells the same way)
@@ -327,28 +362,35 @@ export function reachNotes(
 
 /**
  * A well in words: the cells it pumps (the reached cells without a note, or with one only from a
- * proposal), the levels that makes and the water it delivers. Only the holder of the well sites knows
- * the yield: they get the exact water (`delivered`, from valueWith), the others both yields. "At most":
- * a cell that several wells reach is shared between them.
+ * proposal), the levels that makes, the water it delivers and the points after the running cost (rule
+ * set 13). Only the holder of the well sites knows whether the cell is a site: they get its true pumping
+ * (a site: only its own cell, rule set 15) and the exact points (`points`, from valueWith: the water less
+ * the cost); the others the pumping off a site, with what a site would do in brackets, the same words on
+ * every cell. "At most": a cell that several wells reach is shared between them.
  */
 export function wellText(
   view: PlayerView,
   use: Extract<Use, { power: "well" }>,
   notes: Readonly<Record<string, CellNote>>,
-  delivered: number | null,
+  points: number | null,
 ): string {
-  const { board, cells } = view.map;
-  const pumped = cellsOfUse(board, use, cells).filter((id) => !notes[id] || notes[id].maybe);
+  const { board } = view.map;
+  const pumped = cellsOfUse(board, use, knownOf(view)).filter((id) => !notes[id] || notes[id].maybe);
   const n = numbersOf(view).well;
   const levels = pumped.length * n.pump;
   const layer = view.map.layer;
   const site = layer?.layer === "sites" ? layer.sites.includes(use.cell) : null;
+  const plural = (v: number, w: string) => `${v} ${w}${v === 1 ? "" : "s"}`;
   let yieldText: string;
-  if (site === null) yieldText = `${levels} levels × ${n.yieldElsewhere} (× ${n.yieldAtSite} at a well site)`;
+  const cost = n.cost;
+  const less = cost ? `, less ${cost} running cost` : "";
+  if (site === null)
+    yieldText = `${plural(levels, "level")} × ${n.yieldElsewhere}${less} (on a well site only ${use.cell}: ${plural(n.pump, "level")} × ${n.yieldAtSite})`;
   else {
     const y = site ? n.yieldAtSite : n.yieldElsewhere;
-    const water = delivered ?? levels * y;
-    yieldText = `${Math.round((water / y) * 1000) / 1000} levels × ${y} (${site ? "a well site" : "not a well site"}) = ${water} water at most`;
+    const water = points === null ? levels * y : points + cost;
+    const r3 = (v: number) => Math.round(v * 1000) / 1000;
+    yieldText = `${plural(r3(water / y), "level")} × ${y} (${site ? "a well site" : "not a well site"}) = ${r3(water)} water${cost ? ` − ${cost} = ${plural(r3(water - cost), "point")}` : ""} at most`;
   }
   return `well at ${use.cell} pumps ${pumped.length ? pumped.join(", ") : "nothing"}: ${yieldText}`;
 }

@@ -6,10 +6,11 @@ import {
   lastResolution,
   type ReadonlyGameState,
 } from "../state";
-import type { Bars } from "./model";
+import type { GameBoard } from "./boardFile";
+import type { Bars, MapState } from "./model";
 import { barsOf, type DecidedUse, healthOf, type Resolution, resolveRound } from "./resolve";
 import { powerForLayer, type RoundInfo } from "./roles";
-import { DEFAULT_GAME_RULES, type GameRules, getGameRules } from "./rules";
+import { DEFAULT_GAME_RULES, type GameRules, getGameRules, weightsBars } from "./rules";
 import type { Use } from "./uses";
 import { NO_WEATHER } from "./weather";
 
@@ -26,6 +27,21 @@ export function rulesFor(state: ReadonlyGameState): GameRules {
   const rules = getGameRules(id);
   if (!rules) throw new Error(`Unknown game rules '${id}'`);
   return rules;
+}
+
+/**
+ * The bars and system health of `map` in this session: weighted by `board`'s crop yields and habitat
+ * values under rule set 15 and later, counting cells for a session recorded with an earlier version
+ * (weightsBars). Only the server and the facilitator use it: they hold every layer.
+ */
+export function barsIn(
+  state: ReadonlyGameState,
+  map: DeepReadonly<MapState>,
+  board: DeepReadonly<GameBoard> | null = currentBoard(state),
+): { bars: Bars; health: number } {
+  // a session not created yet (no recorded rule set) plays the current rules
+  const bars = barsOf(map, rulesFor(state).numbers, weightsBars(state.rules) ? board : null);
+  return { bars, health: healthOf(bars) };
 }
 
 /** The bound, active seat holding power `p` (null when nobody does). */
@@ -85,7 +101,13 @@ export function resolveCurrentRound(state: ReadonlyGameState): Resolution | null
   const board = currentBoard(state);
   if (!board || !state.map) return null;
   return resolveRound(
-    { board, map: state.map, weather: state.weather ?? NO_WEATHER, uses: decidedUses(state) },
+    {
+      board,
+      map: state.map,
+      weather: state.weather ?? NO_WEATHER,
+      uses: decidedUses(state),
+      weighted: weightsBars(state.rules),
+    },
     rulesFor(state).numbers,
   );
 }
@@ -109,9 +131,11 @@ export function stageTotals(state: ReadonlyGameState): Record<number, number> {
   return out;
 }
 
-/** The bars and system health of the map now (null before the first stage starts). */
+/**
+ * The bars and system health of the map now (null before the first stage starts), worked out on the
+ * server with every layer (rule set 15 weights them): public numbers, sent to every player.
+ */
 export function healthNow(state: ReadonlyGameState): { bars: Bars; health: number } | null {
   if (!state.map) return null;
-  const bars = barsOf(state.map);
-  return { bars, health: healthOf(bars) };
+  return barsIn(state, state.map);
 }

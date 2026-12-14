@@ -110,14 +110,33 @@ function runOnce(call: ModelCall, cwd: string): Promise<ModelResult> {
   });
 }
 
+/** A refusal because the account's usage or spend limit is used up (not the seat's answer). */
+const LIMIT_RE = /hit your .{0,40}limit|usage limit|spend limit|rate limit/i;
+const LIMIT_WAIT_MS = 10 * 60_000;
+const LIMIT_GIVE_UP_MS = 8 * 3600_000;
+
+/** Run one call; while the account's limit is used up, wait and try again (up to 8 h), then throw,
+ * so a game is never played on with every seat passing for want of answers. */
+async function runPatient(call: ModelCall, cwd: string): Promise<ModelResult> {
+  const t0 = Date.now();
+  for (;;) {
+    const r = await runOnce(call, cwd);
+    if (r.ok || !LIMIT_RE.test(r.error ?? "")) return r;
+    if (Date.now() - t0 > LIMIT_GIVE_UP_MS)
+      throw new Error(`Usage limit still hit after 8 h (${call.tag}): ${r.error}`);
+    console.error(`${new Date().toISOString()} usage limit hit (${call.tag}); waiting 10 min`);
+    await new Promise((res) => setTimeout(res, LIMIT_WAIT_MS));
+  }
+}
+
 /** The real responder: `claude -p`, retried once on a failed call. */
 export function claudeResponder(): Responder {
   return async (call) => {
     const cwd = path.join(SANDBOX_ROOT, call.tag.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60));
     mkdirSync(cwd, { recursive: true });
-    const first = await runOnce(call, cwd);
+    const first = await runPatient(call, cwd);
     if (first.ok) return first;
-    const second = await runOnce(call, cwd);
+    const second = await runPatient(call, cwd);
     return second.ok ? second : { ...second, error: `${first.error} | retry: ${second.error}` };
   };
 }

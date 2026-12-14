@@ -12,7 +12,7 @@
     "Pb": {
       "name": "Player B",
       "action": "Place a pump",
-      "description": "A pump takes one level from its cell and from each cell beside it this round, and you collect those units. It takes nothing from cells at level 0 or locked this round. On a site every level taken collects more units than elsewhere."
+      "description": "A pump takes one level from its cell and from each cell beside it this round, and you collect those units. It takes nothing from cells at level 0 or locked this round. On a site it takes only from its own cell, and that one level collects many more units than elsewhere."
     },
     "Pc": {
       "name": "Player C",
@@ -30,7 +30,10 @@
       "name": "Zone types",
       "description": "A type for every cell: P, C or S. Each type has its own ideal level."
     },
-    "Kb": { "name": "Sites", "description": "The few cells where a pump collects much more." },
+    "Kb": {
+      "name": "Sites",
+      "description": "The few cells where a pump takes only from its own cell and collects much more."
+    },
     "Kc": { "name": "Cell values", "description": "A value for every cell, from 0 to 3." },
     "Kd": {
       "name": "Block ratings",

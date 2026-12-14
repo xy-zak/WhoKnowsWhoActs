@@ -44,15 +44,16 @@ describe("full game with 4 bot players (default: a practice before each of 2 set
     expect(types.filter((t) => t === "DecisionMade")).toHaveLength(4 * 14);
     expect(types.filter((t) => t === "SeatLockedIn")).toHaveLength(4 * 14);
     expect(types.filter((t) => t === "RoundResolved")).toHaveLength(14);
-    // two-part rounds: the 7 aligned rounds open in act (no proposals); the 7 separated ones in propose,
-    // where every seat proposes exactly once (the bots never replace) and the last proposal moves on
+    // two-part rounds: all 14 rounds open in propose (rule set 14: the aligned ones too, where each seat
+    // announces its own plan); every seat proposes exactly once (the bots never replace) and the last
+    // proposal moves on
     const started = events.filter((e) => e.type === "RoundStarted").map((e) => e.payload.part);
-    expect(started).toEqual([...Array(7).fill("act"), ...Array(7).fill("propose")]);
-    expect(types.filter((t) => t === "ProposalMade")).toHaveLength(4 * 7);
+    expect(started).toEqual(Array(14).fill("propose"));
+    expect(types.filter((t) => t === "ProposalMade")).toHaveLength(4 * 14);
     expect(types.filter((t) => t === "ActionRevoked")).toHaveLength(0);
     const changes = events.filter((e) => e.type === "RoundPartChanged");
     expect(changes.map((e) => [e.payload.round, e.payload.reason])).toEqual(
-      Array.from({ length: 7 }, (_, i) => [i + 8, "all_proposed"]),
+      Array.from({ length: 14 }, (_, i) => [i + 1, "all_proposed"]),
     );
     // every proposal came before its round's part change, every plan after it
     for (const c of changes) {

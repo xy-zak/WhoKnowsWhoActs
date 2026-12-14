@@ -7,10 +7,15 @@ import { proposerPower, RoleBadge } from "./parts";
 import { fullText } from "./tool";
 import { type UseValue, ValueChip } from "./Value";
 
+/** A proposal of the proposer's own power: an aligned player's announced plan (rule set 14). */
+const isOwnPlan = (view: PlayerView, p: ProposalMark) => proposerPower(view, p) === p.power;
+
 /** A proposal in words: who proposes what, for whom (the entry's tip and accessible name). */
 function proposalText(view: PlayerView, p: ProposalMark): string {
   const skin = view.skin;
   const from = proposerPower(view, p);
+  if (isOwnPlan(view, p))
+    return `${p.mine ? "You plan" : `The ${powerName(skin, p.power)} plans`}: ${textOfUse(skin, p.use)}. An announced plan binds nobody and changes nothing on the board`;
   const who = p.mine
     ? "You propose"
     : p.seat === null
@@ -88,10 +93,15 @@ function Entry({
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: focus points the proposal out on the board, like the pointer */}
       <span className="gm-entry-says" role="img" aria-label={says} data-tip={says} tabIndex={0}>
         <RoleBadge power={proposerPower(view, p)} skin={skin} size="sm" />
-        <span className="gm-entry-to" aria-hidden="true">
-          →
-        </span>
-        <RoleBadge power={p.power} skin={skin} size="sm" outline />
+        {/* an announced plan (aligned): the player's own power, so no arrow to another role */}
+        {!isOwnPlan(view, p) && (
+          <>
+            <span className="gm-entry-to" aria-hidden="true">
+              →
+            </span>
+            <RoleBadge power={p.power} skin={skin} size="sm" outline />
+          </>
+        )}
         <span className="gm-entry-use">
           <PowerChip p={p.power} dir={dirOf(p.use)} proposal />
           <span className="gm-entry-at">{targetText(skin, p.use)}</span>
@@ -173,14 +183,14 @@ export function Feed({
     />
   );
 
-  // a round with no proposals (an aligned round, or Part B with none made) shows no proposals at all
+  // a round with no proposals (an aligned round of an older rule set, or Part B with none made) shows none
   if (all.length === 0 && part !== "propose") return null;
   return (
     <section className="gm-side-sec gm-feed" aria-label="Proposals" data-testid="feed" data-tour="feed">
       <header className="gm-feed-head">
         <span
           className="gm-count"
-          data-tip="Proposals: a use suggested for another player's power. It changes nothing on the board"
+          data-tip="Proposals: each player puts one use on the table every round, for the role their knowledge fits (their own role when it fits it: the use they plan). A proposal changes nothing on the board; point at one to see it there"
         >
           <span className="label">Proposals</span>
           {part !== "propose" && all.length > 0 && <span>{all.length}</span>}

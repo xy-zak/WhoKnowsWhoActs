@@ -4,11 +4,23 @@ History of [UI-RULES.md](../UI-RULES.md). Newest first. How entries are written:
 
 ## Unreleased
 
-### Not yet committed · documents `e1d960a` and the working tree of `ui-role-switch`
+### Not yet committed · Health forecast as a change on the server's bars; well reach follows what the player knows (rule set 15)
+
+- **Type:** Feature
+- **Change:** § 20.1: the well's score examples (+10 on a site, its own cell only; +1 elsewhere; −2 running cost). § 20.2: a well on a site reaches only its own cell, drawn so only for the holder of the well sites and on the facilitator's maps; the health forecast starts from the server's real bars and shows the change worked out with the player's own layer only; the bar tips say which layer weighs the Farms and Nature bars. § 20.3: the well's line for a non-holder ends with what a site would do, the same on every cell. § 20.4: the results card's dried-out provinces come from the server.
+- **Reason:** Since rule set 15 the layers weigh the bars and change what a site well does (game design steps AR-132 to AR-134), so the play screen must work these out without showing a layer the player does not hold (requirement K7).
+
+### 2026-12-15 · `7458f71` · The play screen simplified; advising and acting told apart
 
 - **Type:** Feature
 - **Change:** § 20 rewritten for the current play screen, with four rules for it: never say a thing twice, an icon the screen has before a word, text one line at most, every decision logged. It describes the table: the round along the top in words only, the role panel left (A and B cards, how a role scores, its actions, All rules, the proposals at its foot), health with its three bars and every score right, and the hand. It adds the board's hollow and solid frame, uses as colour and direction (a square with an Allo arrow), the tile's fixed slots, land textures, hollow points for the role you advise, the Part B cue, the any 2 × 2 area and the guide's chain of who helps whom. §§ 1, 3.4, 3.5, 4.1, 12.1, 14 and 18 follow (play-screen principles, colours and patterns, layout, the All rules popup, the Part B motion, checklist items).
 - **Reason:** The play screen was simplified at the designer's request (AR-111, AR-112), and advising and acting were made easier to tell apart (AR-113 to AR-117); the document still described the action pool, the feed column, the strip and the speech bubbles.
+
+### 2026-12-10 · `87e0e87` · Part A in aligned rounds; proposals live in the feed, off the board
+
+- **Type:** Feature
+- **Change:** § 20: the round has two parts in both conditions; aligned, Part A announces your own plan (the stepper's *A Announce*, the hand's *Click to announce*); the feed shows an announced plan with the proposer's badge only. The board no longer shows every proposal as a ring on its tiles: a proposal shows on the board only while its feed entry is pointed at (and your own while you place it in Part A), so the map stays clear.
+- **Reason:** So that the aligned and separated conditions differ only in who holds which knowledge: up to rule set 13 a separated round had an extra part (more time, a fixed moment to talk, four public statements), and the proposal measures (deference, topology) existed in one condition only (game design step AR-130).
 
 ### 2026-12-07 · `8c47121` · Docs: rule set v7, boards v3, the repeat rule, the play screen's notes, the playtests
 

@@ -92,14 +92,6 @@ export function sideNeighbours(board: Board, id: string): string[] {
   return out;
 }
 
-/** Do two cells share a side? */
-export function areSideBySide(a: string, b: string): boolean {
-  const ca = parseCell(a);
-  const cb = parseCell(b);
-  if (!ca || !cb) return false;
-  return Math.abs(ca.col - cb.col) + Math.abs(ca.row - cb.row) === 1;
-}
-
 /* ─────────────────────────── Provinces ─────────────────────────── */
 
 /** The province (quarter of the map) a cell lies in. */
@@ -193,4 +185,9 @@ export function cellsOfBlock(block: string): string[] {
     cellAt(first.col, first.row + 1),
     cellAt(first.col + 1, first.row + 1),
   ];
+}
+
+/** The cells of a block that are on the board. */
+export function cellsOfBlockOn(board: Board, block: string): string[] {
+  return cellsOfBlock(block).filter((c) => onBoard(board, c));
 }

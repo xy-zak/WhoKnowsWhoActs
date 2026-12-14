@@ -4,6 +4,72 @@ History of [GAME-RULES.md](../GAME-RULES.md). Newest first. How entries are writ
 
 ## Unreleased
 
+### Not yet committed · Rule set let-in v15 tuned for LLM players: the fund and the advisory score 1 more per cell doing well; board B version 7
+
+- **Type:** Feature
+- **Change:** § 4 (the powers table) and § 6: the nature fund scores 1 plus the habitat value for each live nature cell of its block at a good level, and the farm advisory 1 plus the yield for each of its live farms at a good level (`perNature`, `perFarm`). The § 4 table also gets last night's board 3 per cell and site well 12, which it had missed. § 10: board B version 7 moves one level from farm B5 to farm D5. § 9 (generated): the points row. § 7: the LLM role figures now come from 60 games (−9 / +7 / −5 / +8 % of the mean), then 120 (−10 / +6 / −5 / +9 %). No rule set number changes: still no session played on v15.
+- **Reason:** In 20 LLM games on the tuned v15, players earned 25 % more than the mean with the company and 24 % less with the fund. Re-scoring those games' moves and bot screens picked this change (the user's choice of three): bots +5/−10/+9/−5 % and the estimated LLM gaps −8/+7/−6/+8 %. It made a table caring a little collapse in 68 % of setups on B against 50 % on A; the one-level move on B brings B to 57 %. Log: `data/playtest/v15-tune/LOG.md`.
+
+### Not yet committed · Rule set let-in v15 tuned by bot play: collapse line 50 %, the water board 3 per cell, a site well 12
+
+- **Type:** Feature
+- **Change:** § 6: the water board scores 3 (was 2) for each cell at its ground's ideal, and a well on a well site delivers 12 (was 10), so it pays 10 points after its cost (was 8); the worked examples follow. § 7: the collapse line is 50 % (was 45 %), and the boards paragraph gives rule set 15's bot figures (the oracle 88.6 %, greedy 95 % collapse, caring a little 48.5 %, separated tables sharing no layer 7.0 points below the oracle). § 9 (the numbers of the rule set): the same three numbers. No rule set number changes: no session was played on v15 before.
+- **Reason:** At 45 % a table caring a little collapsed in only 24 % of setups, under the 40–60 % target. The user asked for round numbers players can read (whole points, a line on a multiple of 10) and for the balance to come from the scoring rather than the line: at 50 % alone it was 38.5 %; the board's 3 per cell brings it to 48.5 %, and the site well's 12 keeps the company level with the board (greedy points +22 % to −19 % of the mean, within ±25 %). Overnight log: `data/playtest/v15-tune/LOG.md`.
+
+### Not yet committed · Game rules code simplified; the playtests call the shared rules
+
+- **Type:** Risk mitigation
+- **Change:** § 12, the table of where the rules live: `barsOf` now takes what is known of the board's layers (`KnownBoard`) instead of separate bar weights (`BarWeights`, `barWeightsOf` and `barWeightsFor` are gone), the collapse check is `belowCollapseLine`, a stage round's weather is `weatherOfRound`, and the resolution has seven steps (the recharge was missing from the list). No rule changed.
+- **Reason:** A refactor so that the server, the browser and the bot and LLM playtests share one function for each rule, and the table names the functions that exist.
+
+### Not yet committed · Rule set let-in v15: Farms and Nature bars weighted by crop yield and habitat value; a well on a well site pumps only its own cell
+
+- **Type:** Feature
+- **Change:** §§ 1 and 4: a layer now also sets how much some cells count for the shared bars (habitat value, crop yield) or what a use does on some cells (on a well site a well pumps only its own cell, delivers 10 and tends no province); §§ 5–6 follow (the wells step, the tending examples, the company's points). § 7: the weighted Farms and Nature bars, why, old sessions left unweighted, the new starting values and a note that the balance of rule set 15 is not checked yet; § 8: the health forecast is a change on the server's bars, weighed only by the player's own layer, and only the holder of the well sites sees a site well's one-cell reach. Generated: rule set `let-in` v15.
+- **Reason:** So that health can depend on who knows what: up to rule set 14 the bars were worked out from the public map alone, and bots, LLM games and the power analysis all found health barely differing by knowledge or condition; each layer now also shows where its power helps or harms the shared land (game design steps AR-132 to AR-134).
+
+### 2026-12-10 · `87e0e87` · Rule set let-in v14: every round has Part A; aligned players announce their plan
+
+- **Type:** Feature
+- **Change:** § 1, § 4 and § 5 (and the round diagram): every round opens in Part A, in both conditions; separated, a proposal passes knowledge on to the seat it serves; aligned, it is the seat's own planned use, announced to everyone, binding nobody. Proposals are public in both. Generated: rule set `let-in` v14.
+- **Reason:** So that the aligned and separated conditions differ only in who holds which knowledge: up to rule set 13 a separated round had an extra part (more time, a fixed moment to talk, four public statements), and the proposal measures (deference, topology) existed in one condition only (game design step AR-130).
+
+### 2026-12-10 · `87e0e87` · Rule set let-in v13: a well costs the water company 2 points
+
+- **Type:** Feature
+- **Change:** § 4 and § 6: the water company scores the water its wells deliver less 2 for each well drilled (`well.cost`), so a well that delivers less than 2 loses points. § 7: the v13 bot results (no bot changes its moves; the company's greedy points fall from 52 to 40 per setup). Generated: rule set `let-in` v13, the well's running cost, the company's points.
+- **Reason:** In 60 Haiku games on v12 the water company scored about 10 points per setup more than every other role (47–49 against 29–39): its best move is easy to find and pays steadily, and LLM players gave up points for health in the other roles but not in this one. A fixed cost per well closes most of the gap without changing what any well does to the map (game design step AR-129).
+
+### 2026-12-10 · `0f8463b` · Bot runs: a team gradient beside the pro-social one
+
+- **Type:** Docs
+- **Change:** § 10: the bot runs measure three gradients from cooperative to selfish; the new one, `team-<w>`, gives the seats the same motive as `pro-<w>` but lets one planner choose for all four, with its v12 results on boards v6.
+- **Reason:** To see how much of the gap between caring players and the oracle is closed by planning together rather than caring more (bot runs of 2026-12-09).
+
+### 2026-12-09 · `9c53494` · Boards v6: a new board B that plays like board A
+
+- **Type:** Feature
+- **Change:** § 7: board B starts at 65.3 % (farms 72.2 %), with the v12 bot results on boards v6 (a table caring a little collapses in 42 % on each board) § 10: the caring-a-little target is 40–60 %, not 20–40 %. § 10: scenario version 6, board B a new map found with `scripts/playtest/boardSearch.ts`, its habitat values placed by hand and tuned, its crop yields at 3 on A3:B4, E3:F4 and A5:B6; B is no longer described as A's mirror.
+- **Reason:** Matched only on starting bars, the old B played far easier than A: a table caring a little collapsed in 15 % of setups on it against 42 % on A, wherever either map was placed, so the board would have weighed more than the condition in the collapse rate (game design steps AR-127, AR-128).
+
+### 2026-12-09 · `9c53494` · Rule set let-in v12: the collapse line at 45 %; new balance targets
+
+- **Type:** Feature
+- **Change:** § 7: the collapse line is 45 % (was 33 %), with the v12 bot results, including a table on which every seat cares a little about health. § 10: the bot runs check five balance targets from rule set 12 (greedy collapse ≥ 80 %, caring a little 40–60 %, the planner never, plus the role gap and the top move) instead of four. Generated: rule set `let-in` v12, the collapse line.
+- **Reason:** At 33 % only near-total selfishness collapsed (bot gradients of 2026-12-09), so players would not struggle to keep the map alive; at 45 % coordinated play stays safe while half-hearted play often loses (game design step AR-126).
+
+### 2026-12-09 · `2bb63aa` · Rule set let-in v11: the farm advisory scores only its yield; crop yields 1 or 3 (boards v5)
+
+- **Type:** Feature
+- **Change:** § 4 and § 6: the farm advisory scores its block's yield for each live farm doing well, nothing more for a farm at 1 (`lowFarmBonus` removed; `records.intensive[].low` only in rounds of rule sets 8–10). § 7: the v11 bot results. § 10: boards version 5, crop yields 1 or 3 with three blocks at 3 on each board (practice board too). Generated: rule set `let-in` v11, the advisory's points.
+- **Reason:** The crop-yield layer was worth only 1.28× a guess (the others 1.46–1.73×): the farms doing well and those at 1 are on the public map, so a guess found as many and earned the bonus too, and yields of 1–3 cap what knowing them adds at 1.5×. Bot runs of 2026-12-09: 1.56× now, every power within −10 % to +9 % of the mean, and greedy plays the two boards alike (game design steps AR-124, AR-125).
+
+### 2026-12-09 · `5a53d96` · Rule set let-in v10: groundwater against level 4, recharge, collapse line 33 %, boards v4
+
+- **Type:** Feature
+- **Change:** § 4: a province a use tended and no player's use lowered recharges +1 on its live nature, after the weather. § 6: step 7, recharge. § 7: the groundwater bar is total water ÷ (cells × 4), at most 100 %; the collapse line is 33 %; boards A and B v4 start at 64.6 % and 63.2 %, with the bot results. § 10: boards v4, the start water set by hand. Generated: rule set `let-in` v10, the bars, the recharge, the resolution order, the collapse line.
+- **Reason:** Perfect play stopped at about 70 % health. Measured against level 5 the groundwater bar could not pass 80 % with the farms at a good level, and there were too few ways to add water. Bot runs of 2026-12-09: the planner now ends at 86.8 % while greedy, random and idle stay where they were (27.8 %, 26.2 %, 0 %), and each power's greedy points stay within ±25 % of the mean; board A's water was moved off its farms so greedy play does about as well on both boards (game design steps AR-118–122).
+
 ### 2026-12-07 · `c8bb045` · Rule set let-in v8: the water board scores 2 only at the ideal; a farm at 1 scores 1 more
 
 - **Type:** Feature

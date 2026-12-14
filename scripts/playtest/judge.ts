@@ -114,7 +114,12 @@ export function judgeInput(gameDir: string): string {
   return `${transcript}\n\n# Private notes (written by each player when locking in; nobody else saw them)\n\n${notes.join("\n")}\n\nReview this playtest.`;
 }
 
-export async function judgeGame(gameDir: string, responder: Responder, model = "sonnet"): Promise<unknown> {
+export async function judgeGame(
+  gameDir: string,
+  responder: Responder,
+  model = "sonnet",
+  effort: "low" | "medium" | "high" = "medium",
+): Promise<unknown> {
   const out = path.join(gameDir, "judge.json");
   if (existsSync(out)) return JSON.parse(readFileSync(out, "utf8"));
   const res = await responder({
@@ -122,7 +127,7 @@ export async function judgeGame(gameDir: string, responder: Responder, model = "
     system: SYSTEM,
     prompt: judgeInput(gameDir),
     schema: JUDGE_SCHEMA as unknown as Record<string, unknown>,
-    effort: "medium",
+    effort,
     tag: `judge-${path.basename(gameDir)}`,
   });
   if (!res.ok) throw new Error(`judge ${gameDir}: ${res.error}`);

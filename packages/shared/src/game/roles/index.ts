@@ -56,10 +56,6 @@ export type LayerId = AnyRole["layer"]["id"];
 export const POWERS: readonly PowerId[] = ROLE_LIST.map((r) => r.power);
 export const LAYERS: readonly LayerId[] = ROLE_LIST.map((r) => r.layer.id);
 export const POWER_OF = Object.fromEntries(ROLE_LIST.map((r) => [r.p, r.power])) as Record<PLabel, PowerId>;
-export const LAYER_OF = Object.fromEntries(ROLE_LIST.map((r) => [r.layer.k, r.layer.id])) as Record<
-  KLabel,
-  LayerId
->;
 
 /** One knowledge layer, as the seat holding it sees it (never sent to anyone else). */
 export type LayerView = AnyRole extends infer R
@@ -103,11 +99,6 @@ export function pOfPower(power: PowerId): PLabel {
 /** The power a layer fits (the same role): Ka → Pa, Kb → Pb, … */
 export function powerForLayer(k: KLabel): PLabel {
   return roleOfLayer(k).p;
-}
-
-/** The layer a power needs (the same role): Pa → Ka, Pb → Kb, … */
-export function layerForPower(p: PLabel): KLabel {
-  return ROLES[p].layer.k;
 }
 
 /** Layer K of a board, whole: what the seat holding it is sent. */

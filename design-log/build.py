@@ -168,12 +168,16 @@ def parse_steps(text):
     return steps
 
 
-def merge_node(b, tip, date, trigger=None, change=""):
-    """Merge branch b back into the branch it forked from."""
-    m = {"kind": "merge", "id": f"merge-{b['name']}", "branch": b["base"], "gparents": [tip[b["base"]], b["last"]],
-         "from": b["name"], "into": b["base"], "first": b["first"], "last": b["last"], "trigger": trigger,
+def merge_node(b, tip, date, branches, trigger=None, change=""):
+    """Merge branch b back into the branch it forked from, or, if that has merged meanwhile, into the one it joined."""
+    into = b["base"]
+    while branches[into].get("merge"):
+        into = branches[into]["base"]
+    m = {"kind": "merge", "id": f"merge-{b['name']}", "branch": into, "gparents": [tip[into], b["last"]],
+         "from": b["name"], "into": into, "first": b["first"], "last": b["last"], "trigger": trigger,
          "change": change, "date": date}
-    tip[b["base"]] = b["merge"] = m["id"]
+    tip[into] = b["merge"] = m["id"]
+    b["base"] = into
     return m
 
 
@@ -181,6 +185,7 @@ def build_graph(entries):
     """Lay the steps out as branches and merges, following the rules in the note."""
     steps = only_steps(entries)
     by_id, nodes, branches, tip = {}, [], {}, {}  # tip: last node (step or merge) on each branch
+    final = {s["branch"]: s["id"] for s in steps}  # each branch's last step in the whole log: only a step built on it merges the branch
     for s in entries:
         if s["kind"] == "merge":  # an explicit merge: the branch's design is confirmed and joins its base
             b = branches.get(s["from"]) or sys.exit(f"Merge · {s['from']}: no such branch above it")
@@ -190,7 +195,7 @@ def build_graph(entries):
                 sys.exit(f"Merge · {s['from']}: already merged")
             if not settled(b, steps):
                 sys.exit(f"Merge · {s['from']}: settle it first (no open steps, and its major step not discarded)")
-            nodes.append(merge_node(b, tip, s["date"], change=s["change"]))
+            nodes.append(merge_node(b, tip, s["date"], branches, change=s["change"]))
             continue
         if s["id"] in by_id:
             sys.exit(f"{s['id']}: duplicate step id")
@@ -207,8 +212,8 @@ def build_graph(entries):
                 fork = None
             elif pb.get("merge") and pb["last"] == p["id"]:  # already merged: build on the merge
                 fork, base = pb["merge"], pb["base"]
-            elif pb["base"] is not None and pb["last"] == p["id"] and settled(pb, steps):  # settled, not merged yet: merge it now
-                m = merge_node(pb, tip, s["date"], trigger=s["id"])
+            elif pb["base"] is not None and final[p["branch"]] == p["id"] and settled(pb, steps):  # settled, not merged yet: merge it now
+                m = merge_node(pb, tip, s["date"], branches, trigger=s["id"])
                 nodes.append(m)
                 fork, base = m["id"], pb["base"]
             else:  # parent's branch is the trunk, abandoned or still open: nest inside it
@@ -223,6 +228,17 @@ def build_graph(entries):
         nodes.append(node)
         by_id[s["id"]] = node
         tip[s["branch"]] = s["id"]
+    # a side shoot: a minor step whose parent a later minor step builds on too (a try dropped and done again another way);
+    # the branch's line runs on from the parent to the later step, and the shoot is drawn off it
+    kids = {}
+    for n in nodes:
+        if n["kind"] == "step" and n["scale"] == "minor" and n["parents"]:
+            kids.setdefault(n["parents"][0], []).append(n)
+    for ks in kids.values():
+        for k in ks[:-1]:
+            if k["id"] in kids:
+                sys.exit(f"{k['id']}: {ks[-1]['id']} builds on the same step, so {k['id']} is a side shoot and nothing can build on it")
+            k["side"] = True
     for b in branches.values():
         b["state"] = ("trunk" if b["base"] is None else "merged" if b.get("merge")
                       else "abandoned" if by_id[b["major"]]["state"] == "discarded" else "open")

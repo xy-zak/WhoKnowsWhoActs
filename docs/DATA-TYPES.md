@@ -269,7 +269,7 @@ Columns shared by every event row:
 | [`CalibrationChecked`](#calibrationchecked) | Quick quality check of the calibration: per seat, how much louder its own voice was on its own microphone than on the loudest other one. | system | yes | pseudonymous | 1 per CalibrationCompleted |
 | [`CalibrationSkipped`](#calibrationskipped) | The facilitator skipped (or cancelled) the calibration; speaker attribution then assumes a conservative default leakage between microphones. Logged by the server with `cancelled: true` when it had to stop a running calibration itself (recording paused, server restart): the calibration is then back to not done and has to be run (or skipped) again. | facilitator, system | yes | non-personal | 0–1 per session (audio sessions only), plus 1 per cancelled run |
 | [`StageStarted`](#stagestarted) | A stage began (a practice, Setup 1 or Setup 2): a fresh map from its board, with its condition and pairing. The players see only the stage's name, never its condition. | system | yes | non-personal | 1 per stage (4 per session with the practices on) |
-| [`RoundStarted`](#roundstarted) | A round began, with the weather forecast for the start of the next round (empty except in setup rounds 2 to 5) and the part it opens in: Part A (propose: every seat proposes one use) when separated, Part B (act: plan and lock in) when aligned. Players may talk throughout. Only the seat holding the ground-types layer (Ka) is shown the forecast. | facilitator, system | yes | non-personal | roundCount per session (default 14: 2 practices + 2 × 6) |
+| [`RoundStarted`](#roundstarted) | A round began, with the weather forecast for the start of the next round (empty except in setup rounds 2 to 5) and the part it opens in: Part A (propose: every seat proposes one use, in both conditions since rule set 14; aligned, the use of its own power it plans) or, in older logs of aligned rounds, Part B (act: plan and lock in). Players may talk throughout. Only the seat holding the ground-types layer (Ka) is shown the forecast. | facilitator, system | yes | non-personal | roundCount per session (default 14: 2 practices + 2 × 6) |
 | [`RoundPartChanged`](#roundpartchanged) | A round moved from Part A (propose) to Part B (act): proposals are now closed, and every seat plans its own use and locks in. The round's clock runs on (one time limit covers both parts). | system, facilitator | yes | non-personal | ≤ 1 per round, only in rounds that open in Part A (separated) |
 | [`UsePlanned`](#useplanned) | A player planned (or cleared) one of their uses this round, in Part B (act). Plans can change freely until the player locks in; only the player and the facilitator see them. | player | yes | pseudonymous | a few per seat per round |
 | [`ProposalMade`](#proposalmade) | A player proposed a use of the power their knowledge layer fits (another seat's power: proposals are made in Part A of a separated round). Shown to everyone at once; changes nothing. A seat holds one live proposal: a new one replaces its earlier one (ActionRevoked by = replaced, logged just before). | player | yes | pseudonymous | 1 live per seat per separated round (Part A; a replaced one is revoked); none in aligned rounds |
@@ -278,7 +278,7 @@ Columns shared by every event row:
 | [`SeatUnlocked`](#seatunlocked) | The facilitator unlocked a seat before the round resolved (e.g. a misclick): its locked-in uses are undone and it can plan and lock in again. The original events are kept. | facilitator | yes | pseudonymous | rare |
 | [`IntentRejected`](#intentrejected) | A player's propose / plan / lock-in attempt was refused. | player | no | pseudonymous | rare |
 | [`ActionRevoked`](#actionrevoked) | A proposal was withdrawn: the facilitator revoked it (e.g. misclick), or the player replaced it with a new one in Part A (one live proposal per seat). The original event is kept. | facilitator, player | yes | pseudonymous | rare |
-| [`RoundResolved`](#roundresolved) | Every locked-in use of the round took effect at once, in the fixed order (block uses, province uses, wells, the drying of untended provinces, loss, weather). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again. | system | yes | non-personal | 1 per round |
+| [`RoundResolved`](#roundresolved) | Every locked-in use of the round took effect at once, in the fixed order (block uses, province uses, wells, the drying of untended provinces, loss, weather, recharge). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again. | system | yes | non-personal | 1 per round |
 | [`RoundCompleted`](#roundcompleted) | A round ended (right after it resolved, unless the facilitator ended the game first). | system, facilitator | yes | non-personal | roundCount per session |
 | [`StageCompleted`](#stagecompleted) | A stage ended: for a setup the collapse line is checked once (if health ended below it, everyone lost this setup); for a practice nothing is checked. Every private score of the stage is revealed to all players. | system | yes | non-personal | 1 per stage |
 | [`GamePaused`](#gamepaused) | The game was paused; actions are refused until resumed. | facilitator, system | yes | non-personal | 0–n |
@@ -1812,7 +1812,7 @@ A stage began (a practice, Setup 1 or Setup 2): a fresh map from its board, with
 
 ### `RoundStarted`
 
-A round began, with the weather forecast for the start of the next round (empty except in setup rounds 2 to 5) and the part it opens in: Part A (propose: every seat proposes one use) when separated, Part B (act: plan and lock in) when aligned. Players may talk throughout. Only the seat holding the ground-types layer (Ka) is shown the forecast.
+A round began, with the weather forecast for the start of the next round (empty except in setup rounds 2 to 5) and the part it opens in: Part A (propose: every seat proposes one use, in both conditions since rule set 14; aligned, the use of its own power it plans) or, in older logs of aligned rounds, Part B (act: plan and lock in). Players may talk throughout. Only the seat holding the ground-types layer (Ka) is shown the forecast.
 
 |  |  |
 | --- | --- |
@@ -1840,7 +1840,7 @@ A round began, with the weather forecast for the start of the next round (empty 
 | `weather.wetter` | `array<string (pattern)>` | Cells that get wetter (+1) at the start of the next round |
 | `weather.drier` | `array<string (pattern)>` | Cells that get drier (−1) at the start of the next round |
 | `startedBy` | `"facilitator" \| "auto"` | Started by the facilitator, or automatically (roundAdvance = auto) |
-| `part` | `"propose" \| "act"` | The part the round opens in: 'propose' (Part A: every seat proposes one use, no plans or lock-in) when some seat's layer fits another seat's power (separated); 'act' (Part B: plan and lock in, proposals closed) when every seat's layer fits its own power (aligned). Absent in older logs = 'act' |
+| `part` | `"propose" \| "act"` | The part the round opens in: 'propose' (Part A: every seat proposes one use of the power its layer fits, no plans or lock-in), in both conditions since rule set 14 (aligned, that is its own power: it announces the use it plans); 'act' (Part B: plan and lock in, proposals closed) only for aligned rounds up to rule set 13, or a round where no seat holds a layer. Absent in older logs = 'act' |
 
 <details><summary>Example row</summary>
 
@@ -2314,7 +2314,7 @@ A proposal was withdrawn: the facilitator revoked it (e.g. misclick), or the pla
 
 ### `RoundResolved`
 
-Every locked-in use of the round took effect at once, in the fixed order (block uses, province uses, wells, the drying of untended provinces, loss, weather). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again.
+Every locked-in use of the round took effect at once, in the fixed order (block uses, province uses, wells, the drying of untended provinces, loss, weather, recharge). Records every change to the map and why, the bars, system health and every seat's private points, so replay never runs the rules again.
 
 |  |  |
 | --- | --- |
@@ -2338,7 +2338,7 @@ Every locked-in use of the round took effect at once, in the fixed order (block 
 | `records.rule[].rule` | `"drain" \| "wet" \| "shelter"` | Water board rule for one province, this round: 'drain', 'wet' or 'shelter' |
 | `records.rule[].ideal` | `array<string (pattern)>` | The province's live cells at their ground's ideal once the uses had acted |
 | `records.rule[].toward` | `array<string (pattern)>` | The province's live cells not at their ground's ideal but closer to it than at the start of the round (absent in rounds recorded before this was scored) |
-| `records.rule[].points` | `number` | The board's points for this use: score.atIdeal per cell at the ideal (2), score.toward per cell moved closer to it (1 in rule set 7, 0 from rule set 8) |
+| `records.rule[].points` | `number` | The board's points for this use: score.atIdeal per cell at the ideal (3 since rule set 15's tuning, 2 in 8–15), score.toward per cell moved closer to it (1 in rule set 7, 0 from rule set 8) |
 | `records.well` | `array<object>` | — |
 | `records.well[].seat` | `integer 1–4` | Seat number (1–4) within the session |
 | `records.well[].seq` | `integer` | — |
@@ -2353,22 +2353,23 @@ Every locked-in use of the round took effect at once, in the fixed order (block 
 | `records.protect[].block` | `string (pattern)` | 2 × 2 block, named by its corners, e.g. 'A1:B2' |
 | `records.protect[].raised` | `array<string (pattern)>` | The block's cells the +1 raised (not intensely farmed, not at 5) |
 | `records.protect[].good` | `array<string (pattern)>` | The block's live nature cells at a good level once the uses had acted |
-| `records.protect[].points` | `number` | Their habitat value: the fund's points for this use |
+| `records.protect[].points` | `number` | The fund's points for this use: for each of those cells, perNature (1 since rule set 15's tuning, 0 before) plus its habitat value |
 | `records.intensive` | `array<object>` | — |
 | `records.intensive[].seat` | `integer 1–4` | Seat number (1–4) within the session |
 | `records.intensive[].seq` | `integer` | — |
 | `records.intensive[].block` | `string (pattern)` | 2 × 2 block, named by its corners, e.g. 'A1:B2' |
 | `records.intensive[].lowered` | `array<string (pattern)>` | The block's cells the −1 lowered (not protected, not at 0, and not a farm already at the lowest good farm level) |
 | `records.intensive[].good` | `array<string (pattern)>` | The block's live farms at a good level once the uses had acted |
-| `records.intensive[].low` | `array<string (pattern)>` | Of those, the farms at the lowest good level, which score 1 more (absent in rounds recorded before rule set 8) |
-| `records.intensive[].points` | `number` | Their yield: the advisory's points for this use |
+| `records.intensive[].low` | `array<string (pattern)>` | Of those, the farms at the lowest good level, which scored 1 more under rule sets 8–10 (absent in rounds recorded before rule set 8 or since rule set 11) |
+| `records.intensive[].points` | `number` | The advisory's points for this use: for each of those farms, perFarm (1 since rule set 15's tuning, 0 before) plus its yield |
 | `untended` | `array<"NW" \| "NE" \| "SW" \| "SE">` | Provinces no use tended this round, which dried out (absent before rule set 6) |
+| `recharged` | `array<"NW" \| "NE" \| "SW" \| "SE">` | Provinces a use tended and no player's use lowered this round, whose live nature recharged (absent before rule set 10) |
 | `losses` | `array<string (pattern)>` | Cells that died this round (at 0 once the uses had acted) |
 | `map` | `MapState` | The map after the round |
 | `bars` | `object` | The three bars of system health (0–100) |
-| `bars.groundwater` | `number` | Total water on the map as a share of the maximum (%) |
-| `bars.food` | `number` | Share of farms at a good water level: 1–3 (%) |
-| `bars.nature` | `number` | Share of nature still alive (%) |
+| `bars.groundwater` | `number` | Total water on the map as a share of a full aquifer (every cell at level 4 since rule set 10; 5 before), at most 100 (%) |
+| `bars.food` | `number` | Share of farms at a good water level: 1–3 (%); since rule set 15 weighted by each farm's crop yield (dead farms count in the total) |
+| `bars.nature` | `number` | Share of nature still alive (%); since rule set 15 weighted by each cell's habitat value |
 | `health` | `number` | System health after the round: the lowest bar (%) |
 | `points` | `map<string, number>` | Private points earned this round, per power |
 | `round` | `integer ≥ 1` | Round resolved |
@@ -2488,6 +2489,7 @@ Every locked-in use of the round took effect at once, in the fixed order (block 
       "intensive": []
     },
     "untended": [],
+    "recharged": [],
     "losses": [
       "A2"
     ],
@@ -2628,9 +2630,9 @@ A stage ended: for a setup the collapse line is checked once (if health ended be
 | `stage` | `"practice" \| "setup1" \| "practice2" \| "setup2"` | Part of the session: 'practice', 'setup1', 'practice2' or 'setup2' |
 | `condition` | `"practice" \| "aligned" \| "separated"` | Condition of a stage: 'aligned' or 'separated' (never shown to players); a practice has the condition of the setup it precedes ('practice' only in sessions recorded before that rule) |
 | `bars` | `object` | The three bars of system health (0–100) |
-| `bars.groundwater` | `number` | Total water on the map as a share of the maximum (%) |
-| `bars.food` | `number` | Share of farms at a good water level: 1–3 (%) |
-| `bars.nature` | `number` | Share of nature still alive (%) |
+| `bars.groundwater` | `number` | Total water on the map as a share of a full aquifer (every cell at level 4 since rule set 10; 5 before), at most 100 (%) |
+| `bars.food` | `number` | Share of farms at a good water level: 1–3 (%); since rule set 15 weighted by each farm's crop yield (dead farms count in the total) |
+| `bars.nature` | `number` | Share of nature still alive (%); since rule set 15 weighted by each cell's habitat value |
 | `health` | `number` | System health at the end of the stage (%) |
 | `collapseLine` | `number` | The collapse line (%) |
 | `checked` | `boolean` | The collapse line was checked: true for a setup, false for a practice (and absent in old logs = true) |
@@ -4092,6 +4094,7 @@ What every round did to the shared map: its weather, the provinces that dried ou
 | `propose_ms` | integer | Active (un-paused) time Part A took, ms: from the round's start to RoundPartChanged; 0 when the round opened in act; empty if the round ended in Part A | RoundPartChanged.msSinceRoundStart |
 | `part_b_by` | string | What moved the round to Part B: all_proposed (every active seat had proposed) \| facilitator (round:act); empty when it opened in act or never left Part A | RoundPartChanged.reason |
 | `untended` | string | Provinces no use tended this round, which dried out, space-separated (empty before rule set 6) | RoundResolved.untended |
+| `recharged` | string | Provinces a use tended and no player's use lowered this round, whose live nature recharged +1 after the weather, space-separated (empty before rule set 10) | RoundResolved.recharged |
 | `losses` | string | Cells that died this round (at 0 once the uses had acted), space-separated | RoundResolved.losses |
 | `protected` | string | Blocks the nature fund protected this round, e.g. 'A1:B2 C3:D4' (empty before rule set 6) | RoundResolved.records.protect |
 | `intensive` | string | Blocks the farm advisory farmed intensely this round, e.g. 'E1:F2' (empty before rule set 6) | RoundResolved.records.intensive |

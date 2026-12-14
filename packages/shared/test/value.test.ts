@@ -3,7 +3,6 @@ import {
   type BoardFile,
   cellPointsWith,
   LET_IN,
-  layerFits,
   layerView,
   parseBoard,
   pointsWith,
@@ -46,17 +45,16 @@ describe("a use's points, cell by cell", () => {
   it("add up to the use's value, for every power", () => {
     for (const use of USES) {
       const k = ROLE_LIST.find((r) => r.power === use.power)!.layer.k;
+      // the water company's running cost belongs to no cell (rule set 13)
+      const cost = use.power === "well" ? LET_IN.well.cost : 0;
       expect(sum(cellPointsWith(input, view(k), use)), JSON.stringify(use)).toBeCloseTo(
-        valueOfUse(input, view(k), use)!,
+        valueOfUse(input, view(k), use)! + cost,
       );
     }
   });
-  it("a well on a site earns two on every cell it pumps, elsewhere one", () => {
+  it("a well on a site earns the site's yield on its own cell only (rule set 15), elsewhere one on every cell", () => {
     expect(cellPointsWith(input, view("Kb"), { power: "well", cell: "B1" })).toEqual({
-      A1: 2,
-      B1: 2,
-      C1: 2,
-      B2: 2,
+      B1: LET_IN.well.yieldAtSite,
     });
     expect(cellPointsWith(input, view("Kb"), { power: "well", cell: "B3" })).toEqual({
       A3: 1,
@@ -81,30 +79,29 @@ describe("value of a use to the layer's holder", () => {
     }
   });
 
-  it("water company: a well on a site is worth two per level, elsewhere one", () => {
+  it("water company: a well on a site is worth its one level at the site's yield, elsewhere one per level, less its running cost", () => {
     const site: Use = { power: "well", cell: "B1" };
     const plain: Use = { power: "well", cell: "B3" };
-    // B1 on the edge row: itself, A1, C1, B2 give one level each
-    expect(valueOfUse(input, view("Kb"), site)).toBe(8);
-    expect(valueOfUse(input, view("Kb"), plain)).toBe(5);
-    expect(layerFits(view("Kb"))).toBe("Pb");
+    // B1 is a site: only its own cell gives a level (rule set 15)
+    expect(valueOfUse(input, view("Kb"), site)).toBe(LET_IN.well.yieldAtSite - LET_IN.well.cost);
+    expect(valueOfUse(input, view("Kb"), plain)).toBe(5 - LET_IN.well.cost);
   });
 
   it("nature fund: the habitat of the protected block's nature at a good level", () => {
-    // C1:D2 is nature at 3 → 4: habitat 2 + 3 + 2 + 3
-    expect(valueOfUse(input, view("Kc"), { power: "protect", block: "C1:D2" })).toBe(10);
-    // A3:B4: habitat 0 + 1 + 0 + 1
-    expect(valueOfUse(input, view("Kc"), { power: "protect", block: "A3:B4" })).toBe(2);
+    // C1:D2 is nature at 3 → 4: 1 each, plus habitat 2 + 3 + 2 + 3
+    expect(valueOfUse(input, view("Kc"), { power: "protect", block: "C1:D2" })).toBe(14);
+    // A3:B4: 1 each, plus habitat 0 + 1 + 0 + 1
+    expect(valueOfUse(input, view("Kc"), { power: "protect", block: "A3:B4" })).toBe(6);
     // a block of farms is worth nothing to the fund
     expect(valueOfUse(input, view("Kc"), { power: "protect", block: "A1:B2" })).toBe(0);
   });
 
   it("farm advisory: the block's yield for each of its farms at a good level", () => {
     // A1:B2 is farms at 3 → 2, yield 3; C3:D4 farms, yield 1; C1:D2 is nature
-    expect(valueOfUse(input, view("Kd"), { power: "intensive", block: "A1:B2" })).toBe(12);
-    expect(valueOfUse(input, view("Kd"), { power: "intensive", block: "C3:D4" })).toBe(4);
+    expect(valueOfUse(input, view("Kd"), { power: "intensive", block: "A1:B2" })).toBe(16);
+    expect(valueOfUse(input, view("Kd"), { power: "intensive", block: "C3:D4" })).toBe(8);
     expect(valueOfUse(input, view("Kd"), { power: "intensive", block: "C1:D2" })).toBe(0);
-    // farms at 1 are spared the −1 (rule set 7): they stay at 1, a good level, and score 1 more (rule set 8)
+    // farms at 1 are spared the −1 (rule set 7): they stay at 1, a good level, and score the yield (rule set 11)
     const parched = Object.fromEntries(
       Object.entries(cells).map(([id, c]) => [id, { ...c, water: 1 as const }]),
     );
@@ -113,22 +110,22 @@ describe("value of a use to the layer's holder", () => {
     );
   });
 
-  it("water board: 2 for each cell of its province at its ground's ideal", () => {
+  it("water board: 3 for each cell of its province at its ground's ideal", () => {
     const ground = view("Ka");
     const set = (province: "NW" | "NE", rule: "drain" | "wet" | "shelter"): Use => ({
       power: "rule",
       province,
       rule,
     });
-    // NW is peat (ideal 4) at 3: Wet brings its four cells to the ideal (2 each), Shelter and Drain do not
+    // NW is peat (ideal 4) at 3: Wet brings its four cells to the ideal (3 each), Shelter and Drain do not
     expect(LET_IN.groundIdeal.peat).toBe(4);
-    expect(valueOfUse(input, ground, set("NW", "wet"))).toBe(8);
+    expect(valueOfUse(input, ground, set("NW", "wet"))).toBe(12);
     expect(valueOfUse(input, ground, set("NW", "shelter"))).toBe(0);
     expect(valueOfUse(input, ground, set("NW", "drain"))).toBe(0);
     // NE is clay (ideal 3) at 3: any use that leaves it at 3 scores its four cells
-    expect(valueOfUse(input, ground, set("NE", "shelter"))).toBe(8);
+    expect(valueOfUse(input, ground, set("NE", "shelter"))).toBe(12);
     // clay in SE at 3 is at its ideal too, but the board did not act there: it does not count
-    expect(pointsWith(input, ground, [set("NW", "wet")])).toBe(8);
+    expect(pointsWith(input, ground, [set("NW", "wet")])).toBe(12);
     expect(pointsWith(input, ground, [])).toBe(0);
   });
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Board } from "../board";
-import { blocksOf, cellsOf } from "./geometry";
+import { blocksOf, cellAt } from "./geometry";
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * GRIDS IN BOARD FILES — a board file writes each map as rows of characters
@@ -20,7 +20,7 @@ export function readGrid<T>(
   size: Board,
   what: string,
   read: (ch: string) => T | undefined,
-  cellsAt: (col: number, row: number) => string = (col, row) => cellsOf(size)[row * size.cols + col]!,
+  cellsAt: (col: number, row: number) => string = cellAt,
 ): Record<string, T> {
   if (rows.length !== size.rows) throw new Error(`${what}: ${rows.length} rows, expected ${size.rows}`);
   const out: Record<string, T> = {};
@@ -46,20 +46,4 @@ export function readBlockGrid<T>(
   const blocks = blocksOf(size);
   const half = { cols: size.cols / 2, rows: size.rows / 2 };
   return readGrid(rows, half, what, read, (col, row) => blocks[row * half.cols + col]!);
-}
-
-/** Rows of characters again, one per cell (for board generators and tests). */
-export function boardRows<T>(
-  board: { size: Board; cells: readonly string[] },
-  values: Readonly<Record<string, T>>,
-  write: (v: T) => string,
-): string[] {
-  const out: string[] = [];
-  for (let row = 0; row < board.size.rows; row++) {
-    let line = "";
-    for (let col = 0; col < board.size.cols; col++)
-      line += write(values[board.cells[row * board.size.cols + col]!]!);
-    out.push(line);
-  }
-  return out;
 }

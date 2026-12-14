@@ -286,8 +286,8 @@ export const LAYER_LOOK: {
         <SiteMark x={10} y={10} colour={colour} />
       </Swatch>
     ),
-    says: (skin) =>
-      `each ${skinOr(skin).terms.wellSite} shows 2 squares. Point at a cell: each cell the ${skinOr(skin).terms.well} would pump shows the squares it would earn`,
+    says: (skin, n) =>
+      `each ${skinOr(skin).terms.wellSite} shows ${n.well.yieldAtSite} squares: a ${skinOr(skin).terms.well} there pumps only its own cell. Point at a cell: each cell the ${skinOr(skin).terms.well} would pump shows the squares it would earn`,
     target: () => null,
     // a well site: a well there delivers this much per level pumped (elsewhere the usual 1: no squares)
     worth: (v, at, n) => (v.sites.includes(at.id) ? n.well.yieldAtSite : 0),
@@ -374,14 +374,16 @@ export const layerWorth = (view: LayerView, at: Pick<MarkAt, "id" | "land">, n: 
 /**
  * Point squares on a tile: one square per point, in the layer's colour with a black outline (so every
  * colour stands out on both land tints), in a row centred on (cx, cy). A fraction of a point (a
- * shared level) is a square filled that far.
+ * shared level) is a square filled that far. A row wider than `width` (the 10 of a well site, rule set
+ * 15) shrinks its squares to fit.
  */
 export function PointSquares({
   n,
   cx,
   cy,
   colour,
-  size = 10,
+  size: most = 10,
+  width = 104,
   hollow = false,
 }: {
   n: number;
@@ -389,13 +391,15 @@ export function PointSquares({
   cy: number;
   colour: string;
   size?: number;
+  width?: number;
   /** Points that go to another role (the one the player advises): outlines in its colour, unfilled. */
   hollow?: boolean;
 }) {
   const whole = Math.floor(n + 1e-9);
   const part = n - whole > 0.05 ? n - whole : 0;
   const count = whole + (part ? 1 : 0);
-  const gap = 3;
+  const gap = count > 8 ? 2 : 3;
+  const size = Math.min(most, (width - (count - 1) * gap) / Math.max(1, count));
   const x0 = cx - (count * size + (count - 1) * gap) / 2;
   return (
     <g
@@ -745,7 +749,7 @@ export const SCORE_LOOK: Record<
     tip: (skin, n) =>
       `For every live cell of the province you acted on, after all the uses of the round: ${pts(n.score.atIdeal)} if it is at the ideal ${skinOr(skin).terms.water} level of its ground type, ${n.score.toward ? `${pts(n.score.toward)} if your use moved it closer to that ideal but it is not there yet, ` : ""}else 0`,
   },
-  // water delivered: every level the well pumps; at a well site each counts twice
+  // water delivered: every level the well pumps; at a well site (its own cell only) it counts yieldAtSite; less the running cost
   Pb: {
     examples: [
       {
@@ -757,7 +761,7 @@ export const SCORE_LOOK: Record<
         ),
         pts: `+${LET_IN.well.yieldAtSite}`,
         says: (skin) =>
-          `each level pumped from each cell, when the ${skinOr(skin).terms.well} stands on a ${skinOr(skin).terms.wellSite}`,
+          `the one level pumped, when the ${skinOr(skin).terms.well} stands on a ${skinOr(skin).terms.wellSite} (it pumps only its own cell there)`,
       },
       {
         earns: (_skin) => (
@@ -770,13 +774,18 @@ export const SCORE_LOOK: Record<
         says: (skin) =>
           `each level pumped from each cell, when the ${skinOr(skin).terms.well} stands anywhere else`,
       },
+      {
+        earns: (_skin) => <PowerChip p="Pb" />,
+        pts: `−${LET_IN.well.cost}`,
+        says: (skin) => `for each ${skinOr(skin).terms.well} you drill: its running cost`,
+      },
     ],
     tip: (skin, n) => {
       const sk = skinOr(skin);
-      return `Your ${sk.terms.well} pumps ${n.well.pump} level from its own cell and from each side neighbour that is alive, above 0 and not protected this round. Points: the ${sk.terms.water} it delivers, ${n.well.yieldAtSite} for every level pumped when it stands on a ${sk.terms.wellSite}, ${n.well.yieldElsewhere} elsewhere`;
+      return `Your ${sk.terms.well} pumps ${n.well.pump} level from its own cell and from each side neighbour that is alive, above 0 and not protected this round; on a ${sk.terms.wellSite} it pumps only its own cell. Points: the ${sk.terms.water} it delivers, ${n.well.yieldAtSite} for the level pumped on a ${sk.terms.wellSite}, ${n.well.yieldElsewhere} for every level pumped elsewhere${n.well.cost ? `, less ${n.well.cost} for running the ${sk.terms.well} (a ${sk.terms.well} that delivers less loses points)` : ""}`;
     },
   },
-  // habitat value of the block's live nature at a good level
+  // 1 plus the habitat value of each live nature cell of the block at a good level
   Pc: {
     examples: [
       {
@@ -787,56 +796,62 @@ export const SCORE_LOOK: Record<
               level={4}
               land="nature"
               target={LET_IN.good.nature}
-              squares={3}
+              squares={LET_IN.perNature + 3}
               colour={kColour("Kc")}
             />
           </>
         ),
-        pts: "+3",
+        pts: `+${LET_IN.perNature + 3}`,
         says: (skin, n) =>
-          `each live ${skinOr(skin).land.nature.toLowerCase()} cell in the ${skinOr(skin).terms.block} at a good level (${n.good.nature.min}–${n.good.nature.max}, the bracket): one point per square, its habitat value (none to 3)`,
+          `each live ${skinOr(skin).land.nature.toLowerCase()} cell in the ${skinOr(skin).terms.block} at a good level (${n.good.nature.min}–${n.good.nature.max}, the bracket): one point per square, ${n.perNature} plus its habitat value (none to 3)`,
       },
     ],
-    tip: (skin) => {
+    tip: (skin, n) => {
       const sk = skinOr(skin);
-      return `One point for every point of habitat value of a live ${sk.land.nature.toLowerCase()} cell at a good level, in the ${sk.terms.block} you ${sk.terms.protect} this round`;
+      return `For every live ${sk.land.nature.toLowerCase()} cell at a good level, in the ${sk.terms.block} you ${sk.terms.protect} this round: ${n.perNature} plus its habitat value`;
     },
   },
-  // yield of the block's live farms at a good level
+  // 1 plus the yield of each live farm of the block at a good level
   Pd: {
     examples: [
       {
         earns: (_skin) => (
           <>
             <PowerChip p="Pd" />
-            <TileSample level={2} land="farm" target={LET_IN.good.farm} squares={2} colour={kColour("Kd")} />
+            <TileSample
+              level={2}
+              land="farm"
+              target={LET_IN.good.farm}
+              squares={LET_IN.perFarm + 3}
+              colour={kColour("Kd")}
+            />
           </>
         ),
-        pts: "+2",
+        pts: `+${LET_IN.perFarm + 3}`,
         says: (skin, n) =>
-          `each live ${skinOr(skin).land.farm.toLowerCase()} in the ${skinOr(skin).terms.block} at a good level (${n.good.farm.min}–${n.good.farm.max}, the bracket): one point per square, the ${skinOr(skin).terms.block}'s yield (1 to 3)`,
+          `each live ${skinOr(skin).land.farm.toLowerCase()} in the ${skinOr(skin).terms.block} at a good level (${n.good.farm.min}–${n.good.farm.max}, the bracket): one point per square, ${n.perFarm} plus the ${skinOr(skin).terms.block}'s yield (3 on a few ${skinOr(skin).terms.block}s, 1 on the rest)`,
       },
       {
         earns: (_skin) => (
           <>
             <PowerChip p="Pd" />
             <TileSample
-              level={LET_IN.good.farm.min}
+              level={2}
               land="farm"
               target={LET_IN.good.farm}
-              squares={2 + LET_IN.lowFarmBonus}
+              squares={LET_IN.perFarm + 1}
               colour={kColour("Kd")}
             />
           </>
         ),
-        pts: `+${2 + LET_IN.lowFarmBonus}`,
+        pts: `+${LET_IN.perFarm + 1}`,
         says: (skin, n) =>
-          `a ${skinOr(skin).land.farm.toLowerCase()} at ${n.good.farm.min}, the lowest good level, scores ${pts(n.lowFarmBonus)} more: high risk, since one level less and it dies`,
+          `the same ${skinOr(skin).land.farm.toLowerCase()} on a ${skinOr(skin).terms.block} with yield 1 scores ${n.perFarm + 1}: only your layer says which ${skinOr(skin).terms.block}s yield 3`,
       },
     ],
     tip: (skin, n) => {
       const sk = skinOr(skin);
-      return `For every live ${sk.land.farm.toLowerCase()} at a good level, in the ${sk.terms.block} you ${sk.terms.intensive} this round: the ${sk.terms.block}'s yield, and ${pts(n.lowFarmBonus)} more if it is at ${n.good.farm.min}. Your ${sk.terms.intensive} does not lower a ${sk.land.farm.toLowerCase()} already at ${n.good.farm.min}, but it does lower ${sk.land.nature.toLowerCase()}`;
+      return `For every live ${sk.land.farm.toLowerCase()} at a good level, in the ${sk.terms.block} you ${sk.terms.intensive} this round: ${n.perFarm} plus the ${sk.terms.block}'s yield. Your ${sk.terms.intensive} does not lower a ${sk.land.farm.toLowerCase()} already at ${n.good.farm.min}, but it does lower ${sk.land.nature.toLowerCase()}`;
     },
   },
 };
@@ -868,9 +883,9 @@ export const RULES_LOOK: Record<
   Pb: (skin, n) => {
     const sk = skinOr(skin);
     return {
-      move: `Click any cell to drill a ${sk.terms.well} there for this round: it pumps ${n.well.pump} level from that cell and from each cell beside it (up to 5 cells). Next round it is gone.`,
+      move: `Click any cell to drill a ${sk.terms.well} there for this round: it pumps ${n.well.pump} level from that cell and from each cell beside it (up to 5 cells); on a ${sk.terms.wellSite}, from that cell only. Next round it is gone.`,
       limits: [
-        `The ${sk.terms.wellSite}s are fixed cells of the map, the same all game; only the player who knows ${sk.terms.wellSite}s sees them. A ${sk.terms.well} is drilled anew each round, on a site or not: on a site, every level it pumps counts double.`,
+        `The ${sk.terms.wellSite}s are fixed cells of the map, the same all game; only the player who knows ${sk.terms.wellSite}s sees them. A ${sk.terms.well} is drilled anew each round, on a site or not: on a site it sits on deep water, pumps only its own cell (so it tends no province) and that level counts ${n.well.yieldAtSite}.`,
         "It does not pump a dead cell, a cell at 0 or a cell protected this round.",
         `A cell pumped by two ${sk.terms.well}s shares its water between them.`,
         `Not the cell your ${sk.terms.well} stood on last round.`,
@@ -940,7 +955,7 @@ export const KEY_LOOK: Record<PLabel, (skin: Skin | null, n: GameNumbers) => Key
         key: "well",
         swatch: <PowerChip p="Pb" />,
         text: sk.powers.Pb.name,
-        tip: `A ${sk.terms.well} pumps ${n.well.pump} level (▼) from its cell and from each side neighbour, this round only. Not from a dead cell, a cell at 0 or a cell protected this round`,
+        tip: `A ${sk.terms.well} pumps ${n.well.pump} level (▼) from its cell and from each side neighbour, this round only (on a ${sk.terms.wellSite} from its own cell only). Not from a dead cell, a cell at 0 or a cell protected this round`,
       },
     ];
   },
@@ -986,18 +1001,18 @@ export const ROLE_LINES: Record<
   },
   Pb: {
     score: (skin, n) =>
-      `+${n.well.yieldElsewhere} for each level your ${skinOr(skin).terms.well} pumps; +${n.well.yieldAtSite} on a ${skinOr(skin).terms.wellSite}.`,
+      `+${n.well.yieldElsewhere} for each level your ${skinOr(skin).terms.well} pumps; +${n.well.yieldAtSite} on a ${skinOr(skin).terms.wellSite} (its own cell only)${n.well.cost ? `; −${n.well.cost} for each ${skinOr(skin).terms.well}` : ""}.`,
     action: (skin, n) =>
-      `click a cell: a ${skinOr(skin).terms.well} pumps ${n.well.pump} from it and each cell beside it`,
+      `click a cell: a ${skinOr(skin).terms.well} pumps ${n.well.pump} from it and each cell beside it (on a ${skinOr(skin).terms.wellSite} only from it)`,
   },
   Pc: {
     score: (skin, n) =>
-      `The habitat value of each ${skinOr(skin).land.nature.toLowerCase()} cell in your ${skinOr(skin).terms.block} that ends at ${n.good.nature.min}–${n.good.nature.max}.`,
+      `${n.perNature} plus the habitat value of each ${skinOr(skin).land.nature.toLowerCase()} cell in your ${skinOr(skin).terms.block} that ends at ${n.good.nature.min}–${n.good.nature.max}.`,
     action: (skin, n) => `${sign(n.protect)} on any 2 × 2 ${skinOr(skin).terms.block}; no use may lower it`,
   },
   Pd: {
     score: (skin, n) =>
-      `The yield of each ${skinOr(skin).land.farm.toLowerCase()} in your ${skinOr(skin).terms.block} that ends at ${n.good.farm.min}–${n.good.farm.max}; +${n.lowFarmBonus} more at ${n.good.farm.min}.`,
+      `${n.perFarm} plus the yield of each ${skinOr(skin).land.farm.toLowerCase()} in your ${skinOr(skin).terms.block} that ends at ${n.good.farm.min}–${n.good.farm.max}.`,
     action: (skin, n) =>
       `${sign(n.intensive)} on any 2 × 2 ${skinOr(skin).terms.block} (not ${skinOr(skin).land.farm.toLowerCase()}s at ${n.good.farm.min}); no use may raise it`,
   },

@@ -18,19 +18,19 @@ import {
   type Bars,
   type BoardKey,
   barsOf,
+  belowCollapseLine,
   checkUse,
   type DecidedUse,
-  drawWeather,
   type GameBoard,
-  hasWeather,
+  GameSetupSchema,
   healthOf,
   isPracticeStage,
   K_LABELS,
   type KLabel,
+  type KnownBoard,
   keyOfUse,
   LET_IN,
   type MapState,
-  NO_WEATHER,
   P_LABELS,
   type PLabel,
   pairedK,
@@ -47,6 +47,7 @@ import {
   startMap,
   type Use,
   type Weather,
+  weatherOfRound,
 } from "@wkwa/shared";
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -95,13 +96,14 @@ export interface SessionLayout {
   roundsPerCondition: number;
 }
 
-/** The server's defaults (config.ts GameSetupSchema): practice on, aligned first, D1, boards a-b, 6 rounds. */
+/** The server's defaults (GameSetupSchema): practice on, aligned first, D1, boards a-b, 6 rounds. */
+const SETUP = GameSetupSchema.parse({});
 export const DEFAULT_LAYOUT: SessionLayout = {
-  practice: true,
-  order: "aligned-first",
-  separatedPairing: 1,
-  boardOrder: "a-b",
-  roundsPerCondition: 6,
+  practice: SETUP.practice,
+  order: SETUP.order,
+  separatedPairing: SETUP.separatedPairing,
+  boardOrder: SETUP.boardOrder,
+  roundsPerCondition: SETUP.roundsPerCondition,
 };
 
 /**
@@ -143,19 +145,25 @@ export function advisorOf(plan: StagePlan, seat: Seat): Seat {
   return SEATS.find((s) => servedSeat(plan, s) === seat)!;
 }
 
-/** Does a round of this stage have Part A (propose)? Only when some seat's layer fits another seat's power. */
-export function hasProposals(plan: StagePlan): boolean {
+/** Is this stage separated: does some seat's layer fit another seat's power? */
+export function isSeparated(plan: StagePlan): boolean {
   return SEATS.some((s) => servedSeat(plan, s) !== s);
 }
 
 /**
- * The weather forecast of round `stageRound` of a stage, as flow.ts draws it. `seed` replaces the
- * board's weather seed (to vary the weather between bot runs); left out, the board's own is used.
+ * The weather forecast of round `stageRound` of a stage, as flow.ts draws it (weatherOfRound). `seed`
+ * replaces the board's weather seed (to vary the weather between bot runs); left out, the board's own is used.
  */
 export function weatherOf(plan: StagePlan, board: GameBoard, stageRound: number, seed?: string): Weather {
-  if (!hasWeather(plan.stage, stageRound)) return NO_WEATHER;
-  return drawWeather(seed ? { ...board, weatherSeed: seed } : board, stageRound, LET_IN);
+  return weatherOfRound(seed ? { ...board, weatherSeed: seed } : board, plan.stage, stageRound, LET_IN);
 }
+
+/**
+ * The weather seed of bot run `run` on a board: the board's own for run 1, "<board seed>#<run>" after,
+ * so the weather differs per run and run r of every policy has the same weather.
+ */
+export const runWeatherSeed = (board: GameBoard, run: number): string =>
+  run === 1 ? board.weatherSeed : `${board.weatherSeed}#${run}`;
 
 /**
  * Is `use` a valid use of power `p` this round? A reason when it is not, else null. `previous` are the
@@ -215,10 +223,34 @@ export function pointsAlone(board: GameBoard, map: MapState, weather: Weather, p
   return resolveMoves(board, map, weather, [{ seat: SEAT_OF_POWER[p], use }]).points[p] ?? 0;
 }
 
-/** The bars and system health of a map. */
-export function mapHealth(map: MapState): { bars: Bars; health: number } {
-  const bars = barsOf(map);
+/**
+ * The bars and system health of a map on this board: since rule set 15 the farms bar is weighted by the
+ * board's crop yields and the nature bar by its habitat values (barsOf), as the server counts them.
+ */
+export function mapHealth(map: MapState, board: GameBoard): { bars: Bars; health: number } {
+  const bars = barsOf(map, LET_IN, board);
   return { bars, health: healthOf(bars) };
+}
+
+/** The board fields each power's layer fills, emptied: what a board holds of a layer nobody told you. */
+const NO_LAYER: Record<PLabel, KnownBoard> = {
+  Pa: { ground: {} },
+  Pb: { wellSites: [] },
+  Pc: { habitat: {} },
+  Pd: { yields: {} },
+};
+
+/**
+ * The board as a reader who knows only some layers works with it (a layer is named by the power it fits:
+ * Pa ground types, Pb well sites, Pc habitat value, Pd crop yield). The fields of every other layer are
+ * emptied, so, as on a player's screen (forecast.ts, K7): a well on a well site it does not know pumps its
+ * cell and its side neighbours (the off-site footprint), a bar whose weights it does not know counts every
+ * cell 1, and an unknown layer scores its power nothing. The map, the moves and the true resolution are
+ * untouched: only a plan made on this board is.
+ */
+export function boardKnowing(board: GameBoard, knows: (p: PLabel) => boolean): GameBoard {
+  const hidden = P_LABELS.filter((p) => !knows(p));
+  return hidden.length ? Object.assign({ ...board }, ...hidden.map((p) => NO_LAYER[p])) : board;
 }
 
 /** Points per power, all 0 (a stage's running totals). */
@@ -235,8 +267,6 @@ export const roundedPoints = (points: Partial<Record<PLabel, number>>): Record<P
 
 /** The number of rounds of a stage. */
 export const roundsOf = (plan: StagePlan) => plan.lastRound - plan.firstRound + 1;
-
-export const isSetup = (plan: StagePlan) => !isPracticeStage(plan.stage);
 
 /** Count the dead cells of a map. */
 export const deadCells = (map: MapState) => Object.values(map.cells).filter((c) => c.lost).length;
@@ -260,7 +290,7 @@ export function stageFinal(
   return {
     health: last.health,
     bars: last.bars,
-    collapsed: isSetup(plan) ? last.health < COLLAPSE_LINE : null,
+    collapsed: isPracticeStage(plan.stage) ? null : belowCollapseLine(last.health, LET_IN),
     totals: roundedPoints(totals),
     deadCells: deadCells(map),
   };

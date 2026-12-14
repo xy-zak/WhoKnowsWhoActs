@@ -18,7 +18,7 @@ import { Feed } from "./game/Feed";
 import { GuideNote, useGuide } from "./game/Guide";
 import { Hand, type Hint } from "./game/Hand";
 import { proposerPower, usePartMoves } from "./game/parts";
-import { nextText, untendedOf } from "./game/Results";
+import { nextText } from "./game/Results";
 import { RolePanel } from "./game/Role";
 import { SharedCards } from "./game/Shared";
 import { Side } from "./game/Side";
@@ -28,7 +28,9 @@ import {
   cellPointsOf,
   forecastWith,
   fullText,
+  isSeparated,
   kindOf,
+  knownOf,
   mapOf,
   NEW_TOOL,
   numbersOf,
@@ -128,7 +130,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
   const reach: MapReach | null =
     hoverUse && power
       ? {
-          cells: cellsOfUse(board, hoverUse, view.map.cells),
+          cells: cellsOfUse(board, hoverUse, knownOf(view)),
           power,
           proposal: kind === "propose",
           blocked: problem !== null,
@@ -136,7 +138,7 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
         }
       : pointed
         ? {
-            cells: cellsOfUse(board, pointed.use, view.map.cells),
+            cells: cellsOfUse(board, pointed.use, knownOf(view)),
             power: pointed.power,
             proposal: true,
             blocked: false,
@@ -293,17 +295,21 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
         label: u.mine ? String(u.slot) : u.seat ? `S${u.seat}` : undefined,
       }))
     : [
-        ...view.proposals.map(
-          (p): MapUse => ({
-            use: p.use,
-            power: p.power,
-            style: "proposal",
-            label: p.mine ? "you" : p.seat ? `S${p.seat}` : "?",
-            seat: p.seat,
-            from: proposerPower(view, p),
-            standing: p.mine ? "mine" : p.forMe ? "forViewer" : undefined,
-          }),
-        ),
+        // proposals stay off the board (they live in the feed): only the player's own while they place it
+        // in Part A, and the one pointed at in the feed
+        ...view.proposals
+          .filter((p) => (p.mine && part === "propose") || (pointed !== null && p.seq === pointed.seq))
+          .map(
+            (p): MapUse => ({
+              use: p.use,
+              power: p.power,
+              style: "proposal",
+              label: p.mine ? "you" : p.seat ? `S${p.seat}` : "?",
+              seat: p.seat,
+              from: proposerPower(view, p),
+              standing: p.mine ? "mine" : p.forMe ? "forViewer" : undefined,
+            }),
+          ),
         ...(me.power
           ? me.plan.flatMap((u, i): MapUse[] =>
               u
@@ -326,15 +332,14 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
           : []),
       ];
   const changes = between ? Object.fromEntries(summary!.cells.map((c) => [c.cell, c])) : null;
-  // between rounds: the provinces no use tended last round, which dried out
-  const dried = useMemo(
-    () => (between && summary ? untendedOf(view, summary) : null),
-    [between, summary, view],
-  );
+  // between rounds: the provinces no use tended last round, which dried out, as the server resolved
+  // the round (absent before rule set 6, when nothing dried)
+  const dried = between ? (summary?.untended ?? null) : null;
 
   // the readout of a cell: where its level is heading, from what the player can know: their uses act,
   // a province none of them tends dries unless someone's use does, a cell at 0 then dies, and the
-  // weather forecast (if the player sees it) opens the next round
+  // weather forecast (if the player sees it) opens the next round, and nature recharges where the player's
+  // own use tends the province and lowers nothing (unless another use lowers it)
   const tip = (cell: string) => {
     const f = projection?.[cell] ?? base?.[cell];
     if (!f) return undefined;
@@ -349,9 +354,13 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
     const weather = f.sheltered
       ? "; sheltered from the weather"
       : f.weather
-        ? `; then the weather ${signed(f.weather)}: ${f.next} next round`
+        ? `; then the weather ${signed(f.weather)}`
         : "";
-    return `after the uses ${f.acted}${terms.length ? ` (${terms.join(", ")})` : ""}${dies}${weather}, before the others act`;
+    const recharge = f.recharge
+      ? `; then it recharges ${signed(f.recharge)} unless another use lowers its province`
+      : "";
+    const next = f.weather || f.recharge ? `: ${f.next} next round` : "";
+    return `after the uses ${f.acted}${terms.length ? ` (${terms.join(", ")})` : ""}${dies}${weather}${recharge}${next}, before the others act`;
   };
 
   /** The use under the pointer in words; a well also names the cells it pumps and the water that makes (wellText). */
@@ -370,21 +379,30 @@ export function Game({ conn, view }: { conn: PlayerConnection; view: PlayerView 
       const fits = me.proposesFor ? powerName(skin, me.proposesFor.power) : null;
       if (!power || !can || !fits)
         return { text: "Part A: the others propose. Wait for Part B", tone: "muted" };
+      // aligned (rule set 14): the proposal is the player's own plan, announced to the table
+      const own = !isSeparated(view);
+      const verb = own ? "announce" : "propose";
       if (problem) return { text: problem, tone: "danger" };
       if (hoverUse && myProposal && sameUse(hoverUse, myProposal.use))
-        return { value: hoverValue, text: `Your proposal: ${wordsOf(hoverUse)}`, tone: "muted" };
+        return {
+          value: hoverValue,
+          text: `${own ? "Your announced plan" : "Your proposal"}: ${wordsOf(hoverUse)}`,
+          tone: "muted",
+        };
       if (hoverUse)
         return {
           value: hoverValue,
-          text: `${myProposal ? "Click to propose this instead" : "Click to propose"}: ${wordsOf(hoverUse)}`,
+          text: `${myProposal ? `Click to ${verb} this instead` : `Click to ${verb}`}: ${wordsOf(hoverUse)}`,
         };
       const waiting = [me.proposed, ...view.others.filter((o) => !o.withdrawn).map((o) => o.proposed)].filter(
         (x) => !x,
       ).length;
       return {
         text: myProposal
-          ? `You propose ${textOfUse(skin, myProposal.use)}. ${waiting ? `Waiting for ${waiting} more` : "Part B is next"}; click the board to change it`
-          : "Point at the board, click to propose (no pass)",
+          ? `You ${verb} ${textOfUse(skin, myProposal.use)}. ${waiting ? `Waiting for ${waiting} more` : "Part B is next"}; click the board to change it`
+          : own
+            ? "Point at the board, click to announce your plan (it binds nobody)"
+            : "Point at the board, click to propose (no pass)",
         tone: "muted",
       };
     }

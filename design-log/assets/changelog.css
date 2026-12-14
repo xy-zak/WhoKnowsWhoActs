@@ -181,8 +181,9 @@ a.ref:hover .ref-id { border-color: var(--ink); }
 .find-i.act { background: var(--fill); --rond: 100; }
 .find-none { padding: 0.375rem 0; }
 p.find-none { margin: 0 0 1rem; }
-.nd { transition: filter .3s var(--ease); }
-.nd.dim { filter: opacity(.14); }  /* search: points that don't match fade back (a filter, so the points' fade-in animation can't undo it) */
+@property --dim { syntax: "<number>"; inherits: false; initial-value: 1; }
+.nd { filter: opacity(calc(var(--v, 1) * var(--dim))); transition: --dim .3s var(--ease); }  /* --v: folded away (0) to shown (1), set by the script as a branch folds; a filter, so the points' fade-in animation can't undo it */
+.nd.dim { --dim: .14; }  /* search: points that don't match fade back */
 /* the keys list (?) */
 .ask.keys { width: min(52rem, calc(100vw - 2 * var(--gutter))); max-height: calc(100svh - 2rem); overflow-y: auto; }
 .ask.keys table { columns: 2 22rem; column-gap: 2.5rem; display: block; }  /* two columns of groups on a wide screen */
@@ -291,7 +292,9 @@ main section.on .fold { opacity: 1; transform: none; clip-path: inset(0); pointe
 #tree.compact .tree-wrap { overflow-x: hidden; }  /* compact, the tree always fits the width */
 .tree-wrap.dragging, .tree-wrap.dragging svg, .tree-wrap.dragging .nd { cursor: grabbing; user-select: none; }
 .edge { fill: none; stroke: var(--c); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; transition: stroke .6s var(--ease); }
-.blabel { font: 450 11px var(--font); fill: var(--c); letter-spacing: .02em; text-transform: uppercase; pointer-events: none; transition: opacity .5s var(--ease); }
+.twig { stroke-width: 1.75; pointer-events: none; }  /* a side shoot: a try dropped and done again, drawn off its branch's line */
+.blabel { font: 450 11px var(--font); fill: var(--c); letter-spacing: .02em; text-transform: uppercase; pointer-events: none; transition: opacity .5s var(--ease);
+  stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; }  /* a halo, so a line crossing a name never runs through its letters */
 #tree.compact .blabel { opacity: 0; }
 .nd { cursor: pointer; outline: none; }
 .nd .hit { fill: transparent; }
@@ -310,6 +313,7 @@ main section.on .fold { opacity: 1; transform: none; clip-path: inset(0); pointe
 .nd:hover .stem, .nd:focus-visible .stem, .nd.sel .stem { opacity: .5; }
 .nd .num { font: 450 13px var(--font); fill: var(--faint); text-anchor: middle; font-feature-settings: "tnum"; transition: fill .2s, opacity .5s var(--ease); }
 .nd:hover .num, .nd:focus-visible .num, .nd.sel .num { fill: var(--ink); font-weight: 650; }
+.blabel .lcnt { font-weight: 650; font-feature-settings: "tnum"; }  /* a folded branch: the count of its other steps after its name */
 /* one colour per point, its branch's (--c): filled once closed, outlined while open */
 .m.kept, .m.merge { fill: var(--c); }
 .m.open { fill: var(--bg); stroke: var(--c); stroke-width: .125rem; }

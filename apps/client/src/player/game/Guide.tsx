@@ -7,7 +7,7 @@ import { Button, Icon, kColour } from "../../ui";
 import type { PlayerConnection } from "../connection";
 import { forecastOf, RoleBadge } from "./parts";
 import { SAMPLE } from "./Rules";
-import { hasProposePart, numbersOf } from "./tool";
+import { hasProposePart, isSeparated, numbersOf } from "./tool";
 
 /**
  * The guide: short notes, one at a time, that go once round the play screen in the practice rounds
@@ -67,7 +67,8 @@ export function guideSteps(view: PlayerView, moment: GuideMoment): GuideStep[] {
   const own = me.power;
   const ownName = powerName(skin, own);
   const fits = me.proposesFor;
-  const separated = hasProposePart(view);
+  const separated = isSeparated(view);
+  const announces = !separated && hasProposePart(view);
   const fitsName = fits ? powerName(skin, fits.power) : "";
   const practice = view.stage ? isPracticeStage(view.stage.stage) : false;
   const timed = (view.roundSpec?.timeLimitSec ?? null) !== null;
@@ -184,7 +185,17 @@ export function guideSteps(view: PlayerView, moment: GuideMoment): GuideStep[] {
           <strong>A</strong> you advise, <strong>B</strong> you act, <strong>C</strong> the results.
         </>,
       );
-  } else note("round", "steps", "The round", icon("rounds"), <>Where the round is.</>);
+  } else if (announces && moment === "propose")
+    note(
+      "round-ab",
+      "steps",
+      "Two parts",
+      icon("rounds"),
+      <>
+        <strong>A</strong> you announce your plan, <strong>B</strong> you act, <strong>C</strong> the results.
+      </>,
+    );
+  else note("round", "steps", "The round", icon("rounds"), <>Where the round is.</>);
   pair("board", "board", "The board", [
     [
       <TileSample key="t" level={3} land="farm" />,
@@ -196,6 +207,12 @@ export function guideSteps(view: PlayerView, moment: GuideMoment): GuideStep[] {
     [
       <Icon key="d" name="drying" size={24} />,
       <>A province dries −1 unless one use reaches {n.tendCells} of its cells.</>,
+    ],
+    [
+      <Icon key="r" name="water" size={24} />,
+      <>
+        Reached that way and lowered by no use, its {sk.land.nature.toLowerCase()} recharges +{n.recharge}.
+      </>,
     ],
   ]);
   note(

@@ -1,30 +1,12 @@
-import {
-  type PlayerView,
-  PROVINCES,
-  type Province,
-  type RoundSummary,
-  type StageResultView,
-  tendedProvinces,
-} from "@wkwa/shared";
+import type { PlayerView, RoundSummary, StageResultView } from "@wkwa/shared";
 import { pct, powerName, skinOr, stageName } from "../../map/names";
 import { GridTable } from "../../ui";
-import { numbersOf } from "./tool";
 
 /** What comes next, in words ("round 3", "Setup 2" …). */
 export function nextText(view: PlayerView, summary: RoundSummary): string | null {
   if (view.stageResult === null) return `round ${summary.stageRound + 1}`;
   const next = view.stage?.next ?? null;
   return next ? stageName(view.skin, next) : null;
-}
-
-/** The provinces no use of the round tended (reached 2 of their cells), which dried out (every use of the round is in the summary). */
-export function untendedOf(view: PlayerView, summary: RoundSummary): Province[] {
-  const tended = tendedProvinces(
-    view.map.board,
-    summary.uses.map((u) => u.use),
-    numbersOf(view),
-  );
-  return PROVINCES.filter((p) => !tended.has(p));
 }
 
 /** The end of a part of the game: the collapse check, then every player's score (revealed now). */

@@ -4,6 +4,24 @@ History of [ARCHITECTURE.md](../ARCHITECTURE.md). Newest first. How entries are 
 
 ## Unreleased
 
+### Not yet committed · Game rules code simplified; the playtests call the shared rules
+
+- **Type:** Risk mitigation
+- **Change:** § 4, the code layout table: the registry is at `let-in` v15 (it still said v7). § 6, the weather schedule: `roundStartFor` draws a round's weather through `weatherOfRound`, which the playtests call too. No behaviour changed.
+- **Reason:** Keeps the docs in line with the code after a refactor of the game rules, and records that the simulations now use the same weather function as the server.
+
+### Not yet committed · Layers weigh the shared bars; the browser works with the player's own layer only (rule set 15)
+
+- **Type:** Feature
+- **Change:** Glossary, *System health*: the weighted bars, and the collapse line at 45 % checked at the end of each setup (it still said 30 %). § 8: the server sends only outcomes (the weighted bars, the dried-out provinces); the browser works out reach, drying and the health forecast from `KnownBoard`, the player's own layer.
+- **Reason:** Keeps knowledge private (requirement K7) now that layers change the shared outcome (game design steps AR-132 to AR-134); the glossary's collapse line had also drifted from the rules.
+
+### 2026-12-10 · `87e0e87` · Every round opens in Part A (rule set 14)
+
+- **Type:** Feature
+- **Change:** Round part, `round_active` and the two parts of a round: `openingPartOf` opens Part A whenever a seat holds a layer, aligned rounds too (their proposals are the seats' own announced plans); only a round where no seat holds a layer opens in Part B.
+- **Reason:** So that the aligned and separated conditions differ only in who holds which knowledge: up to rule set 13 a separated round had an extra part (more time, a fixed moment to talk, four public statements), and the proposal measures (deference, topology) existed in one condition only (game design step AR-130).
+
 ### 2026-12-07 · `8c47121` · Docs: rule set v7, boards v3, the repeat rule, the play screen's notes, the playtests
 
 - **Type:** Feature

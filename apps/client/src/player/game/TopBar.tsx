@@ -5,17 +5,20 @@ import { stageName } from "../../map/names";
 import { Icon, StatusTag, type StepDef, Stepper, useNow } from "../../ui";
 import type { PlayerConnection } from "../connection";
 import { RecordingTag } from "../RecordingIndicator";
-import { hasProposePart, partOf } from "./tool";
+import { hasProposePart, isSeparated, partOf } from "./tool";
 
 /**
- * The steps of a round, as the top bar shows them: A: Propose (separated rounds only), B: Act,
- * C: Results. Words only: the role each part is played as is on the left of the board (Role.tsx),
- * its one place, so the bar does not repeat it.
+ * The steps of a round, as the top bar shows them: A: Propose (separated) or Announce (aligned, since
+ * rule set 14), B: Act, C: Results. Words only: the role each part is played as is on the left of the
+ * board (Role.tsx), its one place, so the bar does not repeat it.
  */
 function stepsOf(view: PlayerView): StepDef[] {
-  // the letters stay the same in both setups (an aligned round has no Part A, so it starts at B)
+  // the letters stay the same in both setups (an aligned round of an older rule set has no Part A, so it
+  // starts at B)
   return [
-    ...(hasProposePart(view) ? [{ key: "propose", num: "A:", label: "Propose" }] : []),
+    ...(hasProposePart(view)
+      ? [{ key: "propose", num: "A:", label: isSeparated(view) ? "Propose" : "Announce" }]
+      : []),
     { key: "act", num: "B:", label: "Act" },
     { key: "results", num: "C:", label: "Results" },
   ];

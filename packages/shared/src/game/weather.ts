@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { seededRandom } from "../ids";
+import { hasWeather, type StageId } from "../stages";
 import type { DeepReadonly } from "../state";
 import type { GameBoard } from "./boardFile";
 import { CellIdSchema, compareCells } from "./geometry";
@@ -51,4 +52,14 @@ export function drawWeather(
     wetter: cells.slice(0, wet).sort(compareCells),
     drier: cells.slice(wet, wet + dry).sort(compareCells),
   };
+}
+
+/** The weather of round `stageRound` of a stage: drawn in the rounds that have it (hasWeather), none in the others. */
+export function weatherOfRound(
+  board: DeepReadonly<GameBoard>,
+  stage: StageId,
+  stageRound: number,
+  numbers: GameNumbers = LET_IN,
+): Weather {
+  return hasWeather(stage, stageRound) ? drawWeather(board, stageRound, numbers) : NO_WEATHER;
 }

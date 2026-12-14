@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  BAR_IDS,
   type BoardFile,
+  barsOf,
   forecastBars,
   forecastRound,
+  LET_IN,
+  layerView,
   parseBoard,
   resolveRound,
   startMap,
@@ -93,6 +97,31 @@ describe("forecast", () => {
     expect(farm.B2).toMatchObject({ acted: 1, good: true });
   });
 
+  it("adds the plans the viewer was told of as the others' term, and does not dry the provinces they reach", () => {
+    const mine = { power: "Pb" as const, uses: [{ power: "well", cell: "E2" } as Use] };
+    const others = [{ power: "Pa" as const, uses: [{ power: "rule", province: "NW", rule: "wet" } as Use] }];
+    const told = forecastRound({ ...at, mine, others });
+    // NW is wetted by another player: counted as theirs, not the viewer's, and it does not dry
+    expect(told.C3).toMatchObject({ mine: 0, others: 1, dry: 0, untended: false, touched: false, next: 4 });
+    // the viewer's own well is still the viewer's term
+    expect(told.E2).toMatchObject({ mine: -1, others: 0, touched: true });
+    // SW is reached by nobody: it still dries
+    expect(told.A5).toMatchObject({ untended: true, dry: -1 });
+    // the same uses resolved together give the same levels
+    const real = resolveRound({
+      board,
+      map,
+      weather,
+      uses: [
+        { seat: 1, seq: 1, slot: 1, p: "Pb", use: mine.uses[0]! },
+        { seat: 2, seq: 2, slot: 1, p: "Pa", use: others[0]!.uses[0]! },
+      ],
+    });
+    for (const id of board.cells) expect(told[id]!.next).toBe(real.map.cells[id]!.water);
+    // without them, NW dries as before
+    expect(forecastRound({ ...at, mine }).C3).toMatchObject({ others: 0, dry: -1, untended: true });
+  });
+
   it("agrees with the real resolution when the viewer is the only one acting", () => {
     const uses: Use[] = [
       { power: "well", cell: "B5" },
@@ -140,7 +169,10 @@ describe("forecast", () => {
     const b = forecastBars({ ...at, mine: { power: "Pb", uses } });
     // the same map the tiles' "next" describes
     const total = board.cells.reduce((s, id) => s + f[id]!.next, 0);
-    expect(b.bars.groundwater).toBeCloseTo((100 * total) / (board.cells.length * 5), 6);
+    expect(b.bars.groundwater).toBeCloseTo(
+      Math.min(100, (100 * total) / (board.cells.length * LET_IN.groundwaterFull)),
+      6,
+    );
     expect(b.health).toBe(Math.min(b.bars.groundwater, b.bars.food, b.bars.nature));
     // a well pumps 5 levels, but it keeps NE from drying (9 levels): the groundwater is higher with it
     const none = forecastBars(at);
@@ -149,5 +181,89 @@ describe("forecast", () => {
     const dry = { ...cells, C1: { ...cells.C1!, water: 1 as const } };
     const lost = forecastBars({ ...at, cells: dry });
     expect(lost.bars.nature).toBeLessThan(100);
+  });
+});
+
+/* Rule set 15: the layers say where a power helps or harms the shared land; the forecast in a browser
+ * knows only the viewer's own layer (K7). */
+describe("forecast with the viewer's own layer only (rule set 15)", () => {
+  const layered = parseBoard({
+    ...FILE,
+    id: "forecast-layers",
+    water: ["333333", "333333", "333333", "333333", "333333", "333333"],
+    habitat: ["003300", "000300", "330033", "110011", "010101", "202020"],
+    yields: ["313", "131", "311"],
+    wellSites: ["E2"],
+  });
+  const now = startMap(layered).cells;
+  const base = { size: layered.size, cells: now, weather: null };
+  const view = (k: "Ka" | "Kb" | "Kc" | "Kd") => layerView(layered, k, LET_IN);
+  const well: Use = { power: "well", cell: "E2" };
+  const real = barsOf(startMap(layered), LET_IN, layered);
+
+  it("a well on a site pumps only its cell for a viewer who holds the well sites, and its neighbours too for anyone else", () => {
+    const holder = forecastRound({ ...base, layer: view("Kb"), mine: { power: "Pb", uses: [well] } });
+    expect(
+      Object.entries(holder)
+        .filter(([, f]) => f.touched)
+        .map(([id]) => id),
+    ).toEqual(["E2"]);
+    expect(holder.E2).toMatchObject({ mine: -1 });
+    expect(holder.D2).toMatchObject({ mine: 0, touched: false });
+    // reaching one cell it tends no province: NE dries
+    expect(holder.F1).toMatchObject({ untended: true, dry: -1 });
+    for (const k of [null, "Ka", "Kc", "Kd"] as const) {
+      const other = forecastRound({ ...base, layer: k && view(k), mine: { power: "Pb", uses: [well] } });
+      const touched = Object.entries(other)
+        .filter(([, f]) => f.touched)
+        .map(([id]) => id)
+        .sort();
+      expect(touched, String(k)).toEqual(["D2", "E1", "E2", "E3", "F2"]);
+      expect(other.F1, String(k)).toMatchObject({ untended: false, dry: 0 });
+    }
+  });
+
+  it("weighs a bar only by a layer the viewer holds, and shows the bars as a change to the server's", () => {
+    const uses: Use[] = [{ power: "intensive", block: "A1:B2" }];
+    const run = (layer: ReturnType<typeof view> | null) =>
+      forecastBars({ ...base, layer, now: real, mine: { power: "Pd", uses } });
+    // the forecast's own bars, before and after, weighed by these layers (no `now`)
+    const raw = (layer: ReturnType<typeof view> | null) =>
+      forecastBars({ ...base, layer, mine: { power: "Pd", uses } }).bars;
+    const before = (w: Parameters<typeof barsOf>[2]) => barsOf({ cells: now }, LET_IN, w);
+    // the Kd holder: the farms bar weighed by crop yield, the nature bar by cells
+    const kd = run(view("Kd"));
+    const kdW = { yields: layered.yields };
+    for (const b of BAR_IDS)
+      expect(kd.bars[b], b).toBeCloseTo(real[b] + raw(view("Kd"))[b] - before(kdW)[b], 9);
+    // the Kc holder: the other way round; a viewer with neither: both by cells
+    const kc = run(view("Kc"));
+    const kcW = { habitat: layered.habitat };
+    for (const b of BAR_IDS)
+      expect(kc.bars[b], b).toBeCloseTo(real[b] + raw(view("Kc"))[b] - before(kcW)[b], 9);
+    const none = run(view("Kb"));
+    for (const b of BAR_IDS) expect(none.bars[b], b).toBeCloseTo(real[b] + raw(null)[b] - before(null)[b], 9);
+    expect(none.health).toBe(Math.min(none.bars.groundwater, none.bars.food, none.bars.nature));
+    // the groundwater bar is never weighed: its change on the real bar is the forecast's own bar
+    expect(none.bars.groundwater).toBeCloseTo(raw(null).groundwater, 9);
+    // a session of an earlier rule set: no weights at all, even for a holder
+    const old = forecastBars({ ...base, layer: view("Kd"), weighted: false, mine: { power: "Pd", uses } });
+    expect(old.bars).toEqual(raw(null));
+  });
+
+  it("reads nothing but the public map, the weather, the viewer's plan and the viewer's own layer", () => {
+    // another board with the same map and other hidden layers gives the same forecast to a Kc holder
+    const other = parseBoard({
+      ...FILE,
+      id: "forecast-layers-2",
+      water: ["333333", "333333", "333333", "333333", "333333", "333333"],
+      habitat: ["003300", "000300", "330033", "110011", "010101", "202020"],
+      yields: ["111", "333", "113"],
+      wellSites: ["B2", "D3"],
+    });
+    const input = { ...base, layer: view("Kc"), now: real, mine: { power: "Pb" as const, uses: [well] } };
+    expect(forecastBars(input)).toEqual(
+      forecastBars({ ...input, layer: layerView(other, "Kc", LET_IN), cells: startMap(other).cells }),
+    );
   });
 });

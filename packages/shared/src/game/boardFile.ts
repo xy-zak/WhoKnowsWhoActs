@@ -83,6 +83,14 @@ export interface GameBoard {
   weatherSeed: string;
 }
 
+/**
+ * What a reader knows of a board's knowledge layers: on the server the whole board, in a player's
+ * browser only the fields of the layer they hold (roles' `layer.toBoard`), so a rule that a layer
+ * changes (a well on a well site, the weights of the bars) is worked out with what the reader knows and
+ * nothing more (requirement K7).
+ */
+export type KnownBoard = Partial<Pick<GameBoard, "ground" | "wellSites" | "habitat" | "yields">>;
+
 const LAND: Record<string, LandUse> = { F: "farm", N: "nature" };
 
 /** Read and check a board file; throws a readable error when it is broken. */
@@ -121,6 +129,3 @@ export function startMap(board: DeepReadonly<GameBoard>): MapState {
     cells[id] = { land: board.land[id]!, water: board.water[id]!, lost: false, bought: false };
   return { cells };
 }
-
-/** Characters of the board file format (the inverse of the tables at the top). */
-export const LAND_CHAR: Record<LandUse, string> = { farm: "F", nature: "N" };

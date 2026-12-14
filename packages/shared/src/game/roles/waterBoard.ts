@@ -36,17 +36,16 @@ export const ProvinceRuleSchema = z
 export const GROUND_TYPES = ["peat", "clay", "sand"] as const;
 export type GroundType = (typeof GROUND_TYPES)[number];
 const GROUND: Record<string, GroundType> = { P: "peat", C: "clay", S: "sand" };
-/** Characters of the board file format. */
-export const GROUND_CHAR: Record<GroundType, string> = { peat: "P", clay: "C", sand: "S" };
 
 export const WATER_BOARD_NUMBERS = {
   /** Ideal water level per ground type (the water board's private score). */
   groundIdeal: { peat: 4, clay: 3, sand: 2 } satisfies Record<GroundType, Level>,
   /**
    * Points per live cell of the province: at its ground's ideal, or (not there) moved closer to it
-   * this round. Rule set 8: 2 at the ideal, nothing for closer (rule set 7: 2 and 1).
+   * this round. 3 at the ideal since rule set 15's tuning (a caring table drains and wets more for it);
+   * 2 in rule sets 8–15, nothing for closer since 8 (rule set 7: 2 and 1).
    */
-  score: { atIdeal: 2, toward: 0 },
+  score: { atIdeal: 3, toward: 0 },
   /** Change per cell of a province, the round the rule is used (Shelter changes no water). */
   rule: { drain: -1, wet: 1 },
 };
@@ -75,7 +74,7 @@ const RuleRecordSchema = z.object({
   points: z
     .number()
     .describe(
-      "The board's points for this use: score.atIdeal per cell at the ideal (2), score.toward per cell moved closer to it (1 in rule set 7, 0 from rule set 8)",
+      "The board's points for this use: score.atIdeal per cell at the ideal (3 since rule set 15's tuning, 2 in 8–15), score.toward per cell moved closer to it (1 in rule set 7, 0 from rule set 8)",
     ),
 });
 

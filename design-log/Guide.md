@@ -34,6 +34,7 @@ There's one of each in `design-log/`, and the page depends on them.
 
 ### Search and keys
 
+- **Branches** start folded: each shows only its first step, with its name and the count of its other steps beside it, and its merge. The name stays at the first step when the branch is open. Click that first step to open the branch at its newest step; on an open branch it selects that step. Clicking off the branch (empty tree space or a point on another branch) folds it. One branch is open at a time: opening another folds the first. A link, `←` `→` or a search result opens a folded branch by itself. The small tree under the title shows only the first steps and the merges.
 - **Search** the whole log with `/` or the Search button: steps, branches and variables, with the tree fading what doesn't match. In an open tab, `/` searches that tab. In a long menu, just type.
 - **Keys:** `?` lists them all. `1`–`4` open the tabs, `←` `→` step through the tree, `Esc` closes the top-most thing. In the editor: `S` + Step, `B` + Branch, `M` Merge, `G` assign an image, `Delete` deletes (it asks first), `Ctrl Enter` saves a form.
 - **Colours:** teal `+` puts something into the log, red `−` and `×` take it out. A step is shown everywhere by its point from the tree, a branch by its line.
@@ -43,8 +44,9 @@ There's one of each in `design-log/`, and the page depends on them.
 A branch is one design direction; `main` is the trunk.
 
 - **Split:** a **major** step opens a new branch. A step is major when it changes how the independent variable (IV, beside the title) shows up in play: what a player knows, what a lever does, or how knowledge and levers are paired. Anything else (map, scores, rounds, theme, interface) is **minor** and stays on its parent's branch.
+- **Side shoot:** a minor step names the step it builds on. When a try is dropped and done again another way, the redo names the same parent as the try, and the try is drawn as a short shoot off the branch's line. Nothing builds on a side shoot.
 - **Nest:** a major step built on a branch that still has open steps sits inside that branch.
-- **Merge:** once none of a branch's steps are open, it merges back into the branch it came from. Either add a merge entry under its last step, or build the next major step on that last step.
+- **Merge:** once none of a branch's steps are open, it merges back into the branch it came from (or, if that has merged meanwhile, into the branch it joined). Either add a merge entry under its last step, or build the next major step on that last step.
 - **End:** a merged branch takes no more steps. A branch whose major step is discarded is abandoned.
 - **Name** it in short lowercase words joined by hyphens, e.g. `share-prompt`, and never reuse a name.
 

@@ -42,7 +42,7 @@
   }
   function point(n, state) {  /* the point's shape, fill and lane colour at the tree's size, without its evidence outline */
     var s = sv("svg", { "class": "pt", viewBox: "-9 -9 18 18", "aria-hidden": "true" });
-    var m = state ? Object.assign({}, n, { state: state }) : n, g = mark(m, 0, 0, n.branch && B[n.branch] ? laneColour(B[n.branch].lane) : null);
+    var m = state ? Object.assign({}, n, { state: state }) : n, g = mark(m, 0, 0, n.branch && B[n.branch] ? laneColour(B[n.branch].hue) : null);
     var ev = g.querySelector(".ev"); if (ev) ev.remove();
     s.appendChild(g); return s;
   }
@@ -68,16 +68,63 @@
     b.start = b.fork != null ? b.fork : b.rows[0];
     b.end = Math.max(b.rows[b.rows.length - 1], b.outs.length ? b.outs[b.outs.length - 1] : -1);
   });
-  var lanesEnd = [];
+  order.forEach(function (b) {  /* a branch's root: its first step, where it shows while folded (see folding below) */
+    var own = b.rows.filter(function (i) { return N[i].kind === "step"; });
+    b.root = own[0] != null ? own[0] : b.rows[0]; b.more = Math.max(0, own.length - 1);
+  });
+  /* can branch b take the lane that prev used last? Only if prev's line and name end before b's line reaches the lane in
+     every layout the page can show: all branches folded, or any one open (one opens at a time), in columns of the full tree */
+  function clear(prev, b) {
+    var rowsOf = function (x) { return x.rows.filter(function (i) { return N[i].branch === x.name; }); };
+    var label = (14 + (prev.name.length + 4) * 7.5) / 92;
+    for (var k = -1; k < order.length; k++) {
+      var x = k < 0 ? null : order[k], col = [], c = -1;
+      N.forEach(function (n, r) { if (r === B[n.branch].root || n.kind === "merge" || B[n.branch] === x) c++; col[r] = c; });
+      var vis = function (r) { return r === B[N[r].branch].root || N[r].kind === "merge" || B[N[r].branch] === x; };
+      var at = function (r) { return vis(r) ? col[r] : col[B[N[r].branch].root]; };
+      var mine = rowsOf(prev).filter(vis), last = mine.length ? mine[mine.length - 1] : prev.root;
+      var end = Math.max(at(last) + .3, at(prev.root) + label);  /* its line, and its name at its first step */
+      order.forEach(function (o) { if (o.fork != null && N[o.fork].branch === prev.name) end = Math.max(end, vis(o.fork) ? at(o.fork) + .3 : at(o.root) - .5); });
+      prev.outs.forEach(function (m) { if (vis(m)) end = Math.max(end, at(m) - .3); });
+      var start = b.fork != null && vis(b.fork) ? at(b.fork) + .5 : at(b.root) - .3;
+      if (start - end < .15) return false;
+    }
+    return true;
+  }
+  var lanesEnd = [], laneLast = [], placed = [], hues = 0;
   order.slice().sort(function (a, b) {
     return (a.base == null ? -1 : 0) - (b.base == null ? -1 : 0) || a.start - b.start || a.rows[0] - b.rows[0];
   }).forEach(function (b) {
     var l = 0;
-    while (lanesEnd[l] != null && lanesEnd[l] >= b.start) l++;
+    while (lanesEnd[l] != null && (lanesEnd[l] >= b.start || !clear(laneLast[l], b))) l++;
     b.lane = l; lanesEnd[l] = b.base == null ? Infinity : b.end;
+    /* its colour: never that of the branch it leaves or of the branch that last used its lane, and as far as it can be
+       from any branch still running in the same colour; ties go to the next colour in turn */
+    if (b.base == null) b.hue = 0;
+    else {
+      var best = -2;
+      for (var t = 0; t < 5; t++) {
+        var h = 1 + (hues + t) % 5, score = Infinity;
+        if (h === B[b.base].hue || (laneLast[l] && h === laneLast[l].hue)) score = -1;
+        else placed.forEach(function (o) { if (o.hue === h && (o.base == null ? Infinity : o.end) >= b.start) score = Math.min(score, Math.abs(o.lane - l)); });
+        if (score > best) { best = score; b.hue = h; }
+      }
+      hues = b.hue % 5;  /* the next branch starts from the colour after this one */
+    }
+    laneLast[l] = b; placed.push(b);
   });
   var nLanes = Math.max(1, lanesEnd.length);
-  function laneColour(l) { return "var(--lane-" + (l === 0 ? 0 : 1 + (l - 1) % 5) + ")"; }  /* the trunk keeps lane 0; branches cycle through the other five */
+  /* ── folding: each branch shows as its root (its first step) with a count of its other steps; clicking the root opens the
+     branch, and opening any of its steps (a link, Prev / Next, search) opens it too. Merges always show, so the folded and the
+     compact tree keep the tree's shape ── */
+  var expanded = {};
+  function shownIn(r, w) { var b = B[N[r].branch]; return r === b.root || N[r].kind === "merge" || (!!w && !!expanded[b.name]); }  /* merges always show, so a folded tree keeps its shape */
+  function shown(r) { return shownIn(r, wide); }
+  function rep(r) { return shown(r) ? r : B[N[r].branch].root; }  /* a hidden point is drawn at its branch's root */
+  function countCols(w) { var c = 0; N.forEach(function (n, r) { if (shownIn(r, w)) c++; }); return Math.max(1, c); }
+  var colOf = [], nCols = 1;
+  function columns() { colOf = []; var c = 0; N.forEach(function (n, r) { if (shown(r)) colOf[r] = c++; }); nCols = Math.max(1, c); }
+  function laneColour(h) { return "var(--lane-" + h + ")"; }  /* the trunk keeps colour 0; branches take the other five in turn (b.hue) */
 
   /* ── header ── */
   var heading = (data.heading || data.title || "").split(" : ");
@@ -106,7 +153,7 @@
     sunny: { r: 9, lobes: 8, depth: .14, rot: 22.5 },  /* the first step, where the tree starts */
     cookie: { r: 8.5, lobes: 9, depth: .09, rot: 40 },  /* a major step, which opens a branch */
     square: { r: 5.5, sq: 4, rot: 45 },  /* a minor step: a soft square, a diamond once turned */
-    gem: { r: 7, sq: 1.5, rot: 45 }  /* a merge: a puffy diamond */
+    gem: { r: 3.5, sq: 1.5, rot: 45 }  /* a merge: a small puffy diamond */
   };
   function shapeOf(n) { return n.kind === "merge" ? "gem" : n.start ? "sunny" : n.scale === "major" ? "cookie" : "square"; }
   function shapeD(name, grow) {  /* the outline round 0,0, pointing up; grow adds px all round, for outlines drawn outside the shape */
@@ -138,33 +185,54 @@
   var K = 1;
   function measureK() { K = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1; }
   measureK();
-  function X(r) { return PX + r * COL; }
+  /* folding animates: each point has a column (pos, fractional while it moves) and a visibility (vis, 0 to 1). A fold or an
+     unfold tweens both from where they are to where they go (startFold); a folded point sits on its branch's root, faded out */
+  function targets() { columns(); var p = [], v = []; N.forEach(function (n, r) { p[r] = colOf[rep(r)]; v[r] = shown(r) ? 1 : 0; }); return { pos: p, vis: v }; }
+  var init = targets(), pos = init.pos, vis = init.vis, fold = null;
+  function X(r) { return PX + pos[r] * COL; }
   function Y(l) { return PY + l * LANE; }
-  var W = X(N.length - 1) + PX;
+  function nodeY(r) { return Y(B[N[r].branch].lane) - (N[r].side ? LANE * 0.45 : 0); }  /* a side shoot sits just above its branch's line */
+  var W = 2 * PX + (nCols - 1) * COL;
   var svg = sv("svg", { width: W, role: "img", "aria-label": "Design tree, oldest step on the left" });
   var dur = Math.min(1.6, 0.03 * N.length);  /* the whole tree draws in under ~1.6s */
   function delayAt(r) { return (0.15 + dur * r / Math.max(1, N.length - 1)).toFixed(2) + "s"; }
 
-  function lastOwn(b) { return b.rows.filter(function (i) { return N[i].branch === b.name; }).pop(); }
+  function lastOwn(b) { return b.rows.filter(function (i) { return N[i].branch === b.name && (vis[i] > 0 || i === b.root); }).pop(); }
+  function forkX(o) {  /* where a branch leaves its parent: at its fork step, or, while that is folded, just before its own root */
+    var v = vis[o.fork];
+    return v * X(o.fork) + (1 - v) * (X(o.root) - COL * 0.7);
+  }
+  function reach(b) {  /* a folded branch's line runs on to where the last branch forking from its folded steps leaves it */
+    var r = -Infinity;
+    order.forEach(function (o) { if (o.fork != null && N[o.fork].branch === b.name) r = Math.max(r, forkX(o)); });
+    return r;
+  }
+  function labelW(b) { return 14 + (b.name.length + 4) * 7.5; }  /* a branch's name and count, about */
+  function merged(m) { return vis[m] > 0.999; }  /* merges always show (shownIn), so their curves are always drawn */
   function edgePath(b) {
     var y = Y(b.lane), k = COL * 0.7, d;
     if (b.fork != null) {
-      var fx = X(b.fork), fy = Y(B[N[b.fork].branch].lane);
+      var fx = forkX(b), fy = Y(B[N[b.fork].branch].lane);  /* from a folded branch: off its line, just before this root */
       d = "M" + fx + " " + fy + " C" + (fx + k * 0.6) + " " + fy + " " + (fx + k * 0.4) + " " + y + " " + (fx + k) + " " + y;
     } else d = "M" + X(b.rows[0]) + " " + y;
     d += " L" + X(lastOwn(b)) + " " + y;
-    b.outs.forEach(function (m) {
+    b.outs.filter(merged).forEach(function (m) {
       var mx = X(m), my = Y(B[N[m].into].lane);
       d += " L" + (mx - k) + " " + y + " C" + (mx - k * 0.4) + " " + y + " " + (mx - k * 0.6) + " " + my + " " + mx + " " + my;
     });
+    var end = X(lastOwn(b)), far = reach(b);
+    if (far > end) d += " M" + end + " " + y + " L" + far + " " + y;
     return d;
   }
   var edges = order.map(function (b) {  /* each branch: its line, and its name after its last step */
     var e = { line: sv("path", { "class": "edge", pathLength: 1 }), label: sv("text", { "class": "blabel" }) };
     e.label.textContent = b.name;
-    [e.line, e.label].forEach(function (p) { p.style.setProperty("--c", laneColour(b.lane)); p.style.setProperty("--d", delayAt(b.start)); svg.appendChild(p); });
+    e.cnt = sv("tspan", { "class": "lcnt", dx: 6 }); e.label.appendChild(e.cnt);  /* folded: how many steps it holds besides its root */
+    [e.line, e.label].forEach(function (p) { p.style.setProperty("--c", laneColour(b.hue)); p.style.setProperty("--d", delayAt(b.start)); });
+    svg.appendChild(e.line);
     return e;
   });
+  edges.forEach(function (e) { svg.appendChild(e.label); });  /* the names over every line */
 
   var nodeEls = {}, parts = [];
   N.forEach(function (n, r) {
@@ -172,18 +240,35 @@
     a.style.setProperty("--d", delayAt(r));
     var q = {  /* the point and its number are the only hit areas: the space between is "empty" */
       stem: sv("line", { "class": "stem" }), hit: sv("rect", { "class": "hit", width: 40, height: 40 }),
-      hitNum: sv("rect", { "class": "hit", width: 40, height: 26 }), g: mark(n, 0, 0, laneColour(B[n.branch].lane))
+      hitNum: sv("rect", { "class": "hit", width: 40, height: 26 }), g: mark(n, 0, 0, laneColour(B[n.branch].hue))
     };
     var sh = SHAPE[shapeOf(n)];
     q.m = q.g.querySelector(".m");
     q.ring = sv("path", { "class": "ring", d: shapeD(shapeOf(n), sh.r * .4 + 3) });  /* the pinned outline, clear of the enlarged shape */
     q.ring.style.setProperty("--rot", sh.rot + "deg");
     q.g.insertBefore(q.ring, q.m);
+    if (n.side) {  /* a side shoot (a try dropped and done again): a short curve off its branch's line, faded with its point */
+      q.twig = sv("path", { "class": "edge twig", pathLength: 1 });
+      q.twig.style.setProperty("--c", laneColour(B[n.branch].hue)); q.twig.style.setProperty("--d", delayAt(r));
+      a.appendChild(q.twig);
+    }
     a.appendChild(q.stem); a.appendChild(q.hit); a.appendChild(q.hitNum); a.appendChild(q.g);
     if (n.kind === "step") { q.num = sv("text", { "class": "num" }); q.num.textContent = num(n.id); a.appendChild(q.num); }
+    var own = B[n.branch];
+    if (own.root === r && own.more) {  /* a branch's root carries the count of its other steps, or a − once open */
+      a.setAttribute("aria-label", a.getAttribute("aria-label") + "; " + own.more + " more step" + (own.more > 1 ? "s" : "") + " on " + own.name + ", click to show them");
+    }
     a.addEventListener("mouseenter", function () { if (!pinned && !drag && wide && treeHere) open(n); });  /* hover previews on the wide tree in view, until a point is pinned */
     a.addEventListener("focus", function () { if (!pinned && wide && treeHere) open(n); });
-    a.addEventListener("click", function (e) { e.preventDefault(); if (wide) pin(n); else reveal(treeSec); });  /* keyboard Enter on a compact point opens the tree */
+    a.addEventListener("click", function (e) {  /* keyboard Enter on a compact point opens the tree */
+      e.preventDefault();
+      if (!wide) { reveal(treeSec); return; }
+      var b = B[n.branch];
+      if (b.root === r) { rootClick(b, n); return; }
+      var o = openOne();
+      if (o && o !== b && !ext.form()) { expanded = {}; startFold({ col: colFor(true), to: r }); pin(n, true); }  /* a point off the open branch folds it */
+      else pin(n);
+    });
     svg.appendChild(a); nodeEls[n.id] = a; parts.push(q);
   });
   var tip = document.getElementById("att-tip");
@@ -208,7 +293,7 @@
       g.appendChild(a); slots.push(a);
     });
     svg.appendChild(g);
-    parts[r].att = { line: line, slots: slots };
+    parts[r].att = { line: line, slots: slots, g: g };
   });
   function showTip(text, a) {  /* the title beside its icon, flipped to the left near the right edge */
     var x = +a.dataset.x, y = +a.dataset.y;
@@ -220,20 +305,44 @@
   function hideTip() { tip.classList.remove("on"); }
 
   function lay(lane, col, axis, py) {
-    LANE = lane; COL = col || COL; AXIS = axis || AXIS; PY = py || PY; W = X(N.length - 1) + PX;
-    order.forEach(function (b) { W = Math.max(W, X(lastOwn(b)) + 30 + b.name.length * 7.5); });  /* room for a branch name past the last column */
+    LANE = lane; COL = col || COL; AXIS = axis || AXIS; PY = py || PY;
+    if (fold) {  /* a fold under way: where every point is now */
+      var k = Math.min(1, (performance.now() - fold.t0) / fold.dur), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      N.forEach(function (n, r) { pos[r] = fold.from.pos[r] + (fold.to.pos[r] - fold.from.pos[r]) * e; vis[r] = fold.from.vis[r] + (fold.to.vis[r] - fold.from.vis[r]) * e; });
+      if (fold.col != null) COL = fold.col0 + (fold.col - fold.col0) * e;
+      fold.e = e;
+      if (k >= 1) fold.done = true;
+    }
+    var most = 0; N.forEach(function (n, r) { if (vis[r] > 0) most = Math.max(most, pos[r]); });
+    W = 2 * PX + most * COL;
+    order.forEach(function (b) { W = Math.max(W, X(lastOwn(b)) + 24, X(b.root) + labelW(b) + 12); });  /* room for each branch's name and the end of its line */
     axisY = Y(nLanes - 1) + AXIS; H = axisY + 6;
     svg.setAttribute("width", W * K); svg.setAttribute("height", H * K); svg.setAttribute("viewBox", "0 0 " + W + " " + H);
     canvas.style.width = W * K + "px";
     order.forEach(function (b, i) {
-      var d = edgePath(b), end = lastOwn(b), up = false, down = false;
-      order.forEach(function (o) { if (o.fork === end) { up = up || o.lane < b.lane; down = down || o.lane > b.lane; } });  /* forks leaving its last step */
-      b.outs.forEach(function (m) { var l = B[N[m].into].lane; up = up || l < b.lane; down = down || l > b.lane; });  /* and its merges */
+      var d = edgePath(b), y = Y(b.lane), x0 = X(b.root), x1 = x0 + labelW(b), k = COL * 0.7, up = false, down = false;
+      /* the name sits at the branch's first step: in line if its line stops there, else above it, or below if a curve
+         or a side shoot leaves upwards beside it */
+      var hit = function (a, z, lane) { if (z > x0 - 4 && a < x1 + 6) { if (lane < b.lane) up = true; else down = true; } };
+      order.forEach(function (o) { if (o.fork != null && N[o.fork].branch === b.name) { var fx = forkX(o); hit(fx, fx + k, o.lane); } });  /* forks leaving its line */
+      b.outs.filter(merged).forEach(function (m) { hit(X(m) - k, X(m), B[N[m].into].lane); });  /* its merges */
+      b.rows.forEach(function (r) {
+        if (N[r].kind === "merge" && N[r].branch === b.name && merged(r)) hit(X(r) - k, X(r), B[N[r].from].lane);  /* merges into it */
+        if (N[r].side && vis[r] > 0) hit(X(r) - COL * 0.6, X(r) + 9, -1);  /* side shoots, drawn above */
+      });
+      var runs = X(lastOwn(b)) > x0 + 1 || reach(b) > x0 + 1 || b.outs.some(merged);
+      edges[i].cnt.textContent = !expanded[b.name] && b.more ? "+" + b.more : "";
       edges[i].line.setAttribute("d", d);
-      edges[i].label.setAttribute("x", X(end) + 14); edges[i].label.setAttribute("y", Y(b.lane) + (down ? -9 : up ? 15 : 4));  /* its name after its last step: in line, or on the side no curve leaves by */
+      edges[i].label.setAttribute("x", x0 + 14);
+      edges[i].label.setAttribute("y", y + (!runs && !up && !down ? 4 : !up ? -9 : !down ? 15 : -9));
     });
     N.forEach(function (n, r) {
-      var x = X(r), y = Y(B[n.branch].lane), q = parts[r];
+      var x = X(r), y = nodeY(r), q = parts[r], v = vis[r], a = nodeEls[n.id];
+      if (q.twig) { var ly = Y(B[n.branch].lane), k = COL * 0.6; q.twig.setAttribute("d", "M" + (x - k) + " " + ly + " C" + (x - k * 0.5) + " " + ly + " " + (x - k * 0.4) + " " + y + " " + x + " " + y); }
+      a.style.setProperty("--v", v.toFixed(3));  /* a filter, so the tree's draw-in fade can't undo it (changelog.css) */
+      a.style.visibility = v > .01 ? "" : "hidden";  /* folded away: not hovered, clicked or tabbed to */
+      a.style.pointerEvents = v > .5 ? "" : "none";
+      if (q.att) q.att.g.style.visibility = v > .99 ? "" : "hidden";
       q.stem.setAttribute("x1", x); q.stem.setAttribute("x2", x); q.stem.setAttribute("y1", y + 12); q.stem.setAttribute("y2", axisY - 16);
       q.hit.setAttribute("x", x - 20); q.hit.setAttribute("y", y - 20);
       q.hitNum.setAttribute("x", x - 20); q.hitNum.setAttribute("y", axisY - 18);
@@ -257,7 +366,9 @@
   wrap.addEventListener("click", function (e) { if (!wide) reveal(treeSec); });  /* compact: a click anywhere on the tree opens it */
   wrap.addEventListener("click", function (e) {  /* a click on empty tree space releases the pin (the card keeps it) */
     var inside = e.composedPath().some(function (t) { return t === box || (t.classList && (t.classList.contains("nd") || t.classList.contains("att-i"))); });  /* the path, not e.target: Prev / Next rebuild the card, so the clicked button is already detached */
-    if (pinned && !inside) close();
+    if (inside || ext.form()) return;
+    if (pinned) close();
+    var b = openOne(); if (b && wide) foldAll(b);  /* clicking off a branch folds it */
   });
   /* a mouse can drag the tree sideways; the wheel scrolls the page as usual (shift+wheel and trackpads still scroll it sideways) */
   var drag = null, dragged = false;
@@ -292,19 +403,66 @@
     return null;
   }
   function keepInView(id, now) {  /* scroll the point into view, centred, if it is near or past an edge */
-    var x = X(at[id]) * K, left = wrap.scrollLeft, w = wrap.clientWidth;
+    var r = at[id], x = (PX + (fold ? fold.to.pos[r] : pos[r]) * COL) * K, left = wrap.scrollLeft, w = wrap.clientWidth;
     if (x >= left + 40 && x <= left + w - 40) return;
     wrap.scrollTo({ left: x - w / 2, behavior: now ? "auto" : "smooth" });
   }
-  function pin(n) {
+  function colFor(w) {  /* compact: only the roots, spread over exactly the width; open: at least as wide, filling a big screen */
+    var room = wrap.clientWidth / K - 2 * PX;
+    return w ? Math.max(COL_FULL, room / Math.max(1, countCols(true) - 1)) : room / Math.max(1, countCols(false) - 1);
+  }
+  var foldRaf = 0;
+  function startFold(o) {  /* tween every point to where the folding now puts it; o.col: the new column width, o.to: the row to pan to */
+    o = o || {};
+    var to = targets();
+    cancelAnimationFrame(foldRaf);
+    if (wide == null || reduced) {  /* before the tree is set up, or without motion: straight there */
+      pos = to.pos; vis = to.vis; fold = null;
+      if (o.col != null) COL = o.col;
+      if (wide != null) { lay(LANE); if (o.to != null) wrap.scrollLeft = Math.max(0, X(o.to) * K - wrap.clientWidth / 2); }
+      return;
+    }
+    fold = { from: { pos: pos.slice(), vis: vis.slice() }, to: to, t0: performance.now(), dur: o.dur || 650, col0: COL, col: o.col, s0: wrap.scrollLeft, row: o.to };
+    var f = fold;
+    (function frame() {
+      if (fold !== f) return;
+      lay(LANE);
+      if (f.row != null) {  /* pan with it, to the step it opens on */
+        var goal = Math.max(0, (PX + f.to.pos[f.row] * (f.col != null ? f.col : COL)) * K - wrap.clientWidth / 2);
+        wrap.scrollLeft = f.s0 + (goal - f.s0) * f.e;
+      }
+      if (current) place();
+      if (f.done) { fold = null; return; }
+      foldRaf = requestAnimationFrame(frame);
+    })();
+  }
+  function lastStep(b) { return b.rows.filter(function (i) { return N[i].kind === "step"; }).pop(); }
+  function openBranch(b, n) {  /* open one branch, folding any other, and pin n on it (its newest step unless given) */
+    var r = n ? at[n.id] : lastStep(b);
+    expanded = {}; expanded[b.name] = true;
+    startFold({ col: colFor(true), to: r });
+    pin(N[r], true);
+  }
+  function openOne() { var k = Object.keys(expanded)[0]; return k ? B[k] : null; }  /* the open branch, if any */
+  function foldAll(b) {  /* fold the open branch back to its root */
+    expanded = {};
+    if (pinned && !shownIn(at[pinned.id], true)) close();
+    startFold({ col: colFor(true), to: b.root });
+  }
+  function rootClick(b, n) {  /* a branch's root: open a folded branch at its newest step; on an open one, select the root */
+    if (ext.form() || expanded[b.name]) { pin(n); return; }
+    openBranch(b);
+  }
+  function pin(n, quiet) {  /* quiet: the fold that opened its branch does the panning */
     if (!n) return;
     var f = ext.form();
     if (f) { if (f.pick) f.pick(n); return; }  /* a form is open: a click on a point picks it (a new step's parent), nothing else */
+    if (!shownIn(at[n.id], true)) { openBranch(B[n.branch], n); return; }  /* a step on a folded branch: open the branch first */
     if (!wide) reveal(treeSec);  /* a link to a step from elsewhere: open the tree */
     pinned = n;
     markNodes("pin", n.id);
     history.replaceState(null, "", "#" + n.id);
-    open(n); keepInView(n.id);
+    open(n); if (!quiet) keepInView(n.id);
   }
   function close() {
     if (ext.form()) return;  /* a form stays until it is saved or cancelled */
@@ -369,7 +527,7 @@
       var p = el("div", "prop" + (cls ? " " + cls : "")), v = el("span", "prop-v");
       p.appendChild(el("span", "prop-k label faint", key)); p.appendChild(v); grp.appendChild(p); return v;
     }
-    function branchIn(v, name) { var sw = el("span", "lane-sw"); sw.style.background = laneColour(B[name].lane); v.appendChild(sw); txt(v, name); }
+    function branchIn(v, name) { var sw = el("span", "lane-sw"); sw.style.background = laneColour(B[name].hue); v.appendChild(sw); txt(v, name); }
     meta.appendChild(where); meta.appendChild(how);
     if (n.kind === "merge") {
       branchIn(prop(where, "Branch"), n.from);
@@ -655,7 +813,7 @@
     var es = opens.filter(function (e) { return e.branch === b.name; });
     if (!es.length) return;
     var g = el("tr", "grp"), gd = el("td"), sw = el("span", "lane-sw");
-    gd.colSpan = 4; sw.style.background = laneColour(b.lane); gd.appendChild(sw); txt(gd, b.name); g.appendChild(gd); nb.appendChild(g);
+    gd.colSpan = 4; sw.style.background = laneColour(b.hue); gd.appendChild(sw); txt(gd, b.name); g.appendChild(gd); nb.appendChild(g);
     es.forEach(function (e) {
       var tr = el("tr"), id = el("td"), ch = el("td"), what = el("td"), evd = el("td");
       id.appendChild(link(e.id));
@@ -820,8 +978,8 @@
     laneSmall = Math.max(10, Math.min(laneWide * 0.55, (under - PY_SMALL - AXIS_SMALL - 6) / rows));  /* always clearly compact, so opening it shows */
     var compactH = 16 + PY_SMALL + rows * laneSmall + AXIS_SMALL + 6 + 16;  /* the compact tree with its padding */
     hero.style.minHeight = window.innerHeight - topBar.offsetHeight - barH - compactH * K + "px";  /* the title takes the rest, so the tree sits at the bottom */
-    colSmall = (wrap.clientWidth / K - 2 * PX) / Math.max(1, N.length - 1);  /* compact, the points spread over exactly the width (the numbers are hidden, so it can get tight) */
-    colWide = Math.max(COL_FULL, colSmall);  /* open, at least as wide: on a big screen it fills the width too */
+    colSmall = colFor(false); colWide = colFor(true);
+    if (!fold) { var t = targets(); pos = t.pos; vis = t.vis; }  /* a resize lands every point where it belongs */
     lay(wide ? laneWide : laneSmall, wide ? colWide : colSmall, wide ? AXIS_FULL : AXIS_SMALL, wide ? PY_FULL : PY_SMALL);
     if (current) place();
   }
@@ -829,6 +987,7 @@
     if (on === wide) return;
     var first = wide === null, from = LANE, to = on ? laneWide : laneSmall, cFrom = COL, cTo = on ? colWide : colSmall, aFrom = AXIS, aTo = on ? AXIS_FULL : AXIS_SMALL, pFrom = PY, pTo = on ? PY_FULL : PY_SMALL, t0 = performance.now();
     wide = on;
+    if (first) { var t = targets(); pos = t.pos; vis = t.vis; } else startFold({ dur: 800 });  /* compact shows only the roots: the open branch folds in as the tree shrinks, and out again */
     treeSec.classList.toggle("compact", !on);
     if (!on) hideTip();
     cancelAnimationFrame(raf);
@@ -888,7 +1047,7 @@
       var li = el("li", "find-i"), ic, main;
       li.id = "fi-" + i; li.setAttribute("role", "option");
       if (it.kind === "step") { ic = point(it.n); main = el("span"); main.appendChild(el("b", null, it.n.id + " " + it.n.variable)); }
-      else if (it.kind === "branch") { ic = el("span", "lane-sw"); ic.style.background = laneColour(it.b.lane); main = el("b", null, it.b.name); }
+      else if (it.kind === "branch") { ic = el("span", "lane-sw"); ic.style.background = laneColour(it.b.hue); main = el("b", null, it.b.name); }
       else { ic = el("span", "p-n find-code", it.v.code); main = el("b", null, it.v.name); }
       li.appendChild(ic); li.appendChild(main); li.appendChild(el("span", "faint", snippet(it, q)));
       li.addEventListener("pointermove", function () { findMove(i); });

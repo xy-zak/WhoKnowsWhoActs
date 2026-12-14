@@ -189,6 +189,9 @@ export function analyseBots(dir: string) {
   const targets = balanceTargets(runsOf);
   summary.balanceTargets = targets.data;
   md.push(...targets.md);
+  const extra = knowledgeAndBoards(runsOf);
+  summary.knowledgeAndBoards = extra.data;
+  md.push(...extra.md);
   writeFileSync(path.join(dir, "summary.json"), JSON.stringify(summary, null, 1));
   writeFileSync(path.join(dir, "report.md"), md.join("\n"));
   return summary;
@@ -251,14 +254,30 @@ interface TargetResult {
   pass: boolean | null;
 }
 
-/** The four balance targets for a set of setups (null verdict: the policy was not run). */
-function evalTargets(greedyStages: BotStage[], oracleStages: BotStage[]): TargetResult[] {
+/**
+ * The policy that stands for a table that cares only a little about system health (bots.ts pro-0.25: every
+ * seat wants its points + 0.25 × health): target (e) asks that it is at real risk. Run it into the folder
+ * with `--policy pro-0.25`.
+ */
+const CARING = "pro-0.25";
+
+/**
+ * The five balance targets for a set of setups (null verdict: the policy was not run). Since rule set 12
+ * (collapse line 45 %, 50 % since v15's tuning) selfish play should almost always lose, caring a little should often lose and the
+ * oracle never; until rule set 11 the targets were greedy collapse 40–70 % and oracle health ≥ 60 %.
+ */
+function evalTargets(
+  greedyStages: BotStage[],
+  oracleStages: BotStage[],
+  caringStages: BotStage[],
+): TargetResult[] {
   const out: TargetResult[] = [];
+  const rateOf = (st: BotStage[]) => pct(st.filter((s) => s.final.collapsed).length, st.length);
   if (!greedyStages.length)
     for (const t of [
       "(a) greedy points within ±25 % of the mean",
       "(b) no use in more than 50 % of greedy rounds",
-      "(c) greedy collapse rate 40–70 %",
+      "(c) greedy collapse rate ≥ 80 %",
     ])
       out.push({ target: t, value: "no greedy runs", pass: null });
   else {
@@ -280,21 +299,36 @@ function evalTargets(greedyStages: BotStage[], oracleStages: BotStage[]): Target
       value: tops.map((t) => `${t.p}: ${t.use} ${t.share} %`).join("; "),
       pass: tops.every((t) => t.share <= 50),
     });
-    const rate = pct(greedyStages.filter((s) => s.final.collapsed).length, greedyStages.length);
+    const rate = rateOf(greedyStages);
     out.push({
-      target: `(c) greedy collapse rate (setups ending below the ${COLLAPSE_LINE} % line) between 40 % and 70 %`,
+      target: `(c) greedy collapse rate (setups ending below the ${COLLAPSE_LINE} % line) ≥ 80 %`,
       value: `${rate} % of ${greedyStages.length} setups`,
-      pass: rate >= 40 && rate <= 70,
+      pass: rate >= 80,
     });
   }
   if (!oracleStages.length)
-    out.push({ target: "(d) oracle mean final health ≥ 60 %", value: "no oracle runs", pass: null });
+    out.push({ target: "(d) no oracle setup collapses", value: "no oracle runs", pass: null });
   else {
+    const rate = rateOf(oracleStages);
     const h = mean(oracleStages.map((s) => s.final.health));
     out.push({
-      target: "(d) oracle mean final health ≥ 60 %",
-      value: `${fmt(h)} % over ${oracleStages.length} setups`,
-      pass: h >= 60,
+      target: "(d) no oracle setup collapses",
+      value: `${rate} % of ${oracleStages.length} setups (mean final health ${fmt(h)} %)`,
+      pass: rate === 0,
+    });
+  }
+  if (!caringStages.length)
+    out.push({
+      target: `(e) caring a little (${CARING}) collapses 40–60 %`,
+      value: `no ${CARING} runs`,
+      pass: null,
+    });
+  else {
+    const rate = rateOf(caringStages);
+    out.push({
+      target: `(e) caring a little (${CARING}: points + 0.25 × health) collapses in 40–60 % of setups`,
+      value: `${rate} % of ${caringStages.length} setups`,
+      pass: rate >= 40 && rate <= 60,
     });
   }
   return out;
@@ -306,16 +340,17 @@ const verdictText = (p: boolean | null) => (p === null ? "n/a" : p ? "PASS" : "F
 function balanceTargets(runsOf: Record<string, BotRun[]>) {
   const g = stagesOfRuns(runsOf.greedy);
   const o = stagesOfRuns(runsOf.oracle);
+  const c = stagesOfRuns(runsOf[CARING]);
   const scopes = ["both boards", ...boardIds([...g, ...o])];
   const data: Record<string, TargetResult[]> = {};
   const md = [
     "## Balance targets",
     "",
-    "Greedy and oracle runs against the design targets. The verdict is for both boards together; the per-board tables are for diagnosis.",
+    "Greedy, oracle and caring-a-little runs against the design targets. The verdict is for both boards together; the per-board tables are for diagnosis.",
     "",
   ];
   for (const scope of scopes) {
-    const res = evalTargets(onBoard(g, scope), onBoard(o, scope));
+    const res = evalTargets(onBoard(g, scope), onBoard(o, scope), onBoard(c, scope));
     data[scope] = res;
     md.push(
       `### ${scope}`,
@@ -328,6 +363,59 @@ function balanceTargets(runsOf: Record<string, BotRun[]>) {
     );
   }
   return { data, md };
+}
+
+/**
+ * Two checks beside the balance targets (rule set 15): (f) what knowing the layers is worth to health,
+ * the oracle's mean final health against tables that share no layer (reported, never a verdict, so that
+ * no tuning chases the hypothesis); (g) whether the two boards play alike: caring a little collapses at
+ * rates no more than 15 points apart on board A and board B.
+ */
+function knowledgeAndBoards(runsOf: Record<string, BotRun[]>) {
+  const o = stagesOfRuns(runsOf.oracle);
+  const c = stagesOfRuns(runsOf[CARING]);
+  const health = (st: BotStage[]) => mean(st.map((s) => s.final.health));
+  const out: TargetResult[] = [];
+  const unshared = ["share-none", "share-none-sep", "share-forecast"].filter((p) => runsOf[p]?.length);
+  if (o.length && unshared.length) {
+    const scopes = ["both boards", ...boardIds(o)];
+    const value = scopes
+      .map((scope) => {
+        const h0 = health(onBoard(o, scope));
+        const gaps = unshared.map((p) => `${p} ${fmt(h0 - health(onBoard(stagesOfRuns(runsOf[p]), scope)))}`);
+        return `${scope}: oracle ${fmt(h0)} %, gap to ${gaps.join(", ")}`;
+      })
+      .join("; ");
+    out.push({
+      target: "(f) knowledge gap: oracle health minus tables sharing no layer (report only)",
+      value,
+      pass: null,
+    });
+  }
+  const boards = boardIds(c);
+  if (boards.length === 2) {
+    const rates = boards.map((b) => {
+      const st = onBoard(c, b);
+      return pct(st.filter((s) => s.final.collapsed).length, st.length);
+    });
+    out.push({
+      target: `(g) caring a little (${CARING}) collapses at rates within 15 points on the two boards`,
+      value: boards.map((b, i) => `${b} ${rates[i]} %`).join(", "),
+      pass: Math.abs(rates[0]! - rates[1]!) <= 15,
+    });
+  }
+  const md = out.length
+    ? [
+        "## Knowledge and boards",
+        "",
+        mdTable(
+          ["check", "value", "verdict"],
+          out.map((r) => [r.target, r.value, `**${verdictText(r.pass)}**`]),
+        ),
+        "",
+      ]
+    : [];
+  return { data: out, md };
 }
 
 /* ─────────────────────────── LLM games ─────────────────────────── */
@@ -357,9 +445,14 @@ export function gameMetrics(g: GameRec, judge: Judge | null) {
     let passes = 0;
     let unclear = 0;
     for (const r of s.rounds) {
-      const speakingTurns = (r.proposals.length ? 2 : 1) * 4;
+      // protocol 2: a talk step and an act step for all four, and a reply step for each seat asked
+      // something (its questions are lines of their own); before, one or two steps of four
+      const speakingTurns =
+        (g.protocol ?? 1) >= 2
+          ? 8 + new Set(r.talk.filter((t) => t.to).map((t) => t.to)).size
+          : (r.proposals.length ? 2 : 1) * 4;
       turns += speakingTurns;
-      silent += speakingTurns - r.talk.length;
+      silent += speakingTurns - r.talk.filter((t) => !t.to).length;
       for (const t of r.talk) {
         words[t.seat] += t.text.split(/\s+/).filter(Boolean).length;
         const others = (t.text.match(ROLE_WORDS) ?? []).some(

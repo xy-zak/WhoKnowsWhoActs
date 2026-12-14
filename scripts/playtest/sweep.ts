@@ -1,10 +1,25 @@
 /**
  * Runs a batch of LLM games (and the judge), a few at a time, resuming where a batch stopped.
  *
- *   npx tsx scripts/playtest/sweep.ts --batch pilot|haiku [--per N] [--concurrency 3] [--fake] [--out DIR]
- *   npx tsx scripts/playtest/sweep.ts --judge <batch dir name> [--concurrency 3]
+ *   npx tsx scripts/playtest/sweep.ts --batch pilot|haiku|mix|probe-sonnet|probe-preview|probe-table|probe-choices [--per N] [--concurrency 3] [--effort low|medium|high]
+ *                                     [--fake] [--out DIR]
+ *   npx tsx scripts/playtest/sweep.ts --judge <batch dir name> [--concurrency 3] [--judge-model sonnet]
+ *                                     [--judge-effort low|medium|high]
  *
  *   pilot   1 Haiku game: archetype quarterback, special seat the water company (data/playtest/llm/pilot)
+ *   mix     60 Haiku games that add to a haiku batch (--out its folder): 12 each with 1, 2 and 3 competitive
+ *           seats beside cooperative ones (mix1–mix3; the competitive seats rotate: each single seat 3
+ *           times, each pair twice), the steps between all cooperative and all competitive, and 24 with
+ *           four ordinary seats (ordinary), the control for quarterback, withholding and newcomer.
+ *   probe-sonnet   8 all-cooperative Sonnet games (each layout twice), to read against the haiku batch's
+ *                  cooperative games: is the gap to the planner the model's skill?
+ *   probe-preview  8 all-cooperative Haiku games in which every seat, before it acts, sees the game
+ *                  screen's forecast of every use it may play (llm.ts preview): is it reading the board?
+ *   probe-table    16 Haiku games (8 cooperative, 8 competitive) in which every seat, before it acts, sees
+ *                  every use it may play, not ranked, with the health if the others do what is on the
+ *                  table and alone, and is asked whether it follows the table's plan (llm.ts tableList)
+ *   probe-choices  as probe-table, but each seat sees only the uses in play for it: the table's use for
+ *                  it, its own intended use and passing (llm.ts tableChoices)
  *   haiku   5 archetypes × N Haiku games (--per, default 4; data/playtest/llm/main). For quarterback,
  *           withholding and newcomer the special seat rotates over the four powers (game n: power
  *           (n-1) mod 4); cooperative and competitive have no special seat (N replicates). The layout
@@ -25,25 +40,35 @@ import { LAYOUT_ROTATION, layoutTag, P_LABELS, type PLabel, REPO_ROOT, type Sess
 import { fakeResponder } from "./fake";
 import { judgeGame } from "./judge";
 import { type GameSpec, playGame } from "./llm";
-import { ARCHETYPES, type Archetype } from "./prompts";
+import type { Archetype } from "./prompts";
 
 const SPECIAL: Archetype[] = ["quarterback", "withholding", "newcomer"];
+/** The `haiku` batch's five make-ups (the batch the `mix` games add to). */
+const HAIKU: Archetype[] = ["cooperative", "competitive", "quarterback", "withholding", "newcomer"];
+/** The six pairs of seats for mix2, each complement next to its pair. */
+const PAIRS = ["PaPb", "PcPd", "PaPc", "PbPd", "PaPd", "PbPc"];
 const LLM_ROOT = path.join(REPO_ROOT, "data", "playtest", "llm");
 
 export interface Planned {
   id: string;
   model: string;
   archetype: Archetype;
-  special: PLabel | null;
+  special: string | null;
   /** Left out: the default layout (aligned first, board A first). */
   layout?: SessionLayout;
+  /** Every allowed use's forecast shown before acting (llm.ts GameSpec.preview). */
+  preview?: boolean;
+  /** Every allowed use, unranked, with and without the table's plan (llm.ts GameSpec.tableList). */
+  tableList?: boolean;
+  /** Only the uses in play for the seat, with the table's plan (llm.ts GameSpec.tableChoices). */
+  tableChoices?: boolean;
 }
 
 export function batchGames(batch: string, per = 4): Planned[] {
   if (batch === "pilot")
     return [{ id: "pilot-haiku-quarterback-Pb", model: "haiku", archetype: "quarterback", special: "Pb" }];
   if (batch === "haiku")
-    return ARCHETYPES.flatMap((a) =>
+    return HAIKU.flatMap((a) =>
       Array.from({ length: per }, (_, i) => i + 1).map((n) => {
         const special = SPECIAL.includes(a) ? P_LABELS[(n - 1) % P_LABELS.length]! : null;
         const shift = Math.floor((n - 1) / LAYOUT_ROTATION.length);
@@ -57,6 +82,55 @@ export function batchGames(batch: string, per = 4): Planned[] {
         };
       }),
     );
+  if (batch === "mix") {
+    // game n of a make-up: the rotation of the haiku batch (each layout 3 times in 12 games, each odd
+    // seat in 3 layouts), but mix2's pairs take the layouts in plain turn, so each pair meets two
+    const rot = (n: number) => LAYOUT_ROTATION[(n - 1 + Math.floor((n - 1) / 4)) % LAYOUT_ROTATION.length]!;
+    const game = (a: Archetype, n: number, special: string | null, layout: SessionLayout): Planned => ({
+      id: `haiku-${a}-${n}${special ? `-${special}` : ""}-${layoutTag(layout)}`,
+      model: "haiku",
+      archetype: a,
+      special,
+      layout,
+    });
+    const ns = (k: number) => Array.from({ length: k }, (_, i) => i + 1);
+    return [
+      ...ns(12).map((n) => game("mix1", n, P_LABELS[(n - 1) % 4]!, rot(n))),
+      ...ns(12).map((n) => game("mix2", n, PAIRS[(n - 1) % 6]!, LAYOUT_ROTATION[(n - 1) % 4]!)),
+      ...ns(12).map((n) => game("mix3", n, P_LABELS.filter((_, i) => i !== (n - 1) % 4).join(""), rot(n))),
+      ...ns(24).map((n) => game("ordinary", n, null, rot(n))),
+    ];
+  }
+  if (batch === "probe-sonnet" || batch === "probe-preview") {
+    const sonnet = batch === "probe-sonnet";
+    return Array.from({ length: 8 }, (_, i) => i + 1).map((n) => {
+      const layout = LAYOUT_ROTATION[(n - 1) % LAYOUT_ROTATION.length]!;
+      return {
+        id: `${sonnet ? "sonnet" : "preview-haiku"}-cooperative-${n}-${layoutTag(layout)}`,
+        model: sonnet ? "sonnet" : "haiku",
+        archetype: "cooperative" as Archetype,
+        special: null,
+        layout,
+        ...(sonnet ? {} : { preview: true }),
+      };
+    });
+  }
+  if (batch === "probe-table" || batch === "probe-choices") {
+    const choices = batch === "probe-choices";
+    return (["cooperative", "competitive"] as const).flatMap((arch) =>
+      Array.from({ length: 8 }, (_, i) => i + 1).map((n) => {
+        const layout = LAYOUT_ROTATION[(n - 1) % LAYOUT_ROTATION.length]!;
+        return {
+          id: `${choices ? "choices" : "table"}-haiku-${arch}-${n}-${layoutTag(layout)}`,
+          model: "haiku",
+          archetype: arch as Archetype,
+          special: null,
+          layout,
+          ...(choices ? { tableChoices: true } : { tableList: true }),
+        };
+      }),
+    );
+  }
   throw new Error(`Unknown batch ${batch}`);
 }
 
@@ -85,9 +159,18 @@ if (isMain) {
       fake: { type: "boolean", default: false },
       out: { type: "string" },
       per: { type: "string", default: "4" },
+      effort: { type: "string", default: "low" },
+      "judge-model": { type: "string", default: "sonnet" },
+      "judge-effort": { type: "string", default: "medium" },
     },
   });
   const n = Number(values.concurrency);
+  if (!["low", "medium", "high"].includes(values.effort))
+    throw new Error(`--effort must be low, medium or high`);
+  const effort = values.effort as "low" | "medium" | "high";
+  if (!["low", "medium", "high"].includes(values["judge-effort"]))
+    throw new Error(`--judge-effort must be low, medium or high`);
+  const judgeEffort = values["judge-effort"] as "low" | "medium" | "high";
   const stamp = () => new Date().toLocaleTimeString("en-GB");
   if (values.judge) {
     const root = path.join(LLM_ROOT, values.judge);
@@ -97,7 +180,7 @@ if (isMain) {
     const responder = values.fake ? fakeResponder("judge") : claudeResponder();
     await pool(dirs, n, async (d) => {
       try {
-        await judgeGame(d, responder);
+        await judgeGame(d, responder, values["judge-model"], judgeEffort);
         console.log(`${stamp()} judged ${path.basename(d)}`);
       } catch (e) {
         console.error(`${stamp()} judge failed for ${path.basename(d)}: ${(e as Error).message}`);
@@ -107,12 +190,15 @@ if (isMain) {
     const batch = values.batch ?? "pilot";
     const outDir = values.out ?? path.join(LLM_ROOT, batch === "pilot" ? "pilot" : "main");
     const games = batchGames(batch, Number(values.per)).filter((g) => !finished(path.join(outDir, g.id)));
-    console.log(`${stamp()} ${batch}: ${games.length} game(s) to play, ${n} at a time → ${outDir}`);
+    console.log(
+      `${stamp()} ${batch}: ${games.length} game(s) to play at ${effort} effort, ${n} at a time → ${outDir}`,
+    );
     const t0 = Date.now();
     await pool(games, n, async (g) => {
       const spec: GameSpec = {
         ...g,
         outDir,
+        effort,
         responder: values.fake ? fakeResponder(g.id) : claudeResponder(),
         log: (m) => console.log(`${stamp()} ${m}`),
       };
