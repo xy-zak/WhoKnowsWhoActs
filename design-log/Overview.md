@@ -227,6 +227,7 @@ gitGraph TB:
   commit id: "AR-138 Nature fund score" type: HIGHLIGHT
   commit id: "AR-139 Farm advisory score" type: HIGHLIGHT
   commit id: "AR-140 Board matching" type: HIGHLIGHT
+  commit id: "AR-141 Health forecast" type: REVERSE
 ```
 
 ## Current design
