@@ -72,6 +72,7 @@ import {
   resolveMoves,
   round2,
   roundedPoints,
+  sameMove,
   roundsOf,
   SEATS,
   type Seat,
@@ -203,6 +204,11 @@ export interface GameRec {
    * it) and alone, plus its points; it is told nobody has to follow the table, and asked whether it does.
    */
   tableList?: boolean;
+  /**
+   * A probe (2026-12-14): as tableList, but only the uses in play for the seat are shown (the use on the
+   * table for it, its own intended use, passing), as a person would point at a few cells, not at all.
+   */
+  tableChoices?: boolean;
   startedAt: string;
   finishedAt?: string;
   stages: StageRec[];
@@ -230,6 +236,8 @@ export interface GameSpec {
   preview?: boolean;
   /** Show every allowed use, unranked, with and without the table's plan (GameRec.tableList). */
   tableList?: boolean;
+  /** Only the table's use for the seat, its own intended use and passing, with the table's plan (GameRec.tableChoices). */
+  tableChoices?: boolean;
   log?: (m: string) => void;
 }
 
@@ -266,6 +274,7 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
     protocol: 4,
     ...(spec.preview ? { preview: true } : {}),
     ...(spec.tableList ? { tableList: true } : {}),
+    ...(spec.tableChoices ? { tableChoices: true } : {}),
     startedAt: new Date().toISOString(),
     stages: [],
     calls: { n: 0, failed: 0, ms: 0, costUsd: 0, refusedUses: 0, refusedProposals: 0 },
@@ -336,7 +345,7 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
           model: spec.model,
           system: systems[seat],
           prompt,
-          schema: answerSchema(step, p, served, { table: !!spec.tableList }),
+          schema: answerSchema(step, p, served, { table: !!(spec.tableList || spec.tableChoices) }),
           effort: spec.effort ?? "low",
           tag,
         });
@@ -478,13 +487,16 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
               : null,
           // the table-plan probe: the use on the table for each other seat (its announced plan, or the
           // proposal made to it), public in both conditions
-          table: spec.tableList
-            ? SEATS.filter((s) => s !== seat).map((s) => {
-                const r = round.proposals.find((x) => x.forSeat === s && x.use);
-                return { seat: s, use: r?.use ?? null, by: r?.seat ?? null };
-              })
-            : null,
+          table:
+            spec.tableList || spec.tableChoices
+              ? SEATS.filter((s) => s !== seat).map((s) => {
+                  const r = round.proposals.find((x) => x.forSeat === s && x.use);
+                  return { seat: s, use: r?.use ?? null, by: r?.seat ?? null };
+                })
+              : null,
           viewer: seat,
+          choices: !!spec.tableChoices,
+          mineOnTable: round.proposals.find((x) => x.forSeat === seat && x.use)?.use ?? null,
         });
       }
 
@@ -500,9 +512,10 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
               out.pass === true ? { use: null, pass: true } : { use: useFrom(p, out.use), pass: false },
             { counter: "refusedUses", noun: "use", verb: "Choose" },
           );
-          const table = spec.tableList
-            ? { follows: String(a.out?.followsTable ?? ""), why: clip(a.out?.whyTable, 20) }
-            : null;
+          const table =
+            spec.tableList || spec.tableChoices
+              ? { follows: String(a.out?.followsTable ?? ""), why: clip(a.out?.whyTable, 20) }
+              : null;
           return {
             seat,
             out: a.out,
@@ -580,6 +593,10 @@ function planForecast(v: {
   /** The table-plan probe: the use on the table for each other seat, and who put it there. */
   table: { seat: Seat; use: Use | null; by: Seat | null }[] | null;
   viewer: Seat;
+  /** The three-choice probe: only the table's use for the seat, its own intended use and passing. */
+  choices?: boolean;
+  /** The use on the table for this seat: its announced plan (aligned) or the proposal made to it. */
+  mineOnTable?: Use | null;
 }): string {
   const layer = layerView(v.board, v.layer, LET_IN);
   const run = (use: Use | null) => {
@@ -655,7 +672,7 @@ function planForecast(v: {
     out.push(
       `If you take the ${SEAT_NAME(v.proposer)}'s proposal (${describeUse(v.proposal)}): ${headline(run(v.proposal))}.`,
     );
-  if (v.options?.length && v.table) {
+  if (v.table && (v.options?.length || v.choices)) {
     // the table-plan probe: every use, not ranked, with the others' plans on the table and alone
     const on = v.table.filter((t) => t.use) as { seat: Seat; use: Use; by: Seat }[];
     const others = on.map((t) => ({ power: POWER_OF_SEAT[t.seat], uses: [t.use] }));
@@ -677,9 +694,49 @@ function planForecast(v: {
           : `proposed to it by the ${SEAT_NAME(t.by!)}`;
     const both = (use: Use | null) =>
       `health ${round2(withTable(use))} % with the table's plan (${round2(run(use).health)} % alone)`;
+    const pointsOf = (u: Use) =>
+      valueOfUse(
+        {
+          size: v.board.size,
+          cells: v.map.cells,
+          weather: v.weather,
+          mine: { power: v.p, uses: [u] },
+          layer,
+          now: v.now,
+        },
+        layer,
+        u,
+      );
+    const row = (label: string, u: Use) => {
+      const pts = pointsOf(u);
+      return `- ${label}${describeUse(u)}: ${both(u)}${pts === null ? "" : `; your points from your layer: ${round2(pts)}`}`;
+    };
+    const head = v.choices
+      ? "=== THE USES IN PLAY FOR YOU, IF THE OTHERS DO WHAT IS ON THE TABLE ==="
+      : "=== EVERY USE YOU MAY PLAY, IF THE OTHERS DO WHAT IS ON THE TABLE (not ranked) ===";
+    let rows: string[];
+    if (v.choices) {
+      const mine = v.mineOnTable ?? null;
+      const own = v.intent && !v.intent.pass && !v.intent.refused ? v.intent.use : null;
+      const aligned = !!mine && !!own && sameMove(mine, own) && !v.proposal;
+      rows = [];
+      if (mine)
+        rows.push(
+          row(
+            aligned
+              ? "Your announced plan, "
+              : `Proposed to you by the ${SEAT_NAME(v.proposer!)}${own && sameMove(mine, own) ? ", and your own intended use" : ""}, `,
+            mine,
+          ),
+        );
+      else rows.push("- Nothing usable is on the table for you.");
+      if (own && !(mine && sameMove(mine, own))) rows.push(row("Your own intended use, ", own));
+      rows.push(`- Passing: ${both(null)}.`);
+      rows.push("You may also play any other use you are allowed.");
+    } else rows = [`Passing: ${both(null)}.`, ...v.options!.map((u) => row("", u))];
     out.push(
       "",
-      "=== EVERY USE YOU MAY PLAY, IF THE OTHERS DO WHAT IS ON THE TABLE (not ranked) ===",
+      head,
       `On the table now (public): ${v.table
         .map(
           (t) =>
@@ -687,22 +744,7 @@ function planForecast(v: {
         )
         .join(" · ")}.`,
       "This shows what would happen if the other players do what is on the table. Nobody has to: they may change their minds, and so may you. Choose by your own goals.",
-      `Passing: ${both(null)}.`,
-      ...v.options.map((u) => {
-        const pts = valueOfUse(
-          {
-            size: v.board.size,
-            cells: v.map.cells,
-            weather: v.weather,
-            mine: { power: v.p, uses: [u] },
-            layer,
-            now: v.now,
-          },
-          layer,
-          u,
-        );
-        return `- ${describeUse(u)}: ${both(u)}${pts === null ? "" : `; your points from your layer: ${round2(pts)}`}`;
-      }),
+      ...rows,
     );
   } else if (v.options?.length) {
     // the preview probe: the game screen's figures for every use the seat may play, best health first
@@ -1001,6 +1043,7 @@ if (isMain) {
       fake: { type: "boolean", default: false },
       preview: { type: "boolean", default: false },
       "table-list": { type: "boolean", default: false },
+      "table-choices": { type: "boolean", default: false },
       order: { type: "string", default: DEFAULT_LAYOUT.order },
       "board-order": { type: "string", default: DEFAULT_LAYOUT.boardOrder },
     },
@@ -1023,6 +1066,7 @@ if (isMain) {
     special: values.special ?? null,
     preview: values.preview,
     tableList: values["table-list"],
+    tableChoices: values["table-choices"],
     layout: { ...DEFAULT_LAYOUT, order: values.order, boardOrder: values["board-order"] },
     outDir: values.out,
     responder: values.fake

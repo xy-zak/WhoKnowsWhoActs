@@ -1,7 +1,7 @@
 /**
  * Runs a batch of LLM games (and the judge), a few at a time, resuming where a batch stopped.
  *
- *   npx tsx scripts/playtest/sweep.ts --batch pilot|haiku|mix|probe-sonnet|probe-preview|probe-table [--per N] [--concurrency 3] [--effort low|medium|high]
+ *   npx tsx scripts/playtest/sweep.ts --batch pilot|haiku|mix|probe-sonnet|probe-preview|probe-table|probe-choices [--per N] [--concurrency 3] [--effort low|medium|high]
  *                                     [--fake] [--out DIR]
  *   npx tsx scripts/playtest/sweep.ts --judge <batch dir name> [--concurrency 3] [--judge-model sonnet]
  *                                     [--judge-effort low|medium|high]
@@ -18,6 +18,8 @@
  *   probe-table    16 Haiku games (8 cooperative, 8 competitive) in which every seat, before it acts, sees
  *                  every use it may play, not ranked, with the health if the others do what is on the
  *                  table and alone, and is asked whether it follows the table's plan (llm.ts tableList)
+ *   probe-choices  as probe-table, but each seat sees only the uses in play for it: the table's use for
+ *                  it, its own intended use and passing (llm.ts tableChoices)
  *   haiku   5 archetypes × N Haiku games (--per, default 4; data/playtest/llm/main). For quarterback,
  *           withholding and newcomer the special seat rotates over the four powers (game n: power
  *           (n-1) mod 4); cooperative and competitive have no special seat (N replicates). The layout
@@ -58,6 +60,8 @@ export interface Planned {
   preview?: boolean;
   /** Every allowed use, unranked, with and without the table's plan (llm.ts GameSpec.tableList). */
   tableList?: boolean;
+  /** Only the uses in play for the seat, with the table's plan (llm.ts GameSpec.tableChoices). */
+  tableChoices?: boolean;
 }
 
 export function batchGames(batch: string, per = 4): Planned[] {
@@ -111,20 +115,22 @@ export function batchGames(batch: string, per = 4): Planned[] {
       };
     });
   }
-  if (batch === "probe-table")
+  if (batch === "probe-table" || batch === "probe-choices") {
+    const choices = batch === "probe-choices";
     return (["cooperative", "competitive"] as const).flatMap((arch) =>
       Array.from({ length: 8 }, (_, i) => i + 1).map((n) => {
         const layout = LAYOUT_ROTATION[(n - 1) % LAYOUT_ROTATION.length]!;
         return {
-          id: `table-haiku-${arch}-${n}-${layoutTag(layout)}`,
+          id: `${choices ? "choices" : "table"}-haiku-${arch}-${n}-${layoutTag(layout)}`,
           model: "haiku",
           archetype: arch as Archetype,
           special: null,
           layout,
-          tableList: true,
+          ...(choices ? { tableChoices: true } : { tableList: true }),
         };
       }),
     );
+  }
   throw new Error(`Unknown batch ${batch}`);
 }
 
