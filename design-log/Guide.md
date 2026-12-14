@@ -34,6 +34,7 @@ There's one of each in `design-log/`, and the page depends on them.
 
 ### Search and keys
 
+- **Branches** start folded: each shows only its first step, with the count of its other steps after its name. Click that first step to open the branch at its newest step, or to fold it again. One branch is open at a time: opening another folds the first. A link, `←` `→` or a search result opens a folded branch by itself. The small tree under the title shows only the first steps.
 - **Search** the whole log with `/` or the Search button: steps, branches and variables, with the tree fading what doesn't match. In an open tab, `/` searches that tab. In a long menu, just type.
 - **Keys:** `?` lists them all. `1`–`4` open the tabs, `←` `→` step through the tree, `Esc` closes the top-most thing. In the editor: `S` + Step, `B` + Branch, `M` Merge, `G` assign an image, `Delete` deletes (it asks first), `Ctrl Enter` saves a form.
 - **Colours:** teal `+` puts something into the log, red `−` and `×` take it out. A step is shown everywhere by its point from the tree, a branch by its line.
