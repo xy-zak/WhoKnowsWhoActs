@@ -97,6 +97,31 @@ describe("forecast", () => {
     expect(farm.B2).toMatchObject({ acted: 1, good: true });
   });
 
+  it("adds the plans the viewer was told of as the others' term, and does not dry the provinces they reach", () => {
+    const mine = { power: "Pb" as const, uses: [{ power: "well", cell: "E2" } as Use] };
+    const others = [{ power: "Pa" as const, uses: [{ power: "rule", province: "NW", rule: "wet" } as Use] }];
+    const told = forecastRound({ ...at, mine, others });
+    // NW is wetted by another player: counted as theirs, not the viewer's, and it does not dry
+    expect(told.C3).toMatchObject({ mine: 0, others: 1, dry: 0, untended: false, touched: false, next: 4 });
+    // the viewer's own well is still the viewer's term
+    expect(told.E2).toMatchObject({ mine: -1, others: 0, touched: true });
+    // SW is reached by nobody: it still dries
+    expect(told.A5).toMatchObject({ untended: true, dry: -1 });
+    // the same uses resolved together give the same levels
+    const real = resolveRound({
+      board,
+      map,
+      weather,
+      uses: [
+        { seat: 1, seq: 1, slot: 1, p: "Pb", use: mine.uses[0]! },
+        { seat: 2, seq: 2, slot: 1, p: "Pa", use: others[0]!.uses[0]! },
+      ],
+    });
+    for (const id of board.cells) expect(told[id]!.next).toBe(real.map.cells[id]!.water);
+    // without them, NW dries as before
+    expect(forecastRound({ ...at, mine }).C3).toMatchObject({ others: 0, dry: -1, untended: true });
+  });
+
   it("agrees with the real resolution when the viewer is the only one acting", () => {
     const uses: Use[] = [
       { power: "well", cell: "B5" },

@@ -140,6 +140,8 @@ export interface MoveRec {
   /** The model asked to pass (as opposed to a refused use counted as a pass). */
   chosePass: boolean;
   refused: string[];
+  /** The table-plan probe: whether the seat says it follows the table's plan for it, and why. */
+  table?: { follows: string; why: string };
 }
 export interface RoundRec {
   stage: string;
@@ -195,6 +197,12 @@ export interface GameRec {
    * where its layer fits). Absent: only the intended use, passing and any proposal.
    */
   preview?: boolean;
+  /**
+   * A probe (2026-12-14): before acting, each seat sees every use it may play, NOT ranked, each with the
+   * health if the other three do what is on the table (each one's announced plan or the proposal made to
+   * it) and alone, plus its points; it is told nobody has to follow the table, and asked whether it does.
+   */
+  tableList?: boolean;
   startedAt: string;
   finishedAt?: string;
   stages: StageRec[];
@@ -220,6 +228,8 @@ export interface GameSpec {
   effort?: "low" | "medium" | "high";
   /** Show every allowed use's forecast before acting (GameRec.preview). */
   preview?: boolean;
+  /** Show every allowed use, unranked, with and without the table's plan (GameRec.tableList). */
+  tableList?: boolean;
   log?: (m: string) => void;
 }
 
@@ -255,6 +265,7 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
     layout,
     protocol: 4,
     ...(spec.preview ? { preview: true } : {}),
+    ...(spec.tableList ? { tableList: true } : {}),
     startedAt: new Date().toISOString(),
     stages: [],
     calls: { n: 0, failed: 0, ms: 0, costUsd: 0, refusedUses: 0, refusedProposals: 0 },
@@ -325,7 +336,7 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
           model: spec.model,
           system: systems[seat],
           prompt,
-          schema: answerSchema(step, p, served),
+          schema: answerSchema(step, p, served, { table: !!spec.tableList }),
           effort: spec.effort ?? "low",
           tag,
         });
@@ -461,7 +472,19 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
           intent: intent ?? null,
           proposal: forMe?.use ?? null,
           proposer: forMe ? forMe.seat : null,
-          options: spec.preview ? movesOf(board, map, POWER_OF_SEAT[seat], weather, previous) : null,
+          options:
+            spec.preview || spec.tableList
+              ? movesOf(board, map, POWER_OF_SEAT[seat], weather, previous)
+              : null,
+          // the table-plan probe: the use on the table for each other seat (its announced plan, or the
+          // proposal made to it), public in both conditions
+          table: spec.tableList
+            ? SEATS.filter((s) => s !== seat).map((s) => {
+                const r = round.proposals.find((x) => x.forSeat === s && x.use);
+                return { seat: s, use: r?.use ?? null, by: r?.seat ?? null };
+              })
+            : null,
+          viewer: seat,
         });
       }
 
@@ -477,10 +500,19 @@ export async function playGame(spec: GameSpec): Promise<GameRec> {
               out.pass === true ? { use: null, pass: true } : { use: useFrom(p, out.use), pass: false },
             { counter: "refusedUses", noun: "use", verb: "Choose" },
           );
+          const table = spec.tableList
+            ? { follows: String(a.out?.followsTable ?? ""), why: clip(a.out?.whyTable, 20) }
+            : null;
           return {
             seat,
             out: a.out,
-            move: { seat, use: a.refused ? null : a.use, chosePass: a.pass, refused: a.refusals },
+            move: {
+              seat,
+              use: a.refused ? null : a.use,
+              chosePass: a.pass,
+              refused: a.refusals,
+              ...(table ? { table } : {}),
+            },
           };
         }),
       );
@@ -545,6 +577,9 @@ function planForecast(v: {
   proposer: Seat | null;
   /** The preview probe: every use the seat may play this round, each shown with its forecast. */
   options: Use[] | null;
+  /** The table-plan probe: the use on the table for each other seat, and who put it there. */
+  table: { seat: Seat; use: Use | null; by: Seat | null }[] | null;
+  viewer: Seat;
 }): string {
   const layer = layerView(v.board, v.layer, LET_IN);
   const run = (use: Use | null) => {
@@ -620,7 +655,56 @@ function planForecast(v: {
     out.push(
       `If you take the ${SEAT_NAME(v.proposer)}'s proposal (${describeUse(v.proposal)}): ${headline(run(v.proposal))}.`,
     );
-  if (v.options?.length) {
+  if (v.options?.length && v.table) {
+    // the table-plan probe: every use, not ranked, with the others' plans on the table and alone
+    const on = v.table.filter((t) => t.use) as { seat: Seat; use: Use; by: Seat }[];
+    const others = on.map((t) => ({ power: POWER_OF_SEAT[t.seat], uses: [t.use] }));
+    const withTable = (use: Use | null) =>
+      forecastBars({
+        size: v.board.size,
+        cells: v.map.cells,
+        weather: v.weather,
+        mine: use ? { power: v.p, uses: [use] } : null,
+        others,
+        layer,
+        now: v.now,
+      }).health;
+    const whose = (t: { seat: Seat; by: Seat | null }) =>
+      t.by === t.seat
+        ? "its announced plan"
+        : t.by === v.viewer
+          ? "your proposal to it"
+          : `proposed to it by the ${SEAT_NAME(t.by!)}`;
+    const both = (use: Use | null) =>
+      `health ${round2(withTable(use))} % with the table's plan (${round2(run(use).health)} % alone)`;
+    out.push(
+      "",
+      "=== EVERY USE YOU MAY PLAY, IF THE OTHERS DO WHAT IS ON THE TABLE (not ranked) ===",
+      `On the table now (public): ${v.table
+        .map(
+          (t) =>
+            `${SEAT_NAME(t.seat)}: ${t.use ? `${describeUse(t.use)} (${whose(t as never)})` : "nothing usable"}`,
+        )
+        .join(" · ")}.`,
+      "This shows what would happen if the other players do what is on the table. Nobody has to: they may change their minds, and so may you. Choose by your own goals.",
+      `Passing: ${both(null)}.`,
+      ...v.options.map((u) => {
+        const pts = valueOfUse(
+          {
+            size: v.board.size,
+            cells: v.map.cells,
+            weather: v.weather,
+            mine: { power: v.p, uses: [u] },
+            layer,
+            now: v.now,
+          },
+          layer,
+          u,
+        );
+        return `- ${describeUse(u)}: ${both(u)}${pts === null ? "" : `; your points from your layer: ${round2(pts)}`}`;
+      }),
+    );
+  } else if (v.options?.length) {
     // the preview probe: the game screen's figures for every use the seat may play, best health first
     const input = (use: Use) => ({
       size: v.board.size,
@@ -916,6 +1000,7 @@ if (isMain) {
       out: { type: "string", default: path.join(REPO_ROOT, "data", "playtest", "llm") },
       fake: { type: "boolean", default: false },
       preview: { type: "boolean", default: false },
+      "table-list": { type: "boolean", default: false },
       order: { type: "string", default: DEFAULT_LAYOUT.order },
       "board-order": { type: "string", default: DEFAULT_LAYOUT.boardOrder },
     },
@@ -937,6 +1022,7 @@ if (isMain) {
     archetype: values.archetype as Archetype,
     special: values.special ?? null,
     preview: values.preview,
+    tableList: values["table-list"],
     layout: { ...DEFAULT_LAYOUT, order: values.order, boardOrder: values["board-order"] },
     outDir: values.out,
     responder: values.fake

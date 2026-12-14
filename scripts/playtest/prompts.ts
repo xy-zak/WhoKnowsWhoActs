@@ -377,7 +377,23 @@ const intendSchema = (own: PLabel) => ({
   },
 });
 
-export function answerSchema(step: TurnStep, own: PLabel, served: PLabel): Record<string, unknown> {
+/** The table-plan probe's act fields: does the seat follow the table's plan for it, and why. */
+const tableSchema = {
+  followsTable: {
+    type: "string",
+    enum: ["yes", "no", "nothing on the table for me"],
+    description:
+      "Does the use you lock in follow the table's plan for you (the use you announced, if your layer fits your own role; otherwise the proposal made to you)?",
+  },
+  whyTable: { type: "string", description: "Why you follow it or not, in a few words (at most 15)" },
+};
+
+export function answerSchema(
+  step: TurnStep,
+  own: PLabel,
+  served: PLabel,
+  opts: { table?: boolean } = {},
+): Record<string, unknown> {
   const props: Record<string, unknown> =
     step === "propose"
       ? own === served
@@ -404,6 +420,7 @@ export function answerSchema(step: TurnStep, own: PLabel, served: PLabel): Recor
               description: "true to pass (no use this round); then 'use' is ignored",
             },
             use: useSchema(own),
+            ...(opts.table ? tableSchema : {}),
           };
   return { type: "object", properties: props, required: Object.keys(props), additionalProperties: false };
 }

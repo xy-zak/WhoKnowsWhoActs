@@ -47,6 +47,8 @@ export interface CellForecast {
   now: Level;
   /** Change from the viewer's own uses (protection, intensive farming, Drain or Wet, wells), after the guards. */
   mine: number;
+  /** Change from the other players' uses given in `others` (0 when none are given). */
+  others: number;
   /** Change from the drying: the cell's province is reached by none of the known uses (0 or −1). */
   dry: number;
   /** Change from the weather forecast, after the uses (after clamping to 0–5; 0 on a sheltered cell). */
@@ -85,6 +87,12 @@ export interface ForecastInput {
   weather: Readonly<Weather> | null;
   /** The viewer's own planned uses (with their power), or none. */
   mine?: { power: PLabel; uses: readonly Use[] } | null;
+  /**
+   * Other players' uses the viewer has been told of (a plan announced or proposed at the table), resolved
+   * with the viewer's own: provinces they reach do not dry. Left out, the others are unknown, as on the
+   * game screen today. They are public plans, so they reveal no layer.
+   */
+  others?: readonly { power: PLabel; uses: readonly Use[] }[] | null;
   numbers?: GameNumbers;
   /**
    * The viewer's OWN knowledge layer (the only one a browser has): it fills its board fields, so a well
@@ -142,9 +150,19 @@ export function runForecast(input: ForecastInput) {
     p: mine!.power,
     use,
   }));
+  // the others' uses get positive seqs after the viewer's (seats 2.., as only order matters here)
+  const others: DecidedUse[] = (input.others ?? []).flatMap((o, k) =>
+    o.uses.map((use, i) => ({ seat: k + 2, seq: 100 * (k + 1) + i, slot: i + 1, p: o.power, use })),
+  );
   // the bars weigh only by the layer the board holds: the viewer's own
   const res = resolveRound(
-    { board, map, weather: input.weather ?? NO_WEATHER, uses, weighted: input.weighted },
+    {
+      board,
+      map,
+      weather: input.weather ?? NO_WEATHER,
+      uses: [...uses, ...others],
+      weighted: input.weighted,
+    },
     numbers,
   );
   return { ids, numbers, uses, res, board };
@@ -192,6 +210,7 @@ export function forecastRound(input: ForecastInput): Record<string, CellForecast
     out[id] = {
       now: now[id]!.water,
       mine: 0,
+      others: 0,
       dry: 0,
       weather: 0,
       recharge: 0,
@@ -213,8 +232,12 @@ export function forecastRound(input: ForecastInput): Record<string, CellForecast
     if (c.step === "weather") f.weather += d;
     else if (c.step === "recharge") f.recharge += d;
     else if (c.step === "drying") f.dry += d;
+    else if (c.seqs.length && c.seqs.every((q) => q > 0)) f.others += d;
     else f.mine += d;
   }
-  for (const f of Object.values(out)) f.mine = round3(f.mine);
+  for (const f of Object.values(out)) {
+    f.mine = round3(f.mine);
+    f.others = round3(f.others);
+  }
   return out;
 }
